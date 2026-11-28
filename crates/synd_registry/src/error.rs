@@ -44,6 +44,10 @@ pub enum FeedRegistryError {
     InvalidTimelineFilter(#[from] crate::timeline::FilterCompileError),
     #[error("timeline name already exists for this subscriber: {name}")]
     TimelineNameAlreadyExists { name: TimelineName },
+    #[error("timeline not found: {timeline_id}")]
+    TimelineNotFound {
+        timeline_id: crate::timeline::TimelineId,
+    },
     #[error(transparent)]
     Db(#[from] RegistryDbError),
     #[error(transparent)]

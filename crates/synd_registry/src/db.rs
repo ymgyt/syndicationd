@@ -14,7 +14,7 @@ use crate::{
         target_list::{CrawlTarget, FeedSubscriptions},
     },
     entry::{Entries, SubscribedEntry},
-    error::{RegistryDbError, RegistryDbResult},
+    error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
     event::{EventJournal, EventJournalAppend, TimelineCreatedEvent},
     feed::FeedUpdate,
     query::{
@@ -33,6 +33,24 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
 
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
 }
+
+/// Runs a fallible operation in a transaction and returns its value after commit.
+pub trait FeedRegistryDbExt: FeedRegistryDb {
+    async fn with_tx<T, E>(
+        &self,
+        operation: impl for<'db> AsyncFnOnce(&mut Self::Tx<'db>) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<RegistryDbError>,
+    {
+        let mut tx = self.begin().await?;
+        let output = operation(&mut tx).await?;
+        tx.commit().await?;
+        Ok(output)
+    }
+}
+
+impl<D: FeedRegistryDb> FeedRegistryDbExt for D {}
 
 /// Transactional operations over feed subscription state.
 pub trait SubscriptionDb {
@@ -169,6 +187,19 @@ pub enum InsertTimelineOutcome {
 
 /// Transactional operations for reading and applying timeline membership.
 pub trait TimelineDb {
+    fn load_timeline(
+        &mut self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
+
+    /// Saves the current definition of an existing timeline owned by the subscriber.
+    fn save_timeline(
+        &mut self,
+        subscriber_id: &SubscriberId,
+        timeline: &Timeline,
+    ) -> impl Future<Output = Result<(), FeedRegistryError>> + Send;
+
     fn list_timelines(
         &mut self,
         query: TimelinesQuery,

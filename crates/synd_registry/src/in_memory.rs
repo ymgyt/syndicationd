@@ -8,7 +8,7 @@ use std::{collections::HashMap, sync::Arc};
 use chrono::{DateTime, Utc};
 use synd_feed::{
     entry::{Entry, EntryId, SyndEntry},
-    types::{Feed, FeedMeta, FeedUrl},
+    types::{Feed, FeedMeta, FeedUrl, TimelineName},
 };
 use tokio::sync::{Mutex, MutexGuard};
 
@@ -24,7 +24,7 @@ use crate::{
         InsertTimelineOutcome, SubscriptionDb, TimelineDb,
     },
     entry::{Entries, SubscribedEntry},
-    error::{RegistryDbError, RegistryDbResult},
+    error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
     event::{
         Event, EventCursor, EventCursorPos, EventInterests, EventJournal, EventJournalAppend,
         EventType, JournaledEvent, ProcessorId, TimelineCreatedEvent,
@@ -48,10 +48,38 @@ struct InMemoryState {
     manual_requests: HashMap<String, DateTime<Utc>>,
     crawl_states: HashMap<String, CrawlState>,
     timeline_catchup_counts: HashMap<String, u64>,
-    timelines: HashMap<TimelineId, TimelineCreatedEvent>,
+    timelines: HashMap<TimelineId, OwnedTimeline>,
     feeds: InMemoryFeeds,
     blobs: HashMap<i64, Vec<u8>>,
     next_blob_pk: i64,
+}
+
+#[derive(Debug, Clone)]
+struct OwnedTimeline {
+    subscriber_id: SubscriberId,
+    timeline: Timeline,
+}
+
+impl InMemoryState {
+    fn timeline_named(&self, owner: &SubscriberId, name: &TimelineName) -> Option<&Timeline> {
+        self.timelines
+            .values()
+            .find(|stored| &stored.subscriber_id == owner && &stored.timeline.name == name)
+            .map(|stored| &stored.timeline)
+    }
+}
+
+impl From<&TimelineCreatedEvent> for OwnedTimeline {
+    fn from(event: &TimelineCreatedEvent) -> Self {
+        Self {
+            subscriber_id: event.subscriber_id.clone(),
+            timeline: Timeline {
+                id: event.timeline_id,
+                name: event.name.clone(),
+                filter: event.filter.clone(),
+            },
+        }
+    }
 }
 
 /// Current feed state owned by the in-memory `FeedDb` adapter.
@@ -575,17 +603,52 @@ impl FeedDb for InMemoryRegistryTx<'_> {
 }
 
 impl TimelineDb for InMemoryRegistryTx<'_> {
+    async fn load_timeline(
+        &mut self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> RegistryDbResult<Option<Timeline>> {
+        Ok(self
+            .state
+            .timelines
+            .get(&timeline_id)
+            .filter(|stored| &stored.subscriber_id == subscriber_id)
+            .map(|stored| stored.timeline.clone()))
+    }
+
+    async fn save_timeline(
+        &mut self,
+        subscriber_id: &SubscriberId,
+        timeline: &Timeline,
+    ) -> Result<(), FeedRegistryError> {
+        let name_in_use = self
+            .state
+            .timeline_named(subscriber_id, &timeline.name)
+            .is_some_and(|other| other.id != timeline.id);
+        let stored = self
+            .state
+            .timelines
+            .get_mut(&timeline.id)
+            .filter(|stored| &stored.subscriber_id == subscriber_id)
+            .ok_or(FeedRegistryError::TimelineNotFound {
+                timeline_id: timeline.id,
+            })?;
+        if name_in_use {
+            return Err(FeedRegistryError::TimelineNameAlreadyExists {
+                name: timeline.name.clone(),
+            });
+        }
+        stored.timeline.clone_from(timeline);
+        Ok(())
+    }
+
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
         let mut timelines: Vec<_> = self
             .state
             .timelines
             .values()
             .filter(|timeline| timeline.subscriber_id == query.subscriber_id)
-            .map(|timeline| Timeline {
-                id: timeline.timeline_id,
-                name: timeline.name.clone(),
-                filter: timeline.filter.clone(),
-            })
+            .map(|stored| stored.timeline.clone())
             .collect();
         timelines.sort_unstable_by(|a, b| a.name.cmp(&b.name));
         Ok(timelines)
@@ -595,9 +658,11 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         &mut self,
         timeline: &TimelineCreatedEvent,
     ) -> RegistryDbResult<InsertTimelineOutcome> {
-        if self.state.timelines.values().any(|existing| {
-            existing.subscriber_id == timeline.subscriber_id && existing.name == timeline.name
-        }) {
+        if self
+            .state
+            .timeline_named(&timeline.subscriber_id, &timeline.name)
+            .is_some()
+        {
             return Ok(InsertTimelineOutcome::NameAlreadyExists);
         }
         if self.state.timelines.contains_key(&timeline.timeline_id) {
@@ -605,7 +670,7 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         }
         self.state
             .timelines
-            .insert(timeline.timeline_id, timeline.clone());
+            .insert(timeline.timeline_id, OwnedTimeline::from(timeline));
         Ok(InsertTimelineOutcome::Inserted)
     }
 

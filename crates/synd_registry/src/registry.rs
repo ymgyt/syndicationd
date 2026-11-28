@@ -10,6 +10,7 @@ use crate::{
     command::{
         CreateTimelineCommand, CreateTimelineOutput, RequestCrawlCommand, RequestCrawlOutput,
         SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
+        UpdateTimelineCommand,
     },
     config::FeedRegistryConfig,
     crawl::{
@@ -246,6 +247,18 @@ where
             .wake_publisher
             .publish(handled.recorded_events);
         Ok(handled.output)
+    }
+
+    /// Updates the timeline definition. Omitted fields retain their current values.
+    pub async fn update_timeline(
+        &self,
+        command: UpdateTimelineCommand,
+    ) -> Result<(), FeedRegistryError> {
+        let handled = self.handlers.timelines.handle(command).await?;
+        self.event_dispatch
+            .wake_publisher
+            .publish(handled.recorded_events);
+        Ok(())
     }
 
     /// Lists the subscriber's timelines in name order.

@@ -10,7 +10,9 @@ mod filter;
 mod handler;
 mod projection;
 pub mod query;
+mod update;
 
+pub use crate::command::UpdateTimelineCommand;
 pub use filter::{Filter, FilterCompileError, FilterExpression};
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};

@@ -52,6 +52,9 @@ pub enum Event {
     #[serde(rename = "timeline.created")]
     #[strum_discriminants(strum(serialize = "timeline.created"))]
     TimelineCreated(TimelineCreatedEvent),
+    #[serde(rename = "timeline.updated")]
+    #[strum_discriminants(strum(serialize = "timeline.updated"))]
+    TimelineUpdated(TimelineUpdatedEvent),
     #[serde(rename = "timeline.changed")]
     #[strum_discriminants(strum(serialize = "timeline.changed"))]
     TimelineChanged(TimelineChangedEvent),
@@ -318,6 +321,15 @@ pub struct TimelineCreatedEvent {
     pub filter: Filter,
 }
 
+/// New values of the timeline definition fields that actually changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelineUpdatedEvent {
+    pub timeline_id: TimelineId,
+    pub subscriber_id: SubscriberId,
+    pub name: Option<TimelineName>,
+    pub filter: Option<Filter>,
+}
+
 /// Timeline membership changed for a subscriber.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineChangedEvent {
@@ -380,4 +392,8 @@ impl RegistryEvent for TimelineChangedEvent {
 
 impl RegistryEvent for TimelineCreatedEvent {
     const TYPE: EventType = EventType::TimelineCreated;
+}
+
+impl RegistryEvent for TimelineUpdatedEvent {
+    const TYPE: EventType = EventType::TimelineUpdated;
 }

@@ -22,6 +22,15 @@ pub struct CreateTimelineOutput {
     pub timeline_id: TimelineId,
 }
 
+/// Edits the supplied fields of one timeline owned by the subscriber.
+#[derive(Debug, Clone)]
+pub struct UpdateTimelineCommand {
+    pub subscriber_id: SubscriberId,
+    pub timeline_id: TimelineId,
+    pub name: Option<TimelineName>,
+    pub filter_expression: Option<FilterExpression>,
+}
+
 /// Request to create or update one subscriber/feed relation.
 #[derive(Debug, Clone)]
 pub struct SubscribeFeedCommand {

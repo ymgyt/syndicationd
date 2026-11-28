@@ -8,7 +8,7 @@ use super::{
     pagination::PageLimit,
 };
 use crate::{
-    RegistryDbResult,
+    FeedRegistryError, RegistryDbResult,
     db::{InsertTimelineOutcome, TimelineDb},
     entry::SubscribedEntry,
     event::TimelineCreatedEvent,
@@ -688,6 +688,53 @@ impl TryFrom<TimelineEntryRow> for TimelineEntry {
 }
 
 impl TimelineDb for super::SqliteRegistryTx<'_> {
+    async fn load_timeline(
+        &mut self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> RegistryDbResult<Option<Timeline>> {
+        sqlx::query_as(
+            r#"SELECT timeline_id AS id, name, filter_expression
+               FROM timeline WHERE subscriber_id = ? AND timeline_id = ?"#,
+        )
+        .bind(subscriber_id.as_str())
+        .bind(timeline_id)
+        .fetch_optional(&mut *self.tx)
+        .await
+        .map_err(SqliteError::from)
+        .db()
+    }
+
+    async fn save_timeline(
+        &mut self,
+        subscriber_id: &SubscriberId,
+        timeline: &Timeline,
+    ) -> Result<(), FeedRegistryError> {
+        let result = sqlx::query(
+            r#"UPDATE timeline
+               SET name = ?, filter_expression = ?
+               WHERE subscriber_id = ? AND timeline_id = ?"#,
+        )
+        .bind(&timeline.name)
+        .bind(&timeline.filter.expression)
+        .bind(subscriber_id.as_str())
+        .bind(timeline.id)
+        .execute(&mut *self.tx)
+        .await;
+        match result {
+            Ok(result) if result.rows_affected() == 0 => Err(FeedRegistryError::TimelineNotFound {
+                timeline_id: timeline.id,
+            }),
+            Ok(_) => Ok(()),
+            Err(sqlx::Error::Database(err)) if err.is_unique_violation() => {
+                Err(FeedRegistryError::TimelineNameAlreadyExists {
+                    name: timeline.name.clone(),
+                })
+            }
+            Err(err) => Err(SqliteError::from(err)).db().map_err(Into::into),
+        }
+    }
+
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
         sqlx::query_as(
             r#"SELECT timeline_id AS id, name, filter_expression
