@@ -213,11 +213,11 @@ pub trait TimelineDb {
         timeline: &TimelineCreatedEvent,
     ) -> impl Future<Output = RegistryDbResult<InsertTimelineOutcome>> + Send;
 
-    /// Adds known entries from the owner's subscriptions and returns the feeds that changed.
-    fn catchup_created_timeline(
+    /// Catalog entries from the owner's subscribed feeds, ordered by feed URL and entry ID.
+    fn subscribed_entry_ids(
         &mut self,
-        timeline_id: TimelineId,
-    ) -> impl Future<Output = RegistryDbResult<Vec<FeedUrl>>> + Send;
+        subscriber_id: &SubscriberId,
+    ) -> impl Future<Output = RegistryDbResult<Vec<(FeedUrl, EntryId)>>> + Send;
 
     fn list_timeline_entries(
         &mut self,

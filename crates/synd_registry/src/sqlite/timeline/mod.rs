@@ -82,32 +82,6 @@ async fn subscriber_timeline_ids(
     )
 }
 
-async fn catchup_created_timeline(
-    tx: &mut Transaction<'_, Sqlite>,
-    timeline_id: TimelineId,
-) -> SqliteResult<Vec<FeedUrl>> {
-    let feeds = sqlx::query_scalar::<_, FeedUrl>(
-        r#"
-        SELECT f.url
-        FROM timeline AS t
-        JOIN feed_subscription AS s ON s.subscriber_id = t.subscriber_id
-        JOIN feed AS f ON f.pk = s.feed_pk
-        WHERE t.timeline_id = ?
-        ORDER BY f.url
-        "#,
-    )
-    .bind(timeline_id)
-    .fetch_all(&mut **tx)
-    .await?;
-    let mut affected = Vec::new();
-    for feed in feeds {
-        if catchup_feed(tx, timeline_id, &feed, false).await? > 0 {
-            affected.push(feed);
-        }
-    }
-    Ok(affected)
-}
-
 async fn catchup_subscribed_feed(
     tx: &mut Transaction<'_, Sqlite>,
     subscriber_id: &SubscriberId,
@@ -115,7 +89,7 @@ async fn catchup_subscribed_feed(
 ) -> SqliteResult<TimelineCatchup> {
     let mut inserted = 0;
     for timeline_id in subscriber_timeline_ids(tx, subscriber_id).await? {
-        inserted += catchup_feed(tx, timeline_id, feed_url, true).await?;
+        inserted += catchup_feed(tx, timeline_id, feed_url).await?;
     }
     Ok(TimelineCatchup::new(
         subscriber_id.clone(),
@@ -124,13 +98,11 @@ async fn catchup_subscribed_feed(
     ))
 }
 
-// A new timeline considers the whole entry catalog. A new subscription
-// catches up the current feed snapshot into the subscriber's existing timelines.
+// A new subscription catches up the current feed snapshot.
 async fn catchup_feed(
     tx: &mut Transaction<'_, Sqlite>,
     timeline_id: TimelineId,
     feed_url: &FeedUrl,
-    current_snapshot_only: bool,
 ) -> SqliteResult<u64> {
     let inserted = sqlx::query(
         r#"
@@ -144,15 +116,14 @@ async fn catchup_feed(
         LEFT JOIN timeline_entry AS te ON te.timeline_id = t.timeline_id AND te.entry_id = e.entry_id
         WHERE t.timeline_id = ? AND f.url = ?
           AND (te.entry_id IS NULL OR te.deleted != 0)
-          AND (NOT ? OR EXISTS (
+          AND EXISTS (
               SELECT 1 FROM feed_entry AS fe WHERE fe.feed_pk = f.pk AND fe.entry_id = e.entry_id
-          ))
+          )
         ON CONFLICT (timeline_id, entry_id) DO UPDATE SET seq = excluded.seq, deleted = 0
         "#,
     )
     .bind(timeline_id)
     .bind(feed_url.as_str())
-    .bind(current_snapshot_only)
     .execute(&mut **tx)
     .await?
     .rows_affected();
@@ -605,13 +576,23 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         insert_timeline(&mut self.tx, timeline).await.db()
     }
 
-    async fn catchup_created_timeline(
+    async fn subscribed_entry_ids(
         &mut self,
-        timeline_id: TimelineId,
-    ) -> RegistryDbResult<Vec<FeedUrl>> {
-        catchup_created_timeline(&mut self.tx, timeline_id)
-            .await
-            .db()
+        subscriber_id: &SubscriberId,
+    ) -> RegistryDbResult<Vec<(FeedUrl, EntryId)>> {
+        sqlx::query_as(
+            r#"SELECT f.url, e.entry_id
+               FROM feed_subscription AS s
+               JOIN feed AS f ON f.pk = s.feed_pk
+               JOIN entry AS e ON e.feed_pk = f.pk
+               WHERE s.subscriber_id = ?
+               ORDER BY f.url, e.entry_id"#,
+        )
+        .bind(subscriber_id.as_str())
+        .fetch_all(&mut *self.tx)
+        .await
+        .map_err(SqliteError::from)
+        .db()
     }
 
     async fn list_timeline_entries(

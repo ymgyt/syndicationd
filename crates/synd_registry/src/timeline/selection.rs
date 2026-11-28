@@ -26,7 +26,7 @@ pub type FilterContexts = HashMap<FeedUrl, HashMap<SubscriberId, FilterContext>>
 pub type SelectionEntries = HashMap<EntryId, (FeedUrl, Entry)>;
 pub type EntryMemberships = HashMap<EntryId, HashSet<TimelineId>>;
 
-/// Selection of one journaled article against its feed's timelines.
+/// Selects membership for one catalog entry in its feed's timelines.
 pub(super) struct EntrySelection<'a> {
     pub feed_url: &'a FeedUrl,
     pub entry_id: &'a EntryId,
@@ -53,7 +53,15 @@ impl<'a> From<&'a EntryChangedEvent> for EntrySelection<'a> {
     }
 }
 
-impl EntrySelection<'_> {
+impl<'a> EntrySelection<'a> {
+    pub(super) fn existing(feed_url: &'a FeedUrl, entry_id: &'a EntryId) -> Self {
+        Self {
+            feed_url,
+            entry_id,
+            revision: EntryRevision::Existing,
+        }
+    }
+
     pub(super) fn changes(
         &self,
         context: &SelectionContext,
@@ -135,6 +143,7 @@ impl SelectionContext {
 
 #[derive(Clone, Copy)]
 enum EntryRevision {
+    Existing,
     Discovered,
     Changed,
 }

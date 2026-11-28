@@ -3,7 +3,10 @@
     reason = "in-memory transactions implement the same async traits as the persistent backend"
 )]
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use chrono::{DateTime, Utc};
 use synd_feed::{
@@ -672,26 +675,29 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         Ok(InsertTimelineOutcome::Inserted)
     }
 
-    async fn catchup_created_timeline(
+    async fn subscribed_entry_ids(
         &mut self,
-        timeline_id: TimelineId,
-    ) -> RegistryDbResult<Vec<FeedUrl>> {
-        let Some(timeline) = self.state.timelines.get(&timeline_id) else {
-            return Ok(Vec::new());
-        };
-        Ok(self
+        subscriber_id: &SubscriberId,
+    ) -> RegistryDbResult<Vec<(FeedUrl, EntryId)>> {
+        let feeds: HashSet<_> = self
             .state
             .subscriptions
             .values()
-            .filter(|sub| sub.subscriber_id == timeline.subscriber_id)
-            .filter(|sub| {
-                self.state
-                    .timeline_catchup_counts
-                    .get(sub.feed_url.as_str())
-                    .is_some_and(|count| *count > 0)
-            })
-            .map(|sub| sub.feed_url.clone())
-            .collect())
+            .filter(|sub| &sub.subscriber_id == subscriber_id)
+            .map(|sub| &sub.feed_url)
+            .collect();
+        let mut entries: Vec<_> = self
+            .state
+            .feeds
+            .entries
+            .iter()
+            .filter(|(_, stored)| feeds.contains(&stored.feed_url))
+            .map(|(id, stored)| (stored.feed_url.clone(), id.clone()))
+            .collect();
+        entries.sort_unstable_by(|(left_feed, left_id), (right_feed, right_id)| {
+            (left_feed.as_str(), left_id).cmp(&(right_feed.as_str(), right_id))
+        });
+        Ok(entries)
     }
 
     async fn list_timeline_entries(
