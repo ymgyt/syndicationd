@@ -4,22 +4,23 @@ use std::{
 };
 
 use sqlx::{
-    ConnectOptions as _, Sqlite, SqlitePool, Transaction,
+    ConnectOptions as _,
     migrate::MigrateError as SqlxMigrateError,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 use thiserror::Error;
+use toasty::{Db, models};
+use toasty_driver_sqlite::Sqlite as ToastySqlite;
 use tracing::{debug, info};
 
-use crate::RegistryDbError;
+use super::SqliteFeedRegistryDb;
+use crate::{
+    RegistryDbError,
+    db::model::{Feed, FeedSubscription, FeedSubscriptionView},
+};
 
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const SQLITE_MAX_CONNECTIONS: u32 = 1;
-
-#[derive(Clone)]
-pub struct SqliteDatabase {
-    pool: SqlitePool,
-}
 
 /// Error returned while migrating a `SQLite` database.
 #[derive(Debug, Error)]
@@ -34,7 +35,7 @@ enum FileMode {
     CreateIfMissing,
 }
 
-impl SqliteDatabase {
+impl SqliteFeedRegistryDb {
     /// Checks that an existing database has a readable SQLite schema.
     pub async fn check_readable(path: &Path) -> Result<(), RegistryDbError> {
         let mut connection = SqliteConnectOptions::new()
@@ -76,10 +77,6 @@ impl SqliteDatabase {
         Ok(())
     }
 
-    pub async fn begin(&self) -> Result<Transaction<'_, Sqlite>, RegistryDbError> {
-        self.pool.begin().await.map_err(RegistryDbError::retryable)
-    }
-
     async fn open_file(db_path: impl AsRef<Path>, mode: FileMode) -> Result<Self, RegistryDbError> {
         let db_path = db_path.as_ref();
         debug!(
@@ -93,7 +90,7 @@ impl SqliteDatabase {
             "Connecting to SQLite"
         );
         let opts = Self::file_options(db_path, mode);
-        Self::build_pool(opts).await
+        Self::connect(opts).await
     }
 
     fn file_options(db_path: impl AsRef<Path>, mode: FileMode) -> SqliteConnectOptions {
@@ -109,21 +106,35 @@ impl SqliteDatabase {
         opts.foreign_keys(true).busy_timeout(SQLITE_BUSY_TIMEOUT)
     }
 
-    async fn build_pool(opts: SqliteConnectOptions) -> Result<Self, RegistryDbError> {
+    async fn connect(opts: SqliteConnectOptions) -> Result<Self, RegistryDbError> {
+        // Anonymous in-memory databases are private to one connection. Give both
+        // drivers the same named in-memory database for the lifetime of this handle.
+        let opts = if opts.get_filename() == Path::new(":memory:") {
+            opts.filename(format!(
+                "file:synd-{}?mode=memory&cache=shared",
+                uuid::Uuid::new_v4()
+            ))
+        } else {
+            opts
+        };
         let database = opts.get_filename().to_owned();
         let pool = SqlitePoolOptions::new()
             .max_connections(SQLITE_MAX_CONNECTIONS)
             .connect_with(opts)
             .await
             .map_err(RegistryDbError::retryable)?;
+        let toasty = Db::builder()
+            .models(models!(Feed, FeedSubscription, FeedSubscriptionView))
+            .max_pool_size(1)
+            .build(ToastySqlite::open(&database).busy_timeout(SQLITE_BUSY_TIMEOUT))
+            .await?;
         debug!(database = %database.display(), "Connected to SQLite");
-
-        Ok(Self { pool })
+        Ok(Self { pool, toasty })
     }
 
     #[cfg(test)]
     pub async fn in_memory() -> Result<Self, RegistryDbError> {
-        Self::build_pool(Self::common_options(
+        Self::connect(Self::common_options(
             SqliteConnectOptions::new().in_memory(true),
         ))
         .await
@@ -154,18 +165,22 @@ mod tests {
         connection.close().await?;
 
         let original = std::fs::read(&path)?;
-        SqliteDatabase::check_readable(&path).await?;
+        SqliteFeedRegistryDb::check_readable(&path).await?;
         assert_eq!(std::fs::read(&path)?, original);
 
         let invalid = dir.path().join("invalid.db");
         std::fs::write(&invalid, b"not a SQLite database")?;
-        assert!(SqliteDatabase::check_readable(&invalid).await.is_err());
+        assert!(
+            SqliteFeedRegistryDb::check_readable(&invalid)
+                .await
+                .is_err()
+        );
         Ok(())
     }
 
     #[tokio::test]
     async fn named_timelines_preserve_the_old_membership_and_sync_position() -> anyhow::Result<()> {
-        let db = SqliteDatabase::in_memory().await?;
+        let db = SqliteFeedRegistryDb::in_memory().await?;
         sqlx::migrate!("./migrations").run_to(5, &db.pool).await?;
         sqlx::raw_sql(
             r"

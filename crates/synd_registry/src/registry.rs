@@ -208,10 +208,7 @@ where
         &self,
         query: SubscriptionsQuery,
     ) -> Result<Subscriptions, FeedRegistryError> {
-        let mut tx = self.db.begin().await?;
-        let page = tx.list_subscriptions(query).await?;
-        tx.commit().await?;
-        Ok(page)
+        Ok(self.db.list_subscriptions(query).await?)
     }
 }
 

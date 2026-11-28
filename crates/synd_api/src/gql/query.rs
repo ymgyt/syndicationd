@@ -126,7 +126,7 @@ struct SubscribedFeedsPage {
 }
 
 impl SubscribedFeedsPage {
-    async fn load(cx: &Context<'_>, after: Option<String>, first: Option<i32>) -> Result<Self> {
+    async fn load(cx: &Context<'_>, after: Option<FeedUrl>, first: Option<i32>) -> Result<Self> {
         let page = registry(cx)
             .list_subscriptions(SubscriptionsQuery {
                 subscriber_id: subscriber_id(cx),
@@ -185,6 +185,7 @@ impl FeedRegistry {
         after: Option<String>,
         #[graphql(default = 20)] first: Option<i32>,
     ) -> Result<Connection<String, SubscribedFeed>> {
+        let after = after.as_deref().map(FeedUrl::parse).transpose()?;
         Ok(SubscribedFeedsPage::load(cx, after, first).await?.into())
     }
 

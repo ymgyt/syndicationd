@@ -91,6 +91,27 @@ fn sqlite_error_code_is_retryable(extended_code: i32) -> bool {
     )
 }
 
+impl From<toasty::Error> for RegistryDbError {
+    fn from(err: toasty::Error) -> Self {
+        use std::error::Error;
+
+        let sqlite_code = std::iter::successors(err.source(), |&cause| cause.source())
+            .find_map(|cause| cause.downcast_ref::<rusqlite::Error>())
+            .and_then(rusqlite::Error::sqlite_error)
+            .map(|sqlite| sqlite.extended_code);
+        if err.is_connection_lost()
+            || err.is_connection_pool()
+            || err.is_transaction_timeout()
+            || err.is_serialization_failure()
+            || sqlite_code.is_some_and(sqlite_error_code_is_retryable)
+        {
+            Self::retryable(err)
+        } else {
+            Self::permanent(err)
+        }
+    }
+}
+
 pub(crate) trait DecodeResultExt<T> {
     fn decode(self) -> SqliteResult<T>;
 }

@@ -18,7 +18,7 @@ use synd_registry::{
     FeedRegistry, FeedSubscriptionAttrs, SubscriberId, SubscriptionKey,
     crawl::policy::{CrawlPolicy, PollingInterval},
     db::{CommitTx, FeedRegistryDb, SubscriptionDb},
-    sqlite::{SqliteDatabase, SqliteFeedRegistryDb},
+    sqlite::SqliteFeedRegistryDb,
 };
 use synd_term::integration::TestApplication;
 use synd_term::{
@@ -275,9 +275,8 @@ pub async fn serve_api(
     subscriptions: Vec<SubscriptionSeed>,
 ) -> anyhow::Result<()> {
     let db = {
-        let db = SqliteDatabase::create_or_open(sqlite_root_dir.join("synd.db")).await?;
+        let db = SqliteFeedRegistryDb::create_or_open(sqlite_root_dir.join("synd.db")).await?;
         db.migrate().await?;
-        let db = SqliteFeedRegistryDb::new(db);
 
         if !subscriptions.is_empty() {
             let subscriber_id = SubscriberId::new(synd_test::TEST_USER_ID);

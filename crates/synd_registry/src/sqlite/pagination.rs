@@ -21,6 +21,16 @@ impl PageLimit {
     }
 }
 
+pub(super) trait PageSizeExt {
+    fn with_lookahead(self) -> usize;
+}
+
+impl PageSizeExt for usize {
+    fn with_lookahead(self) -> usize {
+        usize::try_from(PageLimit::new(self).sql_limit()).expect("the page limit fits in usize")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

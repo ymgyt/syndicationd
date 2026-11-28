@@ -1,11 +1,17 @@
 #![allow(clippy::needless_raw_string_hashes)]
 
-use sqlx::{Sqlite, Transaction};
+use sqlx::{Sqlite, SqlitePool, Transaction};
+use toasty::Db;
 
-use self::error::{IntoDbResult, SqliteResult};
+use self::{
+    error::{IntoDbResult, SqliteResult},
+    pagination::PageSizeExt,
+};
 use crate::{
-    RegistryDbError, RegistryDbResult,
-    db::{CommitTx, FeedRegistryDb},
+    RegistryDbError, RegistryDbResult, Subscription,
+    db::{CommitTx, FeedRegistryDb, model},
+    query::{Subscriptions, SubscriptionsQuery},
+    subscription::query::SubscriptionIteratorExt,
 };
 
 mod blob;
@@ -23,12 +29,13 @@ mod subscription;
 mod test_support;
 mod timeline;
 
-pub use connection::{MigrationError, SqliteDatabase};
+pub use connection::MigrationError;
 
 /// SQLite-backed registry database handle.
 #[derive(Clone)]
 pub struct SqliteFeedRegistryDb {
-    db: SqliteDatabase,
+    pool: SqlitePool,
+    toasty: Db,
 }
 
 /// `SQLite` transaction used to atomically update registry state and event progress.
@@ -36,18 +43,33 @@ pub struct SqliteRegistryTx<'a> {
     tx: Transaction<'a, Sqlite>,
 }
 
-impl SqliteFeedRegistryDb {
-    pub fn new(db: SqliteDatabase) -> Self {
-        Self { db }
-    }
-}
-
 impl FeedRegistryDb for SqliteFeedRegistryDb {
     type Tx<'a> = SqliteRegistryTx<'a>;
 
     async fn begin(&self) -> Result<Self::Tx<'_>, RegistryDbError> {
-        let tx = self.db.begin().await?;
+        let tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(RegistryDbError::retryable)?;
         Ok(SqliteRegistryTx { tx })
+    }
+
+    async fn list_subscriptions(
+        &self,
+        query: SubscriptionsQuery,
+    ) -> RegistryDbResult<Subscriptions> {
+        type S = model::FeedSubscriptionView;
+
+        S::filter_by_subscriber_id(query.subscriber_id.as_str())
+            .filter(S::after_url(query.after.as_ref()))
+            .order_by(S::fields().feed_url().asc())
+            .limit(query.first.with_lookahead())
+            .exec(&mut self.toasty.clone())
+            .await?
+            .into_iter()
+            .map(Subscription::try_from)
+            .collect_page(query.first)
     }
 }
 

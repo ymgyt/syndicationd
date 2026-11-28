@@ -13,7 +13,7 @@ pub enum FeedUrlError {
 }
 
 /// Feed Url which serve rss or atom
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct FeedUrl(Url);
 

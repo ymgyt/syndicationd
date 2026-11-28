@@ -13,6 +13,7 @@ use crate::{
     crawl::target_list::{FeedSubscriptions, SubscriptionPolicy},
     db::SubscriptionDb,
     query::{Subscriptions, SubscriptionsQuery},
+    subscription::query::SubscriptionIteratorExt,
 };
 
 async fn upsert(
@@ -103,6 +104,8 @@ async fn list(
     tx: &mut Transaction<'_, Sqlite>,
     query: SubscriptionsQuery,
 ) -> SqliteResult<Subscriptions> {
+    // TODO: Remove this SQL when registry write transactions move to Toasty (#485).
+    // Callers inside a SQLx transaction must see their own uncommitted subscriptions.
     let page_limit = PageLimit::new(query.first);
     let rows = if let Some(after) = query.after {
         sqlx::query_as::<_, SubscriptionRow>(
@@ -149,18 +152,9 @@ async fn list(
         .await
     }?;
 
-    let mut nodes = rows
-        .into_iter()
+    rows.into_iter()
         .map(SubscriptionRow::into_subscription)
-        .collect::<SqliteResult<Vec<_>>>()?;
-    let has_next_page = page_limit.truncate_overfetch(&mut nodes);
-    let end_cursor = nodes.last().map(|sub| sub.feed_url.to_string());
-
-    Ok(Subscriptions::from_subscriptions(
-        nodes,
-        has_next_page,
-        end_cursor,
-    ))
+        .collect_page(query.first)
 }
 
 async fn load_for_feed(

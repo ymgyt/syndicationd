@@ -390,24 +390,15 @@ impl SubscriptionDb for InMemoryRegistryTx<'_> {
             .filter(|subscription| {
                 query
                     .after
-                    .as_deref()
-                    .is_none_or(|after| subscription.feed_url.as_str() > after)
+                    .as_ref()
+                    .is_none_or(|after| &subscription.feed_url > after)
             })
             .cloned()
             .collect::<Vec<_>>();
-        subscriptions.sort_by(|a, b| a.feed_url.as_str().cmp(b.feed_url.as_str()));
+        subscriptions.sort_by(|a, b| a.feed_url.cmp(&b.feed_url));
         let has_next_page = subscriptions.len() > query.first;
-        if has_next_page {
-            subscriptions.truncate(query.first);
-        }
-        let end_cursor = subscriptions
-            .last()
-            .map(|subscription| subscription.feed_url.to_string());
-        Ok(Subscriptions::from_subscriptions(
-            subscriptions,
-            has_next_page,
-            end_cursor,
-        ))
+        subscriptions.truncate(query.first);
+        Ok(Subscriptions::new(subscriptions, has_next_page))
     }
 
     async fn load_feed_subscriptions(

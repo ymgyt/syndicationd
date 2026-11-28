@@ -6,9 +6,7 @@ use synd_api::{
     shutdown::Shutdown,
 };
 use synd_registry::{
-    FeedRegistry, FeedRegistryConfig,
-    event::WorkerSet,
-    sqlite::{SqliteDatabase, SqliteFeedRegistryDb},
+    FeedRegistry, FeedRegistryConfig, event::WorkerSet, sqlite::SqliteFeedRegistryDb,
 };
 
 use crate::{Result, RuntimeDatabase};
@@ -65,7 +63,7 @@ async fn open_sqlite_registry_db(path: &Path) -> Result<SqliteFeedRegistryDb> {
         std::fs::create_dir_all(parent)?;
     }
 
-    let db = SqliteDatabase::create_or_open(path).await?;
+    let db = SqliteFeedRegistryDb::create_or_open(path).await?;
     db.migrate().await?;
-    Ok(SqliteFeedRegistryDb::new(db))
+    Ok(db)
 }

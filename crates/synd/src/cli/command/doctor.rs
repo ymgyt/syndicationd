@@ -10,7 +10,7 @@ use std::os::unix::fs::FileTypeExt as _;
 
 use clap::Args;
 use serde::Serialize;
-use synd_registry::sqlite::SqliteDatabase;
+use synd_registry::sqlite::SqliteFeedRegistryDb;
 use synd_runtime::{DaemonState, PlacementSummary, Runtime};
 
 use crate::{cli::OutputFormat, config::ConfigResolver, runtime::FeedRuntime};
@@ -413,12 +413,14 @@ impl RuntimeDoctorReport {
 
 async fn sqlite_database(path: &Path) -> DoctorCheck {
     match fs::metadata(path) {
-        Ok(metadata) if metadata.is_file() => match SqliteDatabase::check_readable(path).await {
-            Ok(()) => DoctorCheck::pass("sqlite_db", path, "database opens"),
-            Err(err) => {
-                DoctorCheck::fail("sqlite_db", path, format!("failed to open database: {err}"))
+        Ok(metadata) if metadata.is_file() => {
+            match SqliteFeedRegistryDb::check_readable(path).await {
+                Ok(()) => DoctorCheck::pass("sqlite_db", path, "database opens"),
+                Err(err) => {
+                    DoctorCheck::fail("sqlite_db", path, format!("failed to open database: {err}"))
+                }
             }
-        },
+        }
         Ok(_) => DoctorCheck::fail("sqlite_db", path, "path exists but is not a file"),
         Err(err) if err.kind() == io::ErrorKind::NotFound => {
             DoctorCheck::warn("sqlite_db", path, "database does not exist yet")

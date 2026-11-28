@@ -15,7 +15,7 @@ use synd_registry::{
     crawl::state::CrawlState,
     db::{CrawlStateDb, FeedRegistryDb},
     query::TimelineEntriesQuery,
-    sqlite::{SqliteDatabase, SqliteFeedRegistryDb},
+    sqlite::SqliteFeedRegistryDb,
     timeline::FilterExpression,
 };
 use tokio_util::sync::CancellationToken;
@@ -28,9 +28,9 @@ async fn spawn_mock_feed_server() -> anyhow::Result<std::net::SocketAddr> {
 }
 
 async fn migrated_registry_db(dir: &tempfile::TempDir) -> anyhow::Result<SqliteFeedRegistryDb> {
-    let db = SqliteDatabase::create_or_open(dir.path().join("registry.db")).await?;
+    let db = SqliteFeedRegistryDb::create_or_open(dir.path().join("registry.db")).await?;
     db.migrate().await?;
-    Ok(SqliteFeedRegistryDb::new(db))
+    Ok(db)
 }
 
 fn registry_config() -> FeedRegistryConfig {

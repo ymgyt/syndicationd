@@ -7,7 +7,7 @@ pub(crate) use synd_feed::types::FeedUrl;
 use synd_feed::types::SubscriptionLabels;
 pub(crate) use synd_support::time::Clock;
 
-pub(crate) use super::{SqliteDatabase, SqliteFeedRegistryDb, SqliteRegistryTx};
+pub(crate) use super::{SqliteFeedRegistryDb, SqliteRegistryTx};
 use super::{error::IntoDbResult, feed};
 pub(crate) use crate::{
     FeedSubscriptionAttrs, RegistryDbResult, SubscriberId, Subscription, SubscriptionKey,
@@ -34,9 +34,9 @@ pub(crate) use crate::{
     timeline::{TimelineProj, TimelineProjInput},
 };
 pub(crate) async fn migrated_db() -> anyhow::Result<SqliteFeedRegistryDb> {
-    let db = SqliteDatabase::in_memory().await?;
+    let db = SqliteFeedRegistryDb::in_memory().await?;
     db.migrate().await?;
-    Ok(SqliteFeedRegistryDb::new(db))
+    Ok(db)
 }
 
 pub(crate) fn test_occurred_at() -> DateTime<Utc> {

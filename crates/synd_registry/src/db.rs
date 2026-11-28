@@ -1,3 +1,5 @@
+pub(crate) mod model;
+
 use std::{collections::HashMap, future::Future};
 
 use chrono::{DateTime, Utc};
@@ -35,6 +37,17 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         Self: 'a;
 
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
+
+    /// Lists committed subscriptions in URL order.
+    async fn list_subscriptions(&self, query: SubscriptionsQuery) -> RegistryDbResult<Subscriptions>
+    where
+        for<'tx> Self::Tx<'tx>: SubscriptionDb,
+    {
+        let mut tx = self.begin().await?;
+        let page = tx.list_subscriptions(query).await?;
+        tx.commit().await?;
+        Ok(page)
+    }
 }
 
 /// Runs a fallible operation in a transaction and returns its value after commit.
