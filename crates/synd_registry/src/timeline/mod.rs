@@ -22,7 +22,9 @@ pub use selection::{
 };
 
 /// Stable identity of a timeline, independent of its name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, derive_more::From,
+)]
 #[sqlx(transparent)]
 pub struct TimelineId(Uuid);
 

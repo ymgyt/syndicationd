@@ -272,10 +272,7 @@ where
         &self,
         query: TimelinesQuery,
     ) -> Result<Vec<Timeline>, FeedRegistryError> {
-        let mut tx = self.db.begin().await?;
-        let timelines = tx.list_timelines(query).await?;
-        tx.commit().await?;
-        Ok(timelines)
+        Ok(self.db.list_timelines(query).await?)
     }
 
     pub async fn list_timeline_entries(

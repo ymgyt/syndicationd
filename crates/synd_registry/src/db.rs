@@ -48,6 +48,15 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         tx.commit().await?;
         Ok(page)
     }
+
+    /// Lists committed timelines in name order for one subscriber.
+    async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>>
+    where
+        for<'tx> Self::Tx<'tx>: TimelineDb,
+    {
+        self.with_tx(async |tx| tx.list_timelines(query).await)
+            .await
+    }
 }
 
 /// Runs a fallible operation in a transaction and returns its value after commit.

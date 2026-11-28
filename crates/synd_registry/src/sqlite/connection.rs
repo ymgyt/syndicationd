@@ -16,7 +16,7 @@ use tracing::{debug, info};
 use super::SqliteFeedRegistryDb;
 use crate::{
     RegistryDbError,
-    db::model::{Feed, FeedSubscription, FeedSubscriptionView},
+    db::model::{Feed, FeedSubscription, FeedSubscriptionView, Timeline},
 };
 
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -124,7 +124,12 @@ impl SqliteFeedRegistryDb {
             .await
             .map_err(RegistryDbError::retryable)?;
         let toasty = Db::builder()
-            .models(models!(Feed, FeedSubscription, FeedSubscriptionView))
+            .models(models!(
+                Feed,
+                FeedSubscription,
+                FeedSubscriptionView,
+                Timeline
+            ))
             .max_pool_size(1)
             .build(ToastySqlite::open(&database).busy_timeout(SQLITE_BUSY_TIMEOUT))
             .await?;

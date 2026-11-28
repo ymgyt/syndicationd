@@ -10,7 +10,7 @@ use self::{
 use crate::{
     RegistryDbError, RegistryDbResult, Subscription,
     db::{CommitTx, FeedRegistryDb, model},
-    query::{Subscriptions, SubscriptionsQuery},
+    query::{Subscriptions, SubscriptionsQuery, Timeline, TimelinesQuery},
     subscription::query::SubscriptionIteratorExt,
 };
 
@@ -70,6 +70,20 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .into_iter()
             .map(Subscription::try_from)
             .collect_page(query.first)
+    }
+
+    async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
+        type T = model::Timeline;
+
+        Ok(
+            T::filter_by_subscriber_id(model::SubscriberId::from(&query.subscriber_id))
+                .order_by(T::fields().name().asc())
+                .exec(&mut self.toasty.clone())
+                .await?
+                .into_iter()
+                .map(Timeline::from)
+                .collect(),
+        )
     }
 }
 

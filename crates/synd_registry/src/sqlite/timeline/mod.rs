@@ -507,6 +507,7 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
     }
 
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
+        // TODO: Move this read with the projector transaction so it sees uncommitted changes (#485).
         sqlx::query_as(
             r#"SELECT timeline_id AS id, name, filter_expression
                FROM timeline WHERE subscriber_id = ? ORDER BY name"#,
