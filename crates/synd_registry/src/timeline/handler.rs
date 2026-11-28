@@ -14,16 +14,16 @@ use crate::{
 #[derive(Clone)]
 pub(crate) struct TimelineHandler<S> {
     db: S,
-    filters: FilterCompiler,
+    compiler: FilterCompiler,
     clock: Arc<dyn Clock>,
 }
 
 impl<S> TimelineHandler<S> {
-    pub(crate) fn new(db: S, clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(db: S, clock: Arc<dyn Clock>, compiler: FilterCompiler) -> Self {
         Self {
             db,
+            compiler,
             clock,
-            filters: FilterCompiler::new(),
         }
     }
 }
@@ -54,7 +54,7 @@ where
         &self,
         command: CreateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let filter = Filter::from_expression(command.filter_expression, &self.filters).await?;
+        let filter = Filter::from_expression(command.filter_expression, &self.compiler).await?;
         let timeline_id = TimelineId::generate();
         let event = TimelineCreatedEvent {
             timeline_id,
@@ -114,7 +114,8 @@ where
             .load_timeline(&command.subscriber_id, timeline_id)
             .await?
             .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
-        let recorded_events = if let Some(event) = timeline.update(&command, &self.filters).await? {
+        let recorded_events = if let Some(event) = timeline.update(&command, &self.compiler).await?
+        {
             tx.save_timeline(&command.subscriber_id, &timeline).await?;
             self.record_event(tx, event).await?
         } else {

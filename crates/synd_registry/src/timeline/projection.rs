@@ -1,7 +1,13 @@
-use chrono::{DateTime, Utc};
-use synd_feed::{entry::EntryId, types::FeedUrl};
-use tracing::info;
+use std::collections::{HashMap, HashSet};
 
+use chrono::{DateTime, Utc};
+use synd_feed::types::FeedUrl;
+use tracing::{info, warn};
+
+use super::{
+    EntryMemberships, FilterCompiler, TimelineId,
+    selection::{EntrySelection, SelectionContext, SelectionTimeline},
+};
 use crate::{
     db::{FeedRegistryDb, TimelineDb},
     event::{
@@ -9,7 +15,7 @@ use crate::{
         FeedUnsubscribedEvent, InputBatch, Processor, ProcessorError, ProcessorId, ProcessorResult,
         Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent,
     },
-    subscription::SubscriberId,
+    subscription::{SubscriberId, SubscriptionKey},
 };
 
 /// Event input used to project timeline state.
@@ -47,79 +53,146 @@ impl EventInput for TimelineProjInput {
 }
 
 /// Updates timeline membership from timeline, subscription, and entry events.
-#[derive(Debug, Clone)]
-pub struct TimelineProj;
+#[derive(Clone, Default)]
+pub struct TimelineProj {
+    compiler: FilterCompiler,
+}
 
-impl TimelineProj {
-    pub fn new() -> Self {
-        Self
-    }
-
-    async fn update_membership<Tx>(
-        tx: &mut Tx,
-        input: TimelineProjInput,
-        invalidations: &mut TimelineInvalidations,
-    ) -> ProcessorResult<()>
-    where
-        Tx: TimelineDb + Send,
-    {
-        match input {
-            TimelineProjInput::TimelineCreated(event) => {
-                let feeds = tx.catchup_created_timeline(event.timeline_id).await?;
-                for feed_url in feeds {
-                    invalidations.mark(event.subscriber_id.clone(), feed_url);
-                }
-            }
-            TimelineProjInput::FeedSubscribed(event) => {
-                let subscription = event.subscription;
-                let catchup = tx
-                    .catchup_subscribed_feed(&subscription.subscriber_id, &subscription.feed_url)
-                    .await?;
-                if catchup.inserted_items() > 0 {
-                    invalidations.mark(catchup.subscriber_id().clone(), catchup.feed_url().clone());
-                }
-            }
-            TimelineProjInput::FeedUnsubscribed(event) => {
-                let subscription = event.subscription;
-                if let Some(subscriber_id) = tx.apply_feed_unsubscribed(&subscription).await? {
-                    invalidations.mark(subscriber_id, subscription.feed_url);
-                }
-            }
-            TimelineProjInput::EntryDiscovered(event) => {
-                Self::project_entry(tx, &event.feed_url, &event.entry_id, false, invalidations)
-                    .await?;
-            }
-            TimelineProjInput::EntryChanged(event) => {
-                Self::project_entry(tx, &event.feed_url, &event.entry_id, true, invalidations)
-                    .await?;
-            }
-        }
-        Ok(())
-    }
-
-    async fn project_entry<Tx>(
-        tx: &mut Tx,
-        feed_url: &FeedUrl,
-        entry_id: &EntryId,
-        content_changed: bool,
-        invalidations: &mut TimelineInvalidations,
-    ) -> ProcessorResult<()>
-    where
-        Tx: TimelineDb + Send,
-    {
-        let subscribers = tx
-            .apply_entry_to_timelines(feed_url, entry_id, content_changed)
-            .await?;
-        for subscriber_id in subscribers {
-            invalidations.mark(subscriber_id, feed_url.clone());
-        }
-        Ok(())
+impl std::fmt::Debug for TimelineProj {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TimelineProj").finish_non_exhaustive()
     }
 }
 
-impl Default for TimelineProj {
-    fn default() -> Self {
-        Self::new()
+impl TimelineProj {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn with_compiler(compiler: FilterCompiler) -> Self {
+        Self { compiler }
+    }
+
+    async fn catchup_timeline(
+        tx: &mut impl TimelineDb,
+        event: &TimelineCreatedEvent,
+        invalidations: &mut TimelineInvalidations,
+    ) -> ProcessorResult<()> {
+        for feed_url in tx.catchup_created_timeline(event.timeline_id).await? {
+            invalidations.mark(event.subscriber_id.clone(), feed_url);
+        }
+        Ok(())
+    }
+
+    async fn catchup_subscription(
+        tx: &mut impl TimelineDb,
+        sub: &SubscriptionKey,
+        invalidations: &mut TimelineInvalidations,
+    ) -> ProcessorResult<()> {
+        let catchup = tx
+            .catchup_subscribed_feed(&sub.subscriber_id, &sub.feed_url)
+            .await?;
+        if catchup.inserted_items() > 0 {
+            invalidations.mark(catchup.subscriber_id().clone(), catchup.feed_url().clone());
+        }
+        Ok(())
+    }
+
+    async fn remove_unsubscribed_entries(
+        tx: &mut impl TimelineDb,
+        sub: &SubscriptionKey,
+        invalidations: &mut TimelineInvalidations,
+    ) -> ProcessorResult<()> {
+        if let Some(owner) = tx.apply_feed_unsubscribed(sub).await? {
+            invalidations.mark(owner, sub.feed_url.clone());
+        }
+        Ok(())
+    }
+
+    async fn project_entries(
+        &self,
+        tx: &mut impl TimelineDb,
+        entries: &[EntrySelection<'_>],
+        invalidations: &mut TimelineInvalidations,
+    ) -> ProcessorResult<()> {
+        let (context, mut memberships) = self.prepare_selection(tx, entries).await?;
+        for entry in entries {
+            let present = memberships.entry(entry.entry_id.clone()).or_default();
+            match Self::project_entry(tx, entry, &context, present).await {
+                Ok(owners) => {
+                    for owner in owners {
+                        invalidations.mark(owner, entry.feed_url.clone());
+                    }
+                }
+                Err(error) => error.skip_permanent(self.id(), "entry")?,
+            }
+        }
+        Ok(())
+    }
+
+    async fn prepare_selection(
+        &self,
+        tx: &mut impl TimelineDb,
+        entries: &[EntrySelection<'_>],
+    ) -> ProcessorResult<(SelectionContext, EntryMemberships)> {
+        let (feeds, ids): (HashSet<_>, HashSet<_>) = entries
+            .iter()
+            .map(|entry| (entry.feed_url, entry.entry_id))
+            .unzip();
+        let feeds: Vec<_> = feeds.into_iter().cloned().collect();
+        let ids: Vec<_> = ids.into_iter().cloned().collect();
+
+        let subscriptions = tx.load_filter_contexts(&feeds).await?;
+        let timelines = self.timelines_by_owner(tx).await?;
+        let articles = tx.load_selection_entries(&ids).await?;
+        let memberships = tx.load_entry_memberships(&ids).await?;
+        Ok((
+            SelectionContext::new(articles, subscriptions, &timelines),
+            memberships,
+        ))
+    }
+
+    async fn timelines_by_owner(
+        &self,
+        tx: &mut impl TimelineDb,
+    ) -> ProcessorResult<HashMap<SubscriberId, Vec<SelectionTimeline>>> {
+        let mut by_owner: HashMap<_, Vec<_>> = HashMap::new();
+        for stored in tx.all_timelines().await? {
+            let id = stored.timeline.id;
+            match self
+                .compiler
+                .compile(&stored.timeline.filter.expression)
+                .await
+            {
+                Ok(filter) => {
+                    let owner = stored.subscriber_id;
+                    by_owner
+                        .entry(owner.clone())
+                        .or_default()
+                        .push(SelectionTimeline { id, owner, filter });
+                }
+                Err(error) => warn!(%error, timeline_id = %id, "skipping invalid timeline filter"),
+            }
+        }
+        Ok(by_owner)
+    }
+
+    async fn project_entry(
+        tx: &mut impl TimelineDb,
+        entry: &EntrySelection<'_>,
+        context: &SelectionContext,
+        present: &mut HashSet<TimelineId>,
+    ) -> ProcessorResult<Vec<SubscriberId>> {
+        let (changes, owners) = entry.changes(context, present);
+        if changes.is_empty() {
+            return Ok(owners);
+        }
+        tx.apply_membership_changes(entry.entry_id, &changes)
+            .await?;
+        for change in changes {
+            change.apply_to(present);
+        }
+        Ok(owners)
     }
 }
 
@@ -149,17 +222,66 @@ where
         tx: &mut S::Tx<'_>,
         batch: InputBatch<Self::Input>,
     ) -> ProcessorResult<Vec<Event>> {
-        let processor = self.id();
+        let inputs = batch.into_inputs();
         let mut invalidations = TimelineInvalidations::empty();
-
-        for input in batch.into_inputs() {
-            if let Err(err) = Self::update_membership(tx, input, &mut invalidations).await {
-                err.skip_permanent(processor, "input")?;
+        for update in MembershipUpdate::from_batch(&inputs) {
+            let result = match update {
+                MembershipUpdate::Entries(entries) => {
+                    self.project_entries(tx, &entries, &mut invalidations).await
+                }
+                MembershipUpdate::TimelineCreated(event) => {
+                    Self::catchup_timeline(tx, event, &mut invalidations).await
+                }
+                MembershipUpdate::FeedSubscribed(sub) => {
+                    Self::catchup_subscription(tx, sub, &mut invalidations).await
+                }
+                MembershipUpdate::FeedUnsubscribed(sub) => {
+                    Self::remove_unsubscribed_entries(tx, sub, &mut invalidations).await
+                }
+            };
+            if let Err(error) = result {
+                error.skip_permanent(self.id(), "membership update")?;
             }
         }
-
         invalidations.log_changes();
         Ok(invalidations.into_events())
+    }
+}
+
+/// Consecutive entries share a snapshot of membership up to the next lifecycle event.
+enum MembershipUpdate<'a> {
+    Entries(Vec<EntrySelection<'a>>),
+    TimelineCreated(&'a TimelineCreatedEvent),
+    FeedSubscribed(&'a SubscriptionKey),
+    FeedUnsubscribed(&'a SubscriptionKey),
+}
+
+impl<'a> MembershipUpdate<'a> {
+    fn from_batch(inputs: &'a [TimelineProjInput]) -> Vec<Self> {
+        let mut updates = Vec::new();
+        for input in inputs {
+            let entry = match input {
+                TimelineProjInput::EntryDiscovered(event) => EntrySelection::from(event),
+                TimelineProjInput::EntryChanged(event) => EntrySelection::from(event),
+                TimelineProjInput::TimelineCreated(event) => {
+                    updates.push(Self::TimelineCreated(event));
+                    continue;
+                }
+                TimelineProjInput::FeedSubscribed(event) => {
+                    updates.push(Self::FeedSubscribed(&event.subscription));
+                    continue;
+                }
+                TimelineProjInput::FeedUnsubscribed(event) => {
+                    updates.push(Self::FeedUnsubscribed(&event.subscription));
+                    continue;
+                }
+            };
+            match updates.last_mut() {
+                Some(Self::Entries(entries)) => entries.push(entry),
+                _ => updates.push(Self::Entries(vec![entry])),
+            }
+        }
+        updates
     }
 }
 

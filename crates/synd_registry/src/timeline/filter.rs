@@ -1,9 +1,13 @@
 use std::sync::Arc;
 
-use cel::{Env, ParseErrors, Program};
+use cel::{Env, ParseErrors};
 use moka::future::Cache;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+mod evaluation;
+
+pub use evaluation::{CompiledFilter, EvaluationError, FilterContext};
 
 /// CEL source as supplied by the timeline owner.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
@@ -50,26 +54,29 @@ pub struct FilterCompileError(#[source] Arc<ParseErrors>);
 
 /// Compiles and reuses programs within the same CEL environment.
 #[derive(Clone)]
-pub(crate) struct FilterCompiler {
+pub struct FilterCompiler {
     env: Arc<Env>,
-    programs: Cache<FilterExpression, Arc<Program>>,
+    programs: Cache<FilterExpression, CompiledFilter>,
 }
 
-impl FilterCompiler {
-    pub(crate) fn new() -> Self {
+impl Default for FilterCompiler {
+    fn default() -> Self {
         Self {
             env: Arc::new(Env::stdlib().with_optional_support(true)),
             programs: Cache::new(1024),
         }
     }
+}
 
-    pub(crate) async fn compile(
+impl FilterCompiler {
+    pub async fn compile(
         &self,
         expression: &FilterExpression,
-    ) -> Result<Arc<Program>, FilterCompileError> {
+    ) -> Result<CompiledFilter, FilterCompileError> {
         self.programs
             .try_get_with_by_ref(expression, async {
-                self.env.compile(expression.as_str()).map(Arc::new)
+                let program = self.env.compile(expression.as_str())?;
+                Ok(CompiledFilter::new(Arc::clone(&self.env), program))
             })
             .await
             .map_err(FilterCompileError)

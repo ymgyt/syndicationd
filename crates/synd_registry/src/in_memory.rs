@@ -35,7 +35,10 @@ use crate::{
         TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, Subscription, SubscriptionKey},
-    timeline::{TimelineCatchup, TimelineId},
+    timeline::{
+        EntryMemberships, FilterContext, FilterContexts, MembershipChange, OwnedTimeline,
+        SelectionEntries, TimelineCatchup, TimelineId,
+    },
 };
 
 /// Mutable registry state held by the in-memory adapter.
@@ -49,15 +52,10 @@ struct InMemoryState {
     crawl_states: HashMap<String, CrawlState>,
     timeline_catchup_counts: HashMap<String, u64>,
     timelines: HashMap<TimelineId, OwnedTimeline>,
+    timeline_memberships: EntryMemberships,
     feeds: InMemoryFeeds,
     blobs: HashMap<i64, Vec<u8>>,
     next_blob_pk: i64,
-}
-
-#[derive(Debug, Clone)]
-struct OwnedTimeline {
-    subscriber_id: SubscriberId,
-    timeline: Timeline,
 }
 
 impl InMemoryState {
@@ -745,13 +743,74 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         ))
     }
 
-    async fn apply_entry_to_timelines(
+    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<OwnedTimeline>> {
+        Ok(self.state.timelines.values().cloned().collect())
+    }
+
+    async fn load_filter_contexts(
         &mut self,
-        _feed_url: &FeedUrl,
-        _entry_id: &EntryId,
-        _content_changed: bool,
-    ) -> RegistryDbResult<Vec<SubscriberId>> {
-        Ok(Vec::new())
+        feed_urls: &[FeedUrl],
+    ) -> RegistryDbResult<FilterContexts> {
+        let mut contexts = FilterContexts::new();
+        for subscription in self
+            .state
+            .subscriptions
+            .values()
+            .filter(|sub| feed_urls.contains(&sub.feed_url))
+        {
+            contexts
+                .entry(subscription.feed_url.clone())
+                .or_default()
+                .insert(
+                    subscription.subscriber_id.clone(),
+                    FilterContext {
+                        labels: subscription.labels.clone(),
+                    },
+                );
+        }
+        Ok(contexts)
+    }
+
+    async fn load_selection_entries(
+        &mut self,
+        entry_ids: &[EntryId],
+    ) -> RegistryDbResult<SelectionEntries> {
+        Ok(entry_ids
+            .iter()
+            .filter_map(|id| {
+                let stored = self.state.feeds.entries.get(id)?;
+                Some((
+                    id.clone(),
+                    (stored.feed_url.clone(), stored.entry.entry().clone()),
+                ))
+            })
+            .collect())
+    }
+
+    async fn load_entry_memberships(
+        &mut self,
+        entry_ids: &[EntryId],
+    ) -> RegistryDbResult<EntryMemberships> {
+        Ok(entry_ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), self.state.timeline_memberships.get(id)?.clone())))
+            .collect())
+    }
+
+    async fn apply_membership_changes(
+        &mut self,
+        entry_id: &EntryId,
+        changes: &[MembershipChange],
+    ) -> RegistryDbResult<()> {
+        let present = self
+            .state
+            .timeline_memberships
+            .entry(entry_id.clone())
+            .or_default();
+        for change in changes {
+            change.apply_to(present);
+        }
+        Ok(())
     }
 
     async fn apply_feed_unsubscribed(

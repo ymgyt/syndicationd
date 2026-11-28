@@ -22,7 +22,10 @@ use crate::{
         TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
-    timeline::{TimelineCatchup, TimelineId},
+    timeline::{
+        EntryMemberships, FilterContexts, MembershipChange, OwnedTimeline, SelectionEntries,
+        TimelineCatchup, TimelineId,
+    },
 };
 
 /// Opens registry database transactions.
@@ -232,15 +235,30 @@ pub trait TimelineDb {
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<TimelineCatchup>> + Send;
 
-    /// Applies one entry to the timelines of its subscribers.
-    /// `content_changed` marks that the entry content itself changed, which
-    /// bumps the item seq so syncing clients re-read the entry.
-    fn apply_entry_to_timelines(
+    fn all_timelines(
         &mut self,
-        feed_url: &FeedUrl,
+    ) -> impl Future<Output = RegistryDbResult<Vec<OwnedTimeline>>> + Send;
+
+    fn load_filter_contexts(
+        &mut self,
+        feed_urls: &[FeedUrl],
+    ) -> impl Future<Output = RegistryDbResult<FilterContexts>> + Send;
+
+    fn load_selection_entries(
+        &mut self,
+        entry_ids: &[EntryId],
+    ) -> impl Future<Output = RegistryDbResult<SelectionEntries>> + Send;
+
+    fn load_entry_memberships(
+        &mut self,
+        entry_ids: &[EntryId],
+    ) -> impl Future<Output = RegistryDbResult<EntryMemberships>> + Send;
+
+    fn apply_membership_changes(
+        &mut self,
         entry_id: &EntryId,
-        content_changed: bool,
-    ) -> impl Future<Output = RegistryDbResult<Vec<SubscriberId>>> + Send;
+        changes: &[MembershipChange],
+    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
 
     fn apply_feed_unsubscribed(
         &mut self,

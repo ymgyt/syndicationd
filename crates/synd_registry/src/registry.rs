@@ -36,7 +36,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{SubHandler, SubscriberId},
-    timeline::{TimelineHandler, TimelineProj},
+    timeline::{FilterCompiler, TimelineHandler, TimelineProj},
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
@@ -45,6 +45,7 @@ pub(crate) struct FeedRegistryBuilder<S> {
     config: FeedRegistryConfig,
     event_dispatch: EventDispatch,
     clock: Arc<dyn Clock>,
+    compiler: FilterCompiler,
 }
 
 impl<S> FeedRegistryBuilder<S>
@@ -57,6 +58,7 @@ where
             config,
             event_dispatch: EventDispatch::new(config),
             clock: Arc::new(SystemClock),
+            compiler: FilterCompiler::default(),
         }
     }
 
@@ -82,7 +84,11 @@ where
                 Arc::clone(&self.clock),
             ),
             crawl_requests: CrawlRequestHandler::new(self.db.clone(), Arc::clone(&self.clock)),
-            timelines: TimelineHandler::new(self.db.clone(), Arc::clone(&self.clock)),
+            timelines: TimelineHandler::new(
+                self.db.clone(),
+                Arc::clone(&self.clock),
+                self.compiler,
+            ),
         };
 
         FeedRegistry {
@@ -183,7 +189,10 @@ where
             ct,
             Arc::clone(builder.clock()),
         )
-        .spawn_all(event_dispatch.api_events.clone());
+        .spawn_all(
+            event_dispatch.api_events.clone(),
+            TimelineProj::with_compiler(builder.compiler.clone()),
+        );
         let registry = builder.build();
 
         (registry, workers)
@@ -337,7 +346,7 @@ where
         }
     }
 
-    fn spawn_all(self, api_events: ApiEventPublisher) -> WorkerSet
+    fn spawn_all(self, api_events: ApiEventPublisher, timelines: TimelineProj) -> WorkerSet
     where
         for<'tx> S::Tx<'tx>: BlobDb
             + CrawlStateDb
@@ -358,7 +367,7 @@ where
             self.spawn_crawl_dispatcher(dispatch_queue_writer, inflight),
             self.spawn_crawl_worker_pool(dispatch_queue_reader),
             self.spawn_feed_projection(),
-            self.spawn_timeline_projection(),
+            self.spawn_timeline_projection(timelines),
             self.spawn_api_event_publisher(api_events),
         ])
     }
@@ -383,13 +392,13 @@ where
         )
     }
 
-    fn spawn_timeline_projection(&self) -> WorkerHandle
+    fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle
     where
         for<'tx> S::Tx<'tx>: TimelineDb + EventJournalAppend,
     {
         self.spawn_journal_worker(
             self.config.workers.timeline_projection_poll_interval,
-            TimelineProj::new(),
+            timelines,
         )
     }
 

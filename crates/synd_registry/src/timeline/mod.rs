@@ -10,12 +10,19 @@ mod filter;
 mod handler;
 mod projection;
 pub mod query;
+mod selection;
 mod update;
 
 pub use crate::command::UpdateTimelineCommand;
-pub use filter::{Filter, FilterCompileError, FilterExpression};
+pub use filter::{
+    CompiledFilter, EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext,
+    FilterExpression,
+};
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
+pub use selection::{
+    EntryMemberships, FilterContexts, MembershipChange, OwnedTimeline, SelectionEntries,
+};
 
 /// Stable identity of a timeline, independent of its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]

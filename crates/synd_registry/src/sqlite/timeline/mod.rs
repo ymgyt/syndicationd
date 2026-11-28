@@ -17,8 +17,13 @@ use crate::{
         TimelineEntriesQuery, TimelineEntry, TimelineEntryCursor, TimelinesQuery,
     },
     subscription::{SubscriberId, SubscriptionKey},
-    timeline::{TimelineCatchup, TimelineId},
+    timeline::{
+        EntryMemberships, FilterContexts, MembershipChange, OwnedTimeline, SelectionEntries,
+        TimelineCatchup, TimelineId,
+    },
 };
+
+mod membership;
 
 const TIMELINE_ENTRY_SELECT: &str = r#"
 SELECT
@@ -155,37 +160,6 @@ async fn catchup_feed(
         alloc_seq_range(tx, timeline_id, i64::try_from(inserted).decode()?).await?;
     }
     Ok(inserted)
-}
-
-async fn apply_entry_to_timelines(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-    entry_id: &EntryId,
-    content_changed: bool,
-) -> SqliteResult<Vec<SubscriberId>> {
-    let mut affected = Vec::new();
-    for target in load_entry_timeline_targets(tx, feed_url, entry_id).await? {
-        let touched = match &target.existing {
-            None => {
-                let seq = next_seq(tx, target.timeline_id).await?;
-                insert_timeline_entry(tx, &target, seq).await?;
-                true
-            }
-            // order_time is frozen; the seq bump only tells syncing clients
-            // to re-read the entry content or that a tombstone was revived
-            Some(existing) if content_changed || existing.deleted => {
-                let seq = next_seq(tx, target.timeline_id).await?;
-                bump_timeline_entry(tx, &target, seq).await?;
-                true
-            }
-            Some(_) => false,
-        };
-        if touched {
-            affected.push(target.subscriber_id);
-        }
-    }
-    affected.dedup();
-    Ok(affected)
 }
 
 async fn apply_feed_unsubscribed(
@@ -502,129 +476,6 @@ async fn alloc_seq_range(
     Ok(last_seq - count)
 }
 
-async fn load_entry_timeline_targets(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-    entry_id: &EntryId,
-) -> SqliteResult<Vec<TimelineEntryTarget>> {
-    let rows = sqlx::query_as::<_, TimelineEntryTargetRow>(
-        r#"
-            SELECT
-                s.subscriber_id,
-                t.timeline_id,
-                e.entry_id,
-                e.order_time AS entry_order_time,
-                te.entry_id IS NOT NULL AS entry_exists,
-                COALESCE(te.deleted, 0) != 0 AS entry_deleted
-            FROM feed_subscription AS s
-            INNER JOIN timeline AS t ON t.subscriber_id = s.subscriber_id
-            INNER JOIN feed AS f
-                ON f.pk = s.feed_pk
-            INNER JOIN feed_entry AS fe
-                ON fe.feed_pk = f.pk
-            INNER JOIN entry AS e
-                ON e.feed_pk = fe.feed_pk
-               AND e.entry_id = fe.entry_id
-            LEFT JOIN timeline_entry AS te
-                ON te.timeline_id = t.timeline_id
-               AND te.entry_id = e.entry_id
-            WHERE f.url = ?
-              AND e.entry_id = ?
-            ORDER BY s.subscriber_id, t.timeline_id
-            "#,
-    )
-    .bind(feed_url.as_str())
-    .bind(entry_id.as_str())
-    .fetch_all(&mut **tx)
-    .await?;
-
-    Ok(rows.into_iter().map(TimelineEntryTarget::from).collect())
-}
-
-async fn insert_timeline_entry(
-    tx: &mut Transaction<'_, Sqlite>,
-    target: &TimelineEntryTarget,
-    seq: i64,
-) -> SqliteResult<()> {
-    sqlx::query(
-        r#"
-            INSERT INTO timeline_entry (
-                timeline_id,
-                entry_id,
-                order_time,
-                seq
-            )
-            VALUES (?, ?, ?, ?)
-            "#,
-    )
-    .bind(target.timeline_id)
-    .bind(&target.entry_id)
-    .bind(target.entry_order_time)
-    .bind(seq)
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
-}
-
-async fn bump_timeline_entry(
-    tx: &mut Transaction<'_, Sqlite>,
-    target: &TimelineEntryTarget,
-    seq: i64,
-) -> SqliteResult<()> {
-    sqlx::query(
-        r#"
-            UPDATE timeline_entry
-            SET
-                seq = ?,
-                deleted = 0
-            WHERE timeline_id = ?
-              AND entry_id = ?
-            "#,
-    )
-    .bind(seq)
-    .bind(target.timeline_id)
-    .bind(&target.entry_id)
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
-}
-
-struct TimelineEntryTarget {
-    subscriber_id: SubscriberId,
-    timeline_id: TimelineId,
-    entry_id: String,
-    entry_order_time: DateTime<Utc>,
-    existing: Option<ExistingTimelineEntry>,
-}
-
-struct ExistingTimelineEntry {
-    deleted: bool,
-}
-
-#[derive(sqlx::FromRow)]
-struct TimelineEntryTargetRow {
-    subscriber_id: String,
-    timeline_id: TimelineId,
-    entry_id: String,
-    entry_order_time: DateTime<Utc>,
-    entry_exists: bool,
-    entry_deleted: bool,
-}
-
-impl From<TimelineEntryTargetRow> for TimelineEntryTarget {
-    fn from(row: TimelineEntryTargetRow) -> Self {
-        Self {
-            subscriber_id: SubscriberId::new(row.subscriber_id),
-            timeline_id: row.timeline_id,
-            entry_id: row.entry_id,
-            entry_order_time: row.entry_order_time,
-            existing: row.entry_exists.then_some(ExistingTimelineEntry {
-                deleted: row.entry_deleted,
-            }),
-        }
-    }
-}
-
 #[derive(sqlx::FromRow)]
 struct TimelineChangeRow {
     #[sqlx(flatten)]
@@ -787,13 +638,43 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
             .db()
     }
 
-    async fn apply_entry_to_timelines(
+    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<OwnedTimeline>> {
+        membership::all_timelines(&mut self.tx).await.db()
+    }
+
+    async fn load_filter_contexts(
         &mut self,
-        feed_url: &FeedUrl,
+        feed_urls: &[FeedUrl],
+    ) -> RegistryDbResult<FilterContexts> {
+        membership::load_filter_contexts(&mut self.tx, feed_urls)
+            .await
+            .db()
+    }
+
+    async fn load_selection_entries(
+        &mut self,
+        entry_ids: &[EntryId],
+    ) -> RegistryDbResult<SelectionEntries> {
+        membership::load_selection_entries(&mut self.tx, entry_ids)
+            .await
+            .db()
+    }
+
+    async fn load_entry_memberships(
+        &mut self,
+        entry_ids: &[EntryId],
+    ) -> RegistryDbResult<EntryMemberships> {
+        membership::load_entry_memberships(&mut self.tx, entry_ids)
+            .await
+            .db()
+    }
+
+    async fn apply_membership_changes(
+        &mut self,
         entry_id: &EntryId,
-        content_changed: bool,
-    ) -> RegistryDbResult<Vec<SubscriberId>> {
-        apply_entry_to_timelines(&mut self.tx, feed_url, entry_id, content_changed)
+        changes: &[MembershipChange],
+    ) -> RegistryDbResult<()> {
+        membership::apply(&mut self.tx, entry_id, changes)
             .await
             .db()
     }
