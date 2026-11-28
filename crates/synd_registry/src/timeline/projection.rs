@@ -14,7 +14,7 @@ use crate::{
     event::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, FeedSubscribedEvent,
         FeedUnsubscribedEvent, InputBatch, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent,
+        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineUpdatedEvent,
     },
     subscription::{SubscriberId, SubscriptionKey},
 };
@@ -23,6 +23,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TimelineProjInput {
     TimelineCreated(TimelineCreatedEvent),
+    TimelineUpdated(TimelineUpdatedEvent),
     FeedSubscribed(FeedSubscribedEvent),
     FeedUnsubscribed(FeedUnsubscribedEvent),
     EntryDiscovered(EntryDiscoveredEvent),
@@ -32,6 +33,7 @@ pub enum TimelineProjInput {
 impl EventInput for TimelineProjInput {
     const INTERESTS: &'static [EventType] = &[
         TimelineCreatedEvent::TYPE,
+        TimelineUpdatedEvent::TYPE,
         FeedSubscribedEvent::TYPE,
         FeedUnsubscribedEvent::TYPE,
         EntryDiscoveredEvent::TYPE,
@@ -41,6 +43,7 @@ impl EventInput for TimelineProjInput {
     fn from_event(event: Event, _occurred_at: DateTime<Utc>) -> ProcessorResult<Self> {
         match event {
             Event::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
+            Event::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
             Event::FeedSubscribed(event) => Ok(Self::FeedSubscribed(event)),
             Event::FeedUnsubscribed(event) => Ok(Self::FeedUnsubscribed(event)),
             Event::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
@@ -74,14 +77,14 @@ impl TimelineProj {
         Self { compiler }
     }
 
-    async fn catchup_timeline(
+    async fn reevaluate_timeline(
         &self,
         tx: &mut impl TimelineDb,
-        event: &TimelineCreatedEvent,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let subscriber_id = &event.subscriber_id;
-        let Some(timeline) = tx.load_timeline(subscriber_id, event.timeline_id).await? else {
+        let Some(timeline) = tx.load_timeline(subscriber_id, timeline_id).await? else {
             return Ok(());
         };
         let timelines = self
@@ -297,8 +300,12 @@ where
                     self.project_entry_events(tx, &entries, &mut invalidations)
                         .await
                 }
-                MembershipUpdate::TimelineCreated(event) => {
-                    self.catchup_timeline(tx, event, &mut invalidations).await
+                MembershipUpdate::ReevaluateTimeline {
+                    subscriber_id,
+                    timeline_id,
+                } => {
+                    self.reevaluate_timeline(tx, subscriber_id, timeline_id, &mut invalidations)
+                        .await
                 }
                 MembershipUpdate::FeedSubscribed(sub) => {
                     self.catchup_subscription(tx, sub, &mut invalidations).await
@@ -319,7 +326,10 @@ where
 /// Consecutive entries share a snapshot of membership up to the next lifecycle event.
 enum MembershipUpdate<'a> {
     Entries(Vec<EntrySelection<'a>>),
-    TimelineCreated(&'a TimelineCreatedEvent),
+    ReevaluateTimeline {
+        subscriber_id: &'a SubscriberId,
+        timeline_id: TimelineId,
+    },
     FeedSubscribed(&'a SubscriptionKey),
     FeedUnsubscribed(&'a SubscriptionKey),
 }
@@ -332,7 +342,19 @@ impl<'a> MembershipUpdate<'a> {
                 TimelineProjInput::EntryDiscovered(event) => EntrySelection::from(event),
                 TimelineProjInput::EntryChanged(event) => EntrySelection::from(event),
                 TimelineProjInput::TimelineCreated(event) => {
-                    updates.push(Self::TimelineCreated(event));
+                    updates.push(Self::ReevaluateTimeline {
+                        subscriber_id: &event.subscriber_id,
+                        timeline_id: event.timeline_id,
+                    });
+                    continue;
+                }
+                TimelineProjInput::TimelineUpdated(event) => {
+                    if event.filter.is_some() {
+                        updates.push(Self::ReevaluateTimeline {
+                            subscriber_id: &event.subscriber_id,
+                            timeline_id: event.timeline_id,
+                        });
+                    }
                     continue;
                 }
                 TimelineProjInput::FeedSubscribed(event) => {
