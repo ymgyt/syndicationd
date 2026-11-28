@@ -39,8 +39,8 @@ use crate::{
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, Subscription, SubscriptionKey},
     timeline::{
-        EntryMemberships, FilterContext, FilterContexts, MembershipChange, OwnedTimeline,
-        SelectionEntries, TimelineCatchup, TimelineId,
+        EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
+        SubscriberTimeline, TimelineId,
     },
 };
 
@@ -53,8 +53,7 @@ struct InMemoryState {
     crawl_targets: HashMap<String, CrawlTarget>,
     manual_requests: HashMap<String, DateTime<Utc>>,
     crawl_states: HashMap<String, CrawlState>,
-    timeline_catchup_counts: HashMap<String, u64>,
-    timelines: HashMap<TimelineId, OwnedTimeline>,
+    timelines: HashMap<TimelineId, SubscriberTimeline>,
     timeline_memberships: EntryMemberships,
     feeds: InMemoryFeeds,
     blobs: HashMap<i64, Vec<u8>>,
@@ -62,15 +61,19 @@ struct InMemoryState {
 }
 
 impl InMemoryState {
-    fn timeline_named(&self, owner: &SubscriberId, name: &TimelineName) -> Option<&Timeline> {
+    fn timeline_named(
+        &self,
+        subscriber_id: &SubscriberId,
+        name: &TimelineName,
+    ) -> Option<&Timeline> {
         self.timelines
             .values()
-            .find(|stored| &stored.subscriber_id == owner && &stored.timeline.name == name)
+            .find(|stored| &stored.subscriber_id == subscriber_id && &stored.timeline.name == name)
             .map(|stored| &stored.timeline)
     }
 }
 
-impl From<&TimelineCreatedEvent> for OwnedTimeline {
+impl From<&TimelineCreatedEvent> for SubscriberTimeline {
     fn from(event: &TimelineCreatedEvent) -> Self {
         Self {
             subscriber_id: event.subscriber_id.clone(),
@@ -671,7 +674,7 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         }
         self.state
             .timelines
-            .insert(timeline.timeline_id, OwnedTimeline::from(timeline));
+            .insert(timeline.timeline_id, SubscriberTimeline::from(timeline));
         Ok(InsertTimelineOutcome::Inserted)
     }
 
@@ -700,6 +703,18 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         Ok(entries)
     }
 
+    async fn snapshot_entry_ids(&mut self, feed_url: &FeedUrl) -> RegistryDbResult<Vec<EntryId>> {
+        let mut ids = self
+            .state
+            .feeds
+            .membership
+            .get(feed_url)
+            .cloned()
+            .unwrap_or_default();
+        ids.sort_unstable();
+        Ok(ids)
+    }
+
     async fn list_timeline_entries(
         &mut self,
         _query: TimelineEntriesQuery,
@@ -723,33 +738,7 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         })
     }
 
-    async fn catchup_subscribed_feed(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<TimelineCatchup> {
-        let inserted_items = if self
-            .state
-            .timelines
-            .values()
-            .any(|t| &t.subscriber_id == subscriber_id)
-        {
-            self.state
-                .timeline_catchup_counts
-                .get(feed_url.as_str())
-                .copied()
-                .unwrap_or_default()
-        } else {
-            0
-        };
-        Ok(TimelineCatchup::new(
-            subscriber_id.clone(),
-            feed_url.clone(),
-            inserted_items,
-        ))
-    }
-
-    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<OwnedTimeline>> {
+    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<SubscriberTimeline>> {
         Ok(self.state.timelines.values().cloned().collect())
     }
 
@@ -1026,9 +1015,19 @@ mod tests {
         let feed_url = feed_url("runtime-subscribe-api-event");
         {
             let mut state = db.state.lock().await;
-            state
-                .timeline_catchup_counts
-                .insert(feed_url.as_str().to_owned(), 1);
+            let id = EntryId::parse(format!("synd:entry:v1:{}", "a".repeat(64)))?;
+            let entry = Entry::builder().id(id.clone()).build();
+            state.feeds.entries.insert(
+                id.clone(),
+                StoredEntry {
+                    feed_url: feed_url.clone(),
+                    entry: SyndEntry::builder()
+                        .order_key(entry.resolve_order_key(test_occurred_at()))
+                        .entry(entry)
+                        .build(),
+                },
+            );
+            state.feeds.membership.insert(feed_url.clone(), vec![id]);
         }
 
         let ct = CancellationToken::new();

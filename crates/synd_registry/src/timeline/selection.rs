@@ -17,7 +17,7 @@ use crate::{
 
 /// A named timeline together with the subscriber whose subscriptions it sees.
 #[derive(Clone, Debug)]
-pub struct OwnedTimeline {
+pub struct SubscriberTimeline {
     pub subscriber_id: SubscriberId,
     pub timeline: Timeline,
 }
@@ -68,9 +68,9 @@ impl<'a> EntrySelection<'a> {
         present: &HashSet<TimelineId>,
     ) -> (Vec<MembershipChange>, Vec<SubscriberId>) {
         let mut changes = Vec::new();
-        let mut owners = Vec::new();
+        let mut affected_subscribers = Vec::new();
         let Some(entry) = context.entry(self.feed_url, self.entry_id) else {
-            return (changes, owners);
+            return (changes, affected_subscribers);
         };
         for (timeline, feed_context) in context.timelines_for(self.feed_url) {
             let matched = match timeline.filter.matches(feed_context, entry) {
@@ -85,10 +85,10 @@ impl<'a> EntrySelection<'a> {
                     .change(timeline.id, present.contains(&timeline.id), matched)
             {
                 changes.push(change);
-                owners.push(timeline.owner.clone());
+                affected_subscribers.push(timeline.subscriber_id.clone());
             }
         }
-        (changes, owners)
+        (changes, affected_subscribers)
     }
 }
 
@@ -101,7 +101,7 @@ pub(super) struct SelectionContext {
 #[derive(Clone)]
 pub(super) struct SelectionTimeline {
     pub id: TimelineId,
-    pub owner: SubscriberId,
+    pub subscriber_id: SubscriberId,
     pub filter: CompiledFilter,
 }
 
@@ -109,18 +109,18 @@ impl SelectionContext {
     pub(super) fn new(
         entries: SelectionEntries,
         subscriptions: FilterContexts,
-        timelines_by_owner: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
+        timelines_by_subscriber: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
     ) -> Self {
         let mut timelines = HashMap::new();
         for (feed, subscribers) in subscriptions {
             let mut subscribers: Vec<_> = subscribers.into_iter().collect();
             subscribers.sort_unstable_by(|(a, _), (b, _)| a.as_str().cmp(b.as_str()));
             let mut visible = Vec::new();
-            for (owner, labels) in subscribers {
-                if let Some(owned) = timelines_by_owner.get(&owner) {
+            for (subscriber_id, labels) in subscribers {
+                if let Some(subscriber_timelines) = timelines_by_subscriber.get(&subscriber_id) {
                     let context = Arc::new(labels);
                     visible.extend(
-                        owned
+                        subscriber_timelines
                             .iter()
                             .map(|timeline| (timeline.clone(), Arc::clone(&context))),
                     );

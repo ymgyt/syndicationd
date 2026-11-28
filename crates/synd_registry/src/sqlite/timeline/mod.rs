@@ -18,8 +18,8 @@ use crate::{
     },
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{
-        EntryMemberships, FilterContexts, MembershipChange, OwnedTimeline, SelectionEntries,
-        TimelineCatchup, TimelineId,
+        EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
+        TimelineId,
     },
 };
 
@@ -80,57 +80,6 @@ async fn subscriber_timeline_ids(
             .fetch_all(&mut **tx)
             .await?,
     )
-}
-
-async fn catchup_subscribed_feed(
-    tx: &mut Transaction<'_, Sqlite>,
-    subscriber_id: &SubscriberId,
-    feed_url: &FeedUrl,
-) -> SqliteResult<TimelineCatchup> {
-    let mut inserted = 0;
-    for timeline_id in subscriber_timeline_ids(tx, subscriber_id).await? {
-        inserted += catchup_feed(tx, timeline_id, feed_url).await?;
-    }
-    Ok(TimelineCatchup::new(
-        subscriber_id.clone(),
-        feed_url.clone(),
-        inserted,
-    ))
-}
-
-// A new subscription catches up the current feed snapshot.
-async fn catchup_feed(
-    tx: &mut Transaction<'_, Sqlite>,
-    timeline_id: TimelineId,
-    feed_url: &FeedUrl,
-) -> SqliteResult<u64> {
-    let inserted = sqlx::query(
-        r#"
-        INSERT INTO timeline_entry (timeline_id, entry_id, order_time, seq)
-        SELECT t.timeline_id, e.entry_id, e.order_time,
-               t.last_seq + ROW_NUMBER() OVER (ORDER BY e.entry_id)
-        FROM timeline AS t
-        JOIN feed_subscription AS s ON s.subscriber_id = t.subscriber_id
-        JOIN feed AS f ON f.pk = s.feed_pk
-        JOIN entry AS e ON e.feed_pk = f.pk
-        LEFT JOIN timeline_entry AS te ON te.timeline_id = t.timeline_id AND te.entry_id = e.entry_id
-        WHERE t.timeline_id = ? AND f.url = ?
-          AND (te.entry_id IS NULL OR te.deleted != 0)
-          AND EXISTS (
-              SELECT 1 FROM feed_entry AS fe WHERE fe.feed_pk = f.pk AND fe.entry_id = e.entry_id
-          )
-        ON CONFLICT (timeline_id, entry_id) DO UPDATE SET seq = excluded.seq, deleted = 0
-        "#,
-    )
-    .bind(timeline_id)
-    .bind(feed_url.as_str())
-    .execute(&mut **tx)
-    .await?
-    .rows_affected();
-    if inserted > 0 {
-        alloc_seq_range(tx, timeline_id, i64::try_from(inserted).decode()?).await?;
-    }
-    Ok(inserted)
 }
 
 async fn apply_feed_unsubscribed(
@@ -595,6 +544,21 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         .db()
     }
 
+    async fn snapshot_entry_ids(&mut self, feed_url: &FeedUrl) -> RegistryDbResult<Vec<EntryId>> {
+        sqlx::query_scalar(
+            r#"SELECT fe.entry_id
+               FROM feed_entry AS fe
+               JOIN feed AS f ON f.pk = fe.feed_pk
+               WHERE f.url = ?
+               ORDER BY fe.entry_id"#,
+        )
+        .bind(feed_url.as_str())
+        .fetch_all(&mut *self.tx)
+        .await
+        .map_err(SqliteError::from)
+        .db()
+    }
+
     async fn list_timeline_entries(
         &mut self,
         query: TimelineEntriesQuery,
@@ -609,17 +573,7 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         list_changes(&mut self.tx, query).await.db()
     }
 
-    async fn catchup_subscribed_feed(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<TimelineCatchup> {
-        catchup_subscribed_feed(&mut self.tx, subscriber_id, feed_url)
-            .await
-            .db()
-    }
-
-    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<OwnedTimeline>> {
+    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<SubscriberTimeline>> {
         membership::all_timelines(&mut self.tx).await.db()
     }
 

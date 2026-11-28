@@ -9,7 +9,7 @@ mod evaluation;
 
 pub use evaluation::{CompiledFilter, EvaluationError, FilterContext};
 
-/// CEL source as supplied by the timeline owner.
+/// CEL source supplied by the subscriber.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]

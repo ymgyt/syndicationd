@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::macros::impl_sqlx_encode_decode;
 
-/// Name given to a timeline by its owner.
+/// Name given to a timeline by the subscriber.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(from = "String")]
 pub struct TimelineName(String);

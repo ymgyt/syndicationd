@@ -1,10 +1,7 @@
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
-use synd_feed::types::FeedUrl;
 use uuid::Uuid;
-
-use crate::subscription::SubscriberId;
 
 mod filter;
 mod handler;
@@ -21,7 +18,7 @@ pub use filter::{
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
 pub use selection::{
-    EntryMemberships, FilterContexts, MembershipChange, OwnedTimeline, SelectionEntries,
+    EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
 };
 
 /// Stable identity of a timeline, independent of its name.
@@ -46,35 +43,5 @@ impl FromStr for TimelineId {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         value.parse().map(Self)
-    }
-}
-
-/// Result of catching up one feed into a subscriber's timelines.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TimelineCatchup {
-    subscriber_id: SubscriberId,
-    feed_url: FeedUrl,
-    inserted_items: u64,
-}
-
-impl TimelineCatchup {
-    pub fn new(subscriber_id: SubscriberId, feed_url: FeedUrl, inserted_items: u64) -> Self {
-        Self {
-            subscriber_id,
-            feed_url,
-            inserted_items,
-        }
-    }
-
-    pub fn subscriber_id(&self) -> &SubscriberId {
-        &self.subscriber_id
-    }
-
-    pub fn feed_url(&self) -> &FeedUrl {
-        &self.feed_url
-    }
-
-    pub fn inserted_items(&self) -> u64 {
-        self.inserted_items
     }
 }

@@ -64,15 +64,14 @@ async fn subscription_catchup_reads_complete_entries_from_current_membership() -
 }
 
 #[tokio::test]
-async fn create_after_crawl_projects_known_entries_from_the_owners_subscriptions()
--> anyhow::Result<()> {
+async fn create_after_crawl_projects_known_entries_from_subscribed_feeds() -> anyhow::Result<()> {
     let db = migrated_db().await?;
     let registry = FeedRegistry::builder(db.clone(), FeedRegistryConfig::default()).build();
-    let owner = subscriber_id();
+    let subscriber_id = subscriber_id();
     let url = feed_url("archive");
     registry
         .subscribe(SubscribeFeedCommand {
-            subscriber_id: owner.clone(),
+            subscriber_id: subscriber_id.clone(),
             feed_url: url.clone(),
             labels: SubscriptionLabels::default(),
             crawl_policy: None,
@@ -92,7 +91,7 @@ async fn create_after_crawl_projects_known_entries_from_the_owners_subscriptions
     assert_eq!(
         registry
             .list_timelines(TimelinesQuery {
-                subscriber_id: owner.clone()
+                subscriber_id: subscriber_id.clone()
             })
             .await?,
         []
@@ -100,36 +99,36 @@ async fn create_after_crawl_projects_known_entries_from_the_owners_subscriptions
 
     let first_timeline = registry
         .create_timeline(CreateTimelineCommand {
-            subscriber_id: owner.clone(),
+            subscriber_id: subscriber_id.clone(),
             name: "first".into(),
             filter_expression: FilterExpression::default(),
         })
         .await?
         .timeline_id;
     worker.react(Trigger::Wake).await?;
-    let first_snapshot = list_timeline_entries(&db, owner.clone(), first_timeline).await?;
+    let first_snapshot = list_timeline_entries(&db, subscriber_id.clone(), first_timeline).await?;
     assert_eq!(first_snapshot.nodes.len(), 2);
 
     let timeline_id = registry
         .create_timeline(CreateTimelineCommand {
-            subscriber_id: owner.clone(),
+            subscriber_id: subscriber_id.clone(),
             name: "archive".into(),
             filter_expression: FilterExpression::default(),
         })
         .await?
         .timeline_id;
-    let before = list_timeline_entries(&db, owner.clone(), timeline_id).await?;
+    let before = list_timeline_entries(&db, subscriber_id.clone(), timeline_id).await?;
     assert!(before.nodes.is_empty());
     worker.react(Trigger::Wake).await?;
 
     assert_eq!(
-        list_timeline_entries(&db, owner.clone(), first_timeline)
+        list_timeline_entries(&db, subscriber_id.clone(), first_timeline)
             .await?
             .seq,
         first_snapshot.seq
     );
     let changes_query = TimelineChangesQuery {
-        subscriber_id: owner,
+        subscriber_id,
         timeline_id,
         since: before.seq,
         limit: 1,
@@ -173,7 +172,8 @@ async fn create_after_crawl_projects_known_entries_from_the_owners_subscriptions
 }
 
 #[tokio::test]
-async fn competing_creates_record_one_event_for_the_same_owner_and_name() -> anyhow::Result<()> {
+async fn competing_creates_record_one_event_for_the_same_subscriber_and_name() -> anyhow::Result<()>
+{
     let db = migrated_db().await?;
     let registry = FeedRegistry::builder(db.clone(), FeedRegistryConfig::default()).build();
     let command = CreateTimelineCommand {

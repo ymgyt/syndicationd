@@ -5,7 +5,8 @@ use synd_feed::types::FeedUrl;
 use tracing::{info, warn};
 
 use super::{
-    EntryMemberships, FilterCompiler, OwnedTimeline, TimelineId,
+    EntryMemberships, FilterCompiler, SubscriberTimeline, TimelineId,
+    query::TimelinesQuery,
     selection::{EntrySelection, SelectionContext, SelectionTimeline},
 };
 use crate::{
@@ -79,16 +80,13 @@ impl TimelineProj {
         event: &TimelineCreatedEvent,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        // Bound the number of full entry documents loaded at once for a large catalog.
-        const CATCHUP_BATCH_SIZE: usize = 256;
-
-        let owner = &event.subscriber_id;
-        let Some(timeline) = tx.load_timeline(owner, event.timeline_id).await? else {
+        let subscriber_id = &event.subscriber_id;
+        let Some(timeline) = tx.load_timeline(subscriber_id, event.timeline_id).await? else {
             return Ok(());
         };
         let timelines = self
-            .compile_timelines([OwnedTimeline {
-                subscriber_id: owner.clone(),
+            .compile_timelines([SubscriberTimeline {
+                subscriber_id: subscriber_id.clone(),
                 timeline,
             }])
             .await;
@@ -96,30 +94,60 @@ impl TimelineProj {
             return Ok(());
         }
 
-        let catalog = tx.subscribed_entry_ids(owner).await?;
-        for batch in catalog.chunks(CATCHUP_BATCH_SIZE) {
-            let entries: Vec<_> = batch
-                .iter()
-                .map(|(feed, id)| EntrySelection::existing(feed, id))
-                .collect();
-            self.project_entries(tx, &entries, &timelines, invalidations)
-                .await?;
-        }
-        Ok(())
+        let catalog = tx.subscribed_entry_ids(subscriber_id).await?;
+        let entries = catalog
+            .iter()
+            .map(|(feed, id)| EntrySelection::existing(feed, id));
+        self.project_existing_entries(tx, entries, &timelines, invalidations)
+            .await
     }
 
     async fn catchup_subscription(
+        &self,
         tx: &mut impl TimelineDb,
         sub: &SubscriptionKey,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let catchup = tx
-            .catchup_subscribed_feed(&sub.subscriber_id, &sub.feed_url)
+        let timelines = tx
+            .list_timelines(TimelinesQuery {
+                subscriber_id: sub.subscriber_id.clone(),
+            })
             .await?;
-        if catchup.inserted_items() > 0 {
-            invalidations.mark(catchup.subscriber_id().clone(), catchup.feed_url().clone());
+        let timelines = self
+            .compile_timelines(timelines.into_iter().map(|timeline| SubscriberTimeline {
+                subscriber_id: sub.subscriber_id.clone(),
+                timeline,
+            }))
+            .await;
+        if timelines.is_empty() {
+            return Ok(());
         }
-        Ok(())
+
+        let snapshot = tx.snapshot_entry_ids(&sub.feed_url).await?;
+        let entries = snapshot
+            .iter()
+            .map(|id| EntrySelection::existing(&sub.feed_url, id));
+        self.project_existing_entries(tx, entries, &timelines, invalidations)
+            .await
+    }
+
+    async fn project_existing_entries<'a>(
+        &self,
+        tx: &mut impl TimelineDb,
+        mut entries: impl Iterator<Item = EntrySelection<'a>>,
+        timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
+        invalidations: &mut TimelineInvalidations,
+    ) -> ProcessorResult<()> {
+        // Bound the number of full entry documents loaded at once during catch-up.
+        const CATCHUP_BATCH_SIZE: usize = 256;
+        loop {
+            let batch: Vec<_> = entries.by_ref().take(CATCHUP_BATCH_SIZE).collect();
+            if batch.is_empty() {
+                return Ok(());
+            }
+            self.project_entries(tx, &batch, timelines, invalidations)
+                .await?;
+        }
     }
 
     async fn remove_unsubscribed_entries(
@@ -127,8 +155,8 @@ impl TimelineProj {
         sub: &SubscriptionKey,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        if let Some(owner) = tx.apply_feed_unsubscribed(sub).await? {
-            invalidations.mark(owner, sub.feed_url.clone());
+        if let Some(subscriber_id) = tx.apply_feed_unsubscribed(sub).await? {
+            invalidations.mark(subscriber_id, sub.feed_url.clone());
         }
         Ok(())
     }
@@ -155,9 +183,9 @@ impl TimelineProj {
         for entry in entries {
             let present = memberships.entry(entry.entry_id.clone()).or_default();
             match Self::project_entry(tx, entry, &context, present).await {
-                Ok(owners) => {
-                    for owner in owners {
-                        invalidations.mark(owner, entry.feed_url.clone());
+                Ok(affected_subscribers) => {
+                    for subscriber_id in affected_subscribers {
+                        invalidations.mark(subscriber_id, entry.feed_url.clone());
                     }
                 }
                 Err(error) => error.skip_permanent(self.id(), "entry")?,
@@ -189,9 +217,9 @@ impl TimelineProj {
 
     async fn compile_timelines(
         &self,
-        timelines: impl IntoIterator<Item = OwnedTimeline>,
+        timelines: impl IntoIterator<Item = SubscriberTimeline>,
     ) -> HashMap<SubscriberId, Vec<SelectionTimeline>> {
-        let mut by_owner: HashMap<_, Vec<_>> = HashMap::new();
+        let mut by_subscriber: HashMap<_, Vec<_>> = HashMap::new();
         for stored in timelines {
             let id = stored.timeline.id;
             match self
@@ -200,16 +228,20 @@ impl TimelineProj {
                 .await
             {
                 Ok(filter) => {
-                    let owner = stored.subscriber_id;
-                    by_owner
-                        .entry(owner.clone())
+                    let subscriber_id = stored.subscriber_id;
+                    by_subscriber
+                        .entry(subscriber_id.clone())
                         .or_default()
-                        .push(SelectionTimeline { id, owner, filter });
+                        .push(SelectionTimeline {
+                            id,
+                            subscriber_id,
+                            filter,
+                        });
                 }
                 Err(error) => warn!(%error, timeline_id = %id, "skipping invalid timeline filter"),
             }
         }
-        by_owner
+        by_subscriber
     }
 
     async fn project_entry(
@@ -218,16 +250,16 @@ impl TimelineProj {
         context: &SelectionContext,
         present: &mut HashSet<TimelineId>,
     ) -> ProcessorResult<Vec<SubscriberId>> {
-        let (changes, owners) = entry.changes(context, present);
+        let (changes, affected_subscribers) = entry.changes(context, present);
         if changes.is_empty() {
-            return Ok(owners);
+            return Ok(affected_subscribers);
         }
         tx.apply_membership_changes(entry.entry_id, &changes)
             .await?;
         for change in changes {
             change.apply_to(present);
         }
-        Ok(owners)
+        Ok(affected_subscribers)
     }
 }
 
@@ -269,7 +301,7 @@ where
                     self.catchup_timeline(tx, event, &mut invalidations).await
                 }
                 MembershipUpdate::FeedSubscribed(sub) => {
-                    Self::catchup_subscription(tx, sub, &mut invalidations).await
+                    self.catchup_subscription(tx, sub, &mut invalidations).await
                 }
                 MembershipUpdate::FeedUnsubscribed(sub) => {
                     Self::remove_unsubscribed_entries(tx, sub, &mut invalidations).await

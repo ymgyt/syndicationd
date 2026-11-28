@@ -7,8 +7,8 @@ use crate::{
     sqlite::{codec::decode_stored_entry, error::SqliteResult},
     subscription::SubscriberId,
     timeline::{
-        EntryMemberships, FilterContext, FilterContexts, MembershipChange, OwnedTimeline,
-        SelectionEntries, TimelineId, query::Timeline,
+        EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
+        SubscriberTimeline, TimelineId, query::Timeline,
     },
 };
 
@@ -19,7 +19,7 @@ struct TimelineRow {
     timeline: Timeline,
 }
 
-impl From<TimelineRow> for OwnedTimeline {
+impl From<TimelineRow> for SubscriberTimeline {
     fn from(row: TimelineRow) -> Self {
         Self {
             subscriber_id: SubscriberId::new(row.subscriber_id),
@@ -30,7 +30,7 @@ impl From<TimelineRow> for OwnedTimeline {
 
 pub(super) async fn all_timelines(
     tx: &mut Transaction<'_, Sqlite>,
-) -> SqliteResult<Vec<OwnedTimeline>> {
+) -> SqliteResult<Vec<SubscriberTimeline>> {
     let rows = sqlx::query(
         r#"SELECT timeline_id AS id, name, filter_expression, subscriber_id FROM timeline
            ORDER BY subscriber_id, timeline_id"#,
@@ -62,16 +62,16 @@ pub(super) async fn load_filter_contexts(
     .fetch_all(&mut **tx)
     .await?;
     let mut contexts = FilterContexts::new();
-    for (feed_url, owner, json) in rows {
+    for (feed_url, subscriber_id, json) in rows {
         match serde_json::from_str(&json) {
             Ok(labels) => {
                 contexts
                     .entry(feed_url)
                     .or_default()
-                    .insert(SubscriberId::new(owner), FilterContext { labels });
+                    .insert(SubscriberId::new(subscriber_id), FilterContext { labels });
             }
             Err(error) => {
-                warn!(%error, %feed_url, subscriber_id = owner, "skipping invalid subscription labels");
+                warn!(%error, %feed_url, %subscriber_id, "skipping invalid subscription labels");
             }
         }
     }

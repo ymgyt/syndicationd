@@ -8,7 +8,7 @@ use synd_feed::{
 };
 use thiserror::Error;
 
-/// Feed variables visible to a timeline owner through their subscription.
+/// Feed variables available through the subscription.
 #[derive(Clone, Debug, Serialize)]
 pub struct FilterContext {
     pub labels: SubscriptionLabels,

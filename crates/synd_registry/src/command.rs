@@ -8,7 +8,7 @@ use crate::{
     timeline::{FilterExpression, TimelineId},
 };
 
-/// Request to create a named timeline owned by the subscriber.
+/// Request to create a named timeline for the subscriber.
 #[derive(Debug, Clone)]
 pub struct CreateTimelineCommand {
     pub subscriber_id: SubscriberId,
@@ -22,7 +22,7 @@ pub struct CreateTimelineOutput {
     pub timeline_id: TimelineId,
 }
 
-/// Edits the supplied fields of one timeline owned by the subscriber.
+/// Edits the supplied fields of a subscriber's timeline.
 #[derive(Debug, Clone)]
 pub struct UpdateTimelineCommand {
     pub subscriber_id: SubscriberId,

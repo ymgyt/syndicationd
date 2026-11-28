@@ -23,8 +23,8 @@ use crate::{
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{
-        EntryMemberships, FilterContexts, MembershipChange, OwnedTimeline, SelectionEntries,
-        TimelineCatchup, TimelineId,
+        EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
+        TimelineId,
     },
 };
 
@@ -196,7 +196,7 @@ pub trait TimelineDb {
         timeline_id: TimelineId,
     ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
 
-    /// Saves the current definition of an existing timeline owned by the subscriber.
+    /// Saves the current definition of a subscriber's existing timeline.
     fn save_timeline(
         &mut self,
         subscriber_id: &SubscriberId,
@@ -213,11 +213,17 @@ pub trait TimelineDb {
         timeline: &TimelineCreatedEvent,
     ) -> impl Future<Output = RegistryDbResult<InsertTimelineOutcome>> + Send;
 
-    /// Catalog entries from the owner's subscribed feeds, ordered by feed URL and entry ID.
+    /// Catalog entries from the subscriber's feeds, ordered by feed URL and entry ID.
     fn subscribed_entry_ids(
         &mut self,
         subscriber_id: &SubscriberId,
     ) -> impl Future<Output = RegistryDbResult<Vec<(FeedUrl, EntryId)>>> + Send;
+
+    /// Entries in the feed's latest snapshot, ordered by entry ID.
+    fn snapshot_entry_ids(
+        &mut self,
+        feed_url: &FeedUrl,
+    ) -> impl Future<Output = RegistryDbResult<Vec<EntryId>>> + Send;
 
     fn list_timeline_entries(
         &mut self,
@@ -229,15 +235,9 @@ pub trait TimelineDb {
         query: TimelineChangesQuery,
     ) -> impl Future<Output = RegistryDbResult<TimelineChangesPage>> + Send;
 
-    fn catchup_subscribed_feed(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<TimelineCatchup>> + Send;
-
     fn all_timelines(
         &mut self,
-    ) -> impl Future<Output = RegistryDbResult<Vec<OwnedTimeline>>> + Send;
+    ) -> impl Future<Output = RegistryDbResult<Vec<SubscriberTimeline>>> + Send;
 
     fn load_filter_contexts(
         &mut self,

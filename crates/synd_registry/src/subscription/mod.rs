@@ -15,7 +15,7 @@ pub mod query;
 pub use decider::{SubReject, SubState};
 pub(crate) use handler::SubHandler;
 
-/// Opaque registry identity that owns subscriptions.
+/// Identifies a subscriber in the registry.
 ///
 /// API and UI layers decide how authenticated principals map to this value.
 /// The registry does not model local users or authentication providers.
