@@ -4,6 +4,7 @@ use synd_registry::{
     CreateTimelineCommand, SubscribeFeedCommand, SubscribeOutcome, UnsubscribeFeedCommand,
     UnsubscribeOutcome,
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
+    timeline::FilterExpression,
 };
 
 use crate::gql::{registry, subscriber_id};
@@ -144,6 +145,7 @@ impl Mutation {
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: subscriber_id(cx),
                 name: input.name,
+                filter_expression: FilterExpression::default(),
             })
             .await?;
         Ok(CreateTimelinePayload {

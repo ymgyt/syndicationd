@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use synd_support::time::Clock;
 
+use super::{Filter, filter::FilterCompiler};
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, TimelineId,
     db::{CommitTx, FeedRegistryDb, InsertTimelineOutcome, TimelineDb},
@@ -12,12 +13,17 @@ use crate::{
 #[derive(Clone)]
 pub(crate) struct TimelineHandler<S> {
     db: S,
+    filters: FilterCompiler,
     clock: Arc<dyn Clock>,
 }
 
 impl<S> TimelineHandler<S> {
     pub(crate) fn new(db: S, clock: Arc<dyn Clock>) -> Self {
-        Self { db, clock }
+        Self {
+            db,
+            clock,
+            filters: FilterCompiler::new(),
+        }
     }
 }
 
@@ -33,11 +39,13 @@ where
         &self,
         command: CreateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
+        let filter = Filter::from_expression(command.filter_expression, &self.filters).await?;
         let timeline_id = TimelineId::generate();
         let event = TimelineCreatedEvent {
             timeline_id,
             subscriber_id: command.subscriber_id,
             name: command.name,
+            filter,
         };
         let mut tx = self.db.begin().await?;
         match tx.insert_timeline(&event).await? {

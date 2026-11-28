@@ -584,6 +584,7 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
             .map(|timeline| Timeline {
                 id: timeline.timeline_id,
                 name: timeline.name.clone(),
+                filter: timeline.filter.clone(),
             })
             .collect();
         timelines.sort_unstable_by(|a, b| a.name.cmp(&b.name));
@@ -731,6 +732,7 @@ mod tests {
         event::{FeedSubscribedEvent, RegistryEvent},
         registry::FeedRegistry,
         subscription::SubscribeOutcome,
+        timeline::FilterExpression,
     };
 
     fn test_occurred_at() -> DateTime<Utc> {
@@ -911,6 +913,7 @@ mod tests {
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: subscriber_id(),
                 name: "all".into(),
+                filter_expression: FilterExpression::default(),
             })
             .await?;
         let output = registry

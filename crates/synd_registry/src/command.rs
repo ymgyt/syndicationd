@@ -5,7 +5,7 @@ use crate::{
     subscription::{
         FeedSubscriptionAttrs, SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome,
     },
-    timeline::TimelineId,
+    timeline::{FilterExpression, TimelineId},
 };
 
 /// Request to create a named timeline owned by the subscriber.
@@ -13,6 +13,7 @@ use crate::{
 pub struct CreateTimelineCommand {
     pub subscriber_id: SubscriberId,
     pub name: TimelineName,
+    pub filter_expression: FilterExpression,
 }
 
 /// Identity of the timeline saved by the create command.

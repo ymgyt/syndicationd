@@ -8,6 +8,7 @@ use crate::{
     event::{EventWorker, JournalWorker, TimelineCreatedEvent, Trigger},
     query::{Timeline, TimelineChange, TimelineChangesQuery, TimelinesQuery},
     sqlite::test_support::*,
+    timeline::{Filter, FilterExpression},
 };
 
 #[tokio::test]
@@ -20,6 +21,7 @@ async fn subscription_catchup_reads_complete_entries_from_current_membership() -
         .create_timeline(CreateTimelineCommand {
             subscriber_id: subscription.subscriber_id.clone(),
             name: "all".into(),
+            filter_expression: FilterExpression::default(),
         })
         .await?;
     let first = record_fetched_crawl(
@@ -100,6 +102,7 @@ async fn create_after_crawl_projects_known_entries_from_the_owners_subscriptions
         .create_timeline(CreateTimelineCommand {
             subscriber_id: owner.clone(),
             name: "first".into(),
+            filter_expression: FilterExpression::default(),
         })
         .await?
         .timeline_id;
@@ -111,6 +114,7 @@ async fn create_after_crawl_projects_known_entries_from_the_owners_subscriptions
         .create_timeline(CreateTimelineCommand {
             subscriber_id: owner.clone(),
             name: "archive".into(),
+            filter_expression: FilterExpression::default(),
         })
         .await?
         .timeline_id;
@@ -175,6 +179,7 @@ async fn competing_creates_record_one_event_for_the_same_owner_and_name() -> any
     let command = CreateTimelineCommand {
         subscriber_id: subscriber_id(),
         name: "all".into(),
+        filter_expression: FilterExpression::default(),
     };
     let results = tokio::join!(
         registry.create_timeline(command.clone()),
@@ -211,11 +216,13 @@ async fn competing_creates_record_one_event_for_the_same_owner_and_name() -> any
         [
             Timeline {
                 id: upper.timeline_id,
-                name: "All".into()
+                name: "All".into(),
+                filter: Filter::default(),
             },
             Timeline {
                 id: created.timeline_id,
-                name: "all".into()
+                name: "all".into(),
+                filter: Filter::default(),
             },
         ]
     );
@@ -233,6 +240,7 @@ async fn competing_creates_record_one_event_for_the_same_owner_and_name() -> any
             timeline_id: created.timeline_id,
             subscriber_id: command.subscriber_id,
             name: command.name,
+            filter: Filter::default(),
         })
     );
     Ok(())

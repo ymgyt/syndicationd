@@ -5,7 +5,11 @@ use serde::{Deserialize, Serialize};
 use synd_feed::{entry::EntryId, types::TimelineName};
 use thiserror::Error;
 
-use crate::{entry::SubscribedEntry, subscription::SubscriberId, timeline::TimelineId};
+use crate::{
+    entry::SubscribedEntry,
+    subscription::SubscriberId,
+    timeline::{Filter, TimelineId},
+};
 
 #[derive(Debug, Clone)]
 pub struct TimelinesQuery {
@@ -16,6 +20,8 @@ pub struct TimelinesQuery {
 pub struct Timeline {
     pub id: TimelineId,
     pub name: TimelineName,
+    #[sqlx(flatten)]
+    pub filter: Filter,
 }
 
 /// Query for timeline entries visible to one subscriber.

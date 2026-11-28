@@ -47,14 +47,15 @@ async fn insert_timeline(
 ) -> SqliteResult<InsertTimelineOutcome> {
     let result = sqlx::query(
         r#"
-        INSERT INTO timeline (timeline_id, subscriber_id, name)
-        VALUES (?, ?, ?)
+        INSERT INTO timeline (timeline_id, subscriber_id, name, filter_expression)
+        VALUES (?, ?, ?, ?)
         ON CONFLICT (subscriber_id, name) DO NOTHING
         "#,
     )
     .bind(timeline.timeline_id)
     .bind(timeline.subscriber_id.as_str())
     .bind(&timeline.name)
+    .bind(&timeline.filter.expression)
     .execute(&mut **tx)
     .await?;
     Ok(if result.rows_affected() == 0 {
@@ -689,7 +690,8 @@ impl TryFrom<TimelineEntryRow> for TimelineEntry {
 impl TimelineDb for super::SqliteRegistryTx<'_> {
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
         sqlx::query_as(
-            "SELECT timeline_id AS id, name FROM timeline WHERE subscriber_id = ? ORDER BY name",
+            r#"SELECT timeline_id AS id, name, filter_expression
+               FROM timeline WHERE subscriber_id = ? ORDER BY name"#,
         )
         .bind(query.subscriber_id.as_str())
         .fetch_all(&mut *self.tx)

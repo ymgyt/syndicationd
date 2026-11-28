@@ -6,10 +6,12 @@ use uuid::Uuid;
 
 use crate::subscription::SubscriberId;
 
+mod filter;
 mod handler;
 mod projection;
 pub mod query;
 
+pub use filter::{Filter, FilterCompileError, FilterExpression};
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
 

@@ -10,7 +10,7 @@ use synd_feed::{
 use crate::{
     crawl::{blob::BlobRef, job::CrawlJobId, policy::CrawlPolicy},
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
-    timeline::TimelineId,
+    timeline::{Filter, TimelineId},
 };
 
 /// A typed fact recorded in the registry event journal.
@@ -314,6 +314,8 @@ pub struct TimelineCreatedEvent {
     pub timeline_id: TimelineId,
     pub subscriber_id: SubscriberId,
     pub name: TimelineName,
+    #[serde(default)]
+    pub filter: Filter,
 }
 
 /// Timeline membership changed for a subscriber.

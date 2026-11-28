@@ -40,6 +40,8 @@ impl RegistryDbError {
 /// Error returned by registry command and query operations.
 #[derive(Debug, Error)]
 pub enum FeedRegistryError {
+    #[error(transparent)]
+    InvalidTimelineFilter(#[from] crate::timeline::FilterCompileError),
     #[error("timeline name already exists for this subscriber: {name}")]
     TimelineNameAlreadyExists { name: TimelineName },
     #[error(transparent)]
