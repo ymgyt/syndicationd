@@ -10,8 +10,9 @@ use self::{
 use crate::{
     RegistryDbError, RegistryDbResult, Subscription,
     db::{CommitTx, FeedRegistryDb, model},
-    query::{Subscriptions, SubscriptionsQuery, Timeline, TimelinesQuery},
+    query::{Subscriptions, SubscriptionsQuery, TimelinesQuery},
     subscription::query::SubscriptionIteratorExt,
+    timeline::Timeline,
 };
 
 mod blob;

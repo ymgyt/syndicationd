@@ -34,13 +34,13 @@ use crate::{
     },
     feed::FeedUpdate,
     query::{
-        Subscriptions, SubscriptionsQuery, Timeline, TimelineChangesPage, TimelineChangesQuery,
+        Subscriptions, SubscriptionsQuery, TimelineChangesPage, TimelineChangesQuery,
         TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, Subscription, SubscriptionKey},
     timeline::{
         EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
-        SubscriberTimeline, TimelineId,
+        SubscriberTimeline, Timeline, TimelineId,
     },
 };
 

@@ -1,4 +1,4 @@
-use super::{Filter, FilterCompileError, filter::FilterCompiler, query::Timeline};
+use super::{Filter, FilterCompileError, Timeline, filter::FilterCompiler};
 use crate::{UpdateTimelineCommand, event::TimelineUpdatedEvent};
 
 impl Timeline {

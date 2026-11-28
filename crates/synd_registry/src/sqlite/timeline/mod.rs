@@ -13,13 +13,13 @@ use crate::{
     entry::SubscribedEntry,
     event::TimelineCreatedEvent,
     query::{
-        Timeline, TimelineChange, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
+        TimelineChange, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
         TimelineEntriesQuery, TimelineEntry, TimelineEntryCursor, TimelinesQuery,
     },
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{
         EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
-        TimelineId,
+        Timeline, TimelineId,
     },
 };
 

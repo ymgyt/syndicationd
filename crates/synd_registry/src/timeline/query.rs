@@ -2,26 +2,14 @@ use std::fmt;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use synd_feed::{entry::EntryId, types::TimelineName};
+use synd_feed::entry::EntryId;
 use thiserror::Error;
 
-use crate::{
-    entry::SubscribedEntry,
-    subscription::SubscriberId,
-    timeline::{Filter, TimelineId},
-};
+use crate::{entry::SubscribedEntry, subscription::SubscriberId, timeline::TimelineId};
 
 #[derive(Debug, Clone)]
 pub struct TimelinesQuery {
     pub subscriber_id: SubscriberId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
-pub struct Timeline {
-    pub id: TimelineId,
-    pub name: TimelineName,
-    #[sqlx(flatten)]
-    pub filter: Filter,
 }
 
 /// Query for timeline entries visible to one subscriber.

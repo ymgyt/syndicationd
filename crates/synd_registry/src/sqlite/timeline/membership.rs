@@ -8,7 +8,7 @@ use crate::{
     subscription::SubscriberId,
     timeline::{
         EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
-        SubscriberTimeline, TimelineId, query::Timeline,
+        SubscriberTimeline, Timeline, TimelineId,
     },
 };
 

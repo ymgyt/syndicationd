@@ -20,13 +20,13 @@ use crate::{
     event::{EventJournal, EventJournalAppend, TimelineCreatedEvent},
     feed::FeedUpdate,
     query::{
-        Subscriptions, SubscriptionsQuery, Timeline, TimelineChangesPage, TimelineChangesQuery,
+        Subscriptions, SubscriptionsQuery, TimelineChangesPage, TimelineChangesQuery,
         TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{
         EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
-        TimelineId,
+        Timeline, TimelineId,
     },
 };
 

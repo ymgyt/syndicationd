@@ -32,11 +32,11 @@ use crate::{
     feed::FeedProj,
     handler::CommandHandler,
     query::{
-        SubscribedEntry, Subscriptions, SubscriptionsQuery, Timeline, TimelineChangesPage,
+        SubscribedEntry, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{SubHandler, SubscriberId},
-    timeline::{FilterCompiler, TimelineHandler, TimelineProj},
+    timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineProj},
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.

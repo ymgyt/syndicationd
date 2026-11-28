@@ -1,6 +1,7 @@
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
+use synd_feed::types::TimelineName;
 use uuid::Uuid;
 
 mod filter;
@@ -20,6 +21,15 @@ pub use projection::{TimelineProj, TimelineProjInput};
 pub use selection::{
     EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
 };
+
+/// A subscriber's named timeline and the filter that determines its entries.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Timeline {
+    pub id: TimelineId,
+    pub name: TimelineName,
+    #[sqlx(flatten)]
+    pub filter: Filter,
+}
 
 /// Stable identity of a timeline, independent of its name.
 #[derive(

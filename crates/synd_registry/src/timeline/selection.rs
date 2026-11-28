@@ -9,7 +9,7 @@ use synd_feed::{
 };
 use tracing::warn;
 
-use super::{CompiledFilter, FilterContext, TimelineId, query::Timeline};
+use super::{CompiledFilter, FilterContext, Timeline, TimelineId};
 use crate::{
     event::{EntryChangedEvent, EntryDiscoveredEvent},
     subscription::SubscriberId,

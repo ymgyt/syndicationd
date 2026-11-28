@@ -1,10 +1,7 @@
 use toasty::{Embed, Model};
 use uuid::Uuid;
 
-use crate::{
-    query,
-    timeline::{Filter, FilterExpression},
-};
+use crate::timeline::{self, Filter, FilterExpression};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineId(Uuid);
@@ -37,7 +34,7 @@ pub(crate) struct Timeline {
     filter_expression: String,
 }
 
-impl From<Timeline> for query::Timeline {
+impl From<Timeline> for timeline::Timeline {
     fn from(timeline: Timeline) -> Self {
         Self {
             id: timeline.id.0.into(),

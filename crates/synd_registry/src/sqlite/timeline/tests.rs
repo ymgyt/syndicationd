@@ -6,9 +6,9 @@ use crate::{
     CreateTimelineCommand, FeedRegistry, FeedRegistryConfig, FeedRegistryError,
     SubscribeFeedCommand,
     event::{EventWorker, JournalWorker, TimelineCreatedEvent, Trigger},
-    query::{Timeline, TimelineChange, TimelineChangesQuery, TimelinesQuery},
+    query::{TimelineChange, TimelineChangesQuery, TimelinesQuery},
     sqlite::test_support::*,
-    timeline::{Filter, FilterExpression},
+    timeline::{Filter, FilterExpression, Timeline},
 };
 
 #[tokio::test]
