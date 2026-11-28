@@ -8,8 +8,9 @@ use synd_term::{
     external_tools::{ExternalTools, SystemTools},
     ui::theme::Theme,
 };
+use tracing::error;
 
-use crate::{config::ConfigResolver, release::ReleaseCheck, runtime::FeedRuntime};
+use crate::{config::ConfigResolver, release, runtime::FeedRuntime};
 
 type ConfiguredApplicationBuilder =
     ApplicationBuilder<(), Categories, Cache, Config, Theme, Box<dyn ExternalTools>>;
@@ -25,16 +26,19 @@ impl TermCommand {
         ensure!(io::stdout().is_terminal(), "stdout is not a terminal");
         let builder = Self::application_builder(config)?;
         let runtime = FeedRuntime::new(config)?;
-
-        let release_check = runtime
-            .with_session(async |client| {
-                let app = builder.feed_api(FeedClient::new(client.clone())).build();
-                let check = ReleaseCheck::spawn();
-                app.run().await.map(|()| check)
+        let run_ui = runtime.with_session(async |client| {
+            let app = builder.feed_api(FeedClient::new(client.clone())).build();
+            app.run().await
+        });
+        release::with_update_notice(run_ui)
+            .await
+            .inspect_err(|err| error!("{err:?}"))
+            .with_context(|| {
+                format!(
+                    "terminal UI failed (see log: {})",
+                    config.log_file().display()
+                )
             })
-            .await?;
-        release_check.print_notice_if_ready();
-        Ok(())
     }
 
     fn application_builder(

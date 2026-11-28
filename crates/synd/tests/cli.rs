@@ -44,14 +44,7 @@ fn redirected_terminal_leaves_the_database_runtime_and_filter_cache_untouched() 
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(stderr.lines().count(), 1, "{stderr}");
-    assert!(stderr.contains("stdout is not a terminal"), "{stderr}");
-    assert!(
-        stderr.contains(&format!("see log: {}", root.join("synd.log").display())),
-        "{stderr}"
-    );
-    let log = std::fs::read_to_string(root.join("synd.log")).unwrap();
-    assert!(log.contains("stdout is not a terminal"), "{log}");
+    assert_eq!(stderr.trim_end(), "error: stdout is not a terminal");
     assert!(!database.exists());
     assert!(!runtime.exists());
     assert_eq!(
