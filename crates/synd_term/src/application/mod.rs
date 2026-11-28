@@ -17,9 +17,6 @@ pub(crate) use direction::Direction;
 mod request;
 pub(crate) use request::{Generation, RequestError, RequestId, RequestKind};
 
-mod in_flight;
-pub(crate) use in_flight::{InFlightRequests, InFlightStatus, RequestProgress};
-
 pub use crate::auth::authenticator::{Authenticator, DeviceFlows, JwtService};
 
 mod clock;
@@ -45,7 +42,7 @@ pub(crate) use overlay::ComponentId;
 mod drivers;
 #[cfg(feature = "integration")]
 mod integration;
-use component::Screens;
+use component::Components;
 use drivers::{DriverParts, Drivers};
 
 #[cfg(feature = "integration")]
@@ -57,9 +54,9 @@ pub enum Populate {
     Replace,
 }
 
-/// Wires the synd screens and services into the terminal application.
+/// Wires the synd components and services into the terminal application.
 pub struct Application {
-    screens: Screens,
+    components: Components,
     keymap: crate::keymap::Keymap,
     drivers: Drivers,
     animation_timer: AnimationTimer,
@@ -95,7 +92,7 @@ impl Application {
             authentication_required,
         } = builder;
         let clock: Arc<dyn Clock> = Arc::from(clock.unwrap_or_else(|| Box::new(SystemClock)));
-        let ui = Screens::new(
+        let components = Components::new(
             &config,
             theme,
             categories,
@@ -113,7 +110,7 @@ impl Application {
         });
 
         Self {
-            screens: ui,
+            components,
             keymap: config.keymaps.0,
             drivers,
             animation_timer: AnimationTimer::new(config.throbber_timer_interval),
@@ -124,7 +121,7 @@ impl Application {
         self,
         terminal: T,
         input: I,
-    ) -> EventLoop<Ready<'static, Screens, Drivers>, T, I>
+    ) -> EventLoop<Ready<'static, Components, Drivers>, T, I>
     where
         T: RenderTarget,
         I: Stream<Item = io::Result<CrosstermEvent>> + Unpin,
@@ -133,7 +130,7 @@ impl Application {
             .on_start(Box::new(Self::start))
             .on_exit(Box::new(Self::persist_gh_filter));
         EventLoop::builder()
-            .components(self.screens)
+            .components(self.components)
             .keymap(self.keymap)
             .overlay(overlay::layout())
             .driver(self.drivers)
@@ -154,7 +151,11 @@ impl Application {
         Box::pin(event_loop.run()).await.map_err(io::Error::from)
     }
 
-    fn start(ui: &mut Screens, drivers: &mut Drivers, effects: &mut ApplicationEffects<Screens>) {
+    fn start(
+        ui: &mut Components,
+        drivers: &mut Drivers,
+        effects: &mut ApplicationEffects<Components>,
+    ) {
         if ui.gh.enabled {
             match drivers.cache.load_gh_notification_filter_options() {
                 Ok(options) => ui.gh.restore_filter_options(options),
@@ -166,7 +167,7 @@ impl Application {
         }
     }
 
-    fn persist_gh_filter(ui: &Screens, drivers: &mut Drivers) {
+    fn persist_gh_filter(ui: &Components, drivers: &mut Drivers) {
         let gh = &ui.gh;
         if gh.enabled {
             let options = gh.notifications.filter_options();

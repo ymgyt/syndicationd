@@ -1,4 +1,4 @@
-use super::component::Screens;
+use super::component::Components;
 use crate::{
     application::{Clock, Config},
     config::Categories,
@@ -7,7 +7,7 @@ use crate::{
 use chrono::{DateTime, Utc};
 use std::sync::Arc;
 
-type Compositor = tuiframework::testing::TestScreen<Screens>;
+type Compositor = tuiframework::testing::TestScreen<Components>;
 fn make(config: Config, theme: Theme, categories: Categories, auth: bool) -> Compositor {
     struct Epoch;
     impl Clock for Epoch {
@@ -15,7 +15,7 @@ fn make(config: Config, theme: Theme, categories: Categories, auth: bool) -> Com
             DateTime::UNIX_EPOCH
         }
     }
-    let ui = Screens::new(&config, theme, categories, auth, Arc::new(Epoch));
+    let ui = Components::new(&config, theme, categories, auth, Arc::new(Epoch));
     tuiframework::testing::TestScreen::new(ui, super::overlay::layout(), config.keymaps.0)
 }
 
@@ -355,7 +355,11 @@ fn failed_page_from_previous_list_finishes_without_disturbing_the_current_fetch(
     let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
     let mut status = |compositor: &Compositor| {
         let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
-        Screen::new(frame.buffer).lines().pop().unwrap()
+        Screen::new(frame.buffer)
+            .lines()
+            .into_iter()
+            .nth_back(1)
+            .unwrap()
     };
     let failure = |page: PageRequest| Event::RequestCompleted {
         request_id: page.id,
@@ -461,6 +465,62 @@ fn github_filter_is_only_drawn_and_dismissed_on_its_tab() {
     assert!(!popup_visible(&compositor));
 }
 
+#[test]
+fn dismissing_an_error_resumes_the_pending_request_animation() {
+    let mut compositor = new_compositor(Config::default());
+    let _ = compositor.apply_event(&Event::RequestEmitted {
+        request_id: RequestId::new(1),
+        kind: RequestKind::OpenInitialTimeline,
+    });
+    assert!(compositor.is_busy());
+    let _ = compositor.apply_event(&Event::ErrorReported("open browser failed".into()));
+    assert!(!compositor.is_busy());
+    let _ = compositor.apply_terminal_event(&key!('j'));
+    assert!(compositor.is_busy());
+}
+
+#[test]
+fn a_single_row_terminal_shows_the_current_key_hints() {
+    use crate::test_support::screen::Screen;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    let compositor = new_compositor(Config::default());
+    let mut terminal = Terminal::new(TestBackend::new(80, 1)).unwrap();
+    let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
+    assert!(Screen::new(frame.buffer).contains_text("Tab:"));
+}
+
+#[test]
+fn opening_the_github_filter_keeps_the_activity_line_visible_on_a_short_terminal() {
+    use crate::test_support::screen::Screen;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    let mut compositor = new_compositor(Config {
+        features: Features {
+            enable_gh_notification: true,
+        },
+        ..Config::default()
+    });
+    let _ = compositor.apply_event(&Event::RequestEmitted {
+        request_id: RequestId::new(1),
+        kind: RequestKind::FetchGhNotifications {
+            generation: Generation::default(),
+            page: 1,
+        },
+    });
+    let mut terminal = Terminal::new(TestBackend::new(80, 14)).unwrap();
+    let mut screen = |compositor: &Compositor| {
+        let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
+        Screen::new(frame.buffer).lines()
+    };
+    let before = screen(&compositor);
+    assert!(before[12].contains("Fetch GitHub notifications page 1"));
+    let _ = compositor.apply_terminal_event(&key!('f'));
+    let after = screen(&compositor);
+    assert!(after.iter().any(|line| line.contains("─Filter─")));
+    assert_eq!(after[12], before[12]);
+}
+
 fn deliver_subscription_page(
     compositor: &mut Compositor,
     id: u64,
@@ -553,7 +613,7 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
 }
 
 #[test]
-fn only_the_current_subscription_failure_reaches_the_status_line() {
+fn only_the_current_subscription_failure_reaches_the_activity_line() {
     use crate::{application::RequestError, test_support::screen::Screen};
     use ratatui::{Terminal, backend::TestBackend};
 
@@ -584,16 +644,28 @@ fn only_the_current_subscription_failure_reaches_the_status_line() {
     let old = start(1, key!(tab));
     let current = start(2, key!('r'));
     let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
-    let mut status = |compositor: &Compositor| {
+    let mut footer = |compositor: &Compositor| {
         let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
-        Screen::new(frame.buffer).lines().pop().unwrap()
+        let mut lines = Screen::new(frame.buffer).lines();
+        let hints = lines.pop().unwrap();
+        (lines.pop().unwrap(), hints)
     };
     let _ = compositor.apply_event(&old);
     assert!(compositor.is_busy());
-    assert!(!status(&compositor).contains("page failed"));
+    let (activity, hints) = footer(&compositor);
+    assert!(activity.contains("Fetch subscriptions"));
+    assert!(hints.contains("a:Subscribe"));
+    let _ = compositor.apply_terminal_event(&key!(tab));
+    let (after_switch, entry_hints) = footer(&compositor);
+    assert_eq!(after_switch, activity);
+    assert!(entry_hints.contains("Sp:"));
     let _ = compositor.apply_event(&current);
     assert!(!compositor.is_busy());
-    assert!(status(&compositor).contains("page failed"));
+    let (error, hints) = footer(&compositor);
+    assert!(error.contains("page failed"));
+    assert_eq!(hints, entry_hints);
+    let _ = compositor.apply_terminal_event(&key!('j'));
+    assert_eq!(footer(&compositor), (String::new(), entry_hints));
 }
 
 #[test]
@@ -741,7 +813,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
             .any(|line| line.contains("Could not subscribe:"))
     );
     assert!(lines.iter().any(|line| line.contains("try again")));
-    assert!(!lines.last().unwrap().contains("try again"));
+    assert!(!lines[lines.len() - 2].contains("try again"));
     assert!(lines.iter().any(|line| line.contains("k8s")));
 
     let retry = compositor.apply_terminal_event(&key!(enter));

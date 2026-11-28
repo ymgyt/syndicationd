@@ -3,6 +3,7 @@ use crate::ui::widgets::tabs::Tab;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, strum::EnumIter)]
 pub(crate) enum ComponentId {
     Shell,
+    ActivityLine,
     Login,
     Tabs,
     Entries,
@@ -25,8 +26,8 @@ pub(crate) enum StackId {
     Entries,
 }
 
-pub(super) fn layout() -> tuiframework::Overlay<super::component::Screens> {
-    use ComponentId::{Entries, Feeds, Filter, GhNotifications, Login, Shell, Tabs};
+pub(super) fn layout() -> tuiframework::Overlay<super::component::Components> {
+    use ComponentId::{ActivityLine, Entries, Feeds, Filter, GhNotifications, Login, Shell, Tabs};
     use tuiframework::Overlay;
     let entries = Overlay::new()
         .component(Tabs)
@@ -40,16 +41,19 @@ pub(super) fn layout() -> tuiframework::Overlay<super::component::Screens> {
         .component(Tabs)
         .component(GhNotifications)
         .component(Filter);
-    Overlay::new().component(Shell).switch(
-        super::component::Screens::visible_tab,
-        [
-            (None, Overlay::new().component(Login)),
-            (
-                Some(Tab::Entries),
-                Overlay::new().stack(StackId::Entries, entries),
-            ),
-            (Some(Tab::Feeds), feeds),
-            (Some(Tab::Gh), github),
-        ],
-    )
+    Overlay::new()
+        .component(Shell)
+        .component(ActivityLine)
+        .switch(
+            super::component::Components::visible_tab,
+            [
+                (None, Overlay::new().component(Login)),
+                (
+                    Some(Tab::Entries),
+                    Overlay::new().stack(StackId::Entries, entries),
+                ),
+                (Some(Tab::Feeds), feeds),
+                (Some(Tab::Gh), github),
+            ],
+        )
 }

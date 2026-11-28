@@ -19,6 +19,7 @@ use crate::{
     },
 };
 
+mod activity_line;
 mod commands;
 mod subscribe;
 mod unsubscribe;
@@ -32,6 +33,7 @@ mod render;
 mod shell;
 pub(super) use render::RenderContext;
 
+use activity_line::ActivityLine;
 pub(crate) use feeds::FeedsComponent;
 pub(crate) use gh::GhComponent;
 use login::LoginComponent;
@@ -39,8 +41,8 @@ use reader::ReaderComponent;
 use shell::ShellComponent;
 use unsubscribe::UnsubscribePopup;
 
-/// Owns the synd screens, their shared layout inputs, and domain state.
-pub(crate) struct Screens {
+/// Owns the synd components, their shared layout inputs, and domain state.
+pub(crate) struct Components {
     categories: Rc<Categories>,
     clock: Arc<dyn Clock>,
     pub(in crate::application) shell: ShellComponent,
@@ -48,13 +50,14 @@ pub(crate) struct Screens {
     pub(in crate::application) filter: FilterWidget,
     pub(in crate::application) tabs: TabsWidget,
     pub(crate) feeds: FeedsComponent,
+    activity_line: ActivityLine,
     reader: ReaderComponent,
     subscribe: subscribe::SubscriptionForm,
     unsubscribe: UnsubscribePopup,
     pub(crate) gh: GhComponent,
 }
 
-impl Screens {
+impl Components {
     pub(in crate::application) fn visible_tab(&self) -> Option<Tab> {
         self.login.has_api_access().then(|| self.tabs.current())
     }
@@ -75,6 +78,7 @@ impl Screens {
             tabs,
             filter,
             feeds: FeedsComponent::new(config),
+            activity_line: ActivityLine::default(),
             reader: ReaderComponent::default(),
             subscribe: subscribe::SubscriptionForm::new(Rc::clone(&categories)),
             gh: GhComponent::new(
@@ -88,7 +92,7 @@ impl Screens {
     }
 }
 
-impl tuiframework::Components for Screens {
+impl tuiframework::Components for Components {
     type Id = ComponentId;
     type Layer = Layer;
     type Keymap = Keymap;
@@ -106,6 +110,7 @@ impl tuiframework::Components for Screens {
     fn get(&self, id: ComponentId) -> Option<&dyn Component<Self>> {
         Some(match id {
             ComponentId::Shell => &self.shell,
+            ComponentId::ActivityLine => &self.activity_line,
             ComponentId::Tabs => &self.tabs,
             ComponentId::Login => &self.login,
             ComponentId::Filter => &self.filter,
@@ -122,6 +127,7 @@ impl tuiframework::Components for Screens {
     fn get_mut(&mut self, id: ComponentId) -> Option<&mut dyn Component<Self>> {
         Some(match id {
             ComponentId::Shell => &mut self.shell,
+            ComponentId::ActivityLine => &mut self.activity_line,
             ComponentId::Tabs => &mut self.tabs,
             ComponentId::Login => &mut self.login,
             ComponentId::Filter => &mut self.filter,

@@ -53,7 +53,7 @@ const MAIN_ACTIONS: &[(&[CommandId], &str)] = &[
     (&[CommandId::Quit], ""),
 ];
 
-pub(super) fn line(keymap: &Keymap, layers: &LayerStack, width: u16) -> Line<'static> {
+pub(crate) fn line(keymap: &Keymap, layers: &LayerStack, width: u16) -> Line<'static> {
     let mut hints = keymap
         .hints(layers)
         .into_iter()

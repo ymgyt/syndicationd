@@ -1,4 +1,4 @@
-use super::Screens;
+use super::Components;
 use tuiframework::Component;
 
 use itertools::Itertools;
@@ -311,7 +311,7 @@ impl FeedsComponent {
     }
 }
 
-impl Component<Screens> for FeedsComponent {
+impl Component<Components> for FeedsComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         match command {
             Command::Feeds(action) => self.apply_command(action, effects),

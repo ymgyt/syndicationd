@@ -1,4 +1,4 @@
-use crate::application::component::Screens;
+use crate::application::component::Components;
 use ratatui::layout::{Constraint, Layout, Rect};
 use tuiframework::{Component, RenderInputs};
 
@@ -20,15 +20,17 @@ use crate::{
 
 pub(in crate::application) struct FrameLayout {
     pub(super) area: Rect,
+    pub(super) full_screen_content: Rect,
     tabs: Rect,
     pub(super) filter: Rect,
     pub(super) content: Rect,
-    pub(super) status: Rect,
+    pub(super) activity: Rect,
+    pub(super) key_hints: Rect,
 }
 
 impl FrameLayout {
     pub(super) fn dialog(&self) -> Dialog {
-        let screen = self.full_screen_content();
+        let screen = self.full_screen_content;
         // Keep the tab visible while there is room above the dialog.
         let tab_height = if screen.height >= 8 {
             self.tabs.height
@@ -45,28 +47,24 @@ impl FrameLayout {
         )
     }
 
-    pub(super) fn full_screen_content(&self) -> Rect {
-        Rect {
-            height: self.status.y.saturating_sub(self.area.y),
-            ..self.area
-        }
-    }
-
     pub(in crate::application) fn new(area: Rect, tab: Option<Tab>) -> Self {
-        let height = |n| Constraint::Length(if tab.is_some() { n } else { 0 });
-        let [tabs, filter, content, status] = Layout::vertical([
-            height(1),
-            height(2),
-            Constraint::Min(0),
+        let [full_screen_content, activity, key_hints] = Layout::vertical([
+            Constraint::Fill(1),
+            Constraint::Length(u16::from(area.height >= 2)),
             Constraint::Length(1),
         ])
         .areas(area);
+        let height = |n| Constraint::Length(if tab.is_some() { n } else { 0 });
+        let [tabs, filter, content] =
+            Layout::vertical([height(1), height(2), Constraint::Min(0)]).areas(full_screen_content);
         Self {
             area,
+            full_screen_content,
             tabs,
             filter,
             content,
-            status,
+            activity,
+            key_hints,
         }
     }
 }
@@ -80,8 +78,8 @@ pub(crate) struct RenderContext<'a> {
     pub(in crate::application) gh_options: &'a GhNotificationFilterOptions,
 }
 
-impl<'a> From<RenderInputs<'a, Screens>> for RenderContext<'a> {
-    fn from(cx: RenderInputs<'a, Screens>) -> Self {
+impl<'a> From<RenderInputs<'a, Components>> for RenderContext<'a> {
+    fn from(cx: RenderInputs<'a, Components>) -> Self {
         let ui = cx.components;
         Self {
             ui: Context {
@@ -109,7 +107,7 @@ impl TabsWidget {
     }
 }
 
-impl Component<Screens> for TabsWidget {
+impl Component<Components> for TabsWidget {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         if let Command::MoveTab(action) = command {
             self.move_tab(action, effects);
@@ -126,7 +124,7 @@ impl Component<Screens> for TabsWidget {
     }
 }
 
-impl Component<Screens> for EntriesWidget {
+impl Component<Components> for EntriesWidget {
     fn apply_command(&mut self, command: Command, _: &mut Effects) {
         if let Command::List(action) = command {
             self.apply_list(action);
@@ -143,7 +141,7 @@ impl Component<Screens> for EntriesWidget {
     }
 }
 
-impl Component<Screens> for FilterPopup {
+impl Component<Components> for FilterPopup {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         if let Command::GhFilterPopup(action) = command {
             Self::apply_command(action, effects);

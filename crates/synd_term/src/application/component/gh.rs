@@ -1,5 +1,5 @@
+use super::Components;
 use super::RenderContext;
-use super::Screens;
 use crate::{
     application::{Generation, Populate, RequestError, RequestKind, effects::Effects},
     client::gh::FetchNotificationsParams,
@@ -184,7 +184,7 @@ impl GhComponent {
     }
 }
 
-impl Component<Screens> for GhComponent {
+impl Component<Components> for GhComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         match command {
             Command::Gh(action) => self.apply_command(action, effects),

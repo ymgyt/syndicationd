@@ -1,4 +1,4 @@
-use super::{Application, Drivers, Screens};
+use super::{Application, Components, Drivers};
 use crate::integration::{UnboundedSenderWrapper, event_stream};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 use std::io;
@@ -10,12 +10,12 @@ use tuiframework::event_loop::Started;
 use crate::operation::Operation;
 
 type TestEventLoop = EventLoop<
-    Started<'static, Screens, Drivers>,
+    Started<'static, Components, Drivers>,
     Terminal<TestBackend>,
     UnboundedReceiverStream<io::Result<CrosstermEvent>>,
 >;
 
-/// Runs the synd screens against a terminal buffer with controlled input.
+/// Runs the synd components against a terminal buffer with controlled input.
 pub struct TestApplication {
     events: TestEventLoop,
     input: UnboundedSenderWrapper,

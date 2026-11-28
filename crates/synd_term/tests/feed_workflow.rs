@@ -72,7 +72,7 @@ async fn space_reads_the_selected_article_url_and_escape_returns_to_the_entry() 
     assert!(screen.contains_text("First section"));
     assert!(!screen.contains_text("Site navigation"));
 
-    let body = &initial[1..initial.len() - 1];
+    let body = &initial[1..initial.len() - 2];
     let half = body.len() / 2;
     tx.send_multi([key!('z'), key!('j')]);
     app.wait_until_jobs_completed().await;
@@ -83,7 +83,7 @@ async fn space_reads_the_selected_article_url_and_escape_returns_to_the_entry() 
     tx.send_multi([key!('z'), key!('k')]);
     app.wait_until_jobs_completed().await;
     let restored = Screen::new(app.buffer()).lines();
-    assert_eq!(restored[1..restored.len() - 1], *body);
+    assert_eq!(restored[1..restored.len() - 2], *body);
 
     tx.send(key!(' '));
     app.wait_until_jobs_completed().await;
@@ -270,8 +270,14 @@ mod bootstrapped_app {
         .unwrap()
         .unwrap();
 
+        let lines = Screen::new(app.buffer()).lines();
+        assert!(lines[lines.len() - 2].contains(&progress));
+        assert!(lines.last().unwrap().contains("Tab:"));
+
         app.wait_until_jobs_completed().await;
-        assert!(!Screen::new(app.buffer()).contains_text(&progress));
+        let idle = Screen::new(app.buffer()).lines();
+        assert_eq!(idle[idle.len() - 2], "");
+        assert_eq!(idle.last(), lines.last());
     }
 
     #[tokio::test]

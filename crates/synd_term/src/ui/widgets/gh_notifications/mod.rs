@@ -5,9 +5,9 @@ use itertools::Itertools;
 use ratatui::{
     buffer::Buffer,
     layout::{Alignment, Constraint, Layout, Rect},
-    style::{Style, Styled, Stylize},
+    style::{Modifier, Style, Styled, Stylize},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Cell, Padding, Paragraph, Row, Widget, Wrap},
+    widgets::{Block, BorderType, Borders, Cell, Padding, Paragraph, Row, Shadow, Widget, Wrap},
 };
 use serde::{Deserialize, Serialize};
 use tracing::debug;
@@ -604,19 +604,20 @@ impl FilterPopup {
         cx: &Context<'_>,
         options: &GhNotificationFilterOptions,
     ) {
-        let area = {
-            let vertical = Layout::vertical([
-                Constraint::Fill(1),
-                Constraint::Length(9),
-                Constraint::Fill(2),
-            ]);
-            let [_, area, _] = vertical.areas(area);
-
-            let area = RectExt::centered(area, 70, 100);
-            area.reset(buf);
-            area
-        };
-        self.render(area, buf, cx, options);
+        let [_, middle, _] = Layout::vertical([
+            Constraint::Fill(1),
+            Constraint::Length(9),
+            Constraint::Fill(2),
+        ])
+        .areas(area);
+        let popup = RectExt::centered(middle, 70, 100);
+        popup.reset(buf);
+        if popup.bottom() < area.bottom() {
+            Shadow::dark_shade()
+                .style(cx.theme.base.add_modifier(Modifier::DIM))
+                .render(popup, buf);
+        }
+        self.render(popup, buf, cx, options);
     }
 }
 

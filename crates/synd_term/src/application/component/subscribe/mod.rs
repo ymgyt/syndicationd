@@ -3,7 +3,7 @@ use std::rc::Rc;
 use synd_feed::types::FeedUrl;
 use tuiframework::Component;
 
-use super::{RenderContext, Screens};
+use super::{Components, RenderContext};
 use crate::{
     application::{
         Direction, RequestError, RequestKind, effects::Effects, request::synd_api_error_message,
@@ -61,7 +61,7 @@ impl Field {
     }
 }
 
-impl Component<Screens> for SubscriptionForm {
+impl Component<Components> for SubscriptionForm {
     fn key_layers(&self) -> &[Layer] {
         match self.state {
             FormState::Submitting(_) => &[],

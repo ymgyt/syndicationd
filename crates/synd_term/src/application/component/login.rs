@@ -1,5 +1,5 @@
+use super::Components;
 use super::RenderContext;
-use super::Screens;
 use crate::{
     application::{RequestError, RequestKind, effects::Effects},
     auth::{AuthenticationProvider, Credential, Verified},
@@ -184,7 +184,7 @@ impl LoginComponent {
     }
 }
 
-impl Component<Screens> for LoginComponent {
+impl Component<Components> for LoginComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         if let Command::Login(action) = command {
             self.apply_command(action, effects);

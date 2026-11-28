@@ -6,7 +6,7 @@ use ratatui::{
 };
 use tuiframework::Component;
 
-use super::{RenderContext, Screens};
+use super::{Components, RenderContext};
 use crate::{
     application::{
         RequestError, RequestKind, effects::Effects, overlay::OverlayId,
@@ -39,7 +39,7 @@ struct Confirmation {
     error: Option<String>,
 }
 
-impl Component<Screens> for UnsubscribePopup {
+impl Component<Components> for UnsubscribePopup {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         let Command::UnsubscribePopup(action) = command else {
             return;

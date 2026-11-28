@@ -1,9 +1,10 @@
 use indexmap::IndexMap;
 
-use super::{RequestId, RequestKind};
+use crate::application::{RequestId, RequestKind};
 
-/// Requests shown on the status line in request emission order.
-pub(crate) struct InFlightRequests {
+/// Tracks unfinished requests in emission order for the activity line.
+#[derive(Default)]
+pub(super) struct InFlightRequests {
     requests: IndexMap<RequestId, InFlightRequest>,
     throbber_step: i8,
 }
@@ -15,25 +16,19 @@ struct InFlightRequest {
 }
 
 /// Determinate progress available for selected request kinds.
-pub(crate) enum RequestProgress {
+pub(super) enum RequestProgress {
     TimelineWindow { loaded: usize, target: usize },
 }
 
-/// The request selected for the global status line.
-pub(crate) struct InFlightStatus<'a> {
-    request: &'a InFlightRequest,
-    throbber_step: i8,
-    other_count: usize,
+/// The request selected for display, together with the number of other active requests.
+pub(super) struct InFlightStatus<'a> {
+    pub(super) kind: &'a RequestKind,
+    pub(super) progress: Option<&'a RequestProgress>,
+    pub(super) throbber_step: i8,
+    pub(super) other_count: usize,
 }
 
 impl InFlightRequests {
-    pub(crate) fn new() -> Self {
-        Self {
-            requests: IndexMap::new(),
-            throbber_step: 0,
-        }
-    }
-
     pub(super) fn register(&mut self, request_id: RequestId, kind: RequestKind) {
         let progress = match &kind {
             RequestKind::FetchTimelineWindow { limit } => Some(RequestProgress::TimelineWindow {
@@ -58,18 +53,22 @@ impl InFlightRequests {
             .add_timeline_window_chunk(loaded);
     }
 
-    pub(super) fn complete(&mut self, request_id: RequestId) -> RequestKind {
-        self.requests
+    pub(super) fn complete(&mut self, request_id: RequestId, kind: &RequestKind) {
+        let finished = self
+            .requests
             .shift_remove(&request_id)
-            .expect("driver completed an unknown request")
-            .kind
+            .expect("driver completed an unknown request");
+        assert_eq!(
+            &finished.kind, kind,
+            "driver completed a different request kind"
+        );
     }
 
-    pub(crate) fn tick(&mut self) {
+    pub(super) fn tick(&mut self) {
         self.throbber_step = self.throbber_step.wrapping_add(1);
     }
 
-    pub(crate) fn status(&self) -> Option<InFlightStatus<'_>> {
+    pub(super) fn status(&self) -> Option<InFlightStatus<'_>> {
         let request = self
             .requests
             .values()
@@ -77,13 +76,14 @@ impl InFlightRequests {
             .find(|request| request.progress.is_some())
             .or_else(|| self.requests.last().map(|(_, request)| request))?;
         Some(InFlightStatus {
-            request,
+            kind: &request.kind,
+            progress: request.progress.as_ref(),
             throbber_step: self.throbber_step,
             other_count: self.requests.len() - 1,
         })
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         self.requests.is_empty()
     }
 }
@@ -98,23 +98,5 @@ impl InFlightRequest {
             panic!("driver emitted a timeline chunk for a non-window request");
         };
         *current = current.saturating_add(loaded).min(*target);
-    }
-}
-
-impl InFlightStatus<'_> {
-    pub(crate) fn kind(&self) -> &RequestKind {
-        &self.request.kind
-    }
-
-    pub(crate) fn progress(&self) -> Option<&RequestProgress> {
-        self.request.progress.as_ref()
-    }
-
-    pub(crate) fn throbber_step(&self) -> i8 {
-        self.throbber_step
-    }
-
-    pub(crate) fn other_count(&self) -> usize {
-        self.other_count
     }
 }
