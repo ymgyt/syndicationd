@@ -6,7 +6,7 @@ use std::{collections::HashMap, future::Future};
 use chrono::{DateTime, Utc};
 use synd_feed::{
     entry::EntryId,
-    types::{Feed, FeedUrl},
+    types::{FeedMeta, FeedUrl},
 };
 
 use crate::{
@@ -21,8 +21,8 @@ use crate::{
     event::{EventJournal, EventJournalAppend, TimelineCreatedEvent},
     feed::FeedUpdate,
     query::{
-        Subscriptions, SubscriptionsQuery, TimelineChangesPage, TimelineChangesQuery,
-        TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
+        FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
+        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{
@@ -31,7 +31,7 @@ use crate::{
     },
 };
 
-/// Opens registry database transactions.
+/// Runs registry queries and opens transactions for commands and projections.
 pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
     type Tx<'a>: EventJournal + EventJournalAppend + CommitTx + Send
     where
@@ -44,6 +44,19 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         &self,
         query: SubscriptionsQuery,
     ) -> impl Future<Output = RegistryDbResult<Subscriptions>> + Send;
+
+    /// Lists metadata for requested feeds with a stored snapshot.
+    fn list_feed_metadata(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, FeedMeta>>> + Send;
+
+    /// Returns a page of current entries per requested URL, newest first.
+    fn list_feed_entries(
+        &self,
+        feed_urls: &[FeedUrl],
+        limit_per_feed: usize,
+    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, FeedEntriesPage>>> + Send;
 
     /// Lists the subscriber's timelines in name order.
     fn list_timelines(
@@ -189,11 +202,6 @@ pub trait FeedDb {
         &mut self,
         update: &FeedUpdate,
     ) -> impl Future<Output = RegistryDbResult<()>> + Send;
-
-    fn load_feeds(
-        &mut self,
-        feed_urls: &[FeedUrl],
-    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, Feed>>> + Send;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

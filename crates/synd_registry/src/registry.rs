@@ -2,7 +2,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use synd_feed::{
     feed::service::FeedService,
-    types::{Feed, FeedUrl},
+    types::{FeedMeta, FeedUrl},
 };
 use synd_support::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
@@ -22,10 +22,7 @@ use crate::{
         target_list::CrawlTargetProj,
         worker::CrawlWorkerPool,
     },
-    db::{
-        BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb,
-        TimelineDb,
-    },
+    db::{BlobDb, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb, TimelineDb},
     error::FeedRegistryError,
     event::{
         EventJournal, EventJournalAppend, EventLoop, EventWakePublisher, JournalWorker,
@@ -34,8 +31,8 @@ use crate::{
     feed::FeedProj,
     handler::CommandHandler,
     query::{
-        Subscriptions, SubscriptionsQuery, TimelineChangesPage, TimelineChangesQuery,
-        TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
+        FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
+        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{SubHandler, SubscriberId},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineProj},
@@ -209,6 +206,23 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         Ok(self.db.list_subscriptions(query).await?)
     }
 
+    /// Lists the latest observed metadata for the requested feed URLs.
+    pub async fn list_feed_metadata(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> Result<HashMap<FeedUrl, FeedMeta>, FeedRegistryError> {
+        Ok(self.db.list_feed_metadata(feed_urls).await?)
+    }
+
+    /// Lists the first current entries for each URL, including empty pages.
+    pub async fn list_feed_entries(
+        &self,
+        feed_urls: &[FeedUrl],
+        limit_per_feed: usize,
+    ) -> Result<HashMap<FeedUrl, FeedEntriesPage>, FeedRegistryError> {
+        Ok(self.db.list_feed_entries(feed_urls, limit_per_feed).await?)
+    }
+
     /// Lists the subscriber's timelines in name order.
     pub async fn list_timelines(
         &self,
@@ -229,22 +243,6 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         query: TimelineChangesQuery,
     ) -> Result<TimelineChangesPage, FeedRegistryError> {
         Ok(self.db.list_timeline_changes(query).await?)
-    }
-}
-
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: FeedDb,
-{
-    pub async fn load_feeds(
-        &self,
-        feed_urls: &[FeedUrl],
-    ) -> Result<HashMap<FeedUrl, Feed>, FeedRegistryError> {
-        let mut tx = self.db.begin().await?;
-        let feeds = tx.load_feeds(feed_urls).await?;
-        tx.commit().await?;
-        Ok(feeds)
     }
 }
 

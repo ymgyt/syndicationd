@@ -1,10 +1,10 @@
-use std::collections::HashMap;
+use std::sync::Arc;
 
 use async_graphql::{
     Context, Enum, ID, Json, Object, Result, SimpleObject, Union,
-    connection::{Connection, Edge, EmptyFields},
+    connection::{Connection, Edge},
 };
-use synd_feed::types::{Feed, FeedUrl, SubscriptionLabels, TimelineName};
+use synd_feed::types::{FeedMeta, FeedUrl, SubscriptionLabels, TimelineName};
 use synd_registry::{
     Subscription as RegistrySubscription, TimelineId,
     crawl::policy::{CrawlPolicy as RegistryCrawlPolicy, PollingPolicy as RegistryPollingPolicy},
@@ -15,11 +15,15 @@ use synd_registry::{
     },
 };
 
-use crate::gql::{
-    object::{self, Entry},
-    registry,
-    scalar::Rfc3339Time,
-    subscriber_id,
+use crate::{
+    dependency::LiveFeedRegistry,
+    gql::{
+        feed_entries::SubscriptionFeedEntries,
+        object::{self, Entry},
+        registry,
+        scalar::Rfc3339Time,
+        subscriber_id,
+    },
 };
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +68,8 @@ impl From<RegistryCrawlPolicy> for CrawlPolicy {
 
 struct SubscribedFeed {
     subscription: RegistrySubscription,
-    feed: Option<Feed>,
+    metadata: Option<FeedMeta>,
+    entries: Arc<SubscriptionFeedEntries>,
 }
 
 #[Object]
@@ -82,78 +87,39 @@ impl SubscribedFeed {
     }
 
     async fn feed(&self) -> Option<object::Feed<'_>> {
-        self.feed.as_ref().map(|feed| object::Feed {
-            feed,
+        self.metadata.as_ref().map(|meta| object::Feed {
+            meta,
             subscription_labels: &self.subscription.labels,
+            entries: &self.entries,
         })
     }
 }
 
-impl From<SubscribedFeed> for Edge<String, SubscribedFeed, EmptyFields> {
-    fn from(feed: SubscribedFeed) -> Self {
-        Self::new(feed.subscription.feed_url.to_string(), feed)
-    }
-}
-
-/// Complete feeds resolved for one subscriptions page.
-struct FeedBatch(HashMap<FeedUrl, Feed>);
-
-impl FeedBatch {
-    async fn load(cx: &Context<'_>, subscriptions: &Subscriptions) -> Result<Self> {
-        let feed_urls = subscriptions
+impl SubscribedFeed {
+    async fn connection(
+        registry: &LiveFeedRegistry,
+        page: Subscriptions,
+    ) -> Result<Connection<String, Self>> {
+        let feed_urls = page
             .nodes
             .iter()
             .map(|subscription| subscription.feed_url.clone())
             .collect::<Vec<_>>();
-        Ok(Self(registry(cx).load_feeds(&feed_urls).await?))
-    }
-
-    fn resolve(&mut self, subscription: RegistrySubscription) -> SubscribedFeed {
-        let feed = self.0.remove(&subscription.feed_url);
-        SubscribedFeed { subscription, feed }
-    }
-}
-
-type SubscribedFeedsConnection = Connection<String, SubscribedFeed>;
-
-/// GraphQL subscription nodes resolved against the latest observed feeds.
-struct SubscribedFeedsPage {
-    feeds: Vec<SubscribedFeed>,
-    has_next_page: bool,
-}
-
-impl SubscribedFeedsPage {
-    async fn load(cx: &Context<'_>, after: Option<FeedUrl>, first: Option<i32>) -> Result<Self> {
-        let page = registry(cx)
-            .list_subscriptions(SubscriptionsQuery {
-                subscriber_id: subscriber_id(cx),
-                after,
-                first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
-            })
-            .await?;
-        let feeds = FeedBatch::load(cx, &page).await?;
-        Ok(Self::resolve(page, feeds))
-    }
-
-    fn resolve(page: Subscriptions, mut feeds: FeedBatch) -> Self {
-        Self {
-            feeds: page
-                .nodes
-                .into_iter()
-                .map(|subscription| feeds.resolve(subscription))
-                .collect(),
-            has_next_page: page.has_next_page,
+        let mut metadata = registry.list_feed_metadata(&feed_urls).await?;
+        let entries = Arc::new(SubscriptionFeedEntries::new(
+            metadata.keys().cloned().collect(),
+        ));
+        let mut connection = Connection::new(false, page.has_next_page);
+        for subscription in page.nodes {
+            let cursor = subscription.feed_url.to_string();
+            let node = Self {
+                metadata: metadata.remove(&subscription.feed_url),
+                subscription,
+                entries: Arc::clone(&entries),
+            };
+            connection.edges.push(Edge::new(cursor, node));
         }
-    }
-}
-
-impl From<SubscribedFeedsPage> for SubscribedFeedsConnection {
-    fn from(page: SubscribedFeedsPage) -> Self {
-        let mut connection = Self::new(false, page.has_next_page);
-        connection
-            .edges
-            .extend(page.feeds.into_iter().map(Edge::from));
-        connection
+        Ok(connection)
     }
 }
 
@@ -176,7 +142,15 @@ impl FeedRegistry {
         #[graphql(default = 20)] first: Option<i32>,
     ) -> Result<Connection<String, SubscribedFeed>> {
         let after = after.as_deref().map(FeedUrl::parse).transpose()?;
-        Ok(SubscribedFeedsPage::load(cx, after, first).await?.into())
+        let registry = registry(cx);
+        let page = registry
+            .list_subscriptions(SubscriptionsQuery {
+                subscriber_id: subscriber_id(cx),
+                after,
+                first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
+            })
+            .await?;
+        SubscribedFeed::connection(registry, page).await
     }
 
     async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<TimelineSummary>> {

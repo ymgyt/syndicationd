@@ -1,5 +1,6 @@
 mod pipeline;
 mod projection;
+pub mod query;
 mod source;
 mod update;
 

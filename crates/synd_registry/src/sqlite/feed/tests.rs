@@ -1,4 +1,4 @@
-use synd_feed::types::{Link, Text};
+use synd_feed::types::{FeedType, Link, Text};
 
 use crate::sqlite::test_support::*;
 
@@ -16,13 +16,11 @@ async fn article_urls_are_cleaned_after_identification_and_before_deduplication(
     let crawl = record_fetched_crawl(&db, &url, body.to_vec(), 0).await?;
     project_feed(&db, crawl).await?;
 
-    let mut tx = db.begin().await?;
-    let feeds = tx.load_feeds(std::slice::from_ref(&url)).await?;
-    tx.commit().await?;
-    let feed = &feeds[&url];
-    let mut articles: Vec<_> = feed
-        .entries()
-        .map(|entry| entry.website_url(feed.meta().r#type()).unwrap())
+    let pages = db.list_feed_entries(std::slice::from_ref(&url), 10).await?;
+    let mut articles: Vec<_> = pages[&url]
+        .entries
+        .iter()
+        .map(|entry| entry.website_url(FeedType::RSS2).unwrap())
         .collect();
     articles.sort_unstable();
     assert_eq!(
@@ -50,15 +48,14 @@ async fn removes_utm_parameters_from_each_unsigned_entry_link() -> anyhow::Resul
     let crawl = record_fetched_crawl(&db, &url, body.to_vec(), 0).await?;
     project_feed(&db, crawl).await?;
 
-    let mut tx = db.begin().await?;
-    let feeds = tx.load_feeds(std::slice::from_ref(&url)).await?;
-    tx.commit().await?;
-    let feed = &feeds[&url];
+    let urls = std::slice::from_ref(&url);
+    let metadata = db.list_feed_metadata(urls).await?;
     assert_eq!(
-        feed.meta().website_url(),
+        metadata[&url].website_url(),
         Some("https://example.com/?utm_source=feed")
     );
-    let entry = feed.entries().next().unwrap();
+    let pages = db.list_feed_entries(urls, 1).await?;
+    let entry = &pages[&url].entries[0];
     let hrefs: Vec<_> = entry.links().iter().map(Link::href).collect();
     assert_eq!(
         hrefs,
@@ -108,10 +105,8 @@ async fn rss_category_terms_round_trip_and_only_set_changes_emit_events() -> any
         let body = rss_with_category(&format!("<category>{category}</category>"));
         let crawl = record_fetched_crawl(&db, &url, body, seq).await?;
         assert_eq!(project_feed(&db, crawl).await?.types(), events);
-        let mut tx = db.begin().await?;
-        let feeds = tx.load_feeds(std::slice::from_ref(&url)).await?;
-        tx.commit().await?;
-        let entry = feeds[&url].entries().next().unwrap();
+        let pages = db.list_feed_entries(std::slice::from_ref(&url), 1).await?;
+        let entry = &pages[&url].entries[0];
         let categories = entry.source_categories()?;
         assert_eq!(categories.is_none(), terms.is_empty());
         let stored: Vec<_> = categories
@@ -145,10 +140,8 @@ async fn only_rss_category_terms_are_comma_delimited() -> anyhow::Result<()> {
     for (seq, (body, expected)) in (0..).zip(cases) {
         let crawl = record_fetched_crawl(&db, &url, body, seq).await?;
         project_feed(&db, crawl).await?;
-        let mut tx = db.begin().await?;
-        let feeds = tx.load_feeds(std::slice::from_ref(&url)).await?;
-        tx.commit().await?;
-        let entry = feeds[&url].entries().next().unwrap();
+        let pages = db.list_feed_entries(std::slice::from_ref(&url), 1).await?;
+        let entry = &pages[&url].entries[0];
         assert_eq!(entry.labels()["source.categories"], expected);
     }
     Ok(())
@@ -169,16 +162,15 @@ async fn feed_projection_stores_a_complete_current_feed() -> anyhow::Result<()> 
     let recorded = project_feed(&db, crawl).await?;
 
     assert_eq!(recorded.types(), &[EntryDiscoveredEvent::TYPE]);
-    let mut tx = db.begin().await?;
-    let mut feeds = tx.load_feeds(std::slice::from_ref(&feed_url)).await?;
-    tx.commit().await?;
-    let feed = feeds.remove(&feed_url).unwrap();
-    assert_eq!(feed.meta().title().map(Text::content), Some("feed title"));
+    let urls = std::slice::from_ref(&feed_url);
+    let metadata = db.list_feed_metadata(urls).await?;
+    let pages = db.list_feed_entries(urls, 1).await?;
     assert_eq!(
-        feed.entries()
-            .next()
-            .and_then(|entry| entry.title())
-            .map(Text::content),
+        metadata[&feed_url].title().map(Text::content),
+        Some("feed title")
+    );
+    assert_eq!(
+        pages[&feed_url].entries[0].title().map(Text::content),
         Some("entry title")
     );
     Ok(())
@@ -207,15 +199,15 @@ async fn feed_projection_replaces_membership_without_deleting_catalog_history() 
 
     project_feed(&db, second).await?;
 
-    let mut tx = db.begin().await?;
-    let mut feeds = tx.load_feeds(std::slice::from_ref(&feed_url)).await?;
-    let catalog_count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM entry")
-        .fetch_one(&mut *tx.tx)
+    let pages = db
+        .list_feed_entries(std::slice::from_ref(&feed_url), 10)
         .await?;
-    tx.commit().await?;
-    let feed = feeds.remove(&feed_url).unwrap();
-    let titles = feed
-        .entries()
+    let catalog_count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM entry")
+        .fetch_one(&db.pool)
+        .await?;
+    let titles = pages[&feed_url]
+        .entries
+        .iter()
         .filter_map(|entry| entry.title().map(Text::content))
         .collect::<Vec<_>>();
     assert_eq!(titles, ["current entry"]);
@@ -233,6 +225,100 @@ fn rss_with_items(items: &[(&str, &str)]) -> Vec<u8> {
     }
     body.push_str("</channel></rss>");
     body.into_bytes()
+}
+
+#[tokio::test]
+async fn list_feed_metadata_returns_only_requested_snapshots_without_reading_entries()
+-> anyhow::Result<()> {
+    use crate::{FeedRegistry, FeedRegistryConfig};
+
+    let db = migrated_db().await?;
+    let news = feed_url("news");
+    let empty = feed_url("empty");
+    let pending = subscription("pending");
+    store_subscription_in_db(&db, pending.clone()).await?;
+    for (url, body) in [
+        (news.clone(), rss_body_with_entry("News", "Post", "post")),
+        (empty.clone(), rss_with_items(&[])),
+        (feed_url("unrequested"), rss_with_items(&[])),
+    ] {
+        let crawl = record_fetched_crawl(&db, &url, body, 0).await?;
+        project_feed(&db, crawl).await?;
+    }
+    // Metadata must remain readable even if an entry document cannot be decoded.
+    sqlx::query("UPDATE entry SET entry_json = '{}'")
+        .execute(&db.pool)
+        .await?;
+    let registry = FeedRegistry::builder(db, FeedRegistryConfig::default()).build();
+    let mut urls = vec![news.clone(); 1_000];
+    urls.extend([empty.clone(), pending.feed_url, feed_url("unknown")]);
+    let metadata = registry.list_feed_metadata(&urls).await?;
+    assert_eq!(metadata.len(), 2);
+    assert_eq!(metadata[&news].title().map(Text::content), Some("News"));
+    assert!(metadata.contains_key(&empty));
+    assert!(registry.list_feed_metadata(&[]).await?.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn list_feed_entries_limits_each_feed_in_display_order() -> anyhow::Result<()> {
+    use crate::{FeedRegistry, FeedRegistryConfig};
+
+    let db = migrated_db().await?;
+    let news = feed_url("news");
+    let other = feed_url("other");
+    let empty = feed_url("empty");
+    let unknown = feed_url("unknown");
+    let news_body = br#"<rss version="2.0"><channel><title>News</title>
+        <item><guid>old</guid><pubDate>Tue, 02 Jun 2026 12:00:00 GMT</pubDate></item>
+        <item><guid>one</guid><pubDate>Wed, 03 Jun 2026 12:00:00 GMT</pubDate></item>
+        <item><guid>two</guid><pubDate>Wed, 03 Jun 2026 12:00:00 GMT</pubDate></item>
+        </channel></rss>"#;
+    for (url, body) in [
+        (news.clone(), news_body.to_vec()),
+        (empty.clone(), rss_with_items(&[])),
+        (
+            other.clone(),
+            rss_with_items(&[("other", "Other"), ("another", "Another")]),
+        ),
+    ] {
+        let crawl = record_fetched_crawl(&db, &url, body, 0).await?;
+        project_feed(&db, crawl).await?;
+    }
+
+    // Entry pages have no dependency on the feed's metadata document.
+    sqlx::query("UPDATE feed_snapshot SET meta_json = '{}'")
+        .execute(&db.pool)
+        .await?;
+    let registry = FeedRegistry::builder(db, FeedRegistryConfig::default()).build();
+    let urls = [
+        other.clone(),
+        news.clone(),
+        unknown.clone(),
+        empty.clone(),
+        news.clone(),
+    ];
+    let pages = registry.list_feed_entries(&urls, 2).await?;
+    assert_eq!(pages.len(), 4);
+    let entries = &pages[&news].entries;
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].published(), entries[1].published());
+    assert!(entries[0].id() > entries[1].id());
+    assert!(pages[&news].has_next_page);
+    assert_eq!(pages[&other].entries.len(), 2);
+    assert!(!pages[&other].has_next_page);
+    for url in [&empty, &unknown] {
+        assert_eq!(pages[url].entries, []);
+        assert!(!pages[url].has_next_page);
+    }
+    let zero = registry
+        .list_feed_entries(&[news.clone(), empty.clone()], 0)
+        .await?;
+    assert_eq!(zero[&news].entries, []);
+    assert!(zero[&news].has_next_page);
+    assert!(!zero[&empty].has_next_page);
+    assert!(registry.list_feed_entries(&[], 2).await?.is_empty());
+    Ok(())
 }
 
 #[tokio::test]
@@ -261,15 +347,14 @@ async fn conflicting_ids_preserve_only_existing_membership_while_valid_entries_a
     );
     assert_eq!(project_feed(&db, event).await?.types(), []);
 
-    let mut tx = db.begin().await?;
-    let feeds = tx.load_feeds(std::slice::from_ref(&url)).await?;
-    let mut titles: Vec<_> = feeds[&url]
-        .entries()
+    let pages = db.list_feed_entries(std::slice::from_ref(&url), 10).await?;
+    let mut titles: Vec<_> = pages[&url]
+        .entries
+        .iter()
         .map(|entry| entry.title().unwrap().content())
         .collect();
     titles.sort_unstable();
     assert_eq!(titles, ["keep", "new", "updated"]);
-    tx.commit().await?;
 
     // A later unambiguous observation can update the previously skipped entry.
     let recovered = rss_with_items(&[("b", "resolved")]);

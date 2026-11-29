@@ -1,6 +1,9 @@
 #![allow(clippy::needless_raw_string_hashes)]
 
+use std::collections::{BTreeSet, HashMap};
+
 use sqlx::{Sqlite, SqlitePool, Transaction};
+use synd_feed::types::{FeedMeta, FeedUrl};
 use toasty::Db;
 
 use self::{
@@ -15,7 +18,7 @@ use crate::{
         model::{self, AsDb},
     },
     query::{
-        PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
+        FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
         TimelineEntriesQuery, TimelineEntry, TimelinesQuery,
     },
@@ -78,6 +81,61 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .into_iter()
             .map(Subscription::try_from)
             .collect_page(query.first, |sub| sub.feed_url.clone())
+    }
+
+    async fn list_feed_metadata(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> RegistryDbResult<HashMap<FeedUrl, FeedMeta>> {
+        // Reserve one of SQLite's baseline 999 bind variables for the include's EXISTS query.
+        const URLS_PER_BATCH: usize = 998;
+
+        if feed_urls.is_empty() {
+            return Ok(HashMap::new());
+        }
+        self.toasty
+            .with_tx(async |tx| {
+                let mut metadata = HashMap::new();
+                for urls in feed_urls.chunks(URLS_PER_BATCH) {
+                    let feeds = model::Feed::for_urls(urls)
+                        .include(model::Feed::fields().snapshot())
+                        .exec(tx)
+                        .await?;
+                    for feed in feeds {
+                        if let Some(meta) = feed.into_metadata()? {
+                            metadata.insert(meta.url().clone(), meta);
+                        }
+                    }
+                }
+                Ok(metadata)
+            })
+            .await
+    }
+
+    async fn list_feed_entries(
+        &self,
+        feed_urls: &[FeedUrl],
+        limit_per_feed: usize,
+    ) -> RegistryDbResult<HashMap<FeedUrl, FeedEntriesPage>> {
+        if feed_urls.is_empty() {
+            return Ok(HashMap::new());
+        }
+        self.toasty
+            .with_tx(async |tx| {
+                let mut pages = HashMap::new();
+                for url in BTreeSet::from_iter(feed_urls) {
+                    let rows = model::Feed::entries_for_url(url, limit_per_feed.with_lookahead())
+                        .exec(tx)
+                        .await?;
+                    let page = FeedEntriesPage::from_rows(
+                        rows.into_iter().map(TryInto::try_into),
+                        limit_per_feed,
+                    )?;
+                    pages.insert(url.clone(), page);
+                }
+                Ok(pages)
+            })
+            .await
     }
 
     async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {

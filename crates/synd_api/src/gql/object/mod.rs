@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use async_graphql::{
-    ID, Json, Object, SimpleObject,
+    Context, ID, Json, Object, SimpleObject,
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
 };
 use serde_json::Value;
@@ -12,7 +12,7 @@ use synd_feed::{
 use synd_registry::query::SubscribedEntry;
 use synd_support::html::HtmlConverter;
 
-use crate::gql::scalar;
+use crate::gql::{feed_entries::SubscriptionFeedEntries, registry, scalar};
 
 use self::{excerpt::EntryExcerpt, id::FeedIdV1};
 
@@ -201,106 +201,72 @@ impl From<SubscribedEntry> for Entry {
 }
 
 pub(super) struct Feed<'a> {
-    pub(super) feed: &'a types::Feed,
+    pub(super) meta: &'a types::FeedMeta,
+    pub(super) entries: &'a SubscriptionFeedEntries,
     pub(super) subscription_labels: &'a SubscriptionLabels,
 }
 
 type FeedEntriesConnection =
     Connection<usize, Entry, EmptyFields, EmptyFields, FeedEntryConnectionName, FeedEntryEdgeName>;
 
-/// One overfetched first page of a feed's entries.
-struct FeedEntryPage {
-    entries: Vec<Entry>,
-    has_next_page: bool,
-}
-
-impl FeedEntryPage {
-    fn read(feed: &Feed<'_>, first: Option<i32>) -> Self {
-        let limit = usize::try_from(first.unwrap_or(5).max(0)).unwrap_or_default();
-        let feed_meta = Arc::new(FeedMeta {
-            meta: feed.feed.meta().clone(),
-            subscription_labels: feed.subscription_labels.clone(),
-        });
-        Self::from_overfetch(
-            feed.feed
-                .entries()
-                .take(limit.saturating_add(1))
-                .map(|entry| Entry {
-                    feed: Arc::clone(&feed_meta),
-                    entry: entry.clone(),
-                })
-                .collect(),
-            limit,
-        )
-    }
-
-    fn from_overfetch(mut entries: Vec<Entry>, limit: usize) -> Self {
-        let has_next_page = entries.len() > limit;
-        entries.truncate(limit);
-        Self {
-            entries,
-            has_next_page,
-        }
-    }
-}
-
-impl From<FeedEntryPage> for FeedEntriesConnection {
-    fn from(page: FeedEntryPage) -> Self {
-        let mut connection = Self::new(false, page.has_next_page);
-        connection.edges.extend(
-            page.entries
-                .into_iter()
-                .enumerate()
-                .map(|(index, entry)| Edge::new(index, entry)),
-        );
-        connection
-    }
-}
-
 #[Object]
 impl Feed<'_> {
     /// Feed Id
     async fn id(&self) -> ID {
-        FeedIdV1::new(self.feed.meta().url()).into()
+        FeedIdV1::new(self.meta.url()).into()
     }
 
     /// Undering feed specification
     async fn r#type(&self) -> FeedType {
-        self.feed.meta().r#type()
+        self.meta.r#type()
     }
 
     /// Feed title
     async fn title(&self) -> Option<&str> {
-        self.feed
-            .meta()
-            .title()
-            .map(synd_feed::types::Text::content)
+        self.meta.title().map(synd_feed::types::Text::content)
     }
 
     /// Feed URL
     async fn url(&self) -> &FeedUrl {
-        self.feed.meta().url()
+        self.meta.url()
     }
 
     /// The time at which the feed was last modified
     async fn updated(&self) -> Option<scalar::Rfc3339Time> {
-        self.feed.meta().updated().map(Into::into)
+        self.meta.updated().map(Into::into)
     }
 
     /// Feed entries
     async fn entries(
-        &'_ self,
+        &self,
+        cx: &Context<'_>,
         #[graphql(default = 5)] first: Option<i32>,
-    ) -> FeedEntriesConnection {
-        FeedEntryPage::read(self, first).into()
+    ) -> async_graphql::Result<FeedEntriesConnection> {
+        let first = usize::try_from(first.unwrap_or(5)).unwrap_or(0);
+        let page = self
+            .entries
+            .page(registry(cx), self.meta.url(), first)
+            .await?;
+        let feed = Arc::new(FeedMeta {
+            meta: self.meta.clone(),
+            subscription_labels: self.subscription_labels.clone(),
+        });
+        let mut connection = Connection::new(false, page.has_next_page);
+        for (index, entry) in page.entries.into_iter().enumerate() {
+            let node = Entry {
+                feed: Arc::clone(&feed),
+                entry,
+            };
+            connection.edges.push(Edge::new(index, node));
+        }
+        Ok(connection)
     }
 
     /// Feed author names
     async fn authors(&self) -> Connection<usize, String> {
         let mut c = Connection::new(false, false);
         c.edges.extend(
-            self.feed
-                .meta()
+            self.meta
                 .authors()
                 .iter()
                 .enumerate()
@@ -314,17 +280,13 @@ impl Feed<'_> {
 
     /// Description of feed
     async fn description(&self) -> Option<&str> {
-        self.feed
-            .meta()
-            .description()
-            .map(synd_feed::types::Text::content)
+        self.meta.description().map(synd_feed::types::Text::content)
     }
 
     async fn links(&self) -> Connection<usize, Link> {
         let mut c = Connection::new(false, false);
         c.edges.extend(
-            self.feed
-                .meta()
+            self.meta
                 .links()
                 .iter()
                 .map(Link::from)
@@ -336,12 +298,11 @@ impl Feed<'_> {
     }
 
     async fn website_url(&self) -> Option<&str> {
-        self.feed.meta().website_url()
+        self.meta.website_url()
     }
 
     async fn generator(&self) -> Option<&str> {
-        self.feed
-            .meta()
+        self.meta
             .generator()
             .map(synd_feed::types::Generator::content)
     }

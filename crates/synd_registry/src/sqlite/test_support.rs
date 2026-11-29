@@ -18,7 +18,7 @@ pub(crate) use crate::{
         state::CrawlStateErrorKind,
         target_list::{CrawlTargetProj, CrawlTargetProjInput, CrawlTargetState},
     },
-    db::{BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb},
+    db::{BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedRegistryDb, SubscriptionDb},
     event::{
         CrawlJobFinishedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
         CrawlTargetPolicyChangedEvent, EntryDiscoveredEvent, Event, EventCursor, EventCursorPos,

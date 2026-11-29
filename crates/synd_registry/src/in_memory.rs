@@ -10,8 +10,8 @@ use std::{
 
 use chrono::{DateTime, Utc};
 use synd_feed::{
-    entry::{Entry, EntryId, SyndEntry},
-    types::{Feed, FeedMeta, FeedUrl, TimelineName},
+    entry::{EntryId, SyndEntry},
+    types::{FeedMeta, FeedUrl, TimelineName},
 };
 use tokio::sync::{Mutex, MutexGuard};
 
@@ -34,7 +34,7 @@ use crate::{
     },
     feed::FeedUpdate,
     query::{
-        PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
+        FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
         TimelineEntriesQuery, TimelineEntry, TimelineEntryCursor, TimelinesQuery,
     },
@@ -172,43 +172,20 @@ impl InMemoryFeeds {
         membership.extend_from_slice(update.membership());
     }
 
-    fn load(&self, feed_urls: &[FeedUrl]) -> RegistryDbResult<HashMap<FeedUrl, Feed>> {
-        feed_urls
-            .iter()
-            .map(|feed_url| {
-                self.load_feed(feed_url)
-                    .map(|feed| feed.map(|feed| (feed_url.clone(), feed)))
-            })
-            .filter_map(Result::transpose)
-            .collect()
-    }
-
-    fn load_feed(&self, feed_url: &FeedUrl) -> RegistryDbResult<Option<Feed>> {
-        let Some(meta) = self.meta.get(feed_url) else {
-            return Ok(None);
-        };
-        let membership = self.membership.get(feed_url).ok_or_else(|| {
-            RegistryDbError::invariant(format!("feed membership not found: {feed_url}"))
-        })?;
-        let entries = CurrentFeedEntries::load(membership, &self.entries)?;
-        Ok(Some(Feed::new(meta.clone(), entries.into_entries())))
-    }
-}
-
-/// Catalog entries selected by current membership in canonical feed order.
-struct CurrentFeedEntries(Vec<SyndEntry>);
-
-impl CurrentFeedEntries {
-    fn load(
-        membership: &[EntryId],
-        catalog: &HashMap<EntryId, StoredEntry>,
-    ) -> RegistryDbResult<Self> {
-        let mut entries = membership
-            .iter()
+    fn current_entries(
+        &self,
+        feed_url: &FeedUrl,
+        first: usize,
+    ) -> RegistryDbResult<FeedEntriesPage> {
+        let mut entries = self
+            .membership
+            .get(feed_url)
+            .into_iter()
+            .flatten()
             .map(|entry_id| {
-                catalog
+                self.entries
                     .get(entry_id)
-                    .map(|stored| stored.entry.clone())
+                    .map(|stored| &stored.entry)
                     .ok_or_else(|| {
                         RegistryDbError::invariant(format!("feed entry not found: {entry_id}"))
                     })
@@ -221,14 +198,10 @@ impl CurrentFeedEntries {
                 .cmp(&left.order_key().as_datetime())
                 .then_with(|| right.entry().id().cmp(left.entry().id()))
         });
-        Ok(Self(entries))
-    }
-
-    fn into_entries(self) -> Vec<Entry> {
-        self.0
-            .into_iter()
-            .map(|entry| entry.entry().clone())
-            .collect()
+        FeedEntriesPage::from_rows(
+            entries.into_iter().map(|entry| Ok(entry.entry().clone())),
+            first,
+        )
     }
 }
 
@@ -276,6 +249,35 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         let guard = self.state.lock().await;
         let state = guard.clone();
         Ok(InMemoryRegistryTx { guard, state })
+    }
+
+    async fn list_feed_metadata(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> RegistryDbResult<HashMap<FeedUrl, FeedMeta>> {
+        let state = self.state.lock().await;
+        Ok(feed_urls
+            .iter()
+            .filter_map(|url| state.feeds.meta.get_key_value(url))
+            .map(|(url, meta)| (url.clone(), meta.clone()))
+            .collect())
+    }
+
+    async fn list_feed_entries(
+        &self,
+        feed_urls: &[FeedUrl],
+        limit_per_feed: usize,
+    ) -> RegistryDbResult<HashMap<FeedUrl, FeedEntriesPage>> {
+        let state = self.state.lock().await;
+        feed_urls
+            .iter()
+            .map(|url| {
+                Ok((
+                    url.clone(),
+                    state.feeds.current_entries(url, limit_per_feed)?,
+                ))
+            })
+            .collect()
     }
 
     async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
@@ -684,13 +686,6 @@ impl FeedDb for InMemoryRegistryTx<'_> {
         self.state.feeds.apply(update);
         Ok(())
     }
-
-    async fn load_feeds(
-        &mut self,
-        feed_urls: &[FeedUrl],
-    ) -> RegistryDbResult<HashMap<FeedUrl, Feed>> {
-        self.state.feeds.load(feed_urls)
-    }
 }
 
 impl TimelineDb for InMemoryRegistryTx<'_> {
@@ -942,6 +937,7 @@ mod tests {
     use std::time::Duration;
 
     use chrono::{TimeZone, Utc};
+    use synd_feed::entry::Entry;
     use synd_feed::types::SubscriptionLabels;
     use synd_support::time::Clock;
     use tokio_util::sync::CancellationToken;
