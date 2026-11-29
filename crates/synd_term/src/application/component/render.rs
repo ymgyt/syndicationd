@@ -11,7 +11,6 @@ use crate::{
         Context,
         widgets::{
             Dialog,
-            entries::EntriesWidget,
             gh_notifications::{FilterPopup, GhNotificationFilterOptions},
             tabs::{Tab, TabsWidget},
         },
@@ -121,23 +120,6 @@ impl Component<Components> for TabsWidget {
 
     fn key_layers(&self) -> &[Layer] {
         &[Layer::Tabs]
-    }
-}
-
-impl Component<Components> for EntriesWidget {
-    fn apply_command(&mut self, command: Command, _: &mut Effects) {
-        if let Command::List(action) = command {
-            self.apply_list(action);
-        }
-    }
-
-    fn render(&self, frame: &mut ratatui::Frame<'_>, cx: &RenderContext<'_>) {
-        let buf = frame.buffer_mut();
-        self.render(cx.frame.content, buf, &cx.ui);
-    }
-
-    fn key_layers(&self) -> &[Layer] {
-        &[Layer::List, Layer::Entries]
     }
 }
 

@@ -1,7 +1,9 @@
 use std::{rc::Rc, sync::Arc};
 
 use strum::IntoEnumIterator as _;
+use tracing::warn;
 use tuiframework::Component;
+use url::Url;
 
 use super::{Clock, ComponentId, Config};
 use crate::{
@@ -24,6 +26,7 @@ mod commands;
 mod subscribe;
 mod unsubscribe;
 
+mod entries;
 mod feeds;
 mod filter;
 mod gh;
@@ -34,7 +37,8 @@ mod shell;
 pub(super) use render::RenderContext;
 
 use activity_line::ActivityLine;
-pub(crate) use feeds::FeedsComponent;
+use entries::EntriesComponent;
+use feeds::FeedsComponent;
 pub(crate) use gh::GhComponent;
 use login::LoginComponent;
 use reader::ReaderComponent;
@@ -49,7 +53,8 @@ pub(crate) struct Components {
     pub(in crate::application) login: LoginComponent,
     pub(in crate::application) filter: FilterWidget,
     pub(in crate::application) tabs: TabsWidget,
-    pub(crate) feeds: FeedsComponent,
+    pub(super) feeds: FeedsComponent,
+    pub(super) entries: EntriesComponent,
     activity_line: ActivityLine,
     reader: ReaderComponent,
     subscribe: subscribe::SubscriptionForm,
@@ -77,7 +82,8 @@ impl Components {
             login: LoginComponent::new(authentication_required),
             tabs,
             filter,
-            feeds: FeedsComponent::new(config),
+            feeds: FeedsComponent::new(config.feeds_per_pagination),
+            entries: EntriesComponent::new(config.entries_limit),
             activity_line: ActivityLine::default(),
             reader: ReaderComponent::default(),
             subscribe: subscribe::SubscriptionForm::new(Rc::clone(&categories)),
@@ -114,7 +120,7 @@ impl tuiframework::Components for Components {
             ComponentId::Tabs => &self.tabs,
             ComponentId::Login => &self.login,
             ComponentId::Filter => &self.filter,
-            ComponentId::Entries => &self.feeds.entries,
+            ComponentId::Entries => &self.entries,
             ComponentId::Reader => &self.reader,
             ComponentId::Feeds => &self.feeds,
             ComponentId::Subscribe => &self.subscribe,
@@ -131,7 +137,7 @@ impl tuiframework::Components for Components {
             ComponentId::Tabs => &mut self.tabs,
             ComponentId::Login => &mut self.login,
             ComponentId::Filter => &mut self.filter,
-            ComponentId::Entries => &mut self.feeds.entries,
+            ComponentId::Entries => &mut self.entries,
             ComponentId::Reader => &mut self.reader,
             ComponentId::Feeds => &mut self.feeds,
             ComponentId::Subscribe => &mut self.subscribe,
@@ -140,4 +146,10 @@ impl tuiframework::Components for Components {
             ComponentId::GhFilterPopup => &mut self.gh.notifications.filter_popup,
         })
     }
+}
+
+fn parse_website_url(value: &str, kind: &str) -> Option<Url> {
+    Url::parse(value)
+        .inspect_err(|error| warn!(%error, url = value, "cannot open invalid {kind} URL"))
+        .ok()
 }

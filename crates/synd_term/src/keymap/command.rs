@@ -3,7 +3,7 @@ use std::{fmt, str::FromStr};
 use crate::{
     application::Direction,
     command::{
-        Command, FeedsCommand, FilterCommand, GhCommand, GhFilterCommand,
+        Command, EntriesCommand, FeedsCommand, FilterCommand, GhCommand, GhFilterCommand,
         GhNotificationFilterOption, ListCommand, LoginCommand, ReaderCommand, ShellCommand,
         SubscribeCommand, UnsubscribeCommand,
     },
@@ -219,10 +219,10 @@ impl CommandId {
             }
             Self::MoveTabPrev => Command::MoveTab(Direction::Left),
             Self::MoveTabNext => Command::MoveTab(Direction::Right),
-            Self::RefreshTimeline => Command::Feeds(FeedsCommand::RefreshTimeline),
-            Self::OpenEntry => Command::Feeds(FeedsCommand::OpenEntry),
-            Self::ReadEntry => Command::Feeds(FeedsCommand::ReadEntry),
-            Self::BrowseEntry => Command::Feeds(FeedsCommand::BrowseEntry),
+            Self::RefreshTimeline => Command::Entries(EntriesCommand::RefreshTimeline),
+            Self::OpenEntry => Command::Entries(EntriesCommand::OpenEntry),
+            Self::ReadEntry => Command::Entries(EntriesCommand::ReadEntry),
+            Self::BrowseEntry => Command::Entries(EntriesCommand::BrowseEntry),
             Self::CloseReader => Command::Reader(ReaderCommand::Close),
             Self::ReaderLineUp => Command::Reader(ReaderCommand::Scroll(Scroll::LineUp)),
             Self::ReaderLineDown => Command::Reader(ReaderCommand::Scroll(Scroll::LineDown)),

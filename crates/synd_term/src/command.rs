@@ -19,6 +19,7 @@ pub(crate) enum Command {
     Login(LoginCommand),
     MoveTab(Direction),
     Feeds(FeedsCommand),
+    Entries(EntriesCommand),
     Subscribe(SubscribeCommand),
     Reader(ReaderCommand),
     Filter(FilterCommand),
@@ -34,6 +35,7 @@ impl Command {
             Self::Login(_) => ComponentId::Login,
             Self::MoveTab(_) => ComponentId::Tabs,
             Self::Feeds(_) => ComponentId::Feeds,
+            Self::Entries(_) => ComponentId::Entries,
             Self::Subscribe(_) => ComponentId::Subscribe,
             Self::Reader(_) => ComponentId::Reader,
             Self::Filter(_) => ComponentId::Filter,
@@ -84,7 +86,10 @@ pub(crate) enum FeedsCommand {
     PromptFeedUnsubscription,
     ReloadSubscription,
     OpenFeed,
+}
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum EntriesCommand {
     RefreshTimeline,
     OpenEntry,
     ReadEntry,

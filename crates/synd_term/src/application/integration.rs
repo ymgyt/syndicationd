@@ -52,7 +52,7 @@ impl TestApplication {
     fn jobs_completed(&self) -> bool {
         !self.events.has_pending_work()
             && !self.events.is_busy()
-            && self.events.components().feeds.timeline_is_settled()
+            && self.events.components().entries.timeline_is_settled()
     }
 
     pub async fn run_until(&mut self, shown: impl Fn(&Buffer) -> bool) -> anyhow::Result<()> {

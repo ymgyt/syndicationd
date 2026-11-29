@@ -1,117 +1,37 @@
-use super::Components;
-use tuiframework::Component;
-
-use itertools::Itertools;
 use synd_client::payload;
 use synd_feed::types::FeedUrl;
-use tracing::{debug, warn};
-use url::Url;
+use tracing::debug;
+use tuiframework::Component;
 
-use super::RenderContext;
+use super::{Components, RenderContext, parse_website_url};
 use crate::{
     application::{
-        Config, Generation, Populate, RequestError, RequestKind, effects::Effects,
+        Generation, Populate, RequestError, RequestKind, effects::Effects,
         request::synd_api_error_message,
     },
     command::{Command, FeedsCommand, SubscriptionMode, UnsubscribeTarget},
     event::{Event, EventKind, FeedRequestEvent, FeedsEvent},
     keymap::Layer,
+    matcher::Matcher,
     operation::Operation,
-    types::EntryExt,
-    ui::widgets::{entries::EntriesWidget, subscription::SubscriptionWidget, tabs::Tab},
+    ui::widgets::{subscription::SubscriptionWidget, tabs::Tab},
 };
 
-/// Timeline bootstrap and catch-up state.
-#[derive(Debug)]
-pub(crate) enum TimelineState {
-    WaitingForApi,
-    Opening,
-    OpenFailed,
-    WindowFailed {
-        timeline_id: payload::TimelineId,
-        seq: i64,
-    },
-    FetchingWindow {
-        timeline_id: payload::TimelineId,
-        seq: i64,
-    },
-    CatchingUp {
-        timeline_id: payload::TimelineId,
-        seq: i64,
-        dirty: bool,
-    },
-    Ready {
-        timeline_id: payload::TimelineId,
-        seq: i64,
-    },
-}
-
-impl TimelineState {
-    fn timeline_id(&self) -> Option<payload::TimelineId> {
-        match *self {
-            Self::WindowFailed { timeline_id, .. }
-            | Self::FetchingWindow { timeline_id, .. }
-            | Self::CatchingUp { timeline_id, .. }
-            | Self::Ready { timeline_id, .. } => Some(timeline_id),
-            Self::WaitingForApi | Self::Opening | Self::OpenFailed => None,
-        }
-    }
-}
-
-/// Feed subscription and timeline application state.
-pub(crate) struct FeedsComponent {
-    pub(crate) subscription: SubscriptionWidget,
-    matcher: crate::matcher::Matcher,
-    pub(crate) entries: EntriesWidget,
-    timeline: TimelineState,
+/// The list of subscribed feeds and its paginated fetch.
+pub(in crate::application) struct FeedsComponent {
+    subscription: SubscriptionWidget,
+    matcher: Matcher,
     subscription_generation: Generation,
     page_size: i64,
-    entries_limit: usize,
 }
 
 impl FeedsComponent {
-    pub(in crate::application) fn apply_command(
-        &mut self,
-        command: FeedsCommand,
-        effects: &mut Effects,
-    ) {
-        match command {
-            FeedsCommand::PromptFeedEdition => {
-                if let Some(feed) = self.subscription.selected_feed() {
-                    effects.emit(Event::SubscriptionEditRequested {
-                        url: feed.url.clone(),
-                        polling: feed.crawl_policy.polling.clone(),
-                        labels: feed.labels.clone(),
-                    });
-                }
-            }
-            FeedsCommand::PromptFeedUnsubscription => {
-                let Some(feed) = self.subscription.selected_feed() else {
-                    return;
-                };
-                effects.emit(Event::UnsubscriptionRequested(UnsubscribeTarget {
-                    url: feed.url.clone(),
-                    title: feed.title.clone(),
-                }));
-            }
-            FeedsCommand::ReloadSubscription => effects.operation(self.reload_subscription()),
-            FeedsCommand::OpenFeed => effects.operations(self.open_selected_feed()),
-            FeedsCommand::RefreshTimeline => effects.operations(self.refresh_timeline()),
-            FeedsCommand::ReadEntry => self.read_selected_entry(effects),
-            FeedsCommand::OpenEntry => effects.operations(self.open_selected_entry()),
-            FeedsCommand::BrowseEntry => self.browse_selected_entry(effects),
-        }
-    }
-
-    pub(super) fn new(config: &Config) -> Self {
+    pub(super) fn new(page_size: i64) -> Self {
         Self {
-            subscription_generation: Generation::default(),
-            page_size: config.feeds_per_pagination,
-            entries_limit: config.entries_limit,
             subscription: SubscriptionWidget::new(),
-            matcher: crate::matcher::Matcher::new(),
-            entries: EntriesWidget::new(),
-            timeline: TimelineState::WaitingForApi,
+            matcher: Matcher::new(),
+            subscription_generation: Generation::default(),
+            page_size,
         }
     }
 
@@ -119,54 +39,10 @@ impl FeedsComponent {
         self.subscription.is_already_subscribed(url)
     }
 
-    pub(in crate::application) fn open_selected_feed(&self) -> Option<Operation> {
-        let feed_website_url = self.subscription.selected_feed()?.website_url.as_ref()?;
-        Self::parse_browser_url(feed_website_url, "feed")
-    }
-
-    pub(in crate::application) fn open_selected_entry(&self) -> Option<Operation> {
-        Self::entry_url(self.entries.selected_entry()?).map(|url| Operation::OpenBrowser { url })
-    }
-
-    fn read_selected_entry(&self, effects: &mut Effects) {
-        let Some(entry) = self.entries.selected_entry() else {
-            return;
-        };
-        match Self::entry_url(entry) {
-            Some(url) => effects.emit(Event::ArticleRequested(url)),
-            None => effects.emit(Event::ErrorReported("This entry has no article URL".into())),
-        }
-    }
-
-    fn browse_selected_entry(&self, effects: &mut Effects) {
-        let Some(url) = self.entries.selected_entry().and_then(Self::entry_url) else {
-            return;
-        };
-        effects.operation(Operation::OpenTextBrowser { url });
-        effects.operation(Operation::ForceRedrawTerminal);
-    }
-
-    fn entry_url(entry: &payload::Entry) -> Option<Url> {
-        Self::parse_url(entry.website_url.as_deref()?, "entry")
-    }
-
-    fn parse_browser_url(value: &str, kind: &str) -> Option<Operation> {
-        Self::parse_url(value, kind).map(|url| Operation::OpenBrowser { url })
-    }
-
-    fn parse_url(value: &str, kind: &str) -> Option<Url> {
-        match Url::parse(value) {
-            Ok(url) => Some(url),
-            Err(error) => {
-                warn!(%error, url = value, "cannot open invalid {kind} URL");
-                None
-            }
-        }
-    }
-
-    pub(in crate::application) fn feed_unsubscribed(&mut self, url: &FeedUrl) {
-        self.subscription.remove_unsubscribed_feed(url);
-        self.entries.remove_unsubscribed_entries(url);
+    fn open_selected_feed(&self) -> Option<Operation> {
+        let website = self.subscription.selected_feed()?.website_url.as_deref()?;
+        let url = parse_website_url(website, "feed")?;
+        Some(Operation::OpenBrowser { url })
     }
 
     pub(in crate::application) fn reload_subscription(&mut self) -> Operation {
@@ -179,138 +55,72 @@ impl FeedsComponent {
         }
     }
 
-    /// Moves feed-backed state into its initial synchronization phase.
-    fn bootstrap(&mut self) -> [Operation; 3] {
-        [
-            Operation::WatchFeedEvents,
-            self.reload_subscription(),
-            self.open_initial_timeline(),
-        ]
-    }
-
-    fn open_initial_timeline(&mut self) -> Operation {
-        self.timeline = TimelineState::Opening;
-        Operation::OpenInitialTimeline
-    }
-
-    fn fetch_timeline_window(&mut self, timeline_id: payload::TimelineId, seq: i64) -> Operation {
-        self.timeline = TimelineState::FetchingWindow { timeline_id, seq };
-        Operation::FetchTimelineWindow {
-            timeline_id,
-            limit: self.entries_limit,
-        }
-    }
-
-    pub(in crate::application) fn refresh_timeline(&mut self) -> Option<Operation> {
-        match self.timeline {
-            TimelineState::WaitingForApi
-            | TimelineState::Opening
-            | TimelineState::FetchingWindow { .. } => None,
-            TimelineState::OpenFailed => Some(self.open_initial_timeline()),
-            TimelineState::WindowFailed { timeline_id, seq } => {
-                Some(self.fetch_timeline_window(timeline_id, seq))
+    fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
+        match event {
+            FeedRequestEvent::FeedSubscribed { url } => {
+                debug!(%url, "feed subscribed");
+                effects.operation(self.reload_subscription());
             }
-            TimelineState::CatchingUp { ref mut dirty, .. } => {
-                *dirty = true;
-                None
+            FeedRequestEvent::SubscriptionFetched {
+                generation,
+                populate,
+                subscription,
+            } if *generation == self.subscription_generation => {
+                let next = match &subscription.feeds.page_info {
+                    payload::PageInfo::Complete { .. } => None,
+                    payload::PageInfo::More { next_cursor } => Some(Operation::FetchSubscription {
+                        generation: *generation,
+                        populate: Populate::Append,
+                        after: Some(next_cursor.clone()),
+                        first: subscription.feeds.nodes.len().try_into().unwrap_or(0),
+                    }),
+                };
+                self.subscription
+                    .update_subscription(*populate, subscription.clone());
+                effects.operations(next);
             }
-            TimelineState::Ready { timeline_id, seq } => {
-                Some(self.catch_up_timeline(timeline_id, seq))
+            FeedRequestEvent::FeedUnsubscribed { url } => {
+                self.subscription.remove_unsubscribed_feed(url);
             }
+            _ => {}
         }
-    }
-
-    pub(in crate::application) fn complete_timeline_window(
-        &mut self,
-        succeeded: bool,
-    ) -> Option<Operation> {
-        let TimelineState::FetchingWindow { timeline_id, seq } = self.timeline else {
-            panic!("timeline window completed outside window bootstrap");
-        };
-        if !succeeded {
-            self.timeline = TimelineState::WindowFailed { timeline_id, seq };
-            return None;
-        }
-        Some(self.catch_up_timeline(timeline_id, seq))
-    }
-
-    fn catch_up_timeline(&mut self, timeline_id: payload::TimelineId, since: i64) -> Operation {
-        self.timeline = TimelineState::CatchingUp {
-            timeline_id,
-            seq: since,
-            dirty: false,
-        };
-        Operation::CatchUpTimeline { timeline_id, since }
-    }
-
-    pub(in crate::application) fn apply_timeline_changes(
-        &mut self,
-        changes: Vec<payload::TimelineChange>,
-        seq: i64,
-    ) {
-        let TimelineState::CatchingUp {
-            seq: current_seq, ..
-        } = &mut self.timeline
-        else {
-            panic!("timeline changes received outside catch-up");
-        };
-        self.entries.apply_changes(changes, self.entries_limit);
-        *current_seq = seq;
-    }
-
-    pub(in crate::application) fn complete_timeline_catch_up(&mut self) -> Option<Operation> {
-        let TimelineState::CatchingUp {
-            timeline_id,
-            seq,
-            dirty,
-        } = self.timeline
-        else {
-            panic!("timeline catch-up completed outside catch-up");
-        };
-        if dirty {
-            Some(self.catch_up_timeline(timeline_id, seq))
-        } else {
-            self.timeline = TimelineState::Ready { timeline_id, seq };
-            None
-        }
-    }
-
-    #[cfg(feature = "integration")]
-    pub(in crate::application) fn timeline_is_settled(&self) -> bool {
-        matches!(
-            self.timeline,
-            TimelineState::WaitingForApi
-                | TimelineState::OpenFailed
-                | TimelineState::WindowFailed { .. }
-                | TimelineState::Ready { .. }
-        )
     }
 }
 
 impl Component<Components> for FeedsComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         match command {
-            Command::Feeds(action) => self.apply_command(action, effects),
-            Command::List(action) => {
-                self.subscription.apply_list(action);
+            Command::List(action) => self.subscription.apply_list(action),
+            Command::Feeds(FeedsCommand::PromptFeedEdition) => {
+                if let Some(feed) = self.subscription.selected_feed() {
+                    effects.emit(Event::SubscriptionEditRequested {
+                        url: feed.url.clone(),
+                        polling: feed.crawl_policy.polling.clone(),
+                        labels: feed.labels.clone(),
+                    });
+                }
             }
+            Command::Feeds(FeedsCommand::PromptFeedUnsubscription) => {
+                let Some(feed) = self.subscription.selected_feed() else {
+                    return;
+                };
+                effects.emit(Event::UnsubscriptionRequested(UnsubscribeTarget {
+                    url: feed.url.clone(),
+                    title: feed.title.clone(),
+                }));
+            }
+            Command::Feeds(FeedsCommand::ReloadSubscription) => {
+                effects.operation(self.reload_subscription());
+            }
+            Command::Feeds(FeedsCommand::OpenFeed) => effects.operations(self.open_selected_feed()),
             _ => {}
         }
     }
 
-    fn render(&self, frame: &mut ratatui::Frame<'_>, cx: &RenderContext<'_>) {
-        let buf = frame.buffer_mut();
-        self.subscription.render(cx.frame.content, buf, &cx.ui);
-    }
-
-    fn key_layers(&self) -> &[Layer] {
-        &[Layer::List, Layer::Feeds]
-    }
     fn subscribes(&self, event: &Event) -> bool {
         [
             EventKind::SubscriptionSubmitted,
             EventKind::ApiAccessReady,
-            EventKind::ApiAccessRefreshed,
             EventKind::TabChanged,
             EventKind::FeedFilterChanged,
             EventKind::Feeds,
@@ -330,11 +140,10 @@ impl Component<Components> for FeedsComponent {
                     });
                 }
             }
-            Event::ApiAccessReady => effects.operations(self.bootstrap()),
-            Event::ApiAccessRefreshed
-            | Event::Feeds(FeedsEvent::Push {
-                event: payload::FeedEvent::FeedEventsReady,
-            }) => effects.operations(self.refresh_timeline()),
+            Event::ApiAccessReady => {
+                effects.operation(Operation::WatchFeedEvents);
+                effects.operation(self.reload_subscription());
+            }
             Event::TabChanged(Tab::Feeds) if !self.subscription.has_subscription() => {
                 effects.operation(self.reload_subscription());
             }
@@ -342,104 +151,29 @@ impl Component<Components> for FeedsComponent {
                 requirement,
                 criteria,
             } => {
-                let filter = criteria.feed_filterer(*requirement, &mut self.matcher);
-                self.entries.update_filterer(filter.clone());
-                self.subscription.update_filterer(filter);
+                self.subscription
+                    .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);
             }
-            Event::Feeds(FeedsEvent::Push {
-                event: payload::FeedEvent::TimelineChanged(event),
-            }) => {
-                debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline changed");
-                if let (Some(active), Some(ids)) =
-                    (self.timeline.timeline_id(), &event.affected_timeline_ids)
-                    && !ids.contains(&active)
-                {
-                    return;
-                }
-                effects.operations(self.refresh_timeline());
-            }
-            Event::RequestCompleted { kind, result, .. } => {
-                let follow_up = match kind {
-                    RequestKind::SubscribeFeed { .. } | RequestKind::UnsubscribeFeed { .. } => {
-                        return;
-                    }
-                    RequestKind::FetchSubscription { generation }
-                        if *generation != self.subscription_generation =>
-                    {
-                        return;
-                    }
-                    RequestKind::OpenInitialTimeline if result.is_err() => {
-                        self.timeline = TimelineState::OpenFailed;
-                        None
-                    }
-                    RequestKind::FetchTimelineWindow { .. } => {
-                        self.complete_timeline_window(result.is_ok())
-                    }
-                    RequestKind::CatchUpTimeline { .. } => self.complete_timeline_catch_up(),
-                    _ => None,
-                };
-                effects.operations(follow_up);
-                if let Err(RequestError::SyndApi(error)) = result {
-                    effects.emit(Event::request_failed(kind, synd_api_error_message(error)));
-                }
+            Event::RequestCompleted {
+                kind: kind @ RequestKind::FetchSubscription { generation },
+                result: Err(RequestError::SyndApi(error)),
+                ..
+            } if *generation == self.subscription_generation => {
+                effects.emit(Event::request_failed(kind, synd_api_error_message(error)));
             }
             _ => {}
         }
     }
-}
 
-impl FeedsComponent {
-    fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
-        match event {
-            FeedRequestEvent::InitialTimelineOpened {
-                timeline_id,
-                last_seq,
-            } => {
-                return effects.operation(self.fetch_timeline_window(*timeline_id, *last_seq));
-            }
-            FeedRequestEvent::FeedSubscribed { url } => {
-                debug!(%url, "feed subscribed");
-                return effects.operation(self.reload_subscription());
-            }
-            FeedRequestEvent::SubscriptionFetched {
-                generation,
-                populate,
-                subscription,
-            } => {
-                if *generation != self.subscription_generation {
-                    return;
-                }
-                let next = match &subscription.feeds.page_info {
-                    payload::PageInfo::Complete { .. } => None,
-                    payload::PageInfo::More { next_cursor } => Some(Operation::FetchSubscription {
-                        generation: *generation,
-                        populate: Populate::Append,
-                        after: Some(next_cursor.clone()),
-                        first: subscription.feeds.nodes.len().try_into().unwrap_or(0),
-                    }),
-                };
-                self.subscription
-                    .update_subscription(*populate, subscription.clone());
-                return effects.operations(next);
-            }
-            FeedRequestEvent::FeedUnsubscribed { url } => self.feed_unsubscribed(url),
-            FeedRequestEvent::TimelineWindowChunkFetched { entries, populate } => {
-                self.entries
-                    .update_timeline_chunk(*populate, entries.clone(), self.entries_limit);
-            }
-            FeedRequestEvent::TimelineChangesFetched { changes, seq } => {
-                self.apply_timeline_changes(changes.clone(), *seq);
-            }
-        }
-        effects.emit(Event::FeedCategoriesChanged(
-            self.entries
-                .entries()
-                .map(EntryExt::category)
-                .unique()
-                .collect(),
-        ));
+    fn key_layers(&self) -> &[Layer] {
+        &[Layer::List, Layer::Feeds]
+    }
+
+    fn render(&self, frame: &mut ratatui::Frame<'_>, cx: &RenderContext<'_>) {
+        self.subscription
+            .render(cx.frame.content, frame.buffer_mut(), &cx.ui);
     }
 }

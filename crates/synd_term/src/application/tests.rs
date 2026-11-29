@@ -150,12 +150,12 @@ fn replacing_a_credential_catches_up_the_existing_timeline() {
         compositor.apply_event(&opened).operations.as_slice(),
         [Operation::FetchTimelineWindow { timeline_id: id, .. }] if *id == timeline_id
     ));
-    let feeds = &mut compositor.components.feeds;
+    let entries = &mut compositor.components.entries;
     assert!(matches!(
-        feeds.complete_timeline_window(true),
+        entries.complete_timeline_window(true),
         Some(Operation::CatchUpTimeline { timeline_id: id, since: 42 }) if id == timeline_id
     ));
-    assert!(feeds.complete_timeline_catch_up().is_none());
+    assert!(entries.complete_timeline_catch_up().is_none());
 
     assert!(matches!(
         compositor.apply_event(&Event::ApiCredentialConfigured).operations.as_slice(),
@@ -193,7 +193,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
             .is_empty()
     );
     assert!(matches!(
-        compositor.components.feeds.complete_timeline_window(true),
+        compositor.components.entries.complete_timeline_window(true),
         Some(Operation::CatchUpTimeline { since: 15, .. })
     ));
     let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
@@ -206,7 +206,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     assert!(
         compositor
             .components
-            .feeds
+            .entries
             .complete_timeline_catch_up()
             .is_none()
     );
@@ -227,13 +227,13 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     });
     assert!(compositor.apply_event(&ready).operations.is_empty());
     assert!(matches!(
-        compositor.components.feeds.complete_timeline_catch_up(),
+        compositor.components.entries.complete_timeline_catch_up(),
         Some(Operation::CatchUpTimeline { since: 16, .. })
     ));
     assert!(
         compositor
             .components
-            .feeds
+            .entries
             .complete_timeline_catch_up()
             .is_none()
     );
