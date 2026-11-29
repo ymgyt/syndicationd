@@ -235,6 +235,30 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         let state = guard.clone();
         Ok(InMemoryRegistryTx { guard, state })
     }
+
+    async fn get_entry(
+        &self,
+        subscriber_id: &SubscriberId,
+        entry_id: &EntryId,
+    ) -> RegistryDbResult<Option<SubscribedEntry>> {
+        let state = self.state.lock().await;
+        let feeds = &state.feeds;
+        let Some(stored) = feeds.entries.get(entry_id) else {
+            return Ok(None);
+        };
+        let key = SubscriptionKeyParts::new(subscriber_id, &stored.feed_url);
+        let Some(subscription) = state.subscriptions.get(&key) else {
+            return Ok(None);
+        };
+        let meta = feeds.meta.get(&stored.feed_url).ok_or_else(|| {
+            RegistryDbError::invariant(format!("feed metadata not found: {}", stored.feed_url))
+        })?;
+        Ok(Some(SubscribedEntry {
+            entry: stored.entry.entry().clone(),
+            feed_meta: meta.clone(),
+            subscription_labels: subscription.labels.clone(),
+        }))
+    }
 }
 
 /// Snapshot transaction handle for `InMemoryFeedRegistryDb`.
@@ -557,29 +581,6 @@ impl CrawlStateDb for InMemoryRegistryTx<'_> {
 }
 
 impl FeedDb for InMemoryRegistryTx<'_> {
-    async fn get_entry(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        entry_id: &EntryId,
-    ) -> RegistryDbResult<Option<SubscribedEntry>> {
-        let feeds = &self.state.feeds;
-        let Some(stored) = feeds.entries.get(entry_id) else {
-            return Ok(None);
-        };
-        let key = SubscriptionKeyParts::new(subscriber_id, &stored.feed_url);
-        let Some(subscription) = self.state.subscriptions.get(&key) else {
-            return Ok(None);
-        };
-        let meta = feeds.meta.get(&stored.feed_url).ok_or_else(|| {
-            RegistryDbError::invariant(format!("feed metadata not found: {}", stored.feed_url))
-        })?;
-        Ok(Some(SubscribedEntry {
-            entry: stored.entry.entry().clone(),
-            feed_meta: meta.clone(),
-            subscription_labels: subscription.labels.clone(),
-        }))
-    }
-
     async fn load_entries(&mut self, entry_ids: &[EntryId]) -> RegistryDbResult<Entries> {
         Ok(self.state.feeds.load_entries(entry_ids))
     }

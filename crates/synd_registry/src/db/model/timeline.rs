@@ -1,6 +1,7 @@
 use toasty::{Embed, Model};
 use uuid::Uuid;
 
+use super::SubscriberId;
 use crate::timeline::{self, Filter, FilterExpression};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
@@ -8,15 +9,6 @@ pub(crate) struct TimelineId(Uuid);
 
 #[derive(Debug, Clone, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineName(String);
-
-#[derive(Debug, Clone, PartialEq, Eq, Embed)]
-pub(crate) struct SubscriberId(String);
-
-impl From<&crate::SubscriberId> for SubscriberId {
-    fn from(id: &crate::SubscriberId) -> Self {
-        Self(id.as_str().to_owned())
-    }
-}
 
 /// A subscriber's named timeline and its membership rule.
 #[derive(Debug, Model)]

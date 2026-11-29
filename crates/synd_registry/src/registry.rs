@@ -212,22 +212,21 @@ where
     }
 }
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: FeedDb,
-{
+impl<S: FeedRegistryDb> FeedRegistry<S> {
     pub async fn get_entry(
         &self,
         subscriber_id: &SubscriberId,
         entry_id: &EntryId,
     ) -> Result<Option<SubscribedEntry>, FeedRegistryError> {
-        let mut tx = self.db.begin().await?;
-        let entry = tx.get_entry(subscriber_id, entry_id).await?;
-        tx.commit().await?;
-        Ok(entry)
+        Ok(self.db.get_entry(subscriber_id, entry_id).await?)
     }
+}
 
+impl<S> FeedRegistry<S>
+where
+    S: FeedRegistryDb,
+    for<'tx> S::Tx<'tx>: FeedDb,
+{
     pub async fn load_feeds(
         &self,
         feed_urls: &[FeedUrl],

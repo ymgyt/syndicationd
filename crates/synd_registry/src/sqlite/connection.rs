@@ -16,7 +16,7 @@ use tracing::{debug, info};
 use super::SqliteFeedRegistryDb;
 use crate::{
     RegistryDbError,
-    db::model::{Feed, FeedSubscription, FeedSubscriptionView, Timeline},
+    db::model::{Feed, FeedSubscription, FeedSubscriptionView, SubscribedEntryView, Timeline},
 };
 
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -128,6 +128,7 @@ impl SqliteFeedRegistryDb {
                 Feed,
                 FeedSubscription,
                 FeedSubscriptionView,
+                SubscribedEntryView,
                 Timeline
             ))
             .max_pool_size(1)

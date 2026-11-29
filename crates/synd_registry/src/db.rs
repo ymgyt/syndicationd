@@ -1,3 +1,4 @@
+pub(crate) mod document;
 pub(crate) mod model;
 
 use std::{collections::HashMap, future::Future};
@@ -37,6 +38,13 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         Self: 'a;
 
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
+
+    /// Returns an entry from one of the subscriber's feeds.
+    fn get_entry(
+        &self,
+        subscriber_id: &SubscriberId,
+        entry_id: &EntryId,
+    ) -> impl Future<Output = RegistryDbResult<Option<SubscribedEntry>>> + Send;
 
     /// Lists committed subscriptions in URL order.
     async fn list_subscriptions(&self, query: SubscriptionsQuery) -> RegistryDbResult<Subscriptions>
@@ -180,13 +188,6 @@ pub trait BlobDb {
 
 /// Transactional operations over parsed current feed state.
 pub trait FeedDb {
-    /// Reads a catalog entry belonging to one of the subscriber's feeds.
-    fn get_entry(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        entry_id: &EntryId,
-    ) -> impl Future<Output = RegistryDbResult<Option<SubscribedEntry>>> + Send;
-
     fn load_entries(
         &mut self,
         entry_ids: &[EntryId],

@@ -221,7 +221,8 @@ async fn feed_projection_replaces_membership_without_deleting_catalog_history() 
         sqlx::query_scalar("SELECT entry_id FROM entry EXCEPT SELECT entry_id FROM feed_entry")
             .fetch_one(&mut *tx.tx)
             .await?;
-    let old_entry = tx
+    tx.commit().await?;
+    let old_entry = db
         .get_entry(&subscription.subscriber_id, &old_id)
         .await?
         .unwrap();
@@ -230,11 +231,10 @@ async fn feed_projection_replaces_membership_without_deleting_catalog_history() 
         Some("old entry")
     );
     assert!(
-        tx.get_entry(&SubscriberId::new("other"), &old_id)
+        db.get_entry(&SubscriberId::new("other"), &old_id)
             .await?
             .is_none()
     );
-    tx.commit().await?;
     let feed = feeds.remove(&feed_url).unwrap();
     let titles = feed
         .entries()

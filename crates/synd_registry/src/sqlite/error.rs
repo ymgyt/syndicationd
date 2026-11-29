@@ -1,7 +1,9 @@
-use synd_feed::{entry::EntryId, types::FeedUrl};
+use synd_feed::entry::EntryId;
 
 use super::compression::CompressionError;
-use crate::{RegistryDbError, RegistryDbResult, event::EventEncodingError};
+use crate::{
+    RegistryDbError, RegistryDbResult, db::document::DocumentKeyMismatch, event::EventEncodingError,
+};
 
 pub(crate) type SqliteResult<T> = Result<T, SqliteError>;
 
@@ -20,16 +22,8 @@ pub(crate) enum SqliteError {
     DecodeMessage(String),
     #[error("{entity} not found: {key}")]
     NotFound { entity: &'static str, key: String },
-    #[error("stored entry id mismatch: relational={relational}, document={document}")]
-    EntryIdMismatch {
-        relational: EntryId,
-        document: EntryId,
-    },
-    #[error("stored feed URL mismatch: relational={relational}, document={document}")]
-    FeedUrlMismatch {
-        relational: Box<FeedUrl>,
-        document: Box<FeedUrl>,
-    },
+    #[error(transparent)]
+    DocumentKeyMismatch(#[from] DocumentKeyMismatch),
     #[error("entry write affected {rows_affected} rows: feed_pk={feed_pk}, entry_id={entry_id}")]
     EntryWriteCount {
         feed_pk: i64,
@@ -58,8 +52,7 @@ impl SqliteError {
             | Self::Compression(_)
             | Self::DecodeMessage(_)
             | Self::NotFound { .. }
-            | Self::EntryIdMismatch { .. }
-            | Self::FeedUrlMismatch { .. }
+            | Self::DocumentKeyMismatch(_)
             | Self::EntryWriteCount { .. } => false,
         }
     }
