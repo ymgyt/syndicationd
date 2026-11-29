@@ -4,6 +4,7 @@ use synd_feed::types::{FeedUrl, Time};
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "__typename")]
 pub enum FeedEvent {
+    FeedEventsReady,
     TimelineChanged(TimelineChangeEvent),
 }
 
@@ -12,6 +13,7 @@ pub enum FeedEvent {
 pub struct TimelineChangeEvent {
     pub changed_at: Time,
     pub affected_feeds: Option<Vec<FeedUrl>>,
+    pub affected_timeline_ids: Option<Vec<super::TimelineId>>,
 }
 
 #[cfg(test)]
@@ -25,12 +27,19 @@ mod tests {
         let event: FeedEvent = serde_json::from_value(serde_json::json!({
             "__typename": "TimelineChanged",
             "changedAt": "2026-06-13T00:00:00Z",
-            "affectedFeeds": ["https://example.com/feed.xml"]
+            "affectedFeeds": ["https://example.com/feed.xml"],
+            "affectedTimelineIds": ["00000000-0000-0000-0000-000000000001"]
         }))
         .unwrap();
 
-        let FeedEvent::TimelineChanged(event) = event;
+        let FeedEvent::TimelineChanged(event) = event else {
+            panic!("expected a timeline change")
+        };
         assert_eq!(event.changed_at.to_rfc3339(), "2026-06-13T00:00:00+00:00");
+        assert_eq!(
+            event.affected_timeline_ids.unwrap(),
+            [super::super::TimelineId::from_u128(1)]
+        );
         assert_matches!(event.affected_feeds, Some(feeds) if feeds.len() == 1);
     }
 }

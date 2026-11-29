@@ -216,6 +216,20 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
     ) -> Result<Vec<Timeline>, FeedRegistryError> {
         Ok(self.db.list_timelines(query).await?)
     }
+
+    pub async fn list_timeline_entries(
+        &self,
+        query: TimelineEntriesQuery,
+    ) -> Result<TimelineEntriesPage, FeedRegistryError> {
+        Ok(self.db.list_timeline_entries(query).await?)
+    }
+
+    pub async fn list_timeline_changes(
+        &self,
+        query: TimelineChangesQuery,
+    ) -> Result<TimelineChangesPage, FeedRegistryError> {
+        Ok(self.db.list_timeline_changes(query).await?)
+    }
 }
 
 impl<S> FeedRegistry<S>
@@ -260,26 +274,6 @@ where
             .wake_publisher
             .publish(handled.recorded_events);
         Ok(())
-    }
-
-    pub async fn list_timeline_entries(
-        &self,
-        query: TimelineEntriesQuery,
-    ) -> Result<TimelineEntriesPage, FeedRegistryError> {
-        let mut tx = self.db.begin().await?;
-        let page = tx.list_timeline_entries(query).await?;
-        tx.commit().await?;
-        Ok(page)
-    }
-
-    pub async fn list_timeline_changes(
-        &self,
-        query: TimelineChangesQuery,
-    ) -> Result<TimelineChangesPage, FeedRegistryError> {
-        let mut tx = self.db.begin().await?;
-        let page = tx.list_timeline_changes(query).await?;
-        tx.commit().await?;
-        Ok(page)
     }
 }
 

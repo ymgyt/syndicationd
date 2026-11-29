@@ -18,10 +18,7 @@ pub(crate) use crate::{
         state::CrawlStateErrorKind,
         target_list::{CrawlTargetProj, CrawlTargetProjInput, CrawlTargetState},
     },
-    db::{
-        BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb,
-        TimelineDb,
-    },
+    db::{BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb},
     event::{
         CrawlJobFinishedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
         CrawlTargetPolicyChangedEvent, EntryDiscoveredEvent, Event, EventCursor, EventCursorPos,
@@ -269,8 +266,7 @@ pub(crate) async fn list_timeline_entries(
     subscriber_id: SubscriberId,
     timeline_id: crate::TimelineId,
 ) -> anyhow::Result<TimelineEntriesPage> {
-    let mut tx = db.begin().await?;
-    let page = tx
+    Ok(db
         .list_timeline_entries(TimelineEntriesQuery {
             subscriber_id,
             timeline_id,
@@ -279,9 +275,7 @@ pub(crate) async fn list_timeline_entries(
             since: None,
             until: None,
         })
-        .await?;
-    tx.commit().await?;
-    Ok(page)
+        .await?)
 }
 
 pub(crate) fn rss_body_with_entry(

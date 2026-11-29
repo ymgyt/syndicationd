@@ -13,9 +13,11 @@ use super::PageInfo;
 pub use uuid::Uuid as TimelineId;
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Timeline {
     pub id: TimelineId,
     pub name: TimelineName,
+    pub last_seq: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -82,8 +84,6 @@ pub struct TimelineEntry {
 pub struct TimelineEntryConnection {
     pub nodes: Vec<TimelineEntry>,
     pub page_info: PageInfo,
-    /// Change seq this page reflects. The client syncs changes from here
-    pub seq: i64,
 }
 
 /// Page of timeline changes for incremental sync, ordered by seq.

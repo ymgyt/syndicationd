@@ -102,10 +102,11 @@ async fn subscribe_flows_through_crawl_to_timeline_notification() -> anyhow::Res
         .map_err(|err| anyhow::anyhow!("api event recv failed: {err:?}"))?;
     let ApiEvent::TimelineChanged(changed) = event;
     assert_eq!(changed.subscriber_id, subscriber_id);
+    assert_eq!(changed.affected_timeline_ids, [timeline.timeline_id]);
     assert_eq!(changed.affected_feeds, vec![feed_url.clone()]);
 
     // Timeline items are queryable through the read side.
-    let page = registry
+    let snapshot = registry
         .list_timeline_entries(TimelineEntriesQuery {
             subscriber_id: subscriber_id.clone(),
             timeline_id: timeline.timeline_id,
@@ -115,7 +116,10 @@ async fn subscribe_flows_through_crawl_to_timeline_notification() -> anyhow::Res
             until: None,
         })
         .await?;
-    assert!(!page.nodes.is_empty(), "timeline should contain entries");
+    assert!(
+        !snapshot.nodes.is_empty(),
+        "timeline should contain entries"
+    );
 
     // The finished crawl leaves its observation behind: a healthy state the
     // scheduler derives the next periodic crawl from.

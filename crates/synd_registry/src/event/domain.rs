@@ -335,13 +335,21 @@ pub struct TimelineUpdatedEvent {
 pub struct TimelineChangedEvent {
     pub subscriber_id: SubscriberId,
     pub affected_feeds: Vec<FeedUrl>,
+    /// Empty for journal events written before timeline IDs were recorded.
+    #[serde(default)]
+    pub affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl TimelineChangedEvent {
-    pub fn new(subscriber_id: SubscriberId, affected_feeds: Vec<FeedUrl>) -> Self {
+    pub fn new(
+        subscriber_id: SubscriberId,
+        affected_feeds: Vec<FeedUrl>,
+        affected_timeline_ids: Vec<TimelineId>,
+    ) -> Self {
         Self {
             subscriber_id,
             affected_feeds,
+            affected_timeline_ids,
         }
     }
 }

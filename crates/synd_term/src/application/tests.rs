@@ -141,23 +141,105 @@ fn replacing_a_credential_catches_up_the_existing_timeline() {
     let timeline_id = synd_client::payload::TimelineId::from_u128(42);
     let opened = Event::Feeds(FeedsEvent::Request {
         request_id: RequestId::new(1),
-        event: FeedRequestEvent::InitialTimelineOpened { timeline_id },
+        event: FeedRequestEvent::InitialTimelineOpened {
+            timeline_id,
+            last_seq: 42,
+        },
     });
     assert!(matches!(
         compositor.apply_event(&opened).operations.as_slice(),
         [Operation::FetchTimelineWindow { timeline_id: id, .. }] if *id == timeline_id
     ));
     let feeds = &mut compositor.components.feeds;
-    feeds.apply_timeline_window_chunk(Vec::new(), 42);
     assert!(matches!(
         feeds.complete_timeline_window(true),
         Some(Operation::CatchUpTimeline { timeline_id: id, since: 42 }) if id == timeline_id
     ));
-    assert!(feeds.complete_timeline_catch_up(true).is_none());
+    assert!(feeds.complete_timeline_catch_up().is_none());
 
     assert!(matches!(
         compositor.apply_event(&Event::ApiCredentialConfigured).operations.as_slice(),
         [Operation::CatchUpTimeline { timeline_id: id, since: 42 }] if *id == timeline_id
+    ));
+}
+
+#[test]
+fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
+    use synd_client::payload::{FeedEvent, TimelineChangeEvent, TimelineId};
+
+    let mut compositor = new_compositor(Config::default());
+    let active = TimelineId::from_u128(1);
+    let other = TimelineId::from_u128(2);
+    let notify = |ids| {
+        Event::Feeds(FeedsEvent::Push {
+            event: FeedEvent::TimelineChanged(TimelineChangeEvent {
+                changed_at: DateTime::UNIX_EPOCH,
+                affected_feeds: None,
+                affected_timeline_ids: ids,
+            }),
+        })
+    };
+    let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
+        request_id: RequestId::new(1),
+        event: FeedRequestEvent::InitialTimelineOpened {
+            timeline_id: active,
+            last_seq: 15,
+        },
+    }));
+    assert!(
+        compositor
+            .apply_event(&notify(Some(vec![active])))
+            .operations
+            .is_empty()
+    );
+    assert!(matches!(
+        compositor.components.feeds.complete_timeline_window(true),
+        Some(Operation::CatchUpTimeline { since: 15, .. })
+    ));
+    let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
+        request_id: RequestId::new(2),
+        event: FeedRequestEvent::TimelineChangesFetched {
+            changes: Vec::new(),
+            seq: 16,
+        },
+    }));
+    assert!(
+        compositor
+            .components
+            .feeds
+            .complete_timeline_catch_up()
+            .is_none()
+    );
+    assert!(
+        compositor
+            .apply_event(&notify(Some(vec![other])))
+            .operations
+            .is_empty()
+    );
+    assert!(
+        matches!(compositor.apply_event(&notify(Some(vec![active, other]))).operations.as_slice(),
+        [Operation::CatchUpTimeline { timeline_id, since: 16 }] if *timeline_id == active)
+    );
+
+    // A reconnect while catching up must check once more for changes missed in the gap.
+    let ready = Event::Feeds(FeedsEvent::Push {
+        event: FeedEvent::FeedEventsReady,
+    });
+    assert!(compositor.apply_event(&ready).operations.is_empty());
+    assert!(matches!(
+        compositor.components.feeds.complete_timeline_catch_up(),
+        Some(Operation::CatchUpTimeline { since: 16, .. })
+    ));
+    assert!(
+        compositor
+            .components
+            .feeds
+            .complete_timeline_catch_up()
+            .is_none()
+    );
+    assert!(matches!(
+        compositor.apply_event(&notify(None)).operations.as_slice(),
+        [Operation::CatchUpTimeline { since: 16, .. }]
     ));
 }
 

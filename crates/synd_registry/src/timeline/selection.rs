@@ -66,11 +66,11 @@ impl<'a> EntrySelection<'a> {
         &self,
         context: &SelectionContext,
         present: &HashSet<TimelineId>,
-    ) -> (Vec<MembershipChange>, Vec<SubscriberId>) {
+    ) -> (Vec<MembershipChange>, Vec<(SubscriberId, TimelineId)>) {
         let mut changes = Vec::new();
-        let mut affected_subscribers = Vec::new();
+        let mut affected_timelines = Vec::new();
         let Some(entry) = context.entry(self.feed_url, self.entry_id) else {
-            return (changes, affected_subscribers);
+            return (changes, affected_timelines);
         };
         for (timeline, feed_context) in context.timelines_for(self.feed_url) {
             let matched = match timeline.filter.matches(feed_context, entry) {
@@ -85,10 +85,10 @@ impl<'a> EntrySelection<'a> {
                     .change(timeline.id, present.contains(&timeline.id), matched)
             {
                 changes.push(change);
-                affected_subscribers.push(timeline.subscriber_id.clone());
+                affected_timelines.push((timeline.subscriber_id.clone(), timeline.id));
             }
         }
-        (changes, affected_subscribers)
+        (changes, affected_timelines)
     }
 }
 

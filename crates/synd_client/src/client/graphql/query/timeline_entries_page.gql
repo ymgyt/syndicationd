@@ -22,5 +22,4 @@ fragment TimelineEntriesPage on TimelineEntryConnection {
     hasNextPage
     endCursor
   }
-  seq
 }

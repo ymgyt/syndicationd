@@ -521,8 +521,7 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
         "pageInfo": {
             "hasNextPage": false,
             "endCursor": null
-        },
-        "seq": 2
+        }
     }))
     .expect("timeline entries fixture")
 }

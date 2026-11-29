@@ -4,7 +4,7 @@
 )]
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::Arc,
 };
 
@@ -26,7 +26,7 @@ use crate::{
         BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb,
         InsertTimelineOutcome, SubscriptionDb, TimelineDb,
     },
-    entry::Entries,
+    entry::{Entries, SubscribedEntry},
     error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
     event::{
         Event, EventCursor, EventCursorPos, EventInterests, EventJournal, EventJournalAppend,
@@ -34,8 +34,9 @@ use crate::{
     },
     feed::FeedUpdate,
     query::{
-        Subscriptions, SubscriptionsQuery, TimelineChangesPage, TimelineChangesQuery,
-        TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
+        PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
+        TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
+        TimelineEntriesQuery, TimelineEntry, TimelineEntryCursor, TimelinesQuery,
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, Subscription, SubscriptionKey},
     timeline::{
@@ -54,13 +55,42 @@ struct InMemoryState {
     manual_requests: HashMap<String, DateTime<Utc>>,
     crawl_states: HashMap<String, CrawlState>,
     timelines: HashMap<TimelineId, SubscriberTimeline>,
-    timeline_memberships: EntryMemberships,
+    /// The last sequence per entry survives removal so a client can read its tombstone.
+    timeline_entries: HashMap<TimelineId, BTreeMap<EntryId, InMemoryTimelineEntry>>,
     feeds: InMemoryFeeds,
     blobs: HashMap<i64, Vec<u8>>,
     next_blob_pk: i64,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct InMemoryTimelineEntry {
+    seq: i64,
+    removed: bool,
+}
+
 impl InMemoryState {
+    fn owned_timeline(&self, id: TimelineId, subscriber: &SubscriberId) -> Option<&Timeline> {
+        self.timelines
+            .get(&id)
+            .filter(|t| &t.subscriber_id == subscriber)
+            .map(|t| &t.timeline)
+    }
+
+    fn visible_entry(&self, id: &EntryId, subscriber: &SubscriberId) -> Option<TimelineEntry> {
+        let stored = self.feeds.entries.get(id)?;
+        let subscription = self
+            .subscriptions
+            .get(&SubscriptionKeyParts::new(subscriber, &stored.feed_url))?;
+        Some(TimelineEntry {
+            cursor: TimelineEntryCursor::new(stored.entry.order_key().as_datetime(), id.clone()),
+            subscribed_entry: SubscribedEntry {
+                entry: stored.entry.entry().clone(),
+                feed_meta: self.feeds.meta.get(&stored.feed_url)?.clone(),
+                subscription_labels: subscription.labels.clone(),
+            },
+        })
+    }
+
     fn list_timelines(&self, subscriber_id: &SubscriberId) -> Vec<Timeline> {
         let mut timelines: Vec<_> = self
             .timelines
@@ -91,6 +121,7 @@ impl From<&TimelineCreatedEvent> for SubscriberTimeline {
             timeline: Timeline {
                 id: event.timeline_id,
                 name: event.name.clone(),
+                last_seq: 0,
                 filter: event.filter.clone(),
             },
         }
@@ -251,6 +282,76 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         Ok(self.state.lock().await.list_timelines(&query.subscriber_id))
     }
 
+    async fn list_timeline_entries(
+        &self,
+        query: TimelineEntriesQuery,
+    ) -> RegistryDbResult<TimelineEntriesPage> {
+        let state = self.state.lock().await;
+        if state
+            .owned_timeline(query.timeline_id, &query.subscriber_id)
+            .is_none()
+        {
+            return Ok(TimelineEntriesPage::default());
+        }
+        let mut entries: Vec<_> = state
+            .timeline_entries
+            .get(&query.timeline_id)
+            .into_iter()
+            .flatten()
+            .filter(|(_, row)| !row.removed)
+            .filter_map(|(id, _)| state.visible_entry(id, &query.subscriber_id))
+            .filter(|entry| {
+                query
+                    .since
+                    .is_none_or(|since| entry.cursor.order_time() >= since)
+                    && query
+                        .until
+                        .is_none_or(|until| entry.cursor.order_time() < until)
+                    && query
+                        .after
+                        .as_ref()
+                        .is_none_or(|after| entry.cursor < *after)
+            })
+            .collect();
+        entries.sort_unstable_by(|a, b| b.cursor.cmp(&a.cursor));
+        entries
+            .into_iter()
+            .map(Ok)
+            .collect_page(query.first, |entry| entry.cursor.clone())
+    }
+
+    async fn list_timeline_changes(
+        &self,
+        query: TimelineChangesQuery,
+    ) -> RegistryDbResult<TimelineChangesPage> {
+        let state = self.state.lock().await;
+        let Some(timeline) = state.owned_timeline(query.timeline_id, &query.subscriber_id) else {
+            return Ok(TimelineChangesPage::default());
+        };
+        let mut rows: Vec<_> = state
+            .timeline_entries
+            .get(&query.timeline_id)
+            .into_iter()
+            .flatten()
+            .filter(|(_, row)| row.seq > query.since)
+            .collect();
+        rows.sort_unstable_by_key(|(_, row)| row.seq);
+        rows.into_iter()
+            .map(|(id, row)| {
+                let change = if !row.removed
+                    && let Some(entry) = state.visible_entry(id, &query.subscriber_id)
+                {
+                    TimelineChange::Upsert(Box::new(entry))
+                } else {
+                    TimelineChange::Remove {
+                        entry_id: id.clone(),
+                    }
+                };
+                (row.seq, Ok(change))
+            })
+            .collect_changes(&query, timeline.last_seq)
+    }
+
     async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
@@ -271,9 +372,10 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
             .cloned()
             .collect::<Vec<_>>();
         subscriptions.sort_by(|a, b| a.feed_url.cmp(&b.feed_url));
-        let has_next_page = subscriptions.len() > query.first;
-        subscriptions.truncate(query.first);
-        Ok(Subscriptions::new(subscriptions, has_next_page))
+        subscriptions
+            .into_iter()
+            .map(Ok)
+            .collect_page(query.first, |sub| sub.feed_url.clone())
     }
 }
 
@@ -627,7 +729,8 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
                 name: timeline.name.clone(),
             });
         }
-        stored.timeline.clone_from(timeline);
+        stored.timeline.name.clone_from(&timeline.name);
+        stored.timeline.filter.clone_from(&timeline.filter);
         Ok(())
     }
 
@@ -692,29 +795,6 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         Ok(ids)
     }
 
-    async fn list_timeline_entries(
-        &mut self,
-        _query: TimelineEntriesQuery,
-    ) -> RegistryDbResult<TimelineEntriesPage> {
-        Ok(TimelineEntriesPage {
-            nodes: Vec::new(),
-            has_next_page: false,
-            end_cursor: None,
-            seq: 0,
-        })
-    }
-
-    async fn list_timeline_changes(
-        &mut self,
-        _query: TimelineChangesQuery,
-    ) -> RegistryDbResult<TimelineChangesPage> {
-        Ok(TimelineChangesPage {
-            changes: Vec::new(),
-            seq: 0,
-            has_more: false,
-        })
-    }
-
     async fn all_timelines(&mut self) -> RegistryDbResult<Vec<SubscriberTimeline>> {
         Ok(self.state.timelines.values().cloned().collect())
     }
@@ -763,10 +843,15 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         &mut self,
         entry_ids: &[EntryId],
     ) -> RegistryDbResult<EntryMemberships> {
-        Ok(entry_ids
-            .iter()
-            .filter_map(|id| Some((id.clone(), self.state.timeline_memberships.get(id)?.clone())))
-            .collect())
+        let mut memberships = EntryMemberships::new();
+        for (timeline, rows) in &self.state.timeline_entries {
+            for id in entry_ids {
+                if rows.get(id).is_some_and(|row| !row.removed) {
+                    memberships.entry(id.clone()).or_default().insert(*timeline);
+                }
+            }
+        }
+        Ok(memberships)
     }
 
     async fn apply_membership_changes(
@@ -774,22 +859,64 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         entry_id: &EntryId,
         changes: &[MembershipChange],
     ) -> RegistryDbResult<()> {
-        let present = self
-            .state
-            .timeline_memberships
-            .entry(entry_id.clone())
-            .or_default();
         for change in changes {
-            change.apply_to(present);
+            let (id, removed) = match change {
+                MembershipChange::Upsert(id) => (id, false),
+                MembershipChange::Remove(id) => (id, true),
+            };
+            let timeline = self
+                .state
+                .timelines
+                .get_mut(id)
+                .ok_or_else(|| RegistryDbError::invariant("timeline does not exist"))?;
+            timeline.timeline.last_seq += 1;
+            self.state.timeline_entries.entry(*id).or_default().insert(
+                entry_id.clone(),
+                InMemoryTimelineEntry {
+                    seq: timeline.timeline.last_seq,
+                    removed,
+                },
+            );
         }
         Ok(())
     }
 
     async fn apply_feed_unsubscribed(
         &mut self,
-        _subscription: &SubscriptionKey,
-    ) -> RegistryDbResult<Option<SubscriberId>> {
-        Ok(None)
+        subscription: &SubscriptionKey,
+    ) -> RegistryDbResult<Vec<TimelineId>> {
+        let mut changed = Vec::new();
+        for timeline in self
+            .state
+            .timelines
+            .values_mut()
+            .filter(|t| t.subscriber_id == subscription.subscriber_id)
+        {
+            let Some(rows) = self.state.timeline_entries.get_mut(&timeline.timeline.id) else {
+                continue;
+            };
+            let before = timeline.timeline.last_seq;
+            for (id, row) in rows {
+                if !row.removed
+                    && self
+                        .state
+                        .feeds
+                        .entries
+                        .get(id)
+                        .is_some_and(|entry| entry.feed_url == subscription.feed_url)
+                {
+                    timeline.timeline.last_seq += 1;
+                    *row = InMemoryTimelineEntry {
+                        seq: timeline.timeline.last_seq,
+                        removed: true,
+                    };
+                }
+            }
+            if timeline.timeline.last_seq != before {
+                changed.push(timeline.timeline.id);
+            }
+        }
+        Ok(changed)
     }
 }
 
@@ -940,11 +1067,8 @@ mod tests {
             })
             .await?;
 
-        assert_eq!(page.subscriptions.len(), 1);
-        assert_eq!(
-            page.subscriptions[0].feed_url,
-            feed_url("runtime-subscribe")
-        );
+        assert_eq!(page.nodes.len(), 1);
+        assert_eq!(page.nodes[0].feed_url, feed_url("runtime-subscribe"));
 
         ct.cancel();
         drop(event_workers);
@@ -978,8 +1102,8 @@ mod tests {
             })
             .await?;
 
-        assert_eq!(page.subscriptions.len(), 1);
-        assert_eq!(page.subscriptions[0].crawl_policy, default_crawl_policy);
+        assert_eq!(page.nodes.len(), 1);
+        assert_eq!(page.nodes[0].crawl_policy, default_crawl_policy);
 
         ct.cancel();
         drop(event_workers);

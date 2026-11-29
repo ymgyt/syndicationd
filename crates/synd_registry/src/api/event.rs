@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use synd_feed::types::FeedUrl;
 
-use crate::subscription::SubscriberId;
+use crate::{subscription::SubscriberId, timeline::TimelineId};
 
 /// Public event contract exposed through the API stream.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +24,8 @@ pub struct ApiTimelineChanged {
     pub subscriber_id: SubscriberId,
     pub changed_at: DateTime<Utc>,
     pub affected_feeds: Vec<FeedUrl>,
+    #[serde(default)]
+    pub affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl ApiTimelineChanged {
@@ -31,11 +33,13 @@ impl ApiTimelineChanged {
         subscriber_id: SubscriberId,
         changed_at: DateTime<Utc>,
         affected_feeds: Vec<FeedUrl>,
+        affected_timeline_ids: Vec<TimelineId>,
     ) -> Self {
         Self {
             subscriber_id,
             changed_at,
             affected_feeds,
+            affected_timeline_ids,
         }
     }
 }

@@ -9,14 +9,17 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 use thiserror::Error;
-use toasty::{Db, models};
+use toasty::{Db, Transaction, models};
 use toasty_driver_sqlite::Sqlite as ToastySqlite;
 use tracing::{debug, info};
 
 use super::SqliteFeedRegistryDb;
 use crate::{
-    RegistryDbError,
-    db::model::{Feed, FeedSubscription, FeedSubscriptionView, Timeline},
+    RegistryDbError, RegistryDbResult,
+    db::model::{
+        Feed, FeedSubscription, FeedSubscriptionView, Timeline, TimelineEntryChangeView,
+        TimelineEntryView,
+    },
 };
 
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -33,6 +36,26 @@ pub enum MigrationError {
 enum FileMode {
     Existing,
     CreateIfMissing,
+}
+
+pub(super) trait ToastyDbExt {
+    async fn with_tx<T>(
+        &self,
+        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> RegistryDbResult<T>,
+    ) -> RegistryDbResult<T>;
+}
+
+impl ToastyDbExt for Db {
+    async fn with_tx<T>(
+        &self,
+        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> RegistryDbResult<T>,
+    ) -> RegistryDbResult<T> {
+        let mut db = self.clone();
+        let mut tx = db.transaction().await?;
+        let result = operation(&mut tx).await?;
+        tx.commit().await?;
+        Ok(result)
+    }
 }
 
 impl SqliteFeedRegistryDb {
@@ -128,7 +151,9 @@ impl SqliteFeedRegistryDb {
                 Feed,
                 FeedSubscription,
                 FeedSubscriptionView,
-                Timeline
+                Timeline,
+                TimelineEntryView,
+                TimelineEntryChangeView
             ))
             .max_pool_size(1)
             .build(ToastySqlite::open(&database).busy_timeout(SQLITE_BUSY_TIMEOUT))
@@ -149,7 +174,42 @@ impl SqliteFeedRegistryDb {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        db::model::FeedUrl,
+        sqlite::test_support::{feed_url, migrated_db},
+    };
     use uuid::Uuid;
+
+    #[tokio::test]
+    async fn with_tx_commits_on_success_and_rolls_back_on_error() -> anyhow::Result<()> {
+        let db = migrated_db().await?;
+        let saved = FeedUrl::from(&feed_url("saved"));
+        db.toasty
+            .with_tx(async |tx| {
+                Feed::create().url(saved.clone()).exec(tx).await?;
+                Ok(())
+            })
+            .await?;
+
+        let result = db
+            .toasty
+            .with_tx(async |tx| {
+                Feed::create()
+                    .url(FeedUrl::from(&feed_url("discarded")))
+                    .exec(tx)
+                    .await?;
+                Feed::create().url(saved.clone()).exec(tx).await?;
+                Ok(())
+            })
+            .await;
+        assert!(matches!(result, Err(RegistryDbError::Permanent(_))));
+        let urls = Feed::all()
+            .select(Feed::fields().url())
+            .exec(&mut db.toasty.clone())
+            .await?;
+        assert_eq!(urls, [saved]);
+        Ok(())
+    }
 
     #[tokio::test]
     async fn checking_readability_preserves_the_database_and_rejects_invalid_files()

@@ -1,11 +1,19 @@
-use toasty::{Embed, Model};
+use toasty::{Embed, Model, stmt::Query};
 use uuid::Uuid;
 
-use super::SubscriberId;
+use super::{AsDb, SubscriberId};
 use crate::timeline::{self, Filter, FilterExpression};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineId(Uuid);
+
+impl AsDb for timeline::TimelineId {
+    type Db = TimelineId;
+
+    fn as_db(&self) -> TimelineId {
+        TimelineId(self.as_uuid())
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineName(String);
@@ -26,11 +34,21 @@ pub(crate) struct Timeline {
     filter_expression: String,
 }
 
+impl Timeline {
+    pub(crate) fn last_seq_for(id: TimelineId, subscriber_id: SubscriberId) -> Query<Option<i64>> {
+        Self::filter_by_id(id)
+            .filter(Self::fields().subscriber_id().eq(subscriber_id))
+            .select(Self::fields().last_seq())
+            .first()
+    }
+}
+
 impl From<Timeline> for timeline::Timeline {
     fn from(timeline: Timeline) -> Self {
         Self {
             id: timeline.id.0.into(),
             name: timeline.name.0.into(),
+            last_seq: timeline.last_seq,
             filter: Filter {
                 expression: FilterExpression::new(timeline.filter_expression),
             },

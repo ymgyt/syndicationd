@@ -32,7 +32,7 @@ pub(super) async fn all_timelines(
     tx: &mut Transaction<'_, Sqlite>,
 ) -> SqliteResult<Vec<SubscriberTimeline>> {
     let rows = sqlx::query(
-        r#"SELECT timeline_id AS id, name, filter_expression, subscriber_id FROM timeline
+        r#"SELECT timeline_id AS id, name, last_seq, filter_expression, subscriber_id FROM timeline
            ORDER BY subscriber_id, timeline_id"#,
     )
     .fetch_all(&mut **tx)

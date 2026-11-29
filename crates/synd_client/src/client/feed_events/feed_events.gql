@@ -1,9 +1,10 @@
 subscription FeedEvents {
-  feedEvents {
+  feedEvents(includeReady: true) {
     __typename
     ... on TimelineChanged {
       changedAt
       affectedFeeds
+      affectedTimelineIds
     }
   }
 }

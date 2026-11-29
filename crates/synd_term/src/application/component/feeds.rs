@@ -26,12 +26,14 @@ use crate::{
 pub(crate) enum TimelineState {
     WaitingForApi,
     Opening,
-    LoadFailed {
-        timeline_id: Option<payload::TimelineId>,
+    OpenFailed,
+    WindowFailed {
+        timeline_id: payload::TimelineId,
+        seq: i64,
     },
     FetchingWindow {
         timeline_id: payload::TimelineId,
-        base_seq: Option<i64>,
+        seq: i64,
     },
     CatchingUp {
         timeline_id: payload::TimelineId,
@@ -42,6 +44,18 @@ pub(crate) enum TimelineState {
         timeline_id: payload::TimelineId,
         seq: i64,
     },
+}
+
+impl TimelineState {
+    fn timeline_id(&self) -> Option<payload::TimelineId> {
+        match *self {
+            Self::WindowFailed { timeline_id, .. }
+            | Self::FetchingWindow { timeline_id, .. }
+            | Self::CatchingUp { timeline_id, .. }
+            | Self::Ready { timeline_id, .. } => Some(timeline_id),
+            Self::WaitingForApi | Self::Opening | Self::OpenFailed => None,
+        }
+    }
 }
 
 /// Feed subscription and timeline application state.
@@ -179,11 +193,8 @@ impl FeedsComponent {
         Operation::OpenInitialTimeline
     }
 
-    fn fetch_timeline_window(&mut self, timeline_id: payload::TimelineId) -> Operation {
-        self.timeline = TimelineState::FetchingWindow {
-            timeline_id,
-            base_seq: None,
-        };
+    fn fetch_timeline_window(&mut self, timeline_id: payload::TimelineId, seq: i64) -> Operation {
+        self.timeline = TimelineState::FetchingWindow { timeline_id, seq };
         Operation::FetchTimelineWindow {
             timeline_id,
             limit: self.entries_limit,
@@ -195,10 +206,10 @@ impl FeedsComponent {
             TimelineState::WaitingForApi
             | TimelineState::Opening
             | TimelineState::FetchingWindow { .. } => None,
-            TimelineState::LoadFailed { timeline_id: None } => Some(self.open_initial_timeline()),
-            TimelineState::LoadFailed {
-                timeline_id: Some(id),
-            } => Some(self.fetch_timeline_window(id)),
+            TimelineState::OpenFailed => Some(self.open_initial_timeline()),
+            TimelineState::WindowFailed { timeline_id, seq } => {
+                Some(self.fetch_timeline_window(timeline_id, seq))
+            }
             TimelineState::CatchingUp { ref mut dirty, .. } => {
                 *dirty = true;
                 None
@@ -209,50 +220,17 @@ impl FeedsComponent {
         }
     }
 
-    pub(in crate::application) fn apply_timeline_window_chunk(
-        &mut self,
-        entries: Vec<payload::TimelineEntry>,
-        base_seq: i64,
-    ) {
-        let TimelineState::FetchingWindow {
-            base_seq: current_base,
-            ..
-        } = &mut self.timeline
-        else {
-            panic!("timeline window chunk received outside window bootstrap");
-        };
-        let populate = if let Some(current) = current_base {
-            assert_eq!(
-                *current, base_seq,
-                "timeline window chunks used different base sequences"
-            );
-            Populate::Append
-        } else {
-            *current_base = Some(base_seq);
-            Populate::Replace
-        };
-        self.entries
-            .update_timeline_chunk(populate, entries, self.entries_limit);
-    }
-
     pub(in crate::application) fn complete_timeline_window(
         &mut self,
         succeeded: bool,
     ) -> Option<Operation> {
-        let TimelineState::FetchingWindow {
-            timeline_id,
-            base_seq,
-        } = self.timeline
-        else {
+        let TimelineState::FetchingWindow { timeline_id, seq } = self.timeline else {
             panic!("timeline window completed outside window bootstrap");
         };
         if !succeeded {
-            self.timeline = TimelineState::LoadFailed {
-                timeline_id: Some(timeline_id),
-            };
+            self.timeline = TimelineState::WindowFailed { timeline_id, seq };
             return None;
         }
-        let seq = base_seq.expect("successful timeline window completed without its first chunk");
         Some(self.catch_up_timeline(timeline_id, seq))
     }
 
@@ -280,10 +258,7 @@ impl FeedsComponent {
         *current_seq = seq;
     }
 
-    pub(in crate::application) fn complete_timeline_catch_up(
-        &mut self,
-        succeeded: bool,
-    ) -> Option<Operation> {
+    pub(in crate::application) fn complete_timeline_catch_up(&mut self) -> Option<Operation> {
         let TimelineState::CatchingUp {
             timeline_id,
             seq,
@@ -292,7 +267,7 @@ impl FeedsComponent {
         else {
             panic!("timeline catch-up completed outside catch-up");
         };
-        if succeeded && dirty {
+        if dirty {
             Some(self.catch_up_timeline(timeline_id, seq))
         } else {
             self.timeline = TimelineState::Ready { timeline_id, seq };
@@ -305,7 +280,8 @@ impl FeedsComponent {
         matches!(
             self.timeline,
             TimelineState::WaitingForApi
-                | TimelineState::LoadFailed { .. }
+                | TimelineState::OpenFailed
+                | TimelineState::WindowFailed { .. }
                 | TimelineState::Ready { .. }
         )
     }
@@ -355,7 +331,10 @@ impl Component<Components> for FeedsComponent {
                 }
             }
             Event::ApiAccessReady => effects.operations(self.bootstrap()),
-            Event::ApiAccessRefreshed => effects.operations(self.refresh_timeline()),
+            Event::ApiAccessRefreshed
+            | Event::Feeds(FeedsEvent::Push {
+                event: payload::FeedEvent::FeedEventsReady,
+            }) => effects.operations(self.refresh_timeline()),
             Event::TabChanged(Tab::Feeds) if !self.subscription.has_subscription() => {
                 effects.operation(self.reload_subscription());
             }
@@ -373,7 +352,13 @@ impl Component<Components> for FeedsComponent {
             Event::Feeds(FeedsEvent::Push {
                 event: payload::FeedEvent::TimelineChanged(event),
             }) => {
-                debug!(changed_at = %event.changed_at, affected_feeds = ?event.affected_feeds, "timeline changed");
+                debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline changed");
+                if let (Some(active), Some(ids)) =
+                    (self.timeline.timeline_id(), &event.affected_timeline_ids)
+                    && !ids.contains(&active)
+                {
+                    return;
+                }
                 effects.operations(self.refresh_timeline());
             }
             Event::RequestCompleted { kind, result, .. } => {
@@ -387,15 +372,13 @@ impl Component<Components> for FeedsComponent {
                         return;
                     }
                     RequestKind::OpenInitialTimeline if result.is_err() => {
-                        self.timeline = TimelineState::LoadFailed { timeline_id: None };
+                        self.timeline = TimelineState::OpenFailed;
                         None
                     }
                     RequestKind::FetchTimelineWindow { .. } => {
                         self.complete_timeline_window(result.is_ok())
                     }
-                    RequestKind::CatchUpTimeline { .. } => {
-                        self.complete_timeline_catch_up(result.is_ok())
-                    }
+                    RequestKind::CatchUpTimeline { .. } => self.complete_timeline_catch_up(),
                     _ => None,
                 };
                 effects.operations(follow_up);
@@ -411,8 +394,11 @@ impl Component<Components> for FeedsComponent {
 impl FeedsComponent {
     fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
         match event {
-            FeedRequestEvent::InitialTimelineOpened { timeline_id } => {
-                return effects.operation(self.fetch_timeline_window(*timeline_id));
+            FeedRequestEvent::InitialTimelineOpened {
+                timeline_id,
+                last_seq,
+            } => {
+                return effects.operation(self.fetch_timeline_window(*timeline_id, *last_seq));
             }
             FeedRequestEvent::FeedSubscribed { url } => {
                 debug!(%url, "feed subscribed");
@@ -440,8 +426,9 @@ impl FeedsComponent {
                 return effects.operations(next);
             }
             FeedRequestEvent::FeedUnsubscribed { url } => self.feed_unsubscribed(url),
-            FeedRequestEvent::TimelineWindowChunkFetched { entries, base_seq } => {
-                self.apply_timeline_window_chunk(entries.clone(), *base_seq);
+            FeedRequestEvent::TimelineWindowChunkFetched { entries, populate } => {
+                self.entries
+                    .update_timeline_chunk(*populate, entries.clone(), self.entries_limit);
             }
             FeedRequestEvent::TimelineChangesFetched { changes, seq } => {
                 self.apply_timeline_changes(changes.clone(), *seq);

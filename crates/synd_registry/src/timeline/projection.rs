@@ -158,8 +158,8 @@ impl TimelineProj {
         sub: &SubscriptionKey,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        if let Some(subscriber_id) = tx.apply_feed_unsubscribed(sub).await? {
-            invalidations.mark(subscriber_id, sub.feed_url.clone());
+        for timeline_id in tx.apply_feed_unsubscribed(sub).await? {
+            invalidations.mark(sub.subscriber_id.clone(), timeline_id, sub.feed_url.clone());
         }
         Ok(())
     }
@@ -186,9 +186,9 @@ impl TimelineProj {
         for entry in entries {
             let present = memberships.entry(entry.entry_id.clone()).or_default();
             match Self::project_entry(tx, entry, &context, present).await {
-                Ok(affected_subscribers) => {
-                    for subscriber_id in affected_subscribers {
-                        invalidations.mark(subscriber_id, entry.feed_url.clone());
+                Ok(affected_timelines) => {
+                    for (subscriber_id, timeline_id) in affected_timelines {
+                        invalidations.mark(subscriber_id, timeline_id, entry.feed_url.clone());
                     }
                 }
                 Err(error) => error.skip_permanent(self.id(), "entry")?,
@@ -252,17 +252,17 @@ impl TimelineProj {
         entry: &EntrySelection<'_>,
         context: &SelectionContext,
         present: &mut HashSet<TimelineId>,
-    ) -> ProcessorResult<Vec<SubscriberId>> {
-        let (changes, affected_subscribers) = entry.changes(context, present);
+    ) -> ProcessorResult<Vec<(SubscriberId, TimelineId)>> {
+        let (changes, affected_timelines) = entry.changes(context, present);
         if changes.is_empty() {
-            return Ok(affected_subscribers);
+            return Ok(affected_timelines);
         }
         tx.apply_membership_changes(entry.entry_id, &changes)
             .await?;
         for change in changes {
             change.apply_to(present);
         }
-        Ok(affected_subscribers)
+        Ok(affected_timelines)
     }
 }
 
@@ -388,12 +388,15 @@ impl TimelineInvalidations {
         }
     }
 
-    fn mark(&mut self, subscriber_id: SubscriberId, feed_url: FeedUrl) {
+    fn mark(&mut self, subscriber_id: SubscriberId, timeline_id: TimelineId, feed_url: FeedUrl) {
         if let Some(change) = self
             .changes
             .iter_mut()
             .find(|change| change.subscriber_id == subscriber_id)
         {
+            if !change.affected_timeline_ids.contains(&timeline_id) {
+                change.affected_timeline_ids.push(timeline_id);
+            }
             if !change.affected_feeds.contains(&feed_url) {
                 change.affected_feeds.push(feed_url);
             }
@@ -402,6 +405,7 @@ impl TimelineInvalidations {
         self.changes.push(TimelineInvalidation {
             subscriber_id,
             affected_feeds: vec![feed_url],
+            affected_timeline_ids: vec![timeline_id],
         });
     }
 
@@ -409,7 +413,12 @@ impl TimelineInvalidations {
         self.changes
             .into_iter()
             .map(|change| {
-                TimelineChangedEvent::new(change.subscriber_id, change.affected_feeds).into()
+                TimelineChangedEvent::new(
+                    change.subscriber_id,
+                    change.affected_feeds,
+                    change.affected_timeline_ids,
+                )
+                .into()
             })
             .collect()
     }
@@ -430,6 +439,7 @@ impl TimelineInvalidations {
 struct TimelineInvalidation {
     subscriber_id: SubscriberId,
     affected_feeds: Vec<FeedUrl>,
+    affected_timeline_ids: Vec<TimelineId>,
 }
 
 #[cfg(test)]
@@ -445,8 +455,15 @@ mod tests {
         let feed_b = FeedUrl::parse("https://example.com/b.xml").unwrap();
 
         let mut invalidations = TimelineInvalidations::empty();
-        invalidations.mark(subscriber_a.clone(), feed_a.clone());
-        invalidations.mark(subscriber_b.clone(), feed_b.clone());
+        let (a1, a2, b) = (
+            TimelineId::generate(),
+            TimelineId::generate(),
+            TimelineId::generate(),
+        );
+        invalidations.mark(subscriber_a.clone(), a1, feed_a.clone());
+        invalidations.mark(subscriber_a.clone(), a2, feed_a.clone());
+        invalidations.mark(subscriber_a.clone(), a1, feed_a.clone());
+        invalidations.mark(subscriber_b.clone(), b, feed_b.clone());
 
         let events = invalidations.into_events();
         assert_eq!(events.len(), 2);
@@ -458,6 +475,8 @@ mod tests {
         };
         assert_eq!(event_a.subscriber_id, subscriber_a);
         assert_eq!(event_a.affected_feeds, vec![feed_a]);
+        assert_eq!(event_a.affected_timeline_ids, [a1, a2]);
+        assert_eq!(event_b.affected_timeline_ids, [b]);
         assert_eq!(event_b.subscriber_id, subscriber_b);
         assert_eq!(event_b.affected_feeds, vec![feed_b]);
     }

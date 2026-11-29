@@ -66,6 +66,17 @@ mod tests {
     use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
     #[test]
+    fn decodes_timeline_changes_recorded_before_timeline_ids() {
+        let payload = r#"{"type":"timeline.changed","subscriber_id":"reader","affected_feeds":["https://example.com/feed.xml"]}"#;
+        let Event::TimelineChanged(event) = Event::decode("timeline.changed", payload).unwrap()
+        else {
+            panic!("expected a timeline change");
+        };
+        assert_eq!(event.subscriber_id, SubscriberId::new("reader"));
+        assert_eq!(event.affected_timeline_ids, []);
+    }
+
+    #[test]
     fn event_encoding_roundtrips_tagged_event() {
         let event = Event::from(FeedSubscribedEvent::new(
             SubscriptionKey::new(

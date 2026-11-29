@@ -2,10 +2,17 @@ use std::fmt;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use synd_feed::entry::EntryId;
+use synd_feed::{entry::EntryId, types::FeedUrl};
 use thiserror::Error;
 
-use crate::{entry::SubscribedEntry, subscription::SubscriberId, timeline::TimelineId};
+use crate::{
+    RegistryDbError,
+    db::{document::verify_document_key, model::TimelineEntryView},
+    entry::SubscribedEntry,
+    query::Page,
+    subscription::SubscriberId,
+    timeline::TimelineId,
+};
 
 #[derive(Debug, Clone)]
 pub struct TimelinesQuery {
@@ -29,7 +36,7 @@ pub struct TimelineEntriesQuery {
 /// Carries the immutable order key of the last entry on a page:
 /// `(order_time, entry_id)` is a total order because `entry_id` is unique
 /// and `order_time` is frozen at entry discovery.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimelineEntryCursor {
     order_time: DateTime<Utc>,
@@ -81,16 +88,32 @@ pub struct TimelineEntry {
     pub cursor: TimelineEntryCursor,
 }
 
-/// Page of timeline entries returned by a timeline query.
-#[derive(Debug, Clone)]
-pub struct TimelineEntriesPage {
-    pub nodes: Vec<TimelineEntry>,
-    pub has_next_page: bool,
-    pub end_cursor: Option<TimelineEntryCursor>,
-    /// Change seq this snapshot reflects, read in the same transaction.
-    /// Clients start syncing changes from here.
-    pub seq: i64,
+impl TryFrom<TimelineEntryView> for TimelineEntry {
+    type Error = RegistryDbError;
+
+    fn try_from(row: TimelineEntryView) -> Result<Self, Self::Error> {
+        let entry = row.entry.0;
+        let entry_id = EntryId::parse(row.entry_id).map_err(RegistryDbError::permanent)?;
+        verify_document_key("entry id", &entry_id, entry.id())
+            .map_err(RegistryDbError::permanent)?;
+        let feed_meta = row.feed_meta.0;
+        let feed_url = FeedUrl::try_from(row.feed_url).map_err(RegistryDbError::permanent)?;
+        verify_document_key("feed URL", &feed_url, feed_meta.url())
+            .map_err(RegistryDbError::permanent)?;
+        let order_time = row.order_time.parse().map_err(RegistryDbError::permanent)?;
+        Ok(Self {
+            cursor: TimelineEntryCursor::new(order_time, entry_id),
+            subscribed_entry: SubscribedEntry {
+                entry,
+                feed_meta,
+                subscription_labels: row.subscription_labels.0,
+            },
+        })
+    }
 }
+
+/// A page of entries in timeline display order.
+pub type TimelineEntriesPage = Page<TimelineEntry, TimelineEntryCursor>;
 
 /// Query for timeline changes observed after a known seq.
 #[derive(Debug, Clone)]
@@ -99,6 +122,37 @@ pub struct TimelineChangesQuery {
     pub timeline_id: TimelineId,
     pub since: i64,
     pub limit: usize,
+}
+
+pub(crate) trait TimelineChangeIteratorExt<E>:
+    ExactSizeIterator<Item = (i64, Result<TimelineChange, E>)> + Sized
+{
+    /// A partial page advances through its last row. A complete page reaches the timeline's position.
+    fn collect_changes(
+        self,
+        query: &TimelineChangesQuery,
+        last_seq: i64,
+    ) -> Result<TimelineChangesPage, E> {
+        let has_more = self.len() > query.limit;
+        let mut seq = query.since;
+        let changes = self
+            .take(query.limit)
+            .map(|(row_seq, change)| {
+                seq = row_seq;
+                change
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(TimelineChangesPage {
+            changes,
+            seq: if has_more { seq } else { last_seq },
+            has_more,
+        })
+    }
+}
+
+impl<I, E> TimelineChangeIteratorExt<E> for I where
+    I: ExactSizeIterator<Item = (i64, Result<TimelineChange, E>)>
+{
 }
 
 /// One timeline change, applied by clients in seq order.
@@ -111,7 +165,7 @@ pub enum TimelineChange {
 }
 
 /// Page of timeline changes for incremental sync.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct TimelineChangesPage {
     pub changes: Vec<TimelineChange>,
     /// Seq the client remembers after applying this page.

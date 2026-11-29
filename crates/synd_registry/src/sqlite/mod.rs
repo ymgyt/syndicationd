@@ -4,6 +4,7 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use toasty::Db;
 
 use self::{
+    connection::ToastyDbExt,
     error::{IntoDbResult, SqliteResult},
     pagination::PageSizeExt,
 };
@@ -13,8 +14,11 @@ use crate::{
         CommitTx, FeedRegistryDb,
         model::{self, AsDb},
     },
-    query::{Subscriptions, SubscriptionsQuery, TimelinesQuery},
-    subscription::query::SubscriptionIteratorExt,
+    query::{
+        PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
+        TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
+        TimelineEntriesQuery, TimelineEntry, TimelinesQuery,
+    },
     timeline::Timeline,
 };
 
@@ -73,7 +77,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .await?
             .into_iter()
             .map(Subscription::try_from)
-            .collect_page(query.first)
+            .collect_page(query.first, |sub| sub.feed_url.clone())
     }
 
     async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
@@ -86,6 +90,59 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .into_iter()
             .map(Timeline::from)
             .collect())
+    }
+
+    async fn list_timeline_entries(
+        &self,
+        query: TimelineEntriesQuery,
+    ) -> RegistryDbResult<TimelineEntriesPage> {
+        type E = model::TimelineEntryView;
+
+        E::filter(E::on_timeline(
+            query.timeline_id.as_db(),
+            query.subscriber_id.as_db(),
+        ))
+        .filter(E::in_time_range(query.since, query.until))
+        .filter(E::after_cursor(query.after.as_ref()))
+        .order_by(E::fields().order_time().desc())
+        .order_by(E::fields().entry_id().desc())
+        .limit(query.first.with_lookahead())
+        .exec(&mut self.toasty.clone())
+        .await?
+        .into_iter()
+        .map(TimelineEntry::try_from)
+        .collect_validated_page(query.first, |entry| entry.cursor.clone())
+    }
+
+    async fn list_timeline_changes(
+        &self,
+        query: TimelineChangesQuery,
+    ) -> RegistryDbResult<TimelineChangesPage> {
+        type T = model::Timeline;
+        type E = model::TimelineEntryChangeView;
+
+        self.toasty
+            .with_tx(async |tx| {
+                let timeline_id = query.timeline_id.as_db();
+                let Some(last_seq) = T::last_seq_for(timeline_id, query.subscriber_id.as_db())
+                    .exec(tx)
+                    .await?
+                else {
+                    return Ok(TimelineChangesPage::default());
+                };
+
+                E::filter(E::fields().timeline_id().eq(timeline_id))
+                    .filter(E::fields().seq().gt(query.since))
+                    .order_by(E::fields().seq().asc())
+                    .limit(query.limit.with_lookahead())
+                    .exec(tx)
+                    .await?
+                    .into_iter()
+                    .map(|row| (row.seq, TimelineChange::try_from(row)))
+                    .collect_changes(&query, last_seq)
+                    .db()
+            })
+            .await
     }
 }
 

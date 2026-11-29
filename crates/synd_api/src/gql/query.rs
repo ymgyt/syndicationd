@@ -101,7 +101,7 @@ struct FeedBatch(HashMap<FeedUrl, Feed>);
 impl FeedBatch {
     async fn load(cx: &Context<'_>, subscriptions: &Subscriptions) -> Result<Self> {
         let feed_urls = subscriptions
-            .subscriptions
+            .nodes
             .iter()
             .map(|subscription| subscription.feed_url.clone())
             .collect::<Vec<_>>();
@@ -138,7 +138,7 @@ impl SubscribedFeedsPage {
     fn resolve(page: Subscriptions, mut feeds: FeedBatch) -> Self {
         Self {
             feeds: page
-                .subscriptions
+                .nodes
                 .into_iter()
                 .map(|subscription| feeds.resolve(subscription))
                 .collect(),
@@ -163,6 +163,8 @@ struct FeedRegistry;
 struct TimelineSummary {
     id: ID,
     name: TimelineName,
+    /// Latest timeline change when this list was read.
+    last_seq: i64,
 }
 
 #[Object]
@@ -188,6 +190,7 @@ impl FeedRegistry {
             .map(|timeline| TimelineSummary {
                 id: ID(timeline.id.to_string()),
                 name: timeline.name,
+                last_seq: timeline.last_seq,
             })
             .collect())
     }
@@ -216,7 +219,7 @@ impl Timeline {
         #[graphql(default = 20)] first: Option<i32>,
         #[graphql(desc = "Include entries at or after this orderTime.")] since: Option<Rfc3339Time>,
         #[graphql(desc = "Include entries before this orderTime.")] until: Option<Rfc3339Time>,
-    ) -> Result<Connection<String, TimelineEntry, TimelineEntriesFields>> {
+    ) -> Result<Connection<String, TimelineEntry>> {
         let query = TimelineEntriesQuery {
             subscriber_id: subscriber_id(cx),
             timeline_id: self.id,
@@ -274,26 +277,13 @@ impl From<RegistryTimelineEntry> for TimelineEntry {
     }
 }
 
-/// Connection-level fields of one timeline entries page.
-#[derive(SimpleObject)]
-struct TimelineEntriesFields {
-    /// Change seq this page reflects. Clients sync changes from here
-    seq: i64,
-}
-
-type TimelineEntriesConnection = Connection<String, TimelineEntry, TimelineEntriesFields>;
-
 /// Registry timeline page at the GraphQL connection boundary.
 struct TimelineEntriesGraphqlPage(TimelineEntriesPage);
 
-impl From<TimelineEntriesGraphqlPage> for TimelineEntriesConnection {
+impl From<TimelineEntriesGraphqlPage> for Connection<String, TimelineEntry> {
     fn from(page: TimelineEntriesGraphqlPage) -> Self {
         let page = page.0;
-        let mut connection = Self::with_additional_fields(
-            false,
-            page.has_next_page,
-            TimelineEntriesFields { seq: page.seq },
-        );
+        let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = node.cursor.encode();
             Edge::new(cursor, TimelineEntry::from(node))

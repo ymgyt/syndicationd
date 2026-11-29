@@ -6,7 +6,7 @@ use anyhow::{Context as _, ensure};
 use serde_json::{Value, json};
 use synd_client::{
     Client,
-    payload::{CreateTimelineInput, TimelineChange, TimelineEntriesRequest, TimelineId},
+    payload::{CreateTimelineInput, FeedEvent, TimelineChange, TimelineEntriesRequest, TimelineId},
 };
 use synd_runtime::{Runtime, RuntimeConfig, RuntimeDatabase};
 use tokio::{
@@ -262,6 +262,17 @@ async fn check_timeline_entry_pages(
     let twir_url = format!("http://{addr}/feed/twir_atom");
     let standalone_url = format!("http://{addr}/feed/standalone_atom_entry");
     synd_test::mock::spawn(listener);
+    let mut events = client.watch_feed_events().await?;
+    assert!(matches!(
+        events.next_event().await?,
+        FeedEvent::FeedEventsReady
+    ));
+    let timelines = client.list_timelines().await?;
+    let selected = timelines
+        .iter()
+        .find(|t| t.id == timeline_id)
+        .context("reading timeline")?;
+    assert_eq!(selected.last_seq, 0);
     for url in [&twir_url, &standalone_url] {
         peer.tool("subscribe_feed", json!({"url": url})).await?;
     }
@@ -293,7 +304,13 @@ async fn check_timeline_entry_pages(
     assert!(
         matches!(first_entry.source_categories.as_slice(), [category] if category.term == "This Week in Rust")
     );
-    let changes = client.fetch_timeline_changes(timeline_id, 0, 20).await?;
+    assert!(
+        matches!(events.next_event().await?, FeedEvent::TimelineChanged(event)
+        if event.affected_timeline_ids.as_deref() == Some(&[timeline_id]))
+    );
+    let changes = client
+        .fetch_timeline_changes(timeline_id, selected.last_seq, 20)
+        .await?;
     assert!(changes.changes.iter().any(|change| matches!(
         change,
         TimelineChange::Upsert { timeline_entry }

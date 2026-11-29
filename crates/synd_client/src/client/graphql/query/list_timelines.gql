@@ -3,6 +3,7 @@ query ListTimelines {
     timelines {
       id
       name
+      lastSeq
     }
   }
 }

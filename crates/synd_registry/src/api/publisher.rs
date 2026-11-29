@@ -73,6 +73,7 @@ impl EventInput for ApiEvent {
                 event.subscriber_id,
                 occurred_at,
                 event.affected_feeds,
+                event.affected_timeline_ids,
             ))),
             event => Err(ProcessorError::unexpected_input("api event", &event)),
         }

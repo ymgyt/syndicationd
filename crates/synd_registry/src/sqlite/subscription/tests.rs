@@ -16,7 +16,7 @@ async fn uncommitted_subscription_is_rolled_back() -> anyhow::Result<()> {
         })
         .await?;
 
-    assert_eq!(page.subscriptions.as_slice(), &[]);
+    assert_eq!(page.nodes.as_slice(), &[]);
     Ok(())
 }
 
@@ -39,7 +39,7 @@ async fn subscription_reads_share_the_feed_ledger() -> anyhow::Result<()> {
     let mut tx = db.begin().await?;
     let feed_subscriptions = tx.load_feed_subscriptions(&subscription.feed_url).await?;
 
-    assert_eq!(page.subscriptions, vec![subscription.clone()]);
+    assert_eq!(page.nodes, vec![subscription.clone()]);
     assert_eq!(feed_subscriptions.feed_url, subscription.feed_url);
     assert_eq!(feed_subscriptions.subscriptions.len(), 1);
     assert_eq!(
@@ -77,11 +77,8 @@ async fn editing_attributes_keeps_subscribed_at() -> anyhow::Result<()> {
         })
         .await?;
 
-    assert_eq!(page.subscriptions.len(), 1);
-    assert_eq!(
-        page.subscriptions[0].crawl_policy,
-        subscription.crawl_policy
-    );
-    assert_eq!(page.subscriptions[0].subscribed_at, subscribed_at);
+    assert_eq!(page.nodes.len(), 1);
+    assert_eq!(page.nodes[0].crawl_policy, subscription.crawl_policy);
+    assert_eq!(page.nodes[0].subscribed_at, subscribed_at);
     Ok(())
 }

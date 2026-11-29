@@ -50,6 +50,18 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         &self,
         query: TimelinesQuery,
     ) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
+
+    /// Lists the subscriber's visible entries in timeline order.
+    fn list_timeline_entries(
+        &self,
+        query: TimelineEntriesQuery,
+    ) -> impl Future<Output = RegistryDbResult<TimelineEntriesPage>> + Send;
+
+    /// Lists changes after a known position in this timeline.
+    fn list_timeline_changes(
+        &self,
+        query: TimelineChangesQuery,
+    ) -> impl Future<Output = RegistryDbResult<TimelineChangesPage>> + Send;
 }
 
 /// Runs a fallible operation in a transaction and returns its value after commit.
@@ -228,16 +240,6 @@ pub trait TimelineDb {
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Vec<EntryId>>> + Send;
 
-    fn list_timeline_entries(
-        &mut self,
-        query: TimelineEntriesQuery,
-    ) -> impl Future<Output = RegistryDbResult<TimelineEntriesPage>> + Send;
-
-    fn list_timeline_changes(
-        &mut self,
-        query: TimelineChangesQuery,
-    ) -> impl Future<Output = RegistryDbResult<TimelineChangesPage>> + Send;
-
     fn all_timelines(
         &mut self,
     ) -> impl Future<Output = RegistryDbResult<Vec<SubscriberTimeline>>> + Send;
@@ -266,7 +268,7 @@ pub trait TimelineDb {
     fn apply_feed_unsubscribed(
         &mut self,
         subscription: &SubscriptionKey,
-    ) -> impl Future<Output = RegistryDbResult<Option<SubscriberId>>> + Send;
+    ) -> impl Future<Output = RegistryDbResult<Vec<TimelineId>>> + Send;
 }
 
 /// Commits a registry database transaction.

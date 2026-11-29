@@ -59,10 +59,11 @@ pub(crate) enum FeedRequestEvent {
     },
     InitialTimelineOpened {
         timeline_id: payload::TimelineId,
+        last_seq: i64,
     },
     TimelineWindowChunkFetched {
         entries: Vec<payload::TimelineEntry>,
-        base_seq: i64,
+        populate: Populate,
     },
     TimelineChangesFetched {
         changes: Vec<payload::TimelineChange>,

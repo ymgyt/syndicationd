@@ -122,12 +122,15 @@ impl FeedDriver {
         (
             RequestKind::OpenInitialTimeline,
             async move {
-                let timeline_id = initial_timeline(api.as_ref())
+                let timeline = initial_timeline(api.as_ref())
                     .await
                     .map_err(RequestError::SyndApi)?;
                 emit_feed_event(
                     &context,
-                    FeedRequestEvent::InitialTimelineOpened { timeline_id },
+                    FeedRequestEvent::InitialTimelineOpened {
+                        timeline_id: timeline.id,
+                        last_seq: timeline.last_seq,
+                    },
                 );
                 Ok(())
             }
@@ -170,10 +173,10 @@ impl FeedDriver {
     }
 }
 
-async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::TimelineId, SyndApiError> {
+async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::Timeline, SyndApiError> {
     const INITIAL_NAME: &str = "all";
     if let Some(timeline) = api.list_timelines().await?.into_iter().next() {
-        return Ok(timeline.id);
+        return Ok(timeline);
     }
     // create default timeline
     match api
@@ -182,7 +185,11 @@ async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::TimelineId, Synd
         })
         .await
     {
-        Ok(created) => Ok(created.timeline_id),
+        Ok(created) => Ok(payload::Timeline {
+            id: created.timeline_id,
+            name: INITIAL_NAME.into(),
+            last_seq: 0,
+        }),
         Err(error) => {
             // Another client can create the initial timeline between the list and the mutation.
             if let Ok(timelines) = api.list_timelines().await
@@ -190,7 +197,7 @@ async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::TimelineId, Synd
                     .into_iter()
                     .find(|timeline| timeline.name.as_str() == INITIAL_NAME)
             {
-                return Ok(timeline.id);
+                return Ok(timeline);
             }
             Err(error)
         }
@@ -201,7 +208,7 @@ fn emit_feed_event(context: &RequestContext, event: FeedRequestEvent) {
     let _ = context.emit(|request_id| Event::Feeds(FeedsEvent::Request { request_id, event }));
 }
 
-/// Owns cursor and base-sequence invariants for one bounded timeline request.
+/// Reads a bounded timeline window in cursor order.
 struct TimelineWindowRequest {
     api: FeedApiRef,
     context: RequestContext,
@@ -275,7 +282,6 @@ impl TimelineWindowRequest {
 struct TimelineWindowState {
     after: Option<String>,
     remaining: usize,
-    base_seq: Option<i64>,
 }
 
 impl TimelineWindowState {
@@ -283,7 +289,6 @@ impl TimelineWindowState {
         Self {
             after: None,
             remaining: limit,
-            base_seq: None,
         }
     }
 
@@ -297,18 +302,21 @@ impl TimelineWindowState {
     }
 
     fn advance(&self, page: payload::TimelineEntryConnection) -> TimelineWindowAdvance {
-        let base_seq = self.base_seq.unwrap_or(page.seq);
+        let populate = if self.after.is_some() {
+            Populate::Append
+        } else {
+            Populate::Replace
+        };
         let mut entries = page.nodes;
         entries.truncate(self.remaining);
         let remaining = self.remaining.saturating_sub(entries.len());
-        let chunk = TimelineWindowChunk { entries, base_seq };
+        let chunk = TimelineWindowChunk { entries, populate };
         match self.next_page(remaining, page.page_info) {
             Ok(TimelineWindowContinuation::Complete) => TimelineWindowAdvance::Complete { chunk },
             Ok(TimelineWindowContinuation::More { after }) => TimelineWindowAdvance::More {
                 next_state: Self {
                     after: Some(after),
                     remaining,
-                    base_seq: Some(base_seq),
                 },
                 chunk,
             },
@@ -361,14 +369,14 @@ enum TimelineWindowAdvance {
 /// Application-visible portion of one validated timeline window page.
 struct TimelineWindowChunk {
     entries: Vec<payload::TimelineEntry>,
-    base_seq: i64,
+    populate: Populate,
 }
 
 impl From<TimelineWindowChunk> for FeedRequestEvent {
     fn from(chunk: TimelineWindowChunk) -> Self {
         Self::TimelineWindowChunkFetched {
             entries: chunk.entries,
-            base_seq: chunk.base_seq,
+            populate: chunk.populate,
         }
     }
 }
@@ -509,13 +517,16 @@ mod tests {
                 payload::Timeline {
                     id: payload::TimelineId::from_u128(1),
                     name: "Tech".into(),
+                    last_seq: 17,
                 },
                 payload::Timeline {
                     id: all_id,
                     name: "all".into(),
+                    last_seq: 23,
                 },
             ])),
         ]);
-        assert_eq!(initial_timeline(&api).await.unwrap(), all_id);
+        let timeline = initial_timeline(&api).await.unwrap();
+        assert_eq!((timeline.id, timeline.last_seq), (all_id, 23));
     }
 }

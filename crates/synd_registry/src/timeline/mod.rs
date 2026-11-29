@@ -27,6 +27,8 @@ pub use selection::{
 pub struct Timeline {
     pub id: TimelineId,
     pub name: TimelineName,
+    /// Latest committed change to the entries on this timeline.
+    pub last_seq: i64,
     #[sqlx(flatten)]
     pub filter: Filter,
 }
@@ -41,6 +43,10 @@ pub struct TimelineId(Uuid);
 impl TimelineId {
     pub(crate) fn generate() -> Self {
         Self(Uuid::new_v4())
+    }
+
+    pub(crate) fn as_uuid(&self) -> Uuid {
+        self.0
     }
 }
 
