@@ -26,7 +26,7 @@ use crate::{
         BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb,
         InsertTimelineOutcome, SubscriptionDb, TimelineDb,
     },
-    entry::{Entries, SubscribedEntry},
+    entry::Entries,
     error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
     event::{
         Event, EventCursor, EventCursorPos, EventInterests, EventJournal, EventJournalAppend,
@@ -274,30 +274,6 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         let has_next_page = subscriptions.len() > query.first;
         subscriptions.truncate(query.first);
         Ok(Subscriptions::new(subscriptions, has_next_page))
-    }
-
-    async fn get_entry(
-        &self,
-        subscriber_id: &SubscriberId,
-        entry_id: &EntryId,
-    ) -> RegistryDbResult<Option<SubscribedEntry>> {
-        let state = self.state.lock().await;
-        let feeds = &state.feeds;
-        let Some(stored) = feeds.entries.get(entry_id) else {
-            return Ok(None);
-        };
-        let key = SubscriptionKeyParts::new(subscriber_id, &stored.feed_url);
-        let Some(subscription) = state.subscriptions.get(&key) else {
-            return Ok(None);
-        };
-        let meta = feeds.meta.get(&stored.feed_url).ok_or_else(|| {
-            RegistryDbError::invariant(format!("feed metadata not found: {}", stored.feed_url))
-        })?;
-        Ok(Some(SubscribedEntry {
-            entry: stored.entry.entry().clone(),
-            feed_meta: meta.clone(),
-            subscription_labels: subscription.labels.clone(),
-        }))
     }
 }
 

@@ -6128,7 +6128,6 @@ dependencies = [
  "serde",
  "synd-client",
  "synd-feed",
- "synd-protocol",
  "synd-runtime",
  "synd-support",
  "thiserror 2.0.21",

@@ -151,3 +151,21 @@ pub struct FeedMeta {
     pub url: FeedUrl,
     pub labels: SubscriptionLabels,
 }
+
+/// Source feed of an entry.
+#[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+pub struct Feed {
+    pub title: Option<String>,
+    /// URL used to subscribe to the feed.
+    pub url: FeedUrl,
+}
+
+impl From<FeedMeta> for Feed {
+    fn from(feed: FeedMeta) -> Self {
+        Self {
+            title: feed.title,
+            url: feed.url,
+        }
+    }
+}

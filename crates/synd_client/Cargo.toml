@@ -23,7 +23,7 @@ futures-util      = { workspace = true, features = ["sink"] }
 graphql_client    = { workspace = true }
 reqwest           = { workspace = true }
 rustls            = { workspace = true }
-schemars          = { workspace = true, optional = true, features = ["derive", "chrono04"] }
+schemars          = { workspace = true, optional = true }
 serde             = { workspace = true, features = ["derive"] }
 serde_json        = { workspace = true }
 thiserror         = { workspace = true }

@@ -1,10 +1,8 @@
-mod entry;
 mod event;
 mod page;
 mod subscription;
 mod timeline;
 
-pub use entry::{EntryDetails, Feed};
 pub use event::{FeedEvent, TimelineChangeEvent};
 pub use page::PageInfo;
 pub use subscription::{
@@ -15,7 +13,7 @@ pub use subscription::{
     SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use timeline::{
-    CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, FeedMeta, Timeline,
+    CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta, Timeline,
     TimelineChange, TimelineChangesPayload, TimelineEntriesRequest, TimelineEntry,
     TimelineEntryConnection, TimelineId,
 };

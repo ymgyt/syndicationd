@@ -1,7 +1,9 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use synd_feed::types::{Feed, FeedUrl};
-use synd_feed::{entry::EntryId, feed::service::FeedService};
+use synd_feed::{
+    feed::service::FeedService,
+    types::{Feed, FeedUrl},
+};
 use synd_support::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
 
@@ -32,8 +34,8 @@ use crate::{
     feed::FeedProj,
     handler::CommandHandler,
     query::{
-        SubscribedEntry, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
+        Subscriptions, SubscriptionsQuery, TimelineChangesPage, TimelineChangesQuery,
+        TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{SubHandler, SubscriberId},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineProj},
@@ -205,14 +207,6 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         query: SubscriptionsQuery,
     ) -> Result<Subscriptions, FeedRegistryError> {
         Ok(self.db.list_subscriptions(query).await?)
-    }
-
-    pub async fn get_entry(
-        &self,
-        subscriber_id: &SubscriberId,
-        entry_id: &EntryId,
-    ) -> Result<Option<SubscribedEntry>, FeedRegistryError> {
-        Ok(self.db.get_entry(subscriber_id, entry_id).await?)
     }
 
     /// Lists the subscriber's timelines in name order.

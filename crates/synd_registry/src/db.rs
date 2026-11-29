@@ -16,7 +16,7 @@ use crate::{
         state::{CrawlState, UpsertCrawlStateCommand},
         target_list::{CrawlTarget, FeedSubscriptions},
     },
-    entry::{Entries, SubscribedEntry},
+    entry::Entries,
     error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
     event::{EventJournal, EventJournalAppend, TimelineCreatedEvent},
     feed::FeedUpdate,
@@ -38,13 +38,6 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         Self: 'a;
 
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
-
-    /// Returns an entry from one of the subscriber's feeds.
-    fn get_entry(
-        &self,
-        subscriber_id: &SubscriberId,
-        entry_id: &EntryId,
-    ) -> impl Future<Output = RegistryDbResult<Option<SubscribedEntry>>> + Send;
 
     /// Lists subscriptions in feed URL order for the given subscriber.
     fn list_subscriptions(

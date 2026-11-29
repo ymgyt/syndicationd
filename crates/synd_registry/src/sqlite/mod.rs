@@ -1,7 +1,6 @@
 #![allow(clippy::needless_raw_string_hashes)]
 
 use sqlx::{Sqlite, SqlitePool, Transaction};
-use synd_feed::entry::EntryId;
 use toasty::Db;
 
 use self::{
@@ -9,12 +8,11 @@ use self::{
     pagination::PageSizeExt,
 };
 use crate::{
-    RegistryDbError, RegistryDbResult, SubscriberId, Subscription,
+    RegistryDbError, RegistryDbResult, Subscription,
     db::{
         CommitTx, FeedRegistryDb,
         model::{self, AsDb},
     },
-    entry::SubscribedEntry,
     query::{Subscriptions, SubscriptionsQuery, TimelinesQuery},
     subscription::query::SubscriptionIteratorExt,
     timeline::Timeline,
@@ -59,21 +57,6 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .await
             .map_err(RegistryDbError::retryable)?;
         Ok(SqliteRegistryTx { tx })
-    }
-
-    async fn get_entry(
-        &self,
-        subscriber_id: &SubscriberId,
-        entry_id: &EntryId,
-    ) -> RegistryDbResult<Option<SubscribedEntry>> {
-        type E = model::SubscribedEntryView;
-
-        E::filter_by_subscriber_id_and_entry_id(subscriber_id.as_db(), entry_id.as_db())
-            .first()
-            .exec(&mut self.toasty.clone())
-            .await?
-            .map(SubscribedEntry::try_from)
-            .transpose()
     }
 
     async fn list_subscriptions(
