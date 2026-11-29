@@ -111,7 +111,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         .await?
         .into_iter()
         .map(TimelineEntry::try_from)
-        .collect_validated_page(query.first, |entry| entry.cursor.clone())
+        .collect_page(query.first, |entry| entry.cursor.clone())
     }
 
     async fn list_timeline_changes(
