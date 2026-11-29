@@ -46,25 +46,17 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         entry_id: &EntryId,
     ) -> impl Future<Output = RegistryDbResult<Option<SubscribedEntry>>> + Send;
 
-    /// Lists committed subscriptions in URL order.
-    async fn list_subscriptions(&self, query: SubscriptionsQuery) -> RegistryDbResult<Subscriptions>
-    where
-        for<'tx> Self::Tx<'tx>: SubscriptionDb,
-    {
-        let mut tx = self.begin().await?;
-        let page = tx.list_subscriptions(query).await?;
-        tx.commit().await?;
-        Ok(page)
-    }
+    /// Lists subscriptions in feed URL order for the given subscriber.
+    fn list_subscriptions(
+        &self,
+        query: SubscriptionsQuery,
+    ) -> impl Future<Output = RegistryDbResult<Subscriptions>> + Send;
 
-    /// Lists committed timelines in name order for one subscriber.
-    async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>>
-    where
-        for<'tx> Self::Tx<'tx>: TimelineDb,
-    {
-        self.with_tx(async |tx| tx.list_timelines(query).await)
-            .await
-    }
+    /// Lists the subscriber's timelines in name order.
+    fn list_timelines(
+        &self,
+        query: TimelinesQuery,
+    ) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
 }
 
 /// Runs a fallible operation in a transaction and returns its value after commit.
@@ -107,11 +99,6 @@ pub trait SubscriptionDb {
         subscriber_id: &SubscriberId,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<bool>> + Send;
-
-    fn list_subscriptions(
-        &mut self,
-        query: SubscriptionsQuery,
-    ) -> impl Future<Output = RegistryDbResult<Subscriptions>> + Send;
 
     fn load_feed_subscriptions(
         &mut self,

@@ -199,26 +199,28 @@ where
     }
 }
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: SubscriptionDb,
-{
+impl<S: FeedRegistryDb> FeedRegistry<S> {
     pub async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
     ) -> Result<Subscriptions, FeedRegistryError> {
         Ok(self.db.list_subscriptions(query).await?)
     }
-}
 
-impl<S: FeedRegistryDb> FeedRegistry<S> {
     pub async fn get_entry(
         &self,
         subscriber_id: &SubscriberId,
         entry_id: &EntryId,
     ) -> Result<Option<SubscribedEntry>, FeedRegistryError> {
         Ok(self.db.get_entry(subscriber_id, entry_id).await?)
+    }
+
+    /// Lists the subscriber's timelines in name order.
+    pub async fn list_timelines(
+        &self,
+        query: TimelinesQuery,
+    ) -> Result<Vec<Timeline>, FeedRegistryError> {
+        Ok(self.db.list_timelines(query).await?)
     }
 }
 
@@ -264,14 +266,6 @@ where
             .wake_publisher
             .publish(handled.recorded_events);
         Ok(())
-    }
-
-    /// Lists the subscriber's timelines in name order.
-    pub async fn list_timelines(
-        &self,
-        query: TimelinesQuery,
-    ) -> Result<Vec<Timeline>, FeedRegistryError> {
-        Ok(self.db.list_timelines(query).await?)
     }
 
     pub async fn list_timeline_entries(

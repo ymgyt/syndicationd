@@ -6,14 +6,11 @@ use super::{
     SqliteRegistryTx, codec,
     error::{DecodeResultExt, IntoDbResult, SqliteResult},
     feed,
-    pagination::PageLimit,
 };
 use crate::{
-    FeedSubscriptionAttrs, RegistryDbResult, SubscriberId, Subscription, SubscriptionKey,
+    FeedSubscriptionAttrs, RegistryDbResult, SubscriberId, SubscriptionKey,
     crawl::target_list::{FeedSubscriptions, SubscriptionPolicy},
     db::SubscriptionDb,
-    query::{Subscriptions, SubscriptionsQuery},
-    subscription::query::SubscriptionIteratorExt,
 };
 
 async fn upsert(
@@ -100,63 +97,6 @@ async fn contains(
     Ok(row.is_some())
 }
 
-async fn list(
-    tx: &mut Transaction<'_, Sqlite>,
-    query: SubscriptionsQuery,
-) -> SqliteResult<Subscriptions> {
-    // TODO: Remove this SQL when registry write transactions move to Toasty (#485).
-    // Callers inside a SQLx transaction must see their own uncommitted subscriptions.
-    let page_limit = PageLimit::new(query.first);
-    let rows = if let Some(after) = query.after {
-        sqlx::query_as::<_, SubscriptionRow>(
-            r#"
-                SELECT
-                    s.subscriber_id AS subscriber_id,
-                    f.url AS feed_url,
-                    s.labels_json,
-                    s.crawl_policy_json AS crawl_policy_json,
-                    s.subscribed_at AS subscribed_at
-                FROM feed_subscription AS s
-                INNER JOIN feed AS f
-                    ON f.pk = s.feed_pk
-                WHERE s.subscriber_id = ? AND f.url > ?
-                ORDER BY f.url
-                LIMIT ?
-                "#,
-        )
-        .bind(query.subscriber_id.as_str())
-        .bind(after)
-        .bind(page_limit.sql_limit())
-        .fetch_all(&mut **tx)
-        .await
-    } else {
-        sqlx::query_as::<_, SubscriptionRow>(
-            r#"
-                SELECT
-                    s.subscriber_id AS subscriber_id,
-                    f.url AS feed_url,
-                    s.labels_json,
-                    s.crawl_policy_json AS crawl_policy_json,
-                    s.subscribed_at AS subscribed_at
-                FROM feed_subscription AS s
-                INNER JOIN feed AS f
-                    ON f.pk = s.feed_pk
-                WHERE s.subscriber_id = ?
-                ORDER BY f.url
-                LIMIT ?
-                "#,
-        )
-        .bind(query.subscriber_id.as_str())
-        .bind(page_limit.sql_limit())
-        .fetch_all(&mut **tx)
-        .await
-    }?;
-
-    rows.into_iter()
-        .map(SubscriptionRow::into_subscription)
-        .collect_page(query.first)
-}
-
 async fn load_for_feed(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,
@@ -184,27 +124,6 @@ async fn load_for_feed(
         .collect::<SqliteResult<Vec<_>>>()?;
 
     Ok(FeedSubscriptions::new(feed_url.clone(), subscriptions))
-}
-
-#[derive(sqlx::FromRow)]
-struct SubscriptionRow {
-    subscriber_id: String,
-    feed_url: String,
-    labels_json: String,
-    crawl_policy_json: String,
-    subscribed_at: DateTime<Utc>,
-}
-
-impl SubscriptionRow {
-    fn into_subscription(self) -> SqliteResult<Subscription> {
-        Ok(Subscription {
-            subscriber_id: SubscriberId::new(self.subscriber_id),
-            feed_url: FeedUrl::parse(&self.feed_url).decode()?,
-            labels: serde_json::from_str(&self.labels_json)?,
-            crawl_policy: codec::decode_crawl_policy_json(&self.crawl_policy_json)?,
-            subscribed_at: self.subscribed_at,
-        })
-    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -252,13 +171,6 @@ impl SubscriptionDb for SqliteRegistryTx<'_> {
         feed_url: &FeedUrl,
     ) -> RegistryDbResult<bool> {
         contains(&mut self.tx, subscriber_id, feed_url).await.db()
-    }
-
-    async fn list_subscriptions(
-        &mut self,
-        query: SubscriptionsQuery,
-    ) -> RegistryDbResult<Subscriptions> {
-        list(&mut self.tx, query).await.db()
     }
 
     async fn load_feed_subscriptions(

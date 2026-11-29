@@ -61,6 +61,17 @@ struct InMemoryState {
 }
 
 impl InMemoryState {
+    fn list_timelines(&self, subscriber_id: &SubscriberId) -> Vec<Timeline> {
+        let mut timelines: Vec<_> = self
+            .timelines
+            .values()
+            .filter(|stored| &stored.subscriber_id == subscriber_id)
+            .map(|stored| stored.timeline.clone())
+            .collect();
+        timelines.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+        timelines
+    }
+
     fn timeline_named(
         &self,
         subscriber_id: &SubscriberId,
@@ -236,6 +247,35 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         Ok(InMemoryRegistryTx { guard, state })
     }
 
+    async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
+        Ok(self.state.lock().await.list_timelines(&query.subscriber_id))
+    }
+
+    async fn list_subscriptions(
+        &self,
+        query: SubscriptionsQuery,
+    ) -> RegistryDbResult<Subscriptions> {
+        let mut subscriptions = self
+            .state
+            .lock()
+            .await
+            .subscriptions
+            .values()
+            .filter(|subscription| subscription.subscriber_id == query.subscriber_id)
+            .filter(|subscription| {
+                query
+                    .after
+                    .as_ref()
+                    .is_none_or(|after| &subscription.feed_url > after)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        subscriptions.sort_by(|a, b| a.feed_url.cmp(&b.feed_url));
+        let has_next_page = subscriptions.len() > query.first;
+        subscriptions.truncate(query.first);
+        Ok(Subscriptions::new(subscriptions, has_next_page))
+    }
+
     async fn get_entry(
         &self,
         subscriber_id: &SubscriberId,
@@ -400,29 +440,6 @@ impl SubscriptionDb for InMemoryRegistryTx<'_> {
         Ok(state
             .subscriptions
             .contains_key(&SubscriptionKeyParts::new(subscriber_id, feed_url)))
-    }
-
-    async fn list_subscriptions(
-        &mut self,
-        query: SubscriptionsQuery,
-    ) -> RegistryDbResult<Subscriptions> {
-        let state = &self.state;
-        let mut subscriptions = state
-            .subscriptions
-            .values()
-            .filter(|subscription| subscription.subscriber_id == query.subscriber_id)
-            .filter(|subscription| {
-                query
-                    .after
-                    .as_ref()
-                    .is_none_or(|after| &subscription.feed_url > after)
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        subscriptions.sort_by(|a, b| a.feed_url.cmp(&b.feed_url));
-        let has_next_page = subscriptions.len() > query.first;
-        subscriptions.truncate(query.first);
-        Ok(Subscriptions::new(subscriptions, has_next_page))
     }
 
     async fn load_feed_subscriptions(
@@ -639,15 +656,7 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
     }
 
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
-        let mut timelines: Vec<_> = self
-            .state
-            .timelines
-            .values()
-            .filter(|timeline| timeline.subscriber_id == query.subscriber_id)
-            .map(|stored| stored.timeline.clone())
-            .collect();
-        timelines.sort_unstable_by(|a, b| a.name.cmp(&b.name));
-        Ok(timelines)
+        Ok(self.state.list_timelines(&query.subscriber_id))
     }
 
     async fn insert_timeline(
