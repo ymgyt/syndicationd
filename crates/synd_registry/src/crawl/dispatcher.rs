@@ -7,7 +7,7 @@ use crate::{
         dispatch::{DispatchEntry, DispatchQueueWriter, InflightCrawls},
         due::{CrawlDue, CrawlDueDecision},
     },
-    db::{CommitTx, CrawlTargetDb, FeedRegistryDb},
+    db::FeedRegistryDb,
     event::{
         CrawlJobFinishedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
         CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EventInterests, Reaction,
@@ -108,11 +108,7 @@ impl CrawlDispatcher {
     }
 }
 
-impl<S> Reconciler<S> for CrawlDispatcher
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: CrawlTargetDb + Send,
-{
+impl<S: FeedRegistryDb> Reconciler<S> for CrawlDispatcher {
     fn id(&self) -> WorkerId {
         WorkerId::CrawlDispatcher
     }
@@ -130,9 +126,7 @@ where
     async fn reconcile(&mut self, db: &S, now: DateTime<Utc>) -> WorkerResult<Reaction> {
         // observe
         let capacity = self.queue.remaining_capacity();
-        let mut tx = db.begin().await?;
-        let inputs = tx.list_crawl_due_inputs().await?;
-        tx.commit().await?;
+        let inputs = db.list_crawl_due_inputs().await?;
 
         // decide: inflight feeds are excluded entirely; their completion
         // wake triggers the pass that re-evaluates them

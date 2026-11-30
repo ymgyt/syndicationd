@@ -13,7 +13,7 @@ use self::{
 };
 use crate::{
     RegistryDbError, RegistryDbResult, Subscription,
-    crawl::state::CrawlState,
+    crawl::{due::CrawlDueInput, state::CrawlState},
     db::{
         CommitTx, FeedRegistryDb,
         model::{self, AsDb},
@@ -78,6 +78,32 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .db()
     }
 
+    async fn list_crawl_due_inputs(&self) -> RegistryDbResult<Vec<CrawlDueInput>> {
+        type F = model::Feed;
+
+        let query = F::filter(F::fields().target().state().is_active())
+            .include(F::fields().target())
+            .include(F::fields().crawl_state())
+            .order_by(F::fields().url().asc())
+            .paginate(1_000);
+
+        self.toasty
+            .with_tx(async |tx| {
+                let mut inputs = Vec::new();
+                let mut page = query.exec(tx).await?;
+                loop {
+                    for feed in page.items.drain(..) {
+                        inputs.push(CrawlDueInput::try_from(feed).db()?);
+                    }
+                    let Some(next) = page.next(tx).await? else {
+                        return Ok(inputs);
+                    };
+                    page = next;
+                }
+            })
+            .await
+    }
+
     async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
@@ -99,16 +125,13 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         &self,
         feed_urls: &[FeedUrl],
     ) -> RegistryDbResult<HashMap<FeedUrl, FeedMeta>> {
-        // Reserve one of SQLite's baseline 999 bind variables for the include's EXISTS query.
-        const URLS_PER_BATCH: usize = 998;
-
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
         self.toasty
             .with_tx(async |tx| {
                 let mut metadata = HashMap::new();
-                for urls in feed_urls.chunks(URLS_PER_BATCH) {
+                for urls in feed_urls.chunks(1_000) {
                     let feeds = model::Feed::for_urls(urls)
                         .include(model::Feed::fields().snapshot())
                         .exec(tx)

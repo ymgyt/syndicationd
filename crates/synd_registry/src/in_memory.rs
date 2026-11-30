@@ -256,6 +256,17 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         Ok(state.crawl_states.get(feed_url.as_str()).cloned())
     }
 
+    async fn list_crawl_due_inputs(&self) -> RegistryDbResult<Vec<CrawlDueInput>> {
+        let state = self.state.lock().await;
+        let mut inputs = state
+            .crawl_targets
+            .values()
+            .filter_map(|target| state.crawl_due_input(target))
+            .collect::<Vec<_>>();
+        inputs.sort_by(|a, b| a.feed_url.as_str().cmp(b.feed_url.as_str()));
+        Ok(inputs)
+    }
+
     async fn list_feed_metadata(
         &self,
         feed_urls: &[FeedUrl],
@@ -593,17 +604,6 @@ impl CrawlTargetDb for InMemoryRegistryTx<'_> {
             .crawl_targets
             .get(feed_url.as_str())
             .and_then(|target| state.crawl_due_input(target)))
-    }
-
-    async fn list_crawl_due_inputs(&mut self) -> RegistryDbResult<Vec<CrawlDueInput>> {
-        let state = &self.state;
-        let mut inputs = state
-            .crawl_targets
-            .values()
-            .filter_map(|target| state.crawl_due_input(target))
-            .collect::<Vec<_>>();
-        inputs.sort_by(|a, b| a.feed_url.as_str().cmp(b.feed_url.as_str()));
-        Ok(inputs)
     }
 
     async fn set_manual_request(

@@ -45,6 +45,11 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlState>>> + Send;
 
+    /// Lists the scheduler facts for active crawl targets in feed URL order.
+    fn list_crawl_due_inputs(
+        &self,
+    ) -> impl Future<Output = RegistryDbResult<Vec<CrawlDueInput>>> + Send;
+
     /// Lists subscriptions in feed URL order for the given subscriber.
     fn list_subscriptions(
         &self,
@@ -149,11 +154,6 @@ pub trait CrawlTargetDb {
         &mut self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlDueInput>>> + Send;
-
-    /// Loads the scheduler facts for every active target.
-    fn list_crawl_due_inputs(
-        &mut self,
-    ) -> impl Future<Output = RegistryDbResult<Vec<CrawlDueInput>>> + Send;
 
     /// Marks a pending manual crawl request unless one is already pending.
     fn set_manual_request(

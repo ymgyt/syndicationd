@@ -1,7 +1,7 @@
 use synd_feed::types;
 use toasty::{Deferred, Embed, Model, schema::QueryMany, stmt::in_list};
 
-use super::{CrawlState, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
+use super::{CrawlState, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
 use crate::{RegistryDbError, RegistryDbResult, db::document::verify_document_key};
 
 /// Internal feed identity shared by the feed row and its foreign keys.
@@ -21,6 +21,8 @@ pub(crate) struct Feed {
     pub(crate) subscriptions: Deferred<Vec<FeedSubscription>>,
     #[has_one]
     pub(crate) snapshot: Deferred<Option<FeedSnapshot>>,
+    #[has_one]
+    pub(crate) target: Deferred<Option<CrawlTarget>>,
     #[has_one]
     pub(crate) crawl_state: Deferred<Option<CrawlState>>,
     #[has_many]
@@ -46,11 +48,10 @@ impl Feed {
     }
 
     pub(crate) fn entries_for_url(url: &types::FeedUrl, limit: usize) -> QueryMany<Entry> {
-        let fields = Entry::fields();
         Self::filter_by_url(FeedUrl::from(url))
             .current_entries()
-            .order_by(fields.order_time().desc())
-            .order_by(fields.id().desc())
+            .order_by(Entry::fields().order_time().desc())
+            .order_by(Entry::fields().id().desc())
             .limit(limit)
     }
 }

@@ -1,15 +1,17 @@
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 use sqlx::{Sqlite, Transaction};
 use synd_feed::{
     feed::service::{FeedConditionalFetch, FeedHttpStatus},
     types::FeedUrl,
 };
-use toasty::stmt::Timestamp;
 
-use super::super::{
-    SqliteRegistryTx, codec,
-    error::{IntoDbResult, SqliteError, SqliteResult},
-    feed,
+use super::{
+    super::{
+        SqliteRegistryTx, codec,
+        error::{IntoDbResult, SqliteError, SqliteResult},
+        feed,
+    },
+    utc_datetime,
 };
 use crate::{
     RegistryDbResult,
@@ -34,12 +36,6 @@ impl model::CrawlState {
         }
         .into_state(feed_url)
     }
-}
-
-fn utc_datetime(timestamp: Timestamp) -> DateTime<Utc> {
-    DateTime::UNIX_EPOCH
-        + TimeDelta::seconds(timestamp.as_second())
-        + TimeDelta::nanoseconds(i64::from(timestamp.subsec_nanosecond()))
 }
 
 async fn upsert(

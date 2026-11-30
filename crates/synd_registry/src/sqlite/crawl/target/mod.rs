@@ -11,6 +11,7 @@ use super::{
         feed,
     },
     state::CrawlStateRow,
+    utc_datetime,
 };
 use crate::{
     RegistryDbResult,
@@ -18,7 +19,10 @@ use crate::{
         due::CrawlDueInput,
         target_list::{CrawlTarget, CrawlTargetState},
     },
-    db::CrawlTargetDb,
+    db::{
+        CrawlTargetDb,
+        model::{self, CrawlTargetState as CrawlTargetStateDb},
+    },
 };
 
 async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> SqliteResult<()> {
@@ -93,28 +97,6 @@ LEFT JOIN crawl_state AS cs
 WHERE ct.state = 'active' AND f.url = ?
 "#;
 
-const LIST_DUE_INPUTS_SQL: &str = r#"
-SELECT
-    f.url AS feed_url,
-    ct.effective_policy_json AS effective_policy_json,
-    ct.manual_requested_at AS manual_requested_at,
-    cs.last_started_at,
-    cs.last_finished_at,
-    cs.last_http_status,
-    cs.last_error_kind,
-    cs.failure_streak,
-    cs.retry_after,
-    cs.etag,
-    cs.last_modified
-FROM crawl_target AS ct
-INNER JOIN feed AS f
-    ON f.pk = ct.feed_pk
-LEFT JOIN crawl_state AS cs
-    ON cs.feed_pk = ct.feed_pk
-WHERE ct.state = 'active'
-ORDER BY f.url
-"#;
-
 async fn load_due_input(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,
@@ -125,14 +107,6 @@ async fn load_due_input(
         .await?;
 
     row.map(CrawlDueInputRow::into_input).transpose()
-}
-
-async fn list_due_inputs(tx: &mut Transaction<'_, Sqlite>) -> SqliteResult<Vec<CrawlDueInput>> {
-    let rows = sqlx::query_as::<_, CrawlDueInputRow>(LIST_DUE_INPUTS_SQL)
-        .fetch_all(&mut **tx)
-        .await?;
-
-    rows.into_iter().map(CrawlDueInputRow::into_input).collect()
 }
 
 async fn set_manual_request(
@@ -173,12 +147,6 @@ async fn clear_manual_request(
     .execute(&mut **tx)
     .await?;
     Ok(())
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CrawlTargetStateDb {
-    Active,
-    Inactive,
 }
 
 impl CrawlTargetStateDb {
@@ -271,6 +239,32 @@ impl CrawlTargetRow {
     }
 }
 
+impl TryFrom<model::Feed> for CrawlDueInput {
+    type Error = SqliteError;
+
+    fn try_from(feed: model::Feed) -> SqliteResult<Self> {
+        let feed_url = FeedUrl::try_from(feed.url).decode()?;
+        let target = feed
+            .target
+            .into_inner()
+            .ok_or_else(|| SqliteError::decode_message("missing active crawl target"))?;
+        let policy = target.effective_policy.ok_or_else(|| {
+            SqliteError::decode_message("active crawl target requires an effective policy")
+        })?;
+        let state = feed
+            .crawl_state
+            .into_inner()
+            .map(|row| row.into_state(&feed_url))
+            .transpose()?;
+        Ok(Self {
+            feed_url,
+            polling: policy.0.polling,
+            manual_requested_at: target.manual_requested_at.map(utc_datetime),
+            state,
+        })
+    }
+}
+
 #[derive(sqlx::FromRow)]
 struct CrawlDueInputRow {
     feed_url: String,
@@ -341,10 +335,6 @@ impl CrawlTargetDb for SqliteRegistryTx<'_> {
         feed_url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlDueInput>> {
         load_due_input(&mut self.tx, feed_url).await.db()
-    }
-
-    async fn list_crawl_due_inputs(&mut self) -> RegistryDbResult<Vec<CrawlDueInput>> {
-        list_due_inputs(&mut self.tx).await.db()
     }
 
     async fn set_manual_request(
