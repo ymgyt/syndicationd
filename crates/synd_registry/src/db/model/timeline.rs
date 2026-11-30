@@ -18,6 +18,14 @@ impl AsDb for timeline::TimelineId {
 #[derive(Debug, Clone, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineName(String);
 
+impl AsDb for synd_feed::types::TimelineName {
+    type Db = TimelineName;
+
+    fn as_db(&self) -> TimelineName {
+        TimelineName(self.as_str().to_owned())
+    }
+}
+
 /// A subscriber's named timeline and its membership rule.
 #[derive(Debug, Model)]
 #[table = "timeline"]

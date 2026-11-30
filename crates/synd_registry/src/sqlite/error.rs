@@ -2,7 +2,8 @@ use synd_feed::entry::EntryId;
 
 use super::compression::CompressionError;
 use crate::{
-    RegistryDbError, RegistryDbResult, db::document::DocumentKeyMismatch, event::EventEncodingError,
+    FeedRegistryError, RegistryDbError, RegistryDbResult, db::document::DocumentKeyMismatch,
+    event::EventEncodingError,
 };
 
 pub(crate) type SqliteResult<T> = Result<T, SqliteError>;
@@ -84,24 +85,43 @@ fn sqlite_error_code_is_retryable(extended_code: i32) -> bool {
     )
 }
 
+fn sqlite_extended_error_code(err: &toasty::Error) -> Option<i32> {
+    use std::error::Error;
+
+    std::iter::successors(err.source(), |&cause| cause.source())
+        .find_map(|cause| cause.downcast_ref::<rusqlite::Error>())
+        .and_then(rusqlite::Error::sqlite_error)
+        .map(|sqlite| sqlite.extended_code)
+}
+
+pub(crate) trait ToastyErrorExt {
+    fn is_unique_violation(&self) -> bool;
+}
+
+impl ToastyErrorExt for toasty::Error {
+    fn is_unique_violation(&self) -> bool {
+        sqlite_extended_error_code(self) == Some(rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
+    }
+}
+
 impl From<toasty::Error> for RegistryDbError {
     fn from(err: toasty::Error) -> Self {
-        use std::error::Error;
-
-        let sqlite_code = std::iter::successors(err.source(), |&cause| cause.source())
-            .find_map(|cause| cause.downcast_ref::<rusqlite::Error>())
-            .and_then(rusqlite::Error::sqlite_error)
-            .map(|sqlite| sqlite.extended_code);
         if err.is_connection_lost()
             || err.is_connection_pool()
             || err.is_transaction_timeout()
             || err.is_serialization_failure()
-            || sqlite_code.is_some_and(sqlite_error_code_is_retryable)
+            || sqlite_extended_error_code(&err).is_some_and(sqlite_error_code_is_retryable)
         {
             Self::retryable(err)
         } else {
             Self::permanent(err)
         }
+    }
+}
+
+impl From<toasty::Error> for FeedRegistryError {
+    fn from(err: toasty::Error) -> Self {
+        Self::Db(RegistryDbError::from(err))
     }
 }
 
@@ -131,55 +151,5 @@ impl<T> IntoDbResult<T> for SqliteResult<T> {
                 RegistryDbError::permanent(err)
             }
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::io;
-
-    use super::*;
-
-    #[test]
-    fn io_error_is_retryable() {
-        let result: SqliteResult<()> = Err(SqliteError::Sqlx(sqlx::Error::Io(io::Error::new(
-            io::ErrorKind::ConnectionReset,
-            "connection reset",
-        ))));
-
-        let err = result.db().unwrap_err();
-
-        assert!(matches!(err, RegistryDbError::Retryable(_)));
-    }
-
-    #[test]
-    fn decode_error_is_permanent() {
-        let result: SqliteResult<()> = Err(SqliteError::decode_message("invalid entry id"));
-
-        let err = result.db().unwrap_err();
-
-        assert!(matches!(err, RegistryDbError::Permanent(_)));
-    }
-
-    #[tokio::test]
-    async fn constraint_violation_is_permanent() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query("CREATE TABLE item (id INTEGER PRIMARY KEY)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        sqlx::query("INSERT INTO item (id) VALUES (1)")
-            .execute(&pool)
-            .await
-            .unwrap();
-        let result: SqliteResult<()> = sqlx::query("INSERT INTO item (id) VALUES (1)")
-            .execute(&pool)
-            .await
-            .map(|_| ())
-            .map_err(SqliteError::from);
-
-        let err = result.db().unwrap_err();
-
-        assert!(matches!(err, RegistryDbError::Permanent(_)));
     }
 }

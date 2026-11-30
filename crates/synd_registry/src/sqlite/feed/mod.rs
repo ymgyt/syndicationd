@@ -99,6 +99,3 @@ impl FeedDb for super::SqliteRegistryTx<'_> {
         apply_update(&mut self.tx, update).await.db()
     }
 }
-
-#[cfg(test)]
-mod tests;

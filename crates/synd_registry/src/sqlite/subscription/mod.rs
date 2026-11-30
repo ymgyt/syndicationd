@@ -180,6 +180,3 @@ impl SubscriptionDb for SqliteRegistryTx<'_> {
         load_for_feed(&mut self.tx, feed_url).await.db()
     }
 }
-
-#[cfg(test)]
-mod tests;

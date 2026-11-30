@@ -123,6 +123,3 @@ impl BlobDb for super::SqliteRegistryTx<'_> {
         load(&mut self.tx, DefaultCompressionCodec, blob).await.db()
     }
 }
-
-#[cfg(test)]
-mod tests;

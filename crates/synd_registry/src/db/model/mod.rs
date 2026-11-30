@@ -1,6 +1,7 @@
 mod crawl_state;
 mod crawl_target;
 mod entry;
+mod event_journal;
 mod feed;
 mod feed_snapshot;
 mod feed_url;
@@ -15,6 +16,7 @@ use toasty::stmt::Timestamp;
 pub(crate) use crawl_state::CrawlState;
 pub(crate) use crawl_target::{CrawlTarget, CrawlTargetState};
 pub(crate) use entry::{Entry, FeedEntry};
+pub(crate) use event_journal::EventJournalEntry;
 pub(crate) use feed::{Feed, FeedPk};
 pub(crate) use feed_snapshot::FeedSnapshot;
 pub(crate) use feed_url::FeedUrl;

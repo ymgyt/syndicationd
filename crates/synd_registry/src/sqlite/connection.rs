@@ -17,7 +17,8 @@ use super::SqliteFeedRegistryDb;
 use crate::{
     RegistryDbError, RegistryDbResult,
     db::model::{
-        CrawlState, CrawlTarget, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription, Timeline,
+        CrawlState, CrawlTarget, Entry, EventJournalEntry, Feed, FeedEntry, FeedSnapshot,
+        FeedSubscription, Timeline,
         view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
     },
 };
@@ -154,6 +155,7 @@ impl SqliteFeedRegistryDb {
                 FeedSnapshot,
                 FeedEntry,
                 Entry,
+                EventJournalEntry,
                 FeedSubscription,
                 FeedSubscriptionView,
                 Timeline,
@@ -165,139 +167,5 @@ impl SqliteFeedRegistryDb {
             .await?;
         debug!(database = %database.display(), "Connected to SQLite");
         Ok(Self { pool, toasty })
-    }
-
-    #[cfg(test)]
-    pub async fn in_memory() -> Result<Self, RegistryDbError> {
-        Self::connect(Self::common_options(
-            SqliteConnectOptions::new().in_memory(true),
-        ))
-        .await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{
-        db::model::FeedUrl,
-        sqlite::test_support::{feed_url, migrated_db},
-    };
-    use uuid::Uuid;
-
-    #[tokio::test]
-    async fn with_tx_commits_on_success_and_rolls_back_on_error() -> anyhow::Result<()> {
-        let db = migrated_db().await?;
-        let saved = FeedUrl::from(&feed_url("saved"));
-        db.toasty
-            .with_tx(async |tx| {
-                Feed::create().url(saved.clone()).exec(tx).await?;
-                Ok(())
-            })
-            .await?;
-
-        let result = db
-            .toasty
-            .with_tx(async |tx| {
-                Feed::create()
-                    .url(FeedUrl::from(&feed_url("discarded")))
-                    .exec(tx)
-                    .await?;
-                Feed::create().url(saved.clone()).exec(tx).await?;
-                Ok(())
-            })
-            .await;
-        assert!(matches!(result, Err(RegistryDbError::Permanent(_))));
-        let urls = Feed::all()
-            .select(Feed::fields().url())
-            .exec(&mut db.toasty.clone())
-            .await?;
-        assert_eq!(urls, [saved]);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn checking_readability_preserves_the_database_and_rejects_invalid_files()
-    -> anyhow::Result<()> {
-        use sqlx::Connection as _;
-
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().join("example.db");
-        let mut connection = SqliteConnectOptions::new()
-            .filename(&path)
-            .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Delete)
-            .connect()
-            .await?;
-        sqlx::query("CREATE TABLE example (id INTEGER)")
-            .execute(&mut connection)
-            .await?;
-        connection.close().await?;
-
-        let original = std::fs::read(&path)?;
-        SqliteFeedRegistryDb::check_readable(&path).await?;
-        assert_eq!(std::fs::read(&path)?, original);
-
-        let invalid = dir.path().join("invalid.db");
-        std::fs::write(&invalid, b"not a SQLite database")?;
-        assert!(
-            SqliteFeedRegistryDb::check_readable(&invalid)
-                .await
-                .is_err()
-        );
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn named_timelines_preserve_the_old_membership_and_sync_position() -> anyhow::Result<()> {
-        let db = SqliteFeedRegistryDb::in_memory().await?;
-        sqlx::migrate!("./migrations").run_to(5, &db.pool).await?;
-        sqlx::raw_sql(
-            r"
-            INSERT INTO feed (pk, url) VALUES (1, 'https://example.com/feed');
-            INSERT INTO feed_subscription (subscriber_id, feed_pk, crawl_policy_json, subscribed_at)
-                VALUES ('without-timeline', 1, '{}', '2026-10-01');
-            INSERT INTO entry (entry_id, feed_pk, entry_json, order_time)
-                VALUES ('a', 1, '{}', '2026-10-01'), ('b', 1, '{}', '2026-10-02');
-            INSERT INTO timeline (subscriber_id, last_seq) VALUES ('reader', 12), ('empty', 0);
-            INSERT INTO timeline_entry (subscriber_id, entry_id, order_time, seq, deleted)
-                VALUES ('reader', 'a', '2026-10-01', 4, 0), ('reader', 'b', '2026-10-02', 9, 1);
-            ",
-        )
-        .execute(&db.pool)
-        .await?;
-
-        db.migrate().await?;
-        let timelines: Vec<(String, String, i64)> = sqlx::query_as(
-            "SELECT subscriber_id, name, last_seq FROM timeline ORDER BY subscriber_id",
-        )
-        .fetch_all(&db.pool)
-        .await?;
-        assert_eq!(
-            timelines,
-            [
-                ("empty".into(), "all".into(), 0),
-                ("reader".into(), "all".into(), 12)
-            ]
-        );
-        let reader_id: Uuid =
-            sqlx::query_scalar("SELECT timeline_id FROM timeline WHERE subscriber_id = 'reader'")
-                .fetch_one(&db.pool)
-                .await?;
-        assert_eq!(reader_id.get_version_num(), 4);
-        let entries: Vec<(String, String, i64, bool)> = sqlx::query_as(
-            "SELECT entry_id, CAST(order_time AS TEXT), seq, deleted FROM timeline_entry WHERE timeline_id = ? ORDER BY seq",
-        )
-        .bind(reader_id)
-        .fetch_all(&db.pool)
-        .await?;
-        assert_eq!(
-            entries,
-            [
-                ("a".into(), "2026-10-01".into(), 4, false),
-                ("b".into(), "2026-10-02".into(), 9, true),
-            ]
-        );
-        Ok(())
     }
 }

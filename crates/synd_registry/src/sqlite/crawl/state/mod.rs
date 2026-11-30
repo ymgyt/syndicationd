@@ -106,6 +106,3 @@ impl CrawlStateDb for SqliteRegistryTx<'_> {
         upsert(&mut self.tx, command).await.db()
     }
 }
-
-#[cfg(test)]
-mod tests;

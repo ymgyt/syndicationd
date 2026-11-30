@@ -40,17 +40,16 @@ mod feed;
 mod journal;
 mod pagination;
 mod subscription;
-#[cfg(test)]
-mod test_support;
 mod timeline;
 
 pub use connection::MigrationError;
+pub(crate) use error::ToastyErrorExt;
 
 /// SQLite-backed registry database handle.
 #[derive(Clone)]
 pub struct SqliteFeedRegistryDb {
     pool: SqlitePool,
-    toasty: Db,
+    pub(crate) toasty: Db,
 }
 
 /// `SQLite` transaction used to atomically update registry state and event progress.

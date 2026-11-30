@@ -45,10 +45,7 @@ graphql = ["dep:async-graphql"]
 test    = []
 
 [dev-dependencies]
-anyhow    = { workspace = true }
-synd-test = { workspace = true }
-tempfile  = { workspace = true }
-tokio     = { workspace = true, features = ["net"] }
+anyhow = { workspace = true }
 
 [lints]
 workspace = true

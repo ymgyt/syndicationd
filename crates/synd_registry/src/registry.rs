@@ -35,6 +35,7 @@ use crate::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
+    sqlite::SqliteFeedRegistryDb,
     subscription::{SubHandler, SubscriberId},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
@@ -60,12 +61,6 @@ where
             clock: Arc::new(SystemClock),
             compiler: FilterCompiler::default(),
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
-        self.clock = clock;
-        self
     }
 
     fn event_dispatch(&self) -> &EventDispatch {
@@ -264,11 +259,7 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
     }
 }
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: TimelineDb,
-{
+impl FeedRegistry<SqliteFeedRegistryDb> {
     pub async fn create_timeline(
         &self,
         command: CreateTimelineCommand,
@@ -279,7 +270,13 @@ where
             .publish(handled.recorded_events);
         Ok(handled.output)
     }
+}
 
+impl<S> FeedRegistry<S>
+where
+    S: FeedRegistryDb,
+    for<'tx> S::Tx<'tx>: TimelineDb,
+{
     /// Updates the timeline definition. Omitted fields retain their current values.
     pub async fn update_timeline(
         &self,

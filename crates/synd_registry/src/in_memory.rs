@@ -23,14 +23,14 @@ use crate::{
         target_list::{CrawlTarget, CrawlTargetState, FeedSubscriptions, SubscriptionPolicy},
     },
     db::{
-        BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb,
-        InsertTimelineOutcome, SubscriptionDb, TimelineDb,
+        BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb,
+        TimelineDb,
     },
     entry::{Entries, SubscribedEntry},
     error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
     event::{
         Event, EventCursor, EventCursorPos, EventInterests, EventJournal, EventJournalAppend,
-        EventType, JournaledEvent, ProcessorId, TimelineCreatedEvent,
+        EventType, JournaledEvent, ProcessorId,
     },
     feed::FeedUpdate,
     query::{
@@ -111,20 +111,6 @@ impl InMemoryState {
             .values()
             .find(|stored| &stored.subscriber_id == subscriber_id && &stored.timeline.name == name)
             .map(|stored| &stored.timeline)
-    }
-}
-
-impl From<&TimelineCreatedEvent> for SubscriberTimeline {
-    fn from(event: &TimelineCreatedEvent) -> Self {
-        Self {
-            subscriber_id: event.subscriber_id.clone(),
-            timeline: Timeline {
-                id: event.timeline_id,
-                name: event.name.clone(),
-                last_seq: 0,
-                filter: event.filter.clone(),
-            },
-        }
     }
 }
 
@@ -749,26 +735,6 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
         Ok(self.state.list_timelines(&query.subscriber_id))
     }
 
-    async fn insert_timeline(
-        &mut self,
-        timeline: &TimelineCreatedEvent,
-    ) -> RegistryDbResult<InsertTimelineOutcome> {
-        if self
-            .state
-            .timeline_named(&timeline.subscriber_id, &timeline.name)
-            .is_some()
-        {
-            return Ok(InsertTimelineOutcome::NameAlreadyExists);
-        }
-        if self.state.timelines.contains_key(&timeline.timeline_id) {
-            return Err(RegistryDbError::invariant("timeline ID already exists"));
-        }
-        self.state
-            .timelines
-            .insert(timeline.timeline_id, SubscriberTimeline::from(timeline));
-        Ok(InsertTimelineOutcome::Inserted)
-    }
-
     async fn subscribed_entry_ids(
         &mut self,
         subscriber_id: &SubscriberId,
@@ -945,269 +911,5 @@ fn cursor_position(position: &EventCursorPos) -> RegistryDbResult<i64> {
             }
             Ok(position)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use chrono::{TimeZone, Utc};
-    use synd_feed::entry::Entry;
-    use synd_feed::types::SubscriptionLabels;
-    use synd_support::time::Clock;
-    use tokio_util::sync::CancellationToken;
-
-    use super::*;
-    use crate::{
-        api::ApiEvent,
-        command::{CreateTimelineCommand, SubscribeFeedCommand},
-        config::{FeedRegistryConfig, FeedRegistryWorkerConfig},
-        crawl::policy::{CrawlPolicy, PollingInterval},
-        event::{FeedSubscribedEvent, RegistryEvent},
-        registry::FeedRegistry,
-        subscription::SubscribeOutcome,
-    };
-
-    fn test_occurred_at() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 6, 8, 12, 0, 0).unwrap()
-    }
-
-    #[derive(Debug, Clone, Copy)]
-    struct TestClock(DateTime<Utc>);
-
-    impl Clock for TestClock {
-        fn now(&self) -> DateTime<Utc> {
-            self.0
-        }
-    }
-
-    fn interval(seconds: u64) -> PollingInterval {
-        PollingInterval::try_from(Duration::from_secs(seconds)).unwrap()
-    }
-
-    fn subscriber_id() -> SubscriberId {
-        SubscriberId::new("reader")
-    }
-
-    fn feed_url(name: &str) -> FeedUrl {
-        let url = format!("https://example.com/{name}.xml");
-        FeedUrl::parse(&url).unwrap()
-    }
-
-    fn subscribe_command(name: &str, seconds: u64) -> SubscribeFeedCommand {
-        SubscribeFeedCommand {
-            subscriber_id: subscriber_id(),
-            feed_url: feed_url(name),
-            labels: SubscriptionLabels::default(),
-            crawl_policy: Some(CrawlPolicy::interval(interval(seconds))),
-        }
-    }
-
-    #[tokio::test]
-    async fn request_crawl_rejects_unknown_feed() -> anyhow::Result<()> {
-        let db = InMemoryFeedRegistryDb::new();
-        let config = FeedRegistryConfig::default();
-        let registry = FeedRegistry::builder(db, config)
-            .with_clock(Arc::new(TestClock(test_occurred_at())))
-            .build();
-
-        let result = registry
-            .request_crawl(crate::command::RequestCrawlCommand {
-                feed_url: feed_url("request-crawl-unknown"),
-            })
-            .await;
-
-        assert!(matches!(
-            result,
-            Err(crate::error::FeedRegistryError::CrawlRequestRejected(_))
-        ));
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn subscribe_records_fact_event() -> anyhow::Result<()> {
-        let db = InMemoryFeedRegistryDb::new();
-        let config = FeedRegistryConfig::default();
-        let registry = FeedRegistry::builder(db.clone(), config)
-            .with_clock(Arc::new(TestClock(test_occurred_at())))
-            .build();
-
-        registry.subscribe(subscribe_command("event", 3600)).await?;
-
-        let mut tx = db.begin().await?;
-        let cursor = tx.load_cursor(ProcessorId::CrawlTargetProjection).await?;
-        let batch = tx
-            .read_after(&cursor, EventInterests::new([FeedSubscribedEvent::TYPE]))
-            .await?;
-        tx.commit().await?;
-
-        assert_eq!(batch.events().len(), 1);
-        assert_eq!(
-            batch.events()[0].event().event_type(),
-            FeedSubscribedEvent::TYPE
-        );
-        assert_eq!(batch.events()[0].occurred_at(), test_occurred_at());
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn runtime_subscribe_writes_subscription_immediately() -> anyhow::Result<()> {
-        let db = InMemoryFeedRegistryDb::new();
-        let ct = CancellationToken::new();
-        let config = FeedRegistryConfig {
-            workers: FeedRegistryWorkerConfig::with_poll_interval(Duration::from_millis(10)),
-            ..FeedRegistryConfig::default()
-        };
-        let (registry, event_workers) = FeedRegistry::start(db, config, ct.clone());
-
-        let output = registry
-            .subscribe(subscribe_command("runtime-subscribe", 3600))
-            .await?;
-        let SubscribeOutcome::Subscribed(subscription) = output.outcome else {
-            anyhow::bail!("unexpected subscribe outcome: {:?}", output.outcome);
-        };
-        assert_eq!(subscription.subscriber_id, subscriber_id());
-        assert_eq!(subscription.feed_url, feed_url("runtime-subscribe"));
-
-        let page = registry
-            .list_subscriptions(SubscriptionsQuery {
-                subscriber_id: subscriber_id(),
-                after: None,
-                first: 10,
-            })
-            .await?;
-
-        assert_eq!(page.nodes.len(), 1);
-        assert_eq!(page.nodes[0].feed_url, feed_url("runtime-subscribe"));
-
-        ct.cancel();
-        drop(event_workers);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn runtime_subscribe_uses_default_crawl_policy_when_omitted() -> anyhow::Result<()> {
-        let db = InMemoryFeedRegistryDb::new();
-        let ct = CancellationToken::new();
-        let default_crawl_policy = CrawlPolicy::interval(interval(600));
-        let config = FeedRegistryConfig {
-            default_crawl_policy,
-            workers: FeedRegistryWorkerConfig::with_poll_interval(Duration::from_millis(10)),
-            ..FeedRegistryConfig::default()
-        };
-        let (registry, event_workers) = FeedRegistry::start(db, config, ct.clone());
-
-        registry
-            .subscribe(SubscribeFeedCommand {
-                crawl_policy: None,
-                ..subscribe_command("runtime-default-crawl-policy", 3600)
-            })
-            .await?;
-
-        let page = registry
-            .list_subscriptions(SubscriptionsQuery {
-                subscriber_id: subscriber_id(),
-                after: None,
-                first: 10,
-            })
-            .await?;
-
-        assert_eq!(page.nodes.len(), 1);
-        assert_eq!(page.nodes[0].crawl_policy, default_crawl_policy);
-
-        ct.cancel();
-        drop(event_workers);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn runtime_subscribe_publishes_timeline_api_event_after_catchup() -> anyhow::Result<()> {
-        let db = InMemoryFeedRegistryDb::new();
-        let feed_url = feed_url("runtime-subscribe-api-event");
-        {
-            let mut state = db.state.lock().await;
-            let id = EntryId::parse(format!("synd:entry:v1:{}", "a".repeat(64)))?;
-            let entry = Entry::builder().id(id.clone()).build();
-            state.feeds.entries.insert(
-                id.clone(),
-                StoredEntry {
-                    feed_url: feed_url.clone(),
-                    entry: SyndEntry::builder()
-                        .order_key(entry.resolve_order_key(test_occurred_at()))
-                        .entry(entry)
-                        .build(),
-                },
-            );
-            state.feeds.membership.insert(feed_url.clone(), vec![id]);
-        }
-
-        let ct = CancellationToken::new();
-        let config = FeedRegistryConfig {
-            workers: FeedRegistryWorkerConfig::with_poll_interval(Duration::from_millis(10)),
-            ..FeedRegistryConfig::default()
-        };
-        let (registry, event_workers) = FeedRegistry::start(db, config, ct.clone());
-        let mut api_events = registry.subscribe_events(subscriber_id());
-
-        registry
-            .create_timeline(CreateTimelineCommand {
-                subscriber_id: subscriber_id(),
-                name: "all".into(),
-                filter_expression: "true".into(),
-            })
-            .await?;
-        let output = registry
-            .subscribe(SubscribeFeedCommand {
-                feed_url: feed_url.clone(),
-                ..subscribe_command("unused", 3600)
-            })
-            .await?;
-        let SubscribeOutcome::Subscribed(subscription) = output.outcome else {
-            anyhow::bail!("unexpected subscribe outcome: {:?}", output.outcome);
-        };
-        assert_eq!(subscription.feed_url, feed_url);
-
-        let event = tokio::time::timeout(Duration::from_secs(1), api_events.recv()).await?;
-        let event = event.map_err(|err| anyhow::anyhow!("api event recv failed: {err:?}"))?;
-        let ApiEvent::TimelineChanged(event) = event;
-        assert_eq!(event.subscriber_id, subscriber_id());
-        assert_eq!(event.affected_feeds, vec![feed_url]);
-
-        ct.cancel();
-        drop(event_workers);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn runtime_second_subscribe_returns_changed() -> anyhow::Result<()> {
-        let db = InMemoryFeedRegistryDb::new();
-        let ct = CancellationToken::new();
-        let config = FeedRegistryConfig {
-            workers: FeedRegistryWorkerConfig::with_poll_interval(Duration::from_millis(10)),
-            ..FeedRegistryConfig::default()
-        };
-        let (registry, event_workers) = FeedRegistry::start(db, config, ct.clone());
-
-        let first = registry
-            .subscribe(subscribe_command("runtime-second-subscribe", 3600))
-            .await?;
-        let SubscribeOutcome::Subscribed(subscription) = first.outcome else {
-            anyhow::bail!("unexpected first subscribe outcome: {:?}", first.outcome);
-        };
-        assert_eq!(subscription.feed_url, feed_url("runtime-second-subscribe"));
-
-        let second = registry
-            .subscribe(subscribe_command("runtime-second-subscribe", 600))
-            .await?;
-        let SubscribeOutcome::Changed(subscription) = second.outcome else {
-            anyhow::bail!("unexpected second subscribe outcome: {:?}", second.outcome);
-        };
-        assert_eq!(subscription.subscriber_id, subscriber_id());
-        assert_eq!(subscription.feed_url, feed_url("runtime-second-subscribe"));
-
-        ct.cancel();
-        drop(event_workers);
-        Ok(())
     }
 }

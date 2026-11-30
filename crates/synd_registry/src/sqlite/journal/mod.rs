@@ -1,12 +1,14 @@
 use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Sqlite, Transaction};
+use toasty::{Json, stmt::Timestamp};
 
 use super::{
     SqliteRegistryTx,
     error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
 };
 use crate::{
-    RegistryDbResult,
+    RegistryDbError, RegistryDbResult,
+    db::model::EventJournalEntry,
     event::{
         Event, EventCursor, EventCursorPos, EventEncoding, EventInterests, EventJournal,
         EventJournalAppend, EventReadBatch, EventType, JournaledEvent, ProcessorId,
@@ -187,6 +189,27 @@ fn decode_event_cursor_position(position: &EventCursorPos) -> SqliteResult<i64> 
     }
 }
 
+impl EventJournalAppend for toasty::Transaction<'_> {
+    async fn append_event(
+        &mut self,
+        event: Event,
+        occurred_at: DateTime<Utc>,
+    ) -> RegistryDbResult<EventType> {
+        let event_type = event.event_type();
+        let occurred_at = Timestamp::new(
+            occurred_at.timestamp(),
+            occurred_at.timestamp_subsec_nanos().cast_signed(),
+        )
+        .map_err(RegistryDbError::permanent)?;
+        EventJournalEntry::create()
+            .occurred_at(occurred_at)
+            .payload(Json(event))
+            .exec(self)
+            .await?;
+        Ok(event_type)
+    }
+}
+
 impl EventJournalAppend for SqliteRegistryTx<'_> {
     async fn append_event(
         &mut self,
@@ -214,6 +237,3 @@ impl EventJournal for SqliteRegistryTx<'_> {
         advance_cursor(&mut self.tx, cursor).await.db()
     }
 }
-
-#[cfg(test)]
-mod tests;

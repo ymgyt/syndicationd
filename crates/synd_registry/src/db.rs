@@ -19,7 +19,7 @@ use crate::{
     },
     entry::Entries,
     error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
-    event::{EventJournal, EventJournalAppend, TimelineCreatedEvent},
+    event::{EventJournal, EventJournalAppend},
     feed::FeedUpdate,
     query::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
@@ -219,13 +219,6 @@ pub trait FeedDb {
     ) -> impl Future<Output = RegistryDbResult<()>> + Send;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InsertTimelineOutcome {
-    Inserted,
-    /// This subscriber already has a timeline with the requested name.
-    NameAlreadyExists,
-}
-
 /// Transactional operations for reading and applying timeline membership.
 pub trait TimelineDb {
     fn load_timeline(
@@ -245,11 +238,6 @@ pub trait TimelineDb {
         &mut self,
         query: TimelinesQuery,
     ) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
-
-    fn insert_timeline(
-        &mut self,
-        timeline: &TimelineCreatedEvent,
-    ) -> impl Future<Output = RegistryDbResult<InsertTimelineOutcome>> + Send;
 
     /// Catalog entries from the subscriber's feeds, ordered by feed URL and entry ID.
     fn subscribed_entry_ids(

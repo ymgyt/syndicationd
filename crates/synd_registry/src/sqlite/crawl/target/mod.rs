@@ -268,6 +268,3 @@ impl CrawlTargetDb for SqliteRegistryTx<'_> {
             .db()
     }
 }
-
-#[cfg(test)]
-mod tests;

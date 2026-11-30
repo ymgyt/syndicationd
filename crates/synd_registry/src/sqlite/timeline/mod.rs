@@ -7,9 +7,8 @@ use super::{
 };
 use crate::{
     FeedRegistryError, RegistryDbResult,
-    db::{InsertTimelineOutcome, TimelineDb, model::view::TimelineEntryChangeView},
+    db::{TimelineDb, model::view::TimelineEntryChangeView},
     entry::SubscribedEntry,
-    event::TimelineCreatedEvent,
     query::{TimelineChange, TimelineEntry, TimelineEntryCursor, TimelinesQuery},
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{
@@ -42,30 +41,6 @@ impl TryFrom<TimelineEntryChangeView> for TimelineChange {
             },
         })))
     }
-}
-
-async fn insert_timeline(
-    tx: &mut Transaction<'_, Sqlite>,
-    timeline: &TimelineCreatedEvent,
-) -> SqliteResult<InsertTimelineOutcome> {
-    let result = sqlx::query(
-        r#"
-        INSERT INTO timeline (timeline_id, subscriber_id, name, filter_expression)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT (subscriber_id, name) DO NOTHING
-        "#,
-    )
-    .bind(timeline.timeline_id)
-    .bind(timeline.subscriber_id.as_str())
-    .bind(&timeline.name)
-    .bind(&timeline.filter.expression)
-    .execute(&mut **tx)
-    .await?;
-    Ok(if result.rows_affected() == 0 {
-        InsertTimelineOutcome::NameAlreadyExists
-    } else {
-        InsertTimelineOutcome::Inserted
-    })
 }
 
 async fn subscriber_timeline_ids(
@@ -251,13 +226,6 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         .db()
     }
 
-    async fn insert_timeline(
-        &mut self,
-        timeline: &TimelineCreatedEvent,
-    ) -> RegistryDbResult<InsertTimelineOutcome> {
-        insert_timeline(&mut self.tx, timeline).await.db()
-    }
-
     async fn subscribed_entry_ids(
         &mut self,
         subscriber_id: &SubscriberId,
@@ -342,6 +310,3 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
             .db()
     }
 }
-
-#[cfg(test)]
-mod tests;

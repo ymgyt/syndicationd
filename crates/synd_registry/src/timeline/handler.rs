@@ -6,9 +6,13 @@ use super::{Filter, FilterCompiler};
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, RegistryDbResult, TimelineId,
     UpdateTimelineCommand,
-    db::{FeedRegistryDb, FeedRegistryDbExt, InsertTimelineOutcome, TimelineDb},
+    db::{
+        FeedRegistryDb, FeedRegistryDbExt, TimelineDb,
+        model::{self, AsDb},
+    },
     event::{Event, EventRecorder, RecordedEvents, TimelineCreatedEvent},
     handler::{CommandHandler, HandledCommand},
+    sqlite::{SqliteFeedRegistryDb, ToastyErrorExt},
 };
 
 #[derive(Clone)]
@@ -42,11 +46,7 @@ impl<S: FeedRegistryDb> TimelineHandler<S> {
     }
 }
 
-impl<S> CommandHandler<CreateTimelineCommand> for TimelineHandler<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: TimelineDb,
-{
+impl CommandHandler<CreateTimelineCommand> for TimelineHandler<SqliteFeedRegistryDb> {
     type Output = CreateTimelineOutput;
     type Error = FeedRegistryError;
 
@@ -56,28 +56,41 @@ where
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let expression = self.compiler.compile(&command.filter_expression).await?;
         let timeline_id = TimelineId::generate();
+        let mut db = self.db.toasty.clone();
+        let mut tx = db.transaction().await?;
+
+        match model::Timeline::create()
+            .id(timeline_id.as_db())
+            .subscriber_id(command.subscriber_id.as_db())
+            .name(command.name.as_db())
+            .filter_expression(expression.cel_text().as_str())
+            .exec(&mut tx)
+            .await
+        {
+            Ok(_) => {}
+            // (subscriber_id, name) is the timeline table's only UNIQUE constraint.
+            Err(err) if err.is_unique_violation() => {
+                return Err(FeedRegistryError::TimelineNameAlreadyExists { name: command.name });
+            }
+            Err(err) => return Err(err.into()),
+        }
+
         let event = TimelineCreatedEvent {
             timeline_id,
             subscriber_id: command.subscriber_id,
             name: command.name,
             filter: Filter::from(expression.as_ref()),
         };
-        self.db
-            .with_tx(async |tx| {
-                match tx.insert_timeline(&event).await? {
-                    InsertTimelineOutcome::Inserted => {}
-                    InsertTimelineOutcome::NameAlreadyExists => {
-                        return Err(FeedRegistryError::TimelineNameAlreadyExists {
-                            name: event.name,
-                        });
-                    }
-                }
-                Ok(HandledCommand {
-                    output: CreateTimelineOutput { timeline_id },
-                    recorded_events: self.record_event(tx, event).await?,
-                })
-            })
-            .await
+        let mut recorded_events = RecordedEvents::with_capacity(1);
+        EventRecorder::new(&mut tx, &mut recorded_events, self.clock.as_ref())
+            .record(event)
+            .await?;
+        tx.commit().await?;
+
+        Ok(HandledCommand {
+            output: CreateTimelineOutput { timeline_id },
+            recorded_events,
+        })
     }
 }
 
