@@ -232,7 +232,7 @@ where
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
         let started_at = job.started_at;
-        let previous_state = self.load_previous_state(&job).await?;
+        let previous_state = self.db.load_crawl_state(&feed_url).await?;
         let request = job.fetch_request(previous_state.as_ref());
 
         let outcome = tokio::select! {
@@ -261,13 +261,6 @@ where
         );
         self.wake_publisher.publish(recorded);
         Ok(())
-    }
-
-    async fn load_previous_state(&self, job: &CrawlJob) -> WorkerResult<Option<CrawlState>> {
-        let mut tx = self.db.begin().await?;
-        let state = tx.load_crawl_state(&job.feed_url).await?;
-        tx.commit().await?;
-        Ok(state)
     }
 
     /// Records what the finished crawl leaves behind in one transaction:

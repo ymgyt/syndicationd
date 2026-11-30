@@ -39,6 +39,12 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
 
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
 
+    /// Loads the feed's last crawl, or `None` if it has never been crawled.
+    fn load_crawl_state(
+        &self,
+        feed_url: &FeedUrl,
+    ) -> impl Future<Output = RegistryDbResult<Option<CrawlState>>> + Send;
+
     /// Lists subscriptions in feed URL order for the given subscriber.
     fn list_subscriptions(
         &self,
@@ -167,11 +173,6 @@ pub trait CrawlTargetDb {
 
 /// Transactional operations over per-feed crawl observation state.
 pub trait CrawlStateDb {
-    fn load_crawl_state(
-        &mut self,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<Option<CrawlState>>> + Send;
-
     fn upsert_crawl_state(
         &mut self,
         command: UpsertCrawlStateCommand,

@@ -1,9 +1,10 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use sqlx::{Sqlite, Transaction};
 use synd_feed::{
     feed::service::{FeedConditionalFetch, FeedHttpStatus},
     types::FeedUrl,
 };
+use toasty::stmt::Timestamp;
 
 use super::super::{
     SqliteRegistryTx, codec,
@@ -16,35 +17,29 @@ use crate::{
         CrawlHealth, CrawlState, CrawlStateError, FailureStreak, LastCrawlResult,
         UpsertCrawlStateCommand,
     },
-    db::CrawlStateDb,
+    db::{CrawlStateDb, model},
 };
 
-async fn load(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-) -> SqliteResult<Option<CrawlState>> {
-    let row = sqlx::query_as::<_, CrawlStateRow>(
-        r#"
-            SELECT
-                cs.last_started_at,
-                cs.last_finished_at,
-                cs.last_http_status,
-                cs.last_error_kind,
-                cs.failure_streak,
-                cs.retry_after,
-                cs.etag,
-                cs.last_modified
-            FROM crawl_state AS cs
-            INNER JOIN feed AS f
-                ON f.pk = cs.feed_pk
-            WHERE f.url = ?
-            "#,
-    )
-    .bind(feed_url.as_str())
-    .fetch_optional(&mut **tx)
-    .await?;
+impl model::CrawlState {
+    pub(in crate::sqlite) fn into_state(self, feed_url: &FeedUrl) -> SqliteResult<CrawlState> {
+        CrawlStateRow {
+            last_started_at: utc_datetime(self.last_started_at),
+            last_finished_at: utc_datetime(self.last_finished_at),
+            last_http_status: self.last_http_status,
+            last_error_kind: self.last_error_kind,
+            failure_streak: self.failure_streak,
+            retry_after: self.retry_after.map(utc_datetime),
+            etag: self.etag,
+            last_modified: self.last_modified,
+        }
+        .into_state(feed_url)
+    }
+}
 
-    row.map(|row| row.into_state(feed_url)).transpose()
+fn utc_datetime(timestamp: Timestamp) -> DateTime<Utc> {
+    DateTime::UNIX_EPOCH
+        + TimeDelta::seconds(timestamp.as_second())
+        + TimeDelta::nanoseconds(i64::from(timestamp.subsec_nanosecond()))
 }
 
 async fn upsert(
@@ -104,7 +99,6 @@ async fn upsert(
 
 /// `crawl_state` columns shared by the state load and the scheduler's due
 /// input queries.
-#[derive(sqlx::FromRow)]
 pub(in crate::sqlite) struct CrawlStateRow {
     pub(in crate::sqlite) last_started_at: DateTime<Utc>,
     pub(in crate::sqlite) last_finished_at: DateTime<Utc>,
@@ -169,13 +163,6 @@ fn encode_u64(value: u64, field: &'static str) -> SqliteResult<i64> {
 }
 
 impl CrawlStateDb for SqliteRegistryTx<'_> {
-    async fn load_crawl_state(
-        &mut self,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<Option<CrawlState>> {
-        load(&mut self.tx, feed_url).await.db()
-    }
-
     async fn upsert_crawl_state(
         &mut self,
         command: UpsertCrawlStateCommand,

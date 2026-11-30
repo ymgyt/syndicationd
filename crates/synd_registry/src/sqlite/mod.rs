@@ -13,6 +13,7 @@ use self::{
 };
 use crate::{
     RegistryDbError, RegistryDbResult, Subscription,
+    crawl::state::CrawlState,
     db::{
         CommitTx, FeedRegistryDb,
         model::{self, AsDb},
@@ -64,6 +65,17 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .await
             .map_err(RegistryDbError::retryable)?;
         Ok(SqliteRegistryTx { tx })
+    }
+
+    async fn load_crawl_state(&self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlState>> {
+        model::Feed::filter_by_url(model::FeedUrl::from(feed_url))
+            .crawl_state()
+            .first()
+            .exec(&mut self.toasty.clone())
+            .await?
+            .map(|row| row.into_state(feed_url))
+            .transpose()
+            .db()
     }
 
     async fn list_subscriptions(

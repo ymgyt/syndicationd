@@ -29,7 +29,7 @@ sha2        = { workspace = true }
 sqlx        = { workspace = true, features = ["runtime-tokio", "sqlite", "chrono", "migrate", "macros", "uuid"] }
 strum       = { workspace = true }
 thiserror   = { workspace = true }
-toasty      = { workspace = true, features = ["sqlite", "serde"] }
+toasty      = { workspace = true, features = ["sqlite", "serde", "jiff"] }
 toasty-driver-sqlite = { workspace = true }
 tokio       = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 tokio-util  = { workspace = true }

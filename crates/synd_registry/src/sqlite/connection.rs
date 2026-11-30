@@ -17,8 +17,8 @@ use super::SqliteFeedRegistryDb;
 use crate::{
     RegistryDbError, RegistryDbResult,
     db::model::{
-        Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription, FeedSubscriptionView, Timeline,
-        TimelineEntryChangeView, TimelineEntryView,
+        CrawlState, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription, FeedSubscriptionView,
+        Timeline, TimelineEntryChangeView, TimelineEntryView,
     },
 };
 
@@ -149,6 +149,7 @@ impl SqliteFeedRegistryDb {
         let toasty = Db::builder()
             .models(models!(
                 Feed,
+                CrawlState,
                 FeedSnapshot,
                 FeedEntry,
                 Entry,

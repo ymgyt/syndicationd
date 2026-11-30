@@ -15,7 +15,6 @@ pub(crate) use crate::{
         blob::PutBlobCommand,
         job::CrawlJobId,
         policy::{CrawlPolicy, PollingInterval, PollingPolicy},
-        state::CrawlStateErrorKind,
         target_list::{CrawlTargetProj, CrawlTargetProjInput, CrawlTargetState},
     },
     db::{BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedRegistryDb, SubscriptionDb},

@@ -10,7 +10,7 @@ use crate::sqlite::test_support::*;
 async fn crawl_state_round_trips_and_joins_into_due_input() -> anyhow::Result<()> {
     let db = migrated_db().await?;
     let subscription = subscription("crawl-state");
-    let started_at = test_occurred_at();
+    let started_at = DateTime::UNIX_EPOCH - chrono::Duration::nanoseconds(1);
     let finished_at = started_at + chrono::Duration::minutes(1);
 
     let mut tx = db.begin().await?;
@@ -21,6 +21,7 @@ async fn crawl_state_round_trips_and_joins_into_due_input() -> anyhow::Result<()
         vec![SubEvent::Subscribed(feed_subscribed_event(&subscription))],
     )
     .await?;
+    assert_eq!(db.load_crawl_state(&subscription.feed_url).await?, None);
 
     let command = UpsertCrawlStateCommand::new(
         subscription.feed_url.clone(),
@@ -40,28 +41,23 @@ async fn crawl_state_round_trips_and_joins_into_due_input() -> anyhow::Result<()
         },
     );
     let mut tx = db.begin().await?;
-    tx.upsert_crawl_state(command).await?;
+    tx.upsert_crawl_state(command.clone()).await?;
 
-    let state = tx
-        .load_crawl_state(&subscription.feed_url)
-        .await?
-        .expect("crawl state should be stored");
-    assert_eq!(state.last.started_at, started_at);
-    assert_eq!(state.last.finished_at, finished_at);
-    assert!(!state.last.is_normal());
-    assert_eq!(
-        state.last.error.map(|error| error.kind),
-        Some(CrawlStateErrorKind::Parse(FeedParseErrorKind::InvalidFeed))
-    );
-    assert_eq!(state.health.failure_streak.value(), 2);
-    assert_eq!(state.conditional.etag.as_deref(), Some("etag-value"));
-
-    // The scheduler sees the same facts joined into its due input.
     let input = tx
         .load_crawl_due_input(&subscription.feed_url)
         .await?
         .expect("active target should have a due input");
-    assert_eq!(input.state.as_ref(), Some(&state));
     tx.commit().await?;
+
+    let state = db
+        .load_crawl_state(&subscription.feed_url)
+        .await?
+        .expect("crawl state should be stored");
+    assert_eq!(state.feed_url, command.feed_url);
+    assert_eq!(state.last, command.last);
+    assert_eq!(state.health, command.health);
+    assert_eq!(state.conditional, command.conditional);
+    assert_eq!(input.state.as_ref(), Some(&state));
+    assert_eq!(db.load_crawl_state(&feed_url("other")).await?, None);
     Ok(())
 }

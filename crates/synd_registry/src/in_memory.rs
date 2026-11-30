@@ -251,6 +251,11 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         Ok(InMemoryRegistryTx { guard, state })
     }
 
+    async fn load_crawl_state(&self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlState>> {
+        let state = self.state.lock().await;
+        Ok(state.crawl_states.get(feed_url.as_str()).cloned())
+    }
+
     async fn list_feed_metadata(
         &self,
         feed_urls: &[FeedUrl],
@@ -651,14 +656,6 @@ impl BlobDb for InMemoryRegistryTx<'_> {
 }
 
 impl CrawlStateDb for InMemoryRegistryTx<'_> {
-    async fn load_crawl_state(
-        &mut self,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<Option<CrawlState>> {
-        let state = &self.state;
-        Ok(state.crawl_states.get(feed_url.as_str()).cloned())
-    }
-
     async fn upsert_crawl_state(
         &mut self,
         command: UpsertCrawlStateCommand,

@@ -10,12 +10,8 @@ use std::time::Duration;
 use synd_feed::types::{FeedUrl, SubscriptionLabels};
 use synd_registry::{
     CreateTimelineCommand, FeedRegistry, FeedRegistryConfig, FeedRegistryWorkerConfig,
-    SubscribeFeedCommand, SubscriberId,
-    api::ApiEvent,
-    crawl::state::CrawlState,
-    db::{CrawlStateDb, FeedRegistryDb},
-    query::TimelineEntriesQuery,
-    sqlite::SqliteFeedRegistryDb,
+    SubscribeFeedCommand, SubscriberId, api::ApiEvent, crawl::state::CrawlState,
+    db::FeedRegistryDb, query::TimelineEntriesQuery, sqlite::SqliteFeedRegistryDb,
     timeline::FilterExpression,
 };
 use tokio_util::sync::CancellationToken;
@@ -57,9 +53,7 @@ async fn wait_for_crawl_state(
 ) -> anyhow::Result<CrawlState> {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     loop {
-        let mut tx = db.begin().await?;
-        let state = tx.load_crawl_state(feed_url).await?;
-        drop(tx);
+        let state = db.load_crawl_state(feed_url).await?;
 
         if let Some(state) = &state
             && condition(state)

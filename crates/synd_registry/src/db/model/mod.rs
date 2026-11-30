@@ -1,3 +1,4 @@
+mod crawl_state;
 mod entry;
 mod feed;
 mod feed_snapshot;
@@ -8,6 +9,7 @@ mod subscription_list;
 mod timeline;
 mod timeline_entry;
 
+pub(crate) use crawl_state::CrawlState;
 pub(crate) use entry::{Entry, FeedEntry};
 pub(crate) use feed::{Feed, FeedPk};
 pub(crate) use feed_snapshot::FeedSnapshot;
