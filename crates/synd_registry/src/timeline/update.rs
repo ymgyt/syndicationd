@@ -1,4 +1,4 @@
-use super::{Filter, FilterCompileError, Timeline, filter::FilterCompiler};
+use super::{Filter, FilterCompileError, FilterCompiler, Timeline};
 use crate::{UpdateTimelineCommand, event::TimelineUpdatedEvent};
 
 impl Timeline {
@@ -8,12 +8,15 @@ impl Timeline {
         compiler: &FilterCompiler,
     ) -> Result<Option<TimelineUpdatedEvent>, FilterCompileError> {
         let name = command.name.as_ref().filter(|&name| name != &self.name);
-        let expression = command
+        let cel_text = command
             .filter_expression
             .as_ref()
             .filter(|&expr| expr != &self.filter.expression);
-        let filter = match expression {
-            Some(expr) => Some(Filter::from_expression(expr.clone(), compiler).await?),
+        let filter = match cel_text {
+            Some(text) => {
+                let expression = compiler.compile(text).await?;
+                Some(Filter::from(expression.as_ref()))
+            }
             None => None,
         };
 

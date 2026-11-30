@@ -16,6 +16,7 @@ version.workspace = true
 synd-feed    = { workspace = true, features = ["sqlx"] }
 synd-support = { workspace = true }
 
+async-graphql = { workspace = true, optional = true }
 bon         = { workspace = true }
 cel         = { workspace = true }
 chrono      = { workspace = true, features = ["serde"] }
@@ -40,6 +41,7 @@ zstd        = { workspace = true }
 
 [features]
 default = []
+graphql = ["dep:async-graphql"]
 test    = []
 
 [dev-dependencies]

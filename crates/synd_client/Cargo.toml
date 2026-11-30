@@ -15,6 +15,7 @@ version.workspace = true
 [dependencies]
 synd-feed     = { workspace = true }
 synd-protocol = { workspace = true }
+synd-registry = { workspace = true }
 synd-support  = { workspace = true, features = ["o11y"] }
 
 bon               = { workspace = true }

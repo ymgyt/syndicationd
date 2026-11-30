@@ -12,7 +12,6 @@ use synd_registry::{
     CreateTimelineCommand, FeedRegistry, FeedRegistryConfig, FeedRegistryWorkerConfig,
     SubscribeFeedCommand, SubscriberId, api::ApiEvent, crawl::state::CrawlState,
     db::FeedRegistryDb, query::TimelineEntriesQuery, sqlite::SqliteFeedRegistryDb,
-    timeline::FilterExpression,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -82,7 +81,7 @@ async fn subscribe_flows_through_crawl_to_timeline_notification() -> anyhow::Res
         .create_timeline(CreateTimelineCommand {
             subscriber_id: subscriber_id.clone(),
             name: "all".into(),
-            filter_expression: FilterExpression::default(),
+            filter_expression: "true".into(),
         })
         .await?;
 

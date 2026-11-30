@@ -66,6 +66,16 @@ mod tests {
     use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
     #[test]
+    fn decodes_timelines_created_before_filters() {
+        let payload = r#"{"type":"timeline.created","timeline_id":"00000000-0000-0000-0000-000000000001","subscriber_id":"reader","name":"all"}"#;
+        let Event::TimelineCreated(event) = Event::decode("timeline.created", payload).unwrap()
+        else {
+            panic!("expected a created timeline");
+        };
+        assert_eq!(event.filter.expression.as_str(), "true");
+    }
+
+    #[test]
     fn decodes_timeline_changes_recorded_before_timeline_ids() {
         let payload = r#"{"type":"timeline.changed","subscriber_id":"reader","affected_feeds":["https://example.com/feed.xml"]}"#;
         let Event::TimelineChanged(event) = Event::decode("timeline.changed", payload).unwrap()

@@ -8,7 +8,7 @@ use crate::{
     event::{EventWorker, JournalWorker, TimelineCreatedEvent, Trigger},
     query::{TimelineChange, TimelineChangesQuery, TimelinesQuery},
     sqlite::test_support::*,
-    timeline::{Filter, FilterExpression, Timeline},
+    timeline::{Filter, Timeline},
 };
 
 #[tokio::test]
@@ -22,7 +22,7 @@ async fn subscription_catchup_reads_complete_entries_from_current_membership() -
         .create_timeline(CreateTimelineCommand {
             subscriber_id: subscription.subscriber_id.clone(),
             name: "all".into(),
-            filter_expression: FilterExpression::default(),
+            filter_expression: "true".into(),
         })
         .await?;
     let first = record_fetched_crawl(
@@ -118,7 +118,7 @@ async fn create_after_crawl_projects_known_entries_from_subscribed_feeds() -> an
         .create_timeline(CreateTimelineCommand {
             subscriber_id: subscriber_id.clone(),
             name: "first".into(),
-            filter_expression: FilterExpression::default(),
+            filter_expression: "true".into(),
         })
         .await?
         .timeline_id;
@@ -130,7 +130,7 @@ async fn create_after_crawl_projects_known_entries_from_subscribed_feeds() -> an
         .create_timeline(CreateTimelineCommand {
             subscriber_id: subscriber_id.clone(),
             name: "archive".into(),
-            filter_expression: FilterExpression::default(),
+            filter_expression: "true".into(),
         })
         .await?
         .timeline_id;
@@ -203,7 +203,7 @@ async fn paging_entries_with_the_same_order_time_orders_by_entry_id() -> anyhow:
         .create_timeline(CreateTimelineCommand {
             subscriber_id: subscription.subscriber_id.clone(),
             name: "all".into(),
-            filter_expression: FilterExpression::default(),
+            filter_expression: "true".into(),
         })
         .await?;
     JournalWorker::new(
@@ -255,7 +255,7 @@ async fn unsubscribe_reports_only_affected_timelines_and_pages_their_removals() 
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: sub.subscriber_id.clone(),
                 name: name.into(),
-                filter_expression: FilterExpression::new(filter),
+                filter_expression: filter.into(),
             })
             .await?;
     }
@@ -326,7 +326,7 @@ async fn competing_creates_record_one_event_for_the_same_subscriber_and_name() -
     let command = CreateTimelineCommand {
         subscriber_id: subscriber_id(),
         name: "all".into(),
-        filter_expression: FilterExpression::default(),
+        filter_expression: "true".into(),
     };
     let results = tokio::join!(
         registry.create_timeline(command.clone()),
@@ -365,13 +365,13 @@ async fn competing_creates_record_one_event_for_the_same_subscriber_and_name() -
                 id: upper.timeline_id,
                 name: "All".into(),
                 last_seq: 0,
-                filter: Filter::default(),
+                filter: Filter::match_all(),
             },
             Timeline {
                 id: created.timeline_id,
                 name: "all".into(),
                 last_seq: 0,
-                filter: Filter::default(),
+                filter: Filter::match_all(),
             },
         ]
     );
@@ -389,7 +389,7 @@ async fn competing_creates_record_one_event_for_the_same_subscriber_and_name() -
             timeline_id: created.timeline_id,
             subscriber_id: command.subscriber_id,
             name: command.name,
-            filter: Filter::default(),
+            filter: Filter::match_all(),
         })
     );
     Ok(())

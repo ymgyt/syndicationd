@@ -13,7 +13,7 @@ mod update;
 
 pub use crate::command::UpdateTimelineCommand;
 pub use filter::{
-    CompiledFilter, EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext,
+    CelText, EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext,
     FilterExpression,
 };
 pub(crate) use handler::TimelineHandler;

@@ -9,7 +9,7 @@ use synd_feed::{
 };
 use tracing::warn;
 
-use super::{CompiledFilter, FilterContext, Timeline, TimelineId};
+use super::{FilterContext, FilterExpression, Timeline, TimelineId};
 use crate::{
     event::{EntryChangedEvent, EntryDiscoveredEvent},
     subscription::SubscriberId,
@@ -102,7 +102,7 @@ pub(super) struct SelectionContext {
 pub(super) struct SelectionTimeline {
     pub id: TimelineId,
     pub subscriber_id: SubscriberId,
-    pub filter: CompiledFilter,
+    pub filter: Arc<FilterExpression>,
 }
 
 impl SelectionContext {

@@ -2,7 +2,7 @@ use toasty::{Embed, Model, stmt::Query};
 use uuid::Uuid;
 
 use super::{AsDb, SubscriberId};
-use crate::timeline::{self, Filter, FilterExpression};
+use crate::timeline::{self, Filter};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineId(Uuid);
@@ -50,7 +50,7 @@ impl From<Timeline> for timeline::Timeline {
             name: timeline.name.0.into(),
             last_seq: timeline.last_seq,
             filter: Filter {
-                expression: FilterExpression::new(timeline.filter_expression),
+                expression: timeline.filter_expression.into(),
             },
         }
     }

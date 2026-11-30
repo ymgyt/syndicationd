@@ -7,6 +7,7 @@ use synd_feed::{
     entry::{EntryId, SourceCategory},
     types::{FeedUrl, SubscriptionLabels, Time, TimelineName},
 };
+use synd_registry::timeline::CelText;
 
 use super::PageInfo;
 
@@ -21,8 +22,10 @@ pub struct Timeline {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CreateTimelineInput {
     pub name: TimelineName,
+    pub filter_expression: CelText,
 }
 
 #[derive(Debug, Deserialize)]

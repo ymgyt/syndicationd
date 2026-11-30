@@ -4,7 +4,7 @@ use synd_registry::{
     CreateTimelineCommand, SubscribeFeedCommand, SubscribeOutcome, UnsubscribeFeedCommand,
     UnsubscribeOutcome,
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
-    timeline::FilterExpression,
+    timeline::CelText,
 };
 
 use crate::gql::{registry, subscriber_id};
@@ -125,6 +125,7 @@ enum UnsubscribeDisposition {
 #[derive(InputObject)]
 struct CreateTimelineInput {
     name: TimelineName,
+    filter_expression: CelText,
 }
 
 #[derive(SimpleObject)]
@@ -145,7 +146,7 @@ impl Mutation {
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: subscriber_id(cx),
                 name: input.name,
-                filter_expression: FilterExpression::default(),
+                filter_expression: input.filter_expression,
             })
             .await?;
         Ok(CreateTimelinePayload {

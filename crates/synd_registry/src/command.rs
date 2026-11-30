@@ -5,7 +5,7 @@ use crate::{
     subscription::{
         FeedSubscriptionAttrs, SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome,
     },
-    timeline::{FilterExpression, TimelineId},
+    timeline::{CelText, TimelineId},
 };
 
 /// Request to create a named timeline for the subscriber.
@@ -13,7 +13,7 @@ use crate::{
 pub struct CreateTimelineCommand {
     pub subscriber_id: SubscriberId,
     pub name: TimelineName,
-    pub filter_expression: FilterExpression,
+    pub filter_expression: CelText,
 }
 
 /// Identity of the timeline saved by the create command.
@@ -28,7 +28,7 @@ pub struct UpdateTimelineCommand {
     pub subscriber_id: SubscriberId,
     pub timeline_id: TimelineId,
     pub name: Option<TimelineName>,
-    pub filter_expression: Option<FilterExpression>,
+    pub filter_expression: Option<CelText>,
 }
 
 /// Request to create or update one subscriber/feed relation.

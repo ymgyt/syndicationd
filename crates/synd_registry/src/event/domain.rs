@@ -317,7 +317,8 @@ pub struct TimelineCreatedEvent {
     pub timeline_id: TimelineId,
     pub subscriber_id: SubscriberId,
     pub name: TimelineName,
-    #[serde(default)]
+    // Timelines created before filters were introduced included every entry.
+    #[serde(default = "Filter::match_all")]
     pub filter: Filter,
 }
 

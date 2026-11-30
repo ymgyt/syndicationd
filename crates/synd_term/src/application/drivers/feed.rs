@@ -182,6 +182,7 @@ async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::Timeline, SyndAp
     match api
         .create_timeline(payload::CreateTimelineInput {
             name: INITIAL_NAME.into(),
+            filter_expression: "true".into(),
         })
         .await
     {

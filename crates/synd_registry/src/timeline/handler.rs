@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use synd_support::time::Clock;
 
-use super::{Filter, filter::FilterCompiler};
+use super::{Filter, FilterCompiler};
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, RegistryDbResult, TimelineId,
     UpdateTimelineCommand,
@@ -54,13 +54,13 @@ where
         &self,
         command: CreateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let filter = Filter::from_expression(command.filter_expression, &self.compiler).await?;
+        let expression = self.compiler.compile(&command.filter_expression).await?;
         let timeline_id = TimelineId::generate();
         let event = TimelineCreatedEvent {
             timeline_id,
             subscriber_id: command.subscriber_id,
             name: command.name,
-            filter,
+            filter: Filter::from(expression.as_ref()),
         };
         self.db
             .with_tx(async |tx| {

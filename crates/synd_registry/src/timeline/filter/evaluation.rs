@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cel::{Context, Env, ExecutionError, Program, SerializationError, Value, objects::ValueType};
+use cel::{Context, ExecutionError, SerializationError, Value, objects::ValueType};
 use serde::Serialize;
 use synd_feed::{
     entry::{Entry, LabelDecodeError, SourceCategory},
@@ -8,27 +8,15 @@ use synd_feed::{
 };
 use thiserror::Error;
 
+use super::FilterExpression;
+
 /// Feed variables available through the subscription.
 #[derive(Clone, Debug, Serialize)]
 pub struct FilterContext {
     pub labels: SubscriptionLabels,
 }
 
-/// A timeline filter ready to evaluate in the environment that compiled it.
-#[derive(Clone)]
-pub struct CompiledFilter {
-    env: Arc<Env>,
-    program: Arc<Program>,
-}
-
-impl CompiledFilter {
-    pub(super) fn new(env: Arc<Env>, program: Program) -> Self {
-        Self {
-            env,
-            program: Arc::new(program),
-        }
-    }
-
+impl FilterExpression {
     pub fn matches(&self, feed: &FilterContext, entry: &Entry) -> Result<bool, EvaluationError> {
         let mut context = Context::with_env(Arc::clone(&self.env));
         context.add_variable("feed", feed)?;

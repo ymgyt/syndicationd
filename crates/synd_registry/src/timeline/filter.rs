@@ -1,50 +1,67 @@
 use std::sync::Arc;
 
-use cel::{Env, ParseErrors};
+use cel::{Env, ParseErrors, Program};
 use moka::future::Cache;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 mod evaluation;
 
-pub use evaluation::{CompiledFilter, EvaluationError, FilterContext};
+pub use evaluation::{EvaluationError, FilterContext};
 
-/// CEL source supplied by the subscriber.
+/// The original CEL source text of a timeline filter expression.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
+#[cfg_attr(feature = "graphql", derive(async_graphql::NewType))]
+#[cfg_attr(not(feature = "graphql"), derive(derive_more::From))]
 #[serde(transparent)]
 #[sqlx(transparent)]
-pub struct FilterExpression(String);
+pub struct CelText(String);
 
-impl FilterExpression {
-    pub fn new(source: impl Into<String>) -> Self {
-        Self(source.into())
-    }
-
+impl CelText {
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-impl Default for FilterExpression {
-    fn default() -> Self {
-        Self::new("true")
+impl From<&str> for CelText {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+/// A timeline membership expression compiled in its CEL environment.
+pub struct FilterExpression {
+    cel_text: CelText,
+    env: Arc<Env>,
+    program: Program,
+}
+
+impl FilterExpression {
+    pub fn cel_text(&self) -> &CelText {
+        &self.cel_text
     }
 }
 
 /// The stored membership rule of a timeline.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Filter {
     #[sqlx(rename = "filter_expression")]
-    pub expression: FilterExpression,
+    pub expression: CelText,
+}
+
+impl From<&FilterExpression> for Filter {
+    fn from(expression: &FilterExpression) -> Self {
+        Self {
+            expression: expression.cel_text().clone(),
+        }
+    }
 }
 
 impl Filter {
-    pub(super) async fn from_expression(
-        expression: FilterExpression,
-        compiler: &FilterCompiler,
-    ) -> Result<Self, FilterCompileError> {
-        compiler.compile(&expression).await?;
-        Ok(Self { expression })
+    pub(crate) fn match_all() -> Self {
+        Self {
+            expression: "true".into(),
+        }
     }
 }
 
@@ -56,14 +73,14 @@ pub struct FilterCompileError(#[source] Arc<ParseErrors>);
 #[derive(Clone)]
 pub struct FilterCompiler {
     env: Arc<Env>,
-    programs: Cache<FilterExpression, CompiledFilter>,
+    expressions: Cache<CelText, Arc<FilterExpression>>,
 }
 
 impl Default for FilterCompiler {
     fn default() -> Self {
         Self {
             env: Arc::new(Env::stdlib().with_optional_support(true)),
-            programs: Cache::new(1024),
+            expressions: Cache::new(1024),
         }
     }
 }
@@ -71,14 +88,34 @@ impl Default for FilterCompiler {
 impl FilterCompiler {
     pub async fn compile(
         &self,
-        expression: &FilterExpression,
-    ) -> Result<CompiledFilter, FilterCompileError> {
-        self.programs
-            .try_get_with_by_ref(expression, async {
-                let program = self.env.compile(expression.as_str())?;
-                Ok(CompiledFilter::new(Arc::clone(&self.env), program))
+        cel_text: &CelText,
+    ) -> Result<Arc<FilterExpression>, FilterCompileError> {
+        self.expressions
+            .try_get_with_by_ref(cel_text, async {
+                let program = self.env.compile(cel_text.as_str())?;
+                Ok(Arc::new(FilterExpression {
+                    cel_text: cel_text.clone(),
+                    env: Arc::clone(&self.env),
+                    program,
+                }))
             })
             .await
             .map_err(FilterCompileError)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn compilation_preserves_the_original_cel_text() -> Result<(), FilterCompileError> {
+        let compiler = FilterCompiler::default();
+        let source = "  'topic' in feed.labels && feed.labels.topic == 'rust'  ";
+        let expression = compiler.compile(&source.into()).await?;
+
+        assert_eq!(expression.cel_text().as_str(), source);
+        assert!(compiler.compile(&"(".into()).await.is_err());
+        Ok(())
     }
 }

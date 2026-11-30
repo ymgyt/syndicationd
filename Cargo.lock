@@ -6894,6 +6894,7 @@ dependencies = [
  "serde_json",
  "synd-feed",
  "synd-protocol",
+ "synd-registry",
  "synd-support",
  "thiserror 2.0.21",
  "tokio",
@@ -6958,6 +6959,7 @@ name = "synd-registry"
 version = "0.4.0"
 dependencies = [
  "anyhow",
+ "async-graphql",
  "bon",
  "cel",
  "chrono",

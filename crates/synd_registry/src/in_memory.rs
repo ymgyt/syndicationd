@@ -948,7 +948,6 @@ mod tests {
         event::{FeedSubscribedEvent, RegistryEvent},
         registry::FeedRegistry,
         subscription::SubscribeOutcome,
-        timeline::FilterExpression,
     };
 
     fn test_occurred_at() -> DateTime<Utc> {
@@ -1136,7 +1135,7 @@ mod tests {
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: subscriber_id(),
                 name: "all".into(),
-                filter_expression: FilterExpression::default(),
+                filter_expression: "true".into(),
             })
             .await?;
         let output = registry

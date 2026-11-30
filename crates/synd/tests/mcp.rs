@@ -222,6 +222,7 @@ async fn check_timeline_tools(peer: &mut McpPeer, dir: &Path) -> anyhow::Result<
         .client()
         .create_timeline(CreateTimelineInput {
             name: "reading".into(),
+            filter_expression: "true".into(),
         })
         .await?
         .timeline_id;
