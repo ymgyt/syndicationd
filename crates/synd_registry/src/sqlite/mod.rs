@@ -13,7 +13,10 @@ use self::{
 };
 use crate::{
     RegistryDbError, RegistryDbResult, SubscriberId, Subscription,
-    crawl::{due::CrawlDueInput, state::CrawlState},
+    crawl::{
+        due::CrawlDueInput,
+        state::{CrawlState, LastCrawlResult},
+    },
     db::{
         CommitTx, FeedRegistryDb,
         model::{self, AsDb},
@@ -73,9 +76,8 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .first()
             .exec(&mut self.toasty.clone())
             .await?
-            .map(|row| row.into_state(feed_url))
+            .map(CrawlState::try_from)
             .transpose()
-            .db()
     }
 
     async fn list_crawl_due_inputs(&self) -> RegistryDbResult<Vec<CrawlDueInput>> {
@@ -93,7 +95,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
                 let mut page = query.exec(tx).await?;
                 loop {
                     for feed in page.items.drain(..) {
-                        inputs.push(CrawlDueInput::try_from(feed).db()?);
+                        inputs.push(CrawlDueInput::try_from(feed)?);
                     }
                     let Some(next) = page.next(tx).await? else {
                         return Ok(inputs);
@@ -119,6 +121,35 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .into_iter()
             .map(Subscription::try_from)
             .collect_page(query.first, |sub| sub.feed_url.clone())
+    }
+
+    async fn list_last_crawl_results(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> RegistryDbResult<HashMap<FeedUrl, LastCrawlResult>> {
+        if feed_urls.is_empty() {
+            return Ok(HashMap::new());
+        }
+        self.toasty
+            .with_tx(async |tx| {
+                let mut results = HashMap::new();
+                for urls in feed_urls.chunks(1_000) {
+                    model::Feed::for_urls(urls)
+                        .crawl_state()
+                        .exec(tx)
+                        .await?
+                        .into_iter()
+                        .try_for_each(|row| -> RegistryDbResult<()> {
+                            let last = LastCrawlResult::try_from(&row)?;
+                            let url = FeedUrl::try_from(row.feed.url)
+                                .map_err(RegistryDbError::permanent)?;
+                            results.insert(url, last);
+                            Ok(())
+                        })?;
+                }
+                Ok(results)
+            })
+            .await
     }
 
     async fn list_feed_metadata(

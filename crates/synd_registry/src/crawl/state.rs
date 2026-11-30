@@ -8,6 +8,14 @@ use synd_feed::{
     types::FeedUrl,
 };
 
+use crate::{
+    RegistryDbError,
+    db::{
+        crawl_state::{decode_error, decode_health, decode_http_status},
+        model::{self, utc_datetime},
+    },
+};
+
 /// Observation: what crawling has learned about one feed — the summary of
 /// the last crawl plus the conditional-fetch context for the next one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +24,23 @@ pub struct CrawlState {
     pub last: LastCrawlResult,
     pub health: CrawlHealth,
     pub conditional: FeedConditionalFetch,
+}
+
+impl TryFrom<model::CrawlState> for CrawlState {
+    type Error = RegistryDbError;
+
+    fn try_from(row: model::CrawlState) -> Result<Self, Self::Error> {
+        let last = LastCrawlResult::try_from(&row)?;
+        Ok(Self {
+            feed_url: FeedUrl::try_from(row.feed.url).map_err(RegistryDbError::permanent)?,
+            last,
+            health: decode_health(row.failure_streak)?,
+            conditional: FeedConditionalFetch {
+                etag: row.etag,
+                last_modified: row.last_modified,
+            },
+        })
+    }
 }
 
 /// Last crawl-result facts projected into current state.
@@ -62,6 +87,20 @@ impl LastCrawlResult {
 
     pub fn is_normal(&self) -> bool {
         self.error.is_none()
+    }
+}
+
+impl TryFrom<&model::CrawlState> for LastCrawlResult {
+    type Error = RegistryDbError;
+
+    fn try_from(row: &model::CrawlState) -> Result<Self, Self::Error> {
+        Ok(Self {
+            started_at: utc_datetime(row.last_started_at),
+            finished_at: utc_datetime(row.last_finished_at),
+            http_status: decode_http_status(row.last_http_status)?,
+            error: decode_error(row.last_error_kind.as_deref())?,
+            retry_after: row.retry_after.map(utc_datetime),
+        })
     }
 }
 

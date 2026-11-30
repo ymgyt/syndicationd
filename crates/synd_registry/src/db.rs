@@ -1,3 +1,4 @@
+pub(crate) mod crawl_state;
 pub(crate) mod document;
 pub(crate) mod model;
 
@@ -13,7 +14,7 @@ use crate::{
     crawl::{
         blob::{BlobRef, PutBlobCommand},
         due::CrawlDueInput,
-        state::{CrawlState, UpsertCrawlStateCommand},
+        state::{CrawlState, LastCrawlResult, UpsertCrawlStateCommand},
         target_list::{CrawlTarget, FeedSubscriptions},
     },
     entry::Entries,
@@ -55,6 +56,12 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         &self,
         query: SubscriptionsQuery,
     ) -> impl Future<Output = RegistryDbResult<Subscriptions>> + Send;
+
+    /// Lists the last completed crawl for requested feeds with a stored result.
+    fn list_last_crawl_results(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, LastCrawlResult>>> + Send;
 
     /// Lists metadata for requested feeds with a stored snapshot.
     fn list_feed_metadata(

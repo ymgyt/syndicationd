@@ -19,7 +19,7 @@ use crate::{
     crawl::{
         blob::{BlobRef, PutBlobCommand},
         due::CrawlDueInput,
-        state::{CrawlState, UpsertCrawlStateCommand},
+        state::{CrawlState, LastCrawlResult, UpsertCrawlStateCommand},
         target_list::{CrawlTarget, CrawlTargetState, FeedSubscriptions, SubscriptionPolicy},
     },
     db::{
@@ -265,6 +265,18 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
             .collect::<Vec<_>>();
         inputs.sort_by(|a, b| a.feed_url.as_str().cmp(b.feed_url.as_str()));
         Ok(inputs)
+    }
+
+    async fn list_last_crawl_results(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> RegistryDbResult<HashMap<FeedUrl, LastCrawlResult>> {
+        let state = self.state.lock().await;
+        Ok(feed_urls
+            .iter()
+            .filter_map(|url| state.crawl_states.get(url.as_str()))
+            .map(|crawl| (crawl.feed_url.clone(), crawl.last.clone()))
+            .collect())
     }
 
     async fn list_feed_metadata(

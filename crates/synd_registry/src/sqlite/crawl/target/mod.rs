@@ -1,28 +1,22 @@
 use std::{fmt, str::FromStr};
 
 use chrono::{DateTime, Utc};
-use sqlx::{Sqlite, Transaction};
+use sqlx::{Row, Sqlite, Transaction};
 use synd_feed::types::FeedUrl;
 
-use super::{
-    super::{
-        SqliteRegistryTx, codec,
-        error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
-        feed,
-    },
-    state::CrawlStateRow,
-    utc_datetime,
+use super::super::{
+    SqliteRegistryTx, codec,
+    error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
+    feed,
 };
 use crate::{
     RegistryDbResult,
     crawl::{
         due::CrawlDueInput,
+        state::CrawlState,
         target_list::{CrawlTarget, CrawlTargetState},
     },
-    db::{
-        CrawlTargetDb,
-        model::{self, CrawlTargetState as CrawlTargetStateDb},
-    },
+    db::{CrawlTargetDb, model::CrawlTargetState as CrawlTargetStateDb},
 };
 
 async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> SqliteResult<()> {
@@ -76,37 +70,36 @@ async fn load(
     row.map(CrawlTargetRow::into_target).transpose()
 }
 
-const LOAD_DUE_INPUT_SQL: &str = r#"
-SELECT
-    f.url AS feed_url,
-    ct.effective_policy_json AS effective_policy_json,
-    ct.manual_requested_at AS manual_requested_at,
-    cs.last_started_at,
-    cs.last_finished_at,
-    cs.last_http_status,
-    cs.last_error_kind,
-    cs.failure_streak,
-    cs.retry_after,
-    cs.etag,
-    cs.last_modified
-FROM crawl_target AS ct
-INNER JOIN feed AS f
-    ON f.pk = ct.feed_pk
-LEFT JOIN crawl_state AS cs
-    ON cs.feed_pk = ct.feed_pk
-WHERE ct.state = 'active' AND f.url = ?
-"#;
-
 async fn load_due_input(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,
 ) -> SqliteResult<Option<CrawlDueInput>> {
-    let row = sqlx::query_as::<_, CrawlDueInputRow>(LOAD_DUE_INPUT_SQL)
-        .bind(feed_url.as_str())
-        .fetch_optional(&mut **tx)
-        .await?;
-
-    row.map(CrawlDueInputRow::into_input).transpose()
+    let Some(row) = sqlx::query(
+        r#"
+        SELECT ct.effective_policy_json, ct.manual_requested_at, cs.*
+        FROM crawl_target AS ct
+        JOIN feed AS f ON f.pk = ct.feed_pk
+        LEFT JOIN crawl_state AS cs ON cs.feed_pk = ct.feed_pk
+        WHERE ct.state = 'active' AND f.url = ?
+        "#,
+    )
+    .bind(feed_url.as_str())
+    .fetch_optional(&mut **tx)
+    .await?
+    else {
+        return Ok(None);
+    };
+    let Some(policy_json) = row.try_get("effective_policy_json")? else {
+        return Err(SqliteError::decode_message(
+            "active crawl target requires an effective policy",
+        ));
+    };
+    Ok(Some(CrawlDueInput {
+        feed_url: feed_url.clone(),
+        polling: codec::decode_crawl_policy_json(policy_json)?.polling,
+        manual_requested_at: row.try_get("manual_requested_at")?,
+        state: CrawlState::from_due_input_row(&row, feed_url)?,
+    }))
 }
 
 async fn set_manual_request(
@@ -234,88 +227,6 @@ impl CrawlTargetRow {
 
         Ok(CrawlTarget {
             feed_url: FeedUrl::parse(&self.feed_url).decode()?,
-            state,
-        })
-    }
-}
-
-impl TryFrom<model::Feed> for CrawlDueInput {
-    type Error = SqliteError;
-
-    fn try_from(feed: model::Feed) -> SqliteResult<Self> {
-        let feed_url = FeedUrl::try_from(feed.url).decode()?;
-        let target = feed
-            .target
-            .into_inner()
-            .ok_or_else(|| SqliteError::decode_message("missing active crawl target"))?;
-        let policy = target.effective_policy.ok_or_else(|| {
-            SqliteError::decode_message("active crawl target requires an effective policy")
-        })?;
-        let state = feed
-            .crawl_state
-            .into_inner()
-            .map(|row| row.into_state(&feed_url))
-            .transpose()?;
-        Ok(Self {
-            feed_url,
-            polling: policy.0.polling,
-            manual_requested_at: target.manual_requested_at.map(utc_datetime),
-            state,
-        })
-    }
-}
-
-#[derive(sqlx::FromRow)]
-struct CrawlDueInputRow {
-    feed_url: String,
-    effective_policy_json: Option<String>,
-    manual_requested_at: Option<DateTime<Utc>>,
-    last_started_at: Option<DateTime<Utc>>,
-    last_finished_at: Option<DateTime<Utc>>,
-    last_http_status: Option<i64>,
-    last_error_kind: Option<String>,
-    failure_streak: Option<i64>,
-    retry_after: Option<DateTime<Utc>>,
-    etag: Option<String>,
-    last_modified: Option<String>,
-}
-
-impl CrawlDueInputRow {
-    fn into_input(self) -> SqliteResult<CrawlDueInput> {
-        let feed_url = FeedUrl::parse(&self.feed_url).decode()?;
-        let Some(policy_json) = self.effective_policy_json else {
-            return Err(SqliteError::decode_message(
-                "active crawl target requires an effective policy",
-            ));
-        };
-        let policy = codec::decode_crawl_policy_json(&policy_json)?;
-
-        // The LEFT JOIN yields state columns together or not at all.
-        let state = match (
-            self.last_started_at,
-            self.last_finished_at,
-            self.failure_streak,
-        ) {
-            (Some(last_started_at), Some(last_finished_at), Some(failure_streak)) => Some(
-                CrawlStateRow {
-                    last_started_at,
-                    last_finished_at,
-                    last_http_status: self.last_http_status,
-                    last_error_kind: self.last_error_kind,
-                    failure_streak,
-                    retry_after: self.retry_after,
-                    etag: self.etag,
-                    last_modified: self.last_modified,
-                }
-                .into_state(&feed_url)?,
-            ),
-            _ => None,
-        };
-
-        Ok(CrawlDueInput {
-            feed_url,
-            polling: policy.polling,
-            manual_requested_at: self.manual_requested_at,
             state,
         })
     }

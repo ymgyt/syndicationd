@@ -1,4 +1,4 @@
-use toasty::{Deferred, Model, stmt::Timestamp};
+use toasty::{Model, stmt::Timestamp};
 
 use super::{Feed, FeedPk};
 
@@ -9,7 +9,7 @@ pub(crate) struct CrawlState {
     #[key]
     feed_pk: FeedPk,
     #[belongs_to(key = feed_pk, references = pk)]
-    feed: Deferred<Feed>,
+    pub(crate) feed: Feed,
     pub(crate) last_started_at: Timestamp,
     pub(crate) last_finished_at: Timestamp,
     pub(crate) last_http_status: Option<i64>,

@@ -19,6 +19,7 @@ use crate::{
         dispatch::{DispatchQueueReader, DispatchQueueWriter, InflightCrawls, dispatch_queue},
         dispatcher::CrawlDispatcher,
         request::CrawlRequestHandler,
+        state::LastCrawlResult,
         target_list::CrawlTargetProj,
         worker::CrawlWorkerPool,
     },
@@ -204,6 +205,14 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         query: SubscriptionsQuery,
     ) -> Result<Subscriptions, FeedRegistryError> {
         Ok(self.db.list_subscriptions(query).await?)
+    }
+
+    /// Returns the last completed crawl for each requested URL that has a result.
+    pub async fn list_last_crawl_results(
+        &self,
+        feed_urls: &[FeedUrl],
+    ) -> Result<HashMap<FeedUrl, LastCrawlResult>, FeedRegistryError> {
+        Ok(self.db.list_last_crawl_results(feed_urls).await?)
     }
 
     /// Lists the latest observed metadata for the requested feed URLs.

@@ -1,40 +1,43 @@
-use chrono::{DateTime, Utc};
-use sqlx::{Sqlite, Transaction};
-use synd_feed::{
-    feed::service::{FeedConditionalFetch, FeedHttpStatus},
-    types::FeedUrl,
-};
+use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
+use synd_feed::{feed::service::FeedConditionalFetch, types::FeedUrl};
 
-use super::{
-    super::{
-        SqliteRegistryTx, codec,
-        error::{IntoDbResult, SqliteError, SqliteResult},
-        feed,
-    },
-    utc_datetime,
+use crate::sqlite::{
+    SqliteRegistryTx,
+    error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
+    feed,
 };
 use crate::{
     RegistryDbResult,
-    crawl::state::{
-        CrawlHealth, CrawlState, CrawlStateError, FailureStreak, LastCrawlResult,
-        UpsertCrawlStateCommand,
+    crawl::state::{CrawlState, LastCrawlResult, UpsertCrawlStateCommand},
+    db::{
+        CrawlStateDb,
+        crawl_state::{decode_error, decode_health, decode_http_status},
     },
-    db::{CrawlStateDb, model},
 };
 
-impl model::CrawlState {
-    pub(in crate::sqlite) fn into_state(self, feed_url: &FeedUrl) -> SqliteResult<CrawlState> {
-        CrawlStateRow {
-            last_started_at: utc_datetime(self.last_started_at),
-            last_finished_at: utc_datetime(self.last_finished_at),
-            last_http_status: self.last_http_status,
-            last_error_kind: self.last_error_kind,
-            failure_streak: self.failure_streak,
-            retry_after: self.retry_after.map(utc_datetime),
-            etag: self.etag,
-            last_modified: self.last_modified,
-        }
-        .into_state(feed_url)
+impl CrawlState {
+    pub(super) fn from_due_input_row(
+        row: &SqliteRow,
+        feed_url: &FeedUrl,
+    ) -> SqliteResult<Option<Self>> {
+        let Some(started_at) = row.try_get("last_started_at")? else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            feed_url: feed_url.clone(),
+            last: LastCrawlResult {
+                started_at,
+                finished_at: row.try_get("last_finished_at")?,
+                http_status: decode_http_status(row.try_get("last_http_status")?).decode()?,
+                error: decode_error(row.try_get("last_error_kind")?).decode()?,
+                retry_after: row.try_get("retry_after")?,
+            },
+            health: decode_health(row.try_get("failure_streak")?).decode()?,
+            conditional: FeedConditionalFetch {
+                etag: row.try_get("etag")?,
+                last_modified: row.try_get("last_modified")?,
+            },
+        }))
     }
 }
 
@@ -47,10 +50,7 @@ async fn upsert(
         .last
         .http_status
         .map(|status| i64::from(status.as_u16()));
-    let last_error_kind = command
-        .last
-        .error
-        .map(|error| codec::encode_crawl_state_error_kind(error.kind));
+    let last_error_kind = command.last.error.map(|error| error.kind.to_string());
     let failure_streak = encode_u64(command.health.failure_streak.value(), "failure streak")?;
 
     sqlx::query(
@@ -91,66 +91,6 @@ async fn upsert(
     .await?;
 
     Ok(())
-}
-
-/// `crawl_state` columns shared by the state load and the scheduler's due
-/// input queries.
-pub(in crate::sqlite) struct CrawlStateRow {
-    pub(in crate::sqlite) last_started_at: DateTime<Utc>,
-    pub(in crate::sqlite) last_finished_at: DateTime<Utc>,
-    pub(in crate::sqlite) last_http_status: Option<i64>,
-    pub(in crate::sqlite) last_error_kind: Option<String>,
-    pub(in crate::sqlite) failure_streak: i64,
-    pub(in crate::sqlite) retry_after: Option<DateTime<Utc>>,
-    pub(in crate::sqlite) etag: Option<String>,
-    pub(in crate::sqlite) last_modified: Option<String>,
-}
-
-impl CrawlStateRow {
-    pub(in crate::sqlite) fn into_state(self, feed_url: &FeedUrl) -> SqliteResult<CrawlState> {
-        let http_status = self
-            .last_http_status
-            .map(|status| {
-                u16::try_from(status).map(FeedHttpStatus::new).map_err(|_| {
-                    SqliteError::decode_message(format!(
-                        "crawl state http status out of range: {status}"
-                    ))
-                })
-            })
-            .transpose()?;
-        let error = self
-            .last_error_kind
-            .as_deref()
-            .map(codec::decode_crawl_state_error_kind)
-            .transpose()?
-            .map(|kind| CrawlStateError { kind });
-        let failure_streak = u64::try_from(self.failure_streak).map_err(|_| {
-            SqliteError::decode_message(format!(
-                "crawl state failure streak must be non-negative: {}",
-                self.failure_streak
-            ))
-        })?;
-
-        let last = LastCrawlResult {
-            started_at: self.last_started_at,
-            finished_at: self.last_finished_at,
-            http_status,
-            error,
-            retry_after: self.retry_after,
-        };
-
-        Ok(CrawlState {
-            feed_url: feed_url.clone(),
-            last,
-            health: CrawlHealth {
-                failure_streak: FailureStreak::new(failure_streak),
-            },
-            conditional: FeedConditionalFetch {
-                etag: self.etag,
-                last_modified: self.last_modified,
-            },
-        })
-    }
 }
 
 fn encode_u64(value: u64, field: &'static str) -> SqliteResult<i64> {

@@ -9,6 +9,9 @@ mod subscription;
 mod timeline;
 pub(crate) mod view;
 
+use chrono::{DateTime, TimeDelta, Utc};
+use toasty::stmt::Timestamp;
+
 pub(crate) use crawl_state::CrawlState;
 pub(crate) use crawl_target::{CrawlTarget, CrawlTargetState};
 pub(crate) use entry::{Entry, FeedEntry};
@@ -24,4 +27,10 @@ pub(crate) trait AsDb {
     type Db;
 
     fn as_db(&self) -> Self::Db;
+}
+
+pub(crate) fn utc_datetime(timestamp: Timestamp) -> DateTime<Utc> {
+    DateTime::UNIX_EPOCH
+        + TimeDelta::seconds(timestamp.as_second())
+        + TimeDelta::nanoseconds(i64::from(timestamp.subsec_nanosecond()))
 }
