@@ -75,6 +75,13 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         query: TimelinesQuery,
     ) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
 
+    /// Loads a timeline by ID within the subscriber's timelines.
+    fn load_timeline(
+        &self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
+
     /// Lists the subscriber's visible entries in timeline order.
     fn list_timeline_entries(
         &self,

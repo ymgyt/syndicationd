@@ -35,9 +35,7 @@ pub(crate) struct TimelineEntryView {
 impl TimelineEntryView {
     pub(crate) fn on_timeline(id: TimelineId, subscriber_id: SubscriberId) -> Expr<bool> {
         Self::fields().timeline_id().in_query(
-            Timeline::filter_by_id(id)
-                .filter(Timeline::fields().subscriber_id().eq(subscriber_id))
-                .select(Timeline::fields().id()),
+            Timeline::by_id_for_subscriber(id, subscriber_id).select(Timeline::fields().id()),
         )
     }
 

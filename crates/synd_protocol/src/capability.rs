@@ -2,8 +2,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// Creating a named timeline requires a CEL filter expression.
-pub const NAMED_TIMELINES: &str = "timeline.named.v4";
+/// A named timeline exposes the same GraphQL fields in lists and ID lookups.
+pub const NAMED_TIMELINES: &str = "timeline.named.v5";
 /// Subscriptions accept a JSON object of labels.
 pub const SUBSCRIPTION_WRITE: &str = "subscription.write.v2";
 pub const FEED_REFRESH: &str = "feed.refresh";
@@ -60,9 +60,9 @@ mod tests {
 
     #[test]
     fn negotiates_named_timeline_revisions() {
-        let legacy = CapabilitySet::new(["timeline.named.v3", SUBSCRIPTION_WRITE, FEED_REFRESH]);
+        let legacy = CapabilitySet::new(["timeline.named.v4", SUBSCRIPTION_WRITE, FEED_REFRESH]);
         let current = local_api_capabilities();
         assert_eq!(current.missing_from(&legacy).names(), [NAMED_TIMELINES]);
-        assert_eq!(legacy.missing_from(&current).names(), ["timeline.named.v3"]);
+        assert_eq!(legacy.missing_from(&current).names(), ["timeline.named.v4"]);
     }
 }

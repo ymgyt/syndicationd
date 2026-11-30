@@ -6,13 +6,14 @@ use async_graphql::{
 };
 use synd_feed::types::{FeedMeta, FeedUrl, SubscriptionLabels, TimelineName};
 use synd_registry::{
-    Subscription as RegistrySubscription, TimelineId,
+    Subscription as RegistrySubscription,
     crawl::policy::{CrawlPolicy as RegistryCrawlPolicy, PollingPolicy as RegistryPollingPolicy},
     query::{
         Subscriptions, SubscriptionsQuery, TimelineChange as RegistryTimelineChange,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
         TimelineEntry as RegistryTimelineEntry, TimelineEntryCursor, TimelinesQuery,
     },
+    timeline::{CelText, Timeline as RegistryTimeline},
 };
 
 use crate::{
@@ -125,14 +126,6 @@ impl SubscribedFeed {
 
 struct FeedRegistry;
 
-#[derive(SimpleObject)]
-struct TimelineSummary {
-    id: ID,
-    name: TimelineName,
-    /// Latest timeline change when this list was read.
-    last_seq: i64,
-}
-
 #[Object]
 impl FeedRegistry {
     async fn subscriptions(
@@ -153,39 +146,44 @@ impl FeedRegistry {
         SubscribedFeed::connection(registry, page).await
     }
 
-    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<TimelineSummary>> {
+    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Timeline>> {
         let timelines = registry(cx)
             .list_timelines(TimelinesQuery {
                 subscriber_id: subscriber_id(cx),
             })
             .await?;
-        Ok(timelines
-            .into_iter()
-            .map(|timeline| TimelineSummary {
-                id: ID(timeline.id.to_string()),
-                name: timeline.name,
-                last_seq: timeline.last_seq,
-            })
-            .collect())
+        Ok(timelines.into_iter().map(Timeline).collect())
     }
 
-    #[expect(
-        clippy::unused_async,
-        reason = "async-graphql requires an async resolver"
-    )]
-    async fn timeline(&self, timeline_id: ID) -> Result<Timeline> {
-        Ok(Timeline {
-            id: timeline_id.parse()?,
-        })
+    async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Timeline> {
+        let timeline = registry(cx)
+            .get_timeline(&subscriber_id(cx), timeline_id.parse()?)
+            .await?;
+        Ok(Timeline(timeline))
     }
 }
 
-struct Timeline {
-    id: TimelineId,
-}
+struct Timeline(RegistryTimeline);
 
 #[Object]
 impl Timeline {
+    async fn id(&self) -> ID {
+        ID(self.0.id.to_string())
+    }
+
+    async fn name(&self) -> &TimelineName {
+        &self.0.name
+    }
+
+    async fn filter_expression(&self) -> &CelText {
+        &self.0.filter.expression
+    }
+
+    /// Latest committed change when this timeline was read.
+    async fn last_seq(&self) -> i64 {
+        self.0.last_seq
+    }
+
     async fn entries(
         &self,
         cx: &Context<'_>,
@@ -196,7 +194,7 @@ impl Timeline {
     ) -> Result<Connection<String, TimelineEntry>> {
         let query = TimelineEntriesQuery {
             subscriber_id: subscriber_id(cx),
-            timeline_id: self.id,
+            timeline_id: self.0.id,
             after: after
                 .as_deref()
                 .map(TimelineEntryCursor::decode)
@@ -219,7 +217,7 @@ impl Timeline {
         let page = registry(cx)
             .list_timeline_changes(TimelineChangesQuery {
                 subscriber_id: subscriber_id(cx),
-                timeline_id: self.id,
+                timeline_id: self.0.id,
                 since,
                 limit,
             })

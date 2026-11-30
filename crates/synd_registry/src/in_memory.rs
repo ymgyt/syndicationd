@@ -300,6 +300,15 @@ impl FeedRegistryDb for InMemoryFeedRegistryDb {
         Ok(self.state.lock().await.list_timelines(&query.subscriber_id))
     }
 
+    async fn load_timeline(
+        &self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> RegistryDbResult<Option<Timeline>> {
+        let state = self.state.lock().await;
+        Ok(state.owned_timeline(timeline_id, subscriber_id).cloned())
+    }
+
     async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
@@ -693,10 +702,8 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
     ) -> RegistryDbResult<Option<Timeline>> {
         Ok(self
             .state
-            .timelines
-            .get(&timeline_id)
-            .filter(|stored| &stored.subscriber_id == subscriber_id)
-            .map(|stored| stored.timeline.clone()))
+            .owned_timeline(timeline_id, subscriber_id)
+            .cloned())
     }
 
     async fn save_timeline(

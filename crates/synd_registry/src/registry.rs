@@ -35,7 +35,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     subscription::{SubHandler, SubscriberId},
-    timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineProj},
+    timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
@@ -229,6 +229,18 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         query: TimelinesQuery,
     ) -> Result<Vec<Timeline>, FeedRegistryError> {
         Ok(self.db.list_timelines(query).await?)
+    }
+
+    /// Gets a named timeline belonging to the subscriber.
+    pub async fn get_timeline(
+        &self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> Result<Timeline, FeedRegistryError> {
+        self.db
+            .load_timeline(subscriber_id, timeline_id)
+            .await?
+            .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })
     }
 
     pub async fn list_timeline_entries(

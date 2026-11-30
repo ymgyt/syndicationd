@@ -2,6 +2,7 @@ use std::fmt::Debug;
 
 use graphql_client::Response;
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::value::RawValue;
 use synd_support::o11y::opentelemetry::extension::OpenTelemetrySpanExt as _;
 use tracing::{Span, debug, warn};
 
@@ -85,14 +86,22 @@ impl<T> AcceptedGraphqlData<T> {
     }
 }
 
-impl<T> From<Response<T>> for GraphqlOutcome<T> {
-    fn from(response: Response<T>) -> Self {
+impl<T: DeserializeOwned> TryFrom<Response<Box<RawValue>>> for GraphqlOutcome<T> {
+    type Error = SyndApiError;
+
+    fn try_from(response: Response<Box<RawValue>>) -> Result<Self, Self::Error> {
         let errors = response.errors.unwrap_or_default();
-        match (response.data, errors.is_empty()) {
-            (Some(data), true) => Self::Complete(data),
-            (Some(data), false) => Self::Partial { data, errors },
-            (None, false) => Self::Rejected { errors },
-            (None, true) => Self::Empty,
+        // A resolver error can leave null fields inside data that the operation requires.
+        let data = response
+            .data
+            .map(|raw| serde_json::from_str(raw.get()))
+            .transpose();
+        match (data, errors.is_empty()) {
+            (Ok(Some(data)), true) => Ok(Self::Complete(data)),
+            (Ok(Some(data)), false) => Ok(Self::Partial { data, errors }),
+            (Ok(None) | Err(_), false) => Ok(Self::Rejected { errors }),
+            (Ok(None), true) => Ok(Self::Empty),
+            (Err(error), true) => Err(SyndApiError::Json(error)),
         }
     }
 }
@@ -123,7 +132,7 @@ impl Client {
 
         debug!(url = request.url().as_str(), "Send request");
 
-        let response: Response<ResponseData> = self
+        let response: Response<Box<RawValue>> = self
             .client
             .execute(request)
             .await
@@ -134,6 +143,42 @@ impl Client {
             .await
             .map_err(SyndApiError::DecodeResponse)?;
 
-        Ok(response.into())
+        response.try_into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use graphql_client::Response;
+    use serde::Deserialize;
+
+    use super::{GraphqlOutcome, SyndApiError};
+
+    #[derive(Deserialize)]
+    struct Data {
+        count: u32,
+    }
+
+    #[test]
+    fn partial_response_preserves_usable_data_and_errors() {
+        let response = serde_json::from_str::<Response<_>>(
+            r#"{"data":{"count":7},"errors":[{"message":"field failed"}]}"#,
+        )
+        .unwrap();
+        let outcome = GraphqlOutcome::<Data>::try_from(response).unwrap();
+        assert!(matches!(
+            outcome,
+            GraphqlOutcome::Partial { data: Data { count: 7 }, errors }
+                if errors[0].message == "field failed"
+        ));
+    }
+
+    #[test]
+    fn malformed_data_without_graphql_errors_is_a_decode_error() {
+        let response = serde_json::from_str::<Response<_>>(r#"{"data":{"count":null}}"#).unwrap();
+        assert!(matches!(
+            GraphqlOutcome::<Data>::try_from(response),
+            Err(SyndApiError::Json(_))
+        ));
     }
 }

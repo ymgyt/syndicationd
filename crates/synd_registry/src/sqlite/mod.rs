@@ -12,7 +12,7 @@ use self::{
     pagination::PageSizeExt,
 };
 use crate::{
-    RegistryDbError, RegistryDbResult, Subscription,
+    RegistryDbError, RegistryDbResult, SubscriberId, Subscription,
     crawl::{due::CrawlDueInput, state::CrawlState},
     db::{
         CommitTx, FeedRegistryDb,
@@ -23,7 +23,7 @@ use crate::{
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
         TimelineEntriesQuery, TimelineEntry, TimelinesQuery,
     },
-    timeline::Timeline,
+    timeline::{Timeline, TimelineId},
 };
 
 mod blob;
@@ -183,6 +183,19 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .into_iter()
             .map(Timeline::from)
             .collect())
+    }
+
+    async fn load_timeline(
+        &self,
+        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> RegistryDbResult<Option<Timeline>> {
+        let timeline =
+            model::Timeline::by_id_for_subscriber(timeline_id.as_db(), subscriber_id.as_db())
+                .first()
+                .exec(&mut self.toasty.clone())
+                .await?;
+        Ok(timeline.map(Timeline::from))
     }
 
     async fn list_timeline_entries(

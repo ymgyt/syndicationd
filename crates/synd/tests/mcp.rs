@@ -243,13 +243,17 @@ async fn check_timeline_tools(peer: &mut McpPeer, dir: &Path) -> anyhow::Result<
         .unwrap_err();
     assert!(error.to_string().contains("maxUnicodeWidth"), "{error}");
 
-    let page = peer
-        .tool(
-            "list_timeline_entries",
-            json!({"timeline_id": TimelineId::nil()}),
-        )
-        .await?;
-    assert_eq!(page, json!({"items": [], "next_cursor": null}));
+    let missing_id = TimelineId::nil();
+    let error = peer
+        .tool("list_timeline_entries", json!({"timeline_id": missing_id}))
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains(&format!("timeline not found: {missing_id}")),
+        "{error}"
+    );
     Ok(())
 }
 

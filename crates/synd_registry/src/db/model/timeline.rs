@@ -1,4 +1,4 @@
-use toasty::{Embed, Model, stmt::Query};
+use toasty::{Embed, Model, schema::QueryMany, stmt::Query};
 use uuid::Uuid;
 
 use super::{AsDb, SubscriberId};
@@ -35,9 +35,15 @@ pub(crate) struct Timeline {
 }
 
 impl Timeline {
+    pub(crate) fn by_id_for_subscriber(
+        id: TimelineId,
+        subscriber_id: SubscriberId,
+    ) -> QueryMany<Self> {
+        Self::filter_by_id(id).filter(Self::fields().subscriber_id().eq(subscriber_id))
+    }
+
     pub(crate) fn last_seq_for(id: TimelineId, subscriber_id: SubscriberId) -> Query<Option<i64>> {
-        Self::filter_by_id(id)
-            .filter(Self::fields().subscriber_id().eq(subscriber_id))
+        Self::by_id_for_subscriber(id, subscriber_id)
             .select(Self::fields().last_seq())
             .first()
     }
