@@ -1282,9 +1282,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.0",
@@ -3159,9 +3159,9 @@ dependencies = [
 
 [[package]]
 name = "libsqlite3-sys"
-version = "0.38.2"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1d20bef17f513b9b3004532233187769cd072d790971f4e4da0e346eb6401e8"
+checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
  "cc",
  "pkg-config",
@@ -3199,9 +3199,9 @@ dependencies = [
 
 [[package]]
 name = "linktime"
-version = "0.18.0"
+version = "0.19.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "747e3b77d4686c927ec2052a2dcc3943e734a31b279c8f12b4332357ad9be5c8"
+checksum = "3cba02d31fade3b78b868105c665e631cde45acceb32e6a87d770414cbc31578"
 dependencies = [
  "ctor",
  "dtor",
@@ -4212,9 +4212,9 @@ dependencies = [
 
 [[package]]
 name = "pluralizer"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b3eba432a00a1f6c16f39147847a870e94e2e9b992759b503e330efec778cbe"
+checksum = "04ce2d0ba56221e6c35e611c313f5cdff3686691d59ff212a042256cc0b93c37"
 dependencies = [
  "once_cell",
  "regex",
@@ -4968,19 +4968,18 @@ dependencies = [
 
 [[package]]
 name = "rsqlite-vfs"
-version = "0.1.1"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c51c9ae4df8a7fba42103df5c621fa3c37eccf3a3c650879e90fc48b11cc192c"
+checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
 dependencies = [
- "hashbrown 0.16.1",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "rusqlite"
-version = "0.40.2"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23f2a97da3e3873c73cb2a2e71b35c40ff95e0b1eefa8d72d8499a6928c3b5b3"
+checksum = "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba"
 dependencies = [
  "bitflags 2.13.0",
  "fallible-iterator",
@@ -5600,14 +5599,12 @@ dependencies = [
 
 [[package]]
 name = "sqlite-wasm-rs"
-version = "0.5.5"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc3efc0da82635d7e1ced0053bbbfa8c7ab9645d0bf36ceb4f7127bb85315d75"
+checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
 dependencies = [
  "cc",
- "js-sys",
  "rsqlite-vfs",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -6548,7 +6545,7 @@ checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
 [[package]]
 name = "toasty"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=29e06a6b84c325740b5420878f7cc43240963b88#29e06a6b84c325740b5420878f7cc43240963b88"
+source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
 dependencies = [
  "async-trait",
  "bit-set 0.11.1",
@@ -6574,7 +6571,7 @@ dependencies = [
 [[package]]
 name = "toasty-core"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=29e06a6b84c325740b5420878f7cc43240963b88#29e06a6b84c325740b5420878f7cc43240963b88"
+source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
 dependencies = [
  "async-trait",
  "bit-set 0.11.1",
@@ -6594,7 +6591,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-sqlite"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=29e06a6b84c325740b5420878f7cc43240963b88#29e06a6b84c325740b5420878f7cc43240963b88"
+source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
 dependencies = [
  "async-trait",
  "indexmap",
@@ -6609,7 +6606,7 @@ dependencies = [
 [[package]]
 name = "toasty-macros"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=29e06a6b84c325740b5420878f7cc43240963b88#29e06a6b84c325740b5420878f7cc43240963b88"
+source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
 dependencies = [
  "heck",
  "indexmap",
@@ -6623,7 +6620,7 @@ dependencies = [
 [[package]]
 name = "toasty-sql"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=29e06a6b84c325740b5420878f7cc43240963b88#29e06a6b84c325740b5420878f7cc43240963b88"
+source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
 dependencies = [
  "serde",
  "serde_json",

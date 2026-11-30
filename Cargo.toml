@@ -60,7 +60,7 @@ proptest             = { version = "1.12.0" }
 rand                 = { version = "0.10.4" }
 reqwest              = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
 rmcp                 = { version = "3.11.0", default-features = false, features = ["macros", "server", "transport-io"] }
-rusqlite             = { version = "0.40.2" }
+rusqlite             = { version = "0.43.0" }
 rustls               = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 schemars             = { version = "1.2.3", default-features = false, features = ["derive"] }
 serde                = { version = "1.0.229", features = ["derive"] }
@@ -70,8 +70,9 @@ sqlx                 = { version = "0.9.1", default-features = false }
 strum                = { version = "0.28.0", features = ["derive"] }
 tempfile             = { version = "3.27.0" }
 thiserror            = { version = "2.0.21" }
-toasty               = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "29e06a6b84c325740b5420878f7cc43240963b88", default-features = false }
-toasty-driver-sqlite  = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "29e06a6b84c325740b5420878f7cc43240963b88" }
+# tokio-rs/toasty#1273 updates the SQLite driver to rusqlite 0.43.
+toasty               = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "ad636d2bd3c47077e73221cd4bdce54f77677db2", default-features = false }
+toasty-driver-sqlite  = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "ad636d2bd3c47077e73221cd4bdce54f77677db2" }
 tokio                = { version = "1.54.1", default-features = false }
 tokio-util           = { version = "0.7.20" }
 toml                 = { version = "1.2.3" }
