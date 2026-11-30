@@ -4,7 +4,7 @@ use graphql_client::Response;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
 use synd_support::o11y::opentelemetry::extension::OpenTelemetrySpanExt as _;
-use tracing::{Span, debug, warn};
+use tracing::{Span, debug};
 
 use super::Client;
 use crate::SyndApiError;
@@ -38,15 +38,6 @@ pub(super) enum GraphqlOutcome<T> {
     Empty,
 }
 
-/// GraphQL data accepted by an operation that permits partial results.
-pub(super) enum AcceptedGraphqlData<T> {
-    Complete(T),
-    Partial {
-        data: T,
-        errors: Vec<graphql_client::Error>,
-    },
-}
-
 impl<T> GraphqlOutcome<T> {
     pub(super) fn require_complete(self) -> Result<T, SyndApiError> {
         match self {
@@ -57,31 +48,6 @@ impl<T> GraphqlOutcome<T> {
             Self::Empty => Err(SyndApiError::UnexpectedResponse {
                 context: "response does not contain data and errors",
             }),
-        }
-    }
-
-    pub(super) fn accept_partial(self) -> Result<AcceptedGraphqlData<T>, SyndApiError> {
-        match self {
-            Self::Complete(data) => Ok(AcceptedGraphqlData::Complete(data)),
-            Self::Partial { data, errors } => Ok(AcceptedGraphqlData::Partial { data, errors }),
-            Self::Rejected { errors } => Err(SyndApiError::Graphql { errors }),
-            Self::Empty => Err(SyndApiError::UnexpectedResponse {
-                context: "response does not contain data and errors",
-            }),
-        }
-    }
-}
-
-impl<T> AcceptedGraphqlData<T> {
-    pub(super) fn warn_partial_errors(&self) {
-        if let Self::Partial { errors, .. } = self {
-            warn!(?errors, "GraphQL query returned partial errors");
-        }
-    }
-
-    pub(super) fn into_data(self) -> T {
-        match self {
-            Self::Complete(data) | Self::Partial { data, .. } => data,
         }
     }
 }

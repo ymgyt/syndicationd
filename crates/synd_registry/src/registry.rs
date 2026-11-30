@@ -240,16 +240,13 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         Ok(self.db.list_timelines(query).await?)
     }
 
-    /// Gets a named timeline belonging to the subscriber.
+    /// Gets a named timeline, or `None` if this subscriber has no timeline with that ID.
     pub async fn get_timeline(
         &self,
         subscriber_id: &SubscriberId,
         timeline_id: TimelineId,
-    ) -> Result<Timeline, FeedRegistryError> {
-        self.db
-            .load_timeline(subscriber_id, timeline_id)
-            .await?
-            .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })
+    ) -> Result<Option<Timeline>, FeedRegistryError> {
+        Ok(self.db.load_timeline(subscriber_id, timeline_id).await?)
     }
 
     pub async fn list_timeline_entries(

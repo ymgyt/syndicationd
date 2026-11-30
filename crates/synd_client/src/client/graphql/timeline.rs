@@ -1,6 +1,6 @@
-use tracing::instrument;
+use tracing::{instrument, warn};
 
-use super::GraphqlRequest;
+use super::{GraphqlOutcome, GraphqlRequest};
 use crate::{
     Client, SyndApiError,
     payload::{
@@ -44,24 +44,33 @@ struct CreateTimelineData {
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct TimelineEntriesData {
-    output: TimelineEntriesOutput,
+struct TimelineQueryData<T> {
+    output: TimelineQueryOutput<T>,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct TimelineEntriesOutput {
-    timeline: TimelineEntries,
+struct TimelineQueryOutput<T> {
+    timeline: Option<T>,
+}
+
+impl<T> GraphqlOutcome<TimelineQueryData<T>> {
+    fn require_timeline(self, timeline_id: TimelineId) -> Result<T, SyndApiError> {
+        let data = match self {
+            Self::Partial { data, errors } if data.output.timeline.is_some() => {
+                warn!(?errors, "GraphQL query returned partial errors");
+                data
+            }
+            outcome => outcome.require_complete()?,
+        };
+        data.output
+            .timeline
+            .ok_or(SyndApiError::TimelineNotFound(timeline_id))
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct TimelineEntries {
     entries: TimelineEntryConnection,
-}
-
-impl From<TimelineEntriesData> for TimelineEntryConnection {
-    fn from(data: TimelineEntriesData) -> Self {
-        data.output.timeline.entries
-    }
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -73,24 +82,8 @@ struct TimelineChangesVariables {
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct TimelineChangesData {
-    output: TimelineChangesOutput,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct TimelineChangesOutput {
-    timeline: TimelineChanges,
-}
-
-#[derive(Debug, serde::Deserialize)]
 struct TimelineChanges {
     changes: TimelineChangesPayload,
-}
-
-impl From<TimelineChangesData> for TimelineChangesPayload {
-    fn from(data: TimelineChangesData) -> Self {
-        data.output.timeline.changes
-    }
 }
 
 impl Client {
@@ -135,12 +128,13 @@ impl Client {
         } else {
             TIMELINE_ENTRIES_QUERY
         };
-        let outcome = self
-            .execute_graphql::<_, TimelineEntriesData>(&GraphqlRequest::new(query, request))
+        let timeline = self
+            .execute_graphql::<_, TimelineQueryData<TimelineEntries>>(&GraphqlRequest::new(
+                query, &request,
+            ))
             .await?
-            .accept_partial()?;
-        outcome.warn_partial_errors();
-        Ok(outcome.into_data().into())
+            .require_timeline(request.timeline_id())?;
+        Ok(timeline.entries)
     }
 
     #[instrument(skip(self))]
@@ -150,8 +144,8 @@ impl Client {
         since: i64,
         first: i64,
     ) -> Result<TimelineChangesPayload, SyndApiError> {
-        let outcome = self
-            .execute_graphql::<_, TimelineChangesData>(&GraphqlRequest::new(
+        let timeline = self
+            .execute_graphql::<_, TimelineQueryData<TimelineChanges>>(&GraphqlRequest::new(
                 TIMELINE_CHANGES_QUERY,
                 TimelineChangesVariables {
                     timeline_id,
@@ -160,8 +154,7 @@ impl Client {
                 },
             ))
             .await?
-            .accept_partial()?;
-        outcome.warn_partial_errors();
-        Ok(outcome.into_data().into())
+            .require_timeline(timeline_id)?;
+        Ok(timeline.changes)
     }
 }

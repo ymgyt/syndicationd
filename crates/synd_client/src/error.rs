@@ -6,6 +6,8 @@ use thiserror::Error;
 use tokio_tungstenite::tungstenite;
 use url::Url;
 
+use crate::payload::TimelineId;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Retryability {
     Retryable,
@@ -29,6 +31,8 @@ pub enum SyndApiError {
     },
     #[error("graphql error: {errors:?}")]
     Graphql { errors: Vec<graphql_client::Error> },
+    #[error("timeline not found: {0}")]
+    TimelineNotFound(TimelineId),
     #[error("maxUnicodeWidth must be between 0 and 1000 (got {0})")]
     InvalidExcerptWidth(u16),
     #[error("session open rejected: {0}")]
@@ -89,6 +93,7 @@ impl SyndApiError {
             | Self::DecodeResponse(_)
             | Self::HttpStatus { .. }
             | Self::Graphql { .. }
+            | Self::TimelineNotFound(_)
             | Self::InvalidExcerptWidth(_)
             | Self::OpenSession(_)
             | Self::RenewSession(_)

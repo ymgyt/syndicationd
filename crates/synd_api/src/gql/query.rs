@@ -155,11 +155,11 @@ impl FeedRegistry {
         Ok(timelines.into_iter().map(Timeline).collect())
     }
 
-    async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Timeline> {
+    async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Option<Timeline>> {
         let timeline = registry(cx)
             .get_timeline(&subscriber_id(cx), timeline_id.parse()?)
             .await?;
-        Ok(Timeline(timeline))
+        Ok(timeline.map(Timeline))
     }
 }
 
