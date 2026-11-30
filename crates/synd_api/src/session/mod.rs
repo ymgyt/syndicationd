@@ -372,13 +372,7 @@ mod tests {
 
     #[test]
     fn opens_and_closes_session() {
-        let supported = CapabilitySet::new(["timeline.read", capability::SUBSCRIPTION_WRITE]);
-        let sessions = DaemonSessions::new(
-            supported.clone(),
-            DaemonSessionConfig::default(),
-            SessionIdIssuer::new(42, 1),
-            None,
-        );
+        let sessions = test_sessions(DaemonSessionConfig::default(), None);
 
         let opened = sessions
             .open(&OpenSessionRequest::new(CapabilitySet::new([
@@ -386,7 +380,10 @@ mod tests {
             ])))
             .unwrap();
 
-        assert_eq!(opened.available_capabilities(), &supported);
+        assert_eq!(
+            opened.available_capabilities(),
+            &capability::local_api_capabilities()
+        );
         assert_eq!(sessions.active_session_count(), 1);
 
         let close = CloseSessionRequest::new(opened.session_id().clone());
