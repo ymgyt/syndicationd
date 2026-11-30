@@ -10,7 +10,7 @@ use crate::{
         FeedRegistryDb, FeedRegistryDbExt, TimelineDb,
         model::{self, AsDb},
     },
-    event::{Event, EventRecorder, RecordedEvents, TimelineCreatedEvent},
+    event::{Event, EventJournalAppend, EventRecorder, RecordedEvents, TimelineCreatedEvent},
     handler::{CommandHandler, HandledCommand},
     sqlite::{SqliteFeedRegistryDb, ToastyErrorExt},
 };
@@ -30,12 +30,10 @@ impl<S> TimelineHandler<S> {
             clock,
         }
     }
-}
 
-impl<S: FeedRegistryDb> TimelineHandler<S> {
     async fn record_event(
         &self,
-        tx: &mut S::Tx<'_>,
+        tx: &mut (impl EventJournalAppend + Send),
         event: impl Into<Event>,
     ) -> RegistryDbResult<RecordedEvents> {
         let mut recorded = RecordedEvents::with_capacity(1);
@@ -56,17 +54,22 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler<SqliteFeedRegistr
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let expression = self.compiler.compile(&command.filter_expression).await?;
         let timeline_id = TimelineId::generate();
-        let mut db = self.db.toasty.clone();
-        let mut tx = db.transaction().await?;
 
-        match model::Timeline::create()
+        let create_timeline = model::Timeline::create()
             .id(timeline_id.as_db())
             .subscriber_id(command.subscriber_id.as_db())
             .name(command.name.as_db())
-            .filter_expression(expression.cel_text().as_str())
-            .exec(&mut tx)
-            .await
-        {
+            .filter_expression(expression.cel_text().as_str());
+        let timeline_created = |command: CreateTimelineCommand| TimelineCreatedEvent {
+            timeline_id,
+            subscriber_id: command.subscriber_id,
+            name: command.name,
+            filter: Filter::from(expression.as_ref()),
+        };
+
+        let mut db = self.db.toasty.clone();
+        let mut tx = db.transaction().await?;
+        match create_timeline.exec(&mut tx).await {
             Ok(_) => {}
             // (subscriber_id, name) is the timeline table's only UNIQUE constraint.
             Err(err) if err.is_unique_violation() => {
@@ -75,16 +78,8 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler<SqliteFeedRegistr
             Err(err) => return Err(err.into()),
         }
 
-        let event = TimelineCreatedEvent {
-            timeline_id,
-            subscriber_id: command.subscriber_id,
-            name: command.name,
-            filter: Filter::from(expression.as_ref()),
-        };
-        let mut recorded_events = RecordedEvents::with_capacity(1);
-        EventRecorder::new(&mut tx, &mut recorded_events, self.clock.as_ref())
-            .record(event)
-            .await?;
+        let event = timeline_created(command);
+        let recorded_events = self.record_event(&mut tx, event).await?;
         tx.commit().await?;
 
         Ok(HandledCommand {
