@@ -82,7 +82,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         &self,
         query: SubscriptionsQuery,
     ) -> RegistryDbResult<Subscriptions> {
-        type S = model::FeedSubscriptionView;
+        type S = model::view::FeedSubscriptionView;
 
         S::filter_by_subscriber_id(query.subscriber_id.as_str())
             .filter(S::after_url(query.after.as_ref()))
@@ -166,7 +166,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         &self,
         query: TimelineEntriesQuery,
     ) -> RegistryDbResult<TimelineEntriesPage> {
-        type E = model::TimelineEntryView;
+        type E = model::view::TimelineEntryView;
 
         E::filter(E::on_timeline(
             query.timeline_id.as_db(),
@@ -189,7 +189,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         query: TimelineChangesQuery,
     ) -> RegistryDbResult<TimelineChangesPage> {
         type T = model::Timeline;
-        type E = model::TimelineEntryChangeView;
+        type E = model::view::TimelineEntryChangeView;
 
         self.toasty
             .with_tx(async |tx| {

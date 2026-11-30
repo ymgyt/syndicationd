@@ -17,8 +17,8 @@ use super::SqliteFeedRegistryDb;
 use crate::{
     RegistryDbError, RegistryDbResult,
     db::model::{
-        CrawlState, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription, FeedSubscriptionView,
-        Timeline, TimelineEntryChangeView, TimelineEntryView,
+        CrawlState, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription, Timeline,
+        view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
     },
 };
 

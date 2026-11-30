@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     FeedRegistryError, RegistryDbResult,
-    db::{InsertTimelineOutcome, TimelineDb, model::TimelineEntryChangeView},
+    db::{InsertTimelineOutcome, TimelineDb, model::view::TimelineEntryChangeView},
     entry::SubscribedEntry,
     event::TimelineCreatedEvent,
     query::{TimelineChange, TimelineEntry, TimelineEntryCursor, TimelinesQuery},

@@ -7,7 +7,7 @@ use thiserror::Error;
 
 use crate::{
     RegistryDbError,
-    db::{document::verify_document_key, model::TimelineEntryView},
+    db::{document::verify_document_key, model::view::TimelineEntryView},
     entry::SubscribedEntry,
     query::Page,
     subscription::SubscriberId,

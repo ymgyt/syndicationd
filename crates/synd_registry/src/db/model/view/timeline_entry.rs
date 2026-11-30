@@ -8,8 +8,10 @@ use toasty::{
     stmt::{Expr, IntoExpr},
 };
 
-use super::{FeedUrl, SubscriberId, Timeline, timeline::TimelineId};
-use crate::timeline::query::TimelineEntryCursor;
+use crate::{
+    db::model::{FeedUrl, SubscriberId, Timeline, timeline::TimelineId},
+    timeline::query::TimelineEntryCursor,
+};
 
 /// A live timeline entry with its feed metadata and the timeline owner's subscription labels.
 // TODO: Preserve the view DDL from migration 0013 when switching migration generators (#485).
