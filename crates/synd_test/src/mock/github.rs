@@ -3,7 +3,7 @@ use serde_json::json;
 use tracing::info;
 
 pub mod notifications {
-    use std::{ops::Sub, sync::LazyLock};
+    use std::{sync::LazyLock, time::Duration};
 
     #[allow(clippy::wildcard_imports)]
     use super::*;
@@ -13,7 +13,7 @@ pub mod notifications {
         http::StatusCode,
         response::{IntoResponse, Response},
     };
-    use chrono::{DateTime, Duration, TimeZone, Utc};
+    use jiff::Timestamp;
     use serde::Serialize;
     use serde_json::Value;
 
@@ -26,8 +26,7 @@ pub mod notifications {
         page: u8,
     }
 
-    pub static NOW: LazyLock<DateTime<Utc>> =
-        LazyLock::new(|| Utc::with_ymd_and_hms(&Utc, 2024, 7, 5, 8, 0, 0).unwrap());
+    pub static NOW: LazyLock<Timestamp> = LazyLock::new(|| "2024-07-05T08:00:00Z".parse().unwrap());
 
     pub async fn list(Query(n): Query<Notifications>) -> Response {
         if n.page == 1 {
@@ -43,7 +42,7 @@ pub mod notifications {
                       },
                       "reason": "mention",
                       "unread": true,
-                      "updated_at": NOW.sub(Duration::hours(1)),
+                      "updated_at": *NOW - Duration::from_hours(1),
                       "url": "https://api.ymgyt.io/notifications/threads/1",
                   },
                   {
@@ -56,7 +55,7 @@ pub mod notifications {
                       },
                       "reason": "mention",
                       "unread": true,
-                      "updated_at": NOW.sub(Duration::hours(2)),
+                      "updated_at": *NOW - Duration::from_hours(2),
                       "url": "https://api.ymgyt.io/notifications/threads/2",
                   },
                   {
@@ -69,7 +68,7 @@ pub mod notifications {
                       },
                       "reason": "subscribed",
                       "unread": true,
-                      "updated_at": NOW.sub(Duration::hours(3)),
+                      "updated_at": *NOW - Duration::from_hours(3),
                       "url": "https://api.ymgyt.io/notifications/threads/3",
                   },
                   {
@@ -82,7 +81,7 @@ pub mod notifications {
                       },
                       "reason": "review_requested",
                       "unread": true,
-                      "updated_at": NOW.sub(Duration::hours(4)),
+                      "updated_at": *NOW - Duration::from_hours(4),
                       "url": "https://api.ymgyt.io/notifications/threads/4",
                   }
                 ],

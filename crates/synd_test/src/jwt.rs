@@ -1,9 +1,6 @@
-use std::{
-    ops::{Add, Sub},
-    time::Duration,
-};
+use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_auth::jwt;
 
 use crate::{TEST_EMAIL, private_key_buff};
@@ -21,6 +18,8 @@ pub(super) fn google_test_jwt() -> String {
     };
     let encoding_key =
         jsonwebtoken::EncodingKey::from_ec_pem(private_key_buff().as_slice()).unwrap();
+    let iat = Timestamp::now();
+    let exp = iat + Duration::from_hours(1);
     let claims = jwt::google::Claims {
         iss: "https://accounts.google.com".into(),
         azp: DUMMY_GOOGLE_CLIENT_ID.to_owned(),
@@ -28,15 +27,15 @@ pub(super) fn google_test_jwt() -> String {
         sub: "123456789".into(),
         email: TEST_EMAIL.to_owned(),
         email_verified: true,
-        iat: Utc::now().timestamp(),
-        exp: Utc::now().add(Duration::from_hours(1)).timestamp(),
+        iat: iat.as_second(),
+        exp: exp.as_second(),
     };
 
     jsonwebtoken::encode(&header, &claims, &encoding_key).unwrap()
 }
 
 /// Return encoded expired jwt and `expired_at`
-pub fn google_expired_jwt() -> (String, DateTime<Utc>) {
+pub fn google_expired_jwt() -> (String, Timestamp) {
     let header = jsonwebtoken::Header {
         typ: Some("JST".into()),
         // google use Allgorithm::RS256, but our testing private key use ECDSA
@@ -46,10 +45,8 @@ pub fn google_expired_jwt() -> (String, DateTime<Utc>) {
     };
     let encoding_key =
         jsonwebtoken::EncodingKey::from_ec_pem(private_key_buff().as_slice()).unwrap();
-    let iat = Utc::now().sub(Duration::from_hours(24));
-    let exp = Utc::now()
-        .sub(Duration::from_hours(24))
-        .add(Duration::from_hours(1));
+    let iat = Timestamp::now() - Duration::from_hours(24);
+    let exp = iat + Duration::from_hours(1);
     let claims = jwt::google::Claims {
         iss: "https://accounts.google.com".into(),
         azp: DUMMY_GOOGLE_CLIENT_ID.to_owned(),
@@ -57,8 +54,8 @@ pub fn google_expired_jwt() -> (String, DateTime<Utc>) {
         sub: "123456789".into(),
         email: TEST_EMAIL.to_owned(),
         email_verified: true,
-        iat: iat.timestamp(),
-        exp: exp.timestamp(),
+        iat: iat.as_second(),
+        exp: exp.as_second(),
     };
 
     (
