@@ -18,7 +18,7 @@ use crate::{
         target_list::{CrawlTarget, FeedSubscriptions},
     },
     entry::Entries,
-    error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
+    error::{RegistryDbError, RegistryDbResult},
     event::{EventJournal, EventJournalAppend},
     feed::FeedUpdate,
     query::{
@@ -226,13 +226,6 @@ pub trait TimelineDb {
         subscriber_id: &SubscriberId,
         timeline_id: TimelineId,
     ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
-
-    /// Saves the current definition of a subscriber's existing timeline.
-    fn save_timeline(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        timeline: &Timeline,
-    ) -> impl Future<Output = Result<(), FeedRegistryError>> + Send;
 
     fn list_timelines(
         &mut self,

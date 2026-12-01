@@ -59,7 +59,7 @@ where
             config,
             event_dispatch: EventDispatch::new(config),
             clock: Arc::new(SystemClock),
-            compiler: FilterCompiler::default(),
+            compiler: FilterCompiler::shared().clone(),
         }
     }
 
@@ -270,13 +270,7 @@ impl FeedRegistry<SqliteFeedRegistryDb> {
             .publish(handled.recorded_events);
         Ok(handled.output)
     }
-}
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: TimelineDb,
-{
     /// Updates the timeline definition. Omitted fields retain their current values.
     pub async fn update_timeline(
         &self,

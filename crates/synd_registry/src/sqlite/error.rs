@@ -1,4 +1,4 @@
-use synd_feed::entry::EntryId;
+use synd_feed::{entry::EntryId, types::TimelineName};
 
 use super::compression::CompressionError;
 use crate::{
@@ -94,13 +94,14 @@ fn sqlite_extended_error_code(err: &toasty::Error) -> Option<i32> {
         .map(|sqlite| sqlite.extended_code)
 }
 
-pub(crate) trait ToastyErrorExt {
-    fn is_unique_violation(&self) -> bool;
-}
-
-impl ToastyErrorExt for toasty::Error {
-    fn is_unique_violation(&self) -> bool {
-        sqlite_extended_error_code(self) == Some(rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
+impl FeedRegistryError {
+    pub(crate) fn from_timeline_write(err: toasty::Error, name: &TimelineName) -> Self {
+        // (subscriber_id, name) is the timeline table's only UNIQUE constraint.
+        if sqlite_extended_error_code(&err) == Some(rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE) {
+            Self::TimelineNameAlreadyExists { name: name.clone() }
+        } else {
+            err.into()
+        }
     }
 }
 

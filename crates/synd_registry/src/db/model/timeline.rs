@@ -1,8 +1,11 @@
-use toasty::{Embed, Model, schema::QueryMany, stmt::Query};
+use toasty::{Embed, Executor, Model, schema::QueryMany, stmt::Query};
 use uuid::Uuid;
 
 use super::{AsDb, SubscriberId};
-use crate::timeline::{self, Filter};
+use crate::{
+    FeedRegistryError,
+    timeline::{self, Filter, SubscriberTimeline},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineId(Uuid);
@@ -43,6 +46,18 @@ pub(crate) struct Timeline {
 }
 
 impl Timeline {
+    pub(crate) async fn load(
+        executor: &mut impl Executor,
+        timeline_id: timeline::TimelineId,
+    ) -> Result<SubscriberTimeline, FeedRegistryError> {
+        Self::filter_by_id(timeline_id.as_db())
+            .first()
+            .exec(executor)
+            .await?
+            .map(SubscriberTimeline::from)
+            .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })
+    }
+
     pub(crate) fn by_id_for_subscriber(
         id: TimelineId,
         subscriber_id: SubscriberId,
@@ -57,15 +72,35 @@ impl Timeline {
     }
 }
 
-impl From<Timeline> for timeline::Timeline {
-    fn from(timeline: Timeline) -> Self {
+impl timeline::Timeline {
+    pub(crate) async fn save(&self, executor: &mut impl Executor) -> Result<(), FeedRegistryError> {
+        Timeline::update_by_id(self.id.as_db())
+            .name(self.name.as_db())
+            .filter_expression(self.filter.expression.as_str())
+            .exec(executor)
+            .await
+            .map_err(|err| FeedRegistryError::from_timeline_write(err, &self.name))
+    }
+}
+
+impl From<Timeline> for SubscriberTimeline {
+    fn from(row: Timeline) -> Self {
         Self {
-            id: timeline.id.0.into(),
-            name: timeline.name.0.into(),
-            last_seq: timeline.last_seq,
-            filter: Filter {
-                expression: timeline.filter_expression.into(),
+            subscriber_id: row.subscriber_id.into(),
+            timeline: timeline::Timeline {
+                id: row.id.0.into(),
+                name: row.name.0.into(),
+                last_seq: row.last_seq,
+                filter: Filter {
+                    expression: row.filter_expression.into(),
+                },
             },
         }
+    }
+}
+
+impl From<Timeline> for timeline::Timeline {
+    fn from(row: Timeline) -> Self {
+        SubscriberTimeline::from(row).timeline
     }
 }

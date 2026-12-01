@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use cel::{Env, ParseErrors, Program};
 use moka::future::Cache;
@@ -86,6 +86,11 @@ impl Default for FilterCompiler {
 }
 
 impl FilterCompiler {
+    pub(crate) fn shared() -> &'static Self {
+        static COMPILER: LazyLock<FilterCompiler> = LazyLock::new(FilterCompiler::default);
+        &COMPILER
+    }
+
     pub async fn compile(
         &self,
         cel_text: &CelText,

@@ -6,7 +6,7 @@ use super::{
     error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
 };
 use crate::{
-    FeedRegistryError, RegistryDbResult,
+    RegistryDbResult,
     db::{TimelineDb, model::view::TimelineEntryChangeView},
     entry::SubscribedEntry,
     query::{TimelineChange, TimelineEntry, TimelineEntryCursor, TimelinesQuery},
@@ -181,36 +181,6 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         .await
         .map_err(SqliteError::from)
         .db()
-    }
-
-    async fn save_timeline(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        timeline: &Timeline,
-    ) -> Result<(), FeedRegistryError> {
-        let result = sqlx::query(
-            r#"UPDATE timeline
-               SET name = ?, filter_expression = ?
-               WHERE subscriber_id = ? AND timeline_id = ?"#,
-        )
-        .bind(&timeline.name)
-        .bind(&timeline.filter.expression)
-        .bind(subscriber_id.as_str())
-        .bind(timeline.id)
-        .execute(&mut *self.tx)
-        .await;
-        match result {
-            Ok(result) if result.rows_affected() == 0 => Err(FeedRegistryError::TimelineNotFound {
-                timeline_id: timeline.id,
-            }),
-            Ok(_) => Ok(()),
-            Err(sqlx::Error::Database(err)) if err.is_unique_violation() => {
-                Err(FeedRegistryError::TimelineNameAlreadyExists {
-                    name: timeline.name.clone(),
-                })
-            }
-            Err(err) => Err(SqliteError::from(err)).db().map_err(Into::into),
-        }
     }
 
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {

@@ -11,7 +11,7 @@ use std::{
 use chrono::{DateTime, Utc};
 use synd_feed::{
     entry::{EntryId, SyndEntry},
-    types::{FeedMeta, FeedUrl, TimelineName},
+    types::{FeedMeta, FeedUrl},
 };
 use tokio::sync::{Mutex, MutexGuard};
 
@@ -27,7 +27,7 @@ use crate::{
         TimelineDb,
     },
     entry::{Entries, SubscribedEntry},
-    error::{FeedRegistryError, RegistryDbError, RegistryDbResult},
+    error::{RegistryDbError, RegistryDbResult},
     event::{
         Event, EventCursor, EventCursorPos, EventInterests, EventJournal, EventJournalAppend,
         EventType, JournaledEvent, ProcessorId,
@@ -100,17 +100,6 @@ impl InMemoryState {
             .collect();
         timelines.sort_unstable_by(|a, b| a.name.cmp(&b.name));
         timelines
-    }
-
-    fn timeline_named(
-        &self,
-        subscriber_id: &SubscriberId,
-        name: &TimelineName,
-    ) -> Option<&Timeline> {
-        self.timelines
-            .values()
-            .find(|stored| &stored.subscriber_id == subscriber_id && &stored.timeline.name == name)
-            .map(|stored| &stored.timeline)
     }
 }
 
@@ -702,33 +691,6 @@ impl TimelineDb for InMemoryRegistryTx<'_> {
             .state
             .owned_timeline(timeline_id, subscriber_id)
             .cloned())
-    }
-
-    async fn save_timeline(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        timeline: &Timeline,
-    ) -> Result<(), FeedRegistryError> {
-        let name_in_use = self
-            .state
-            .timeline_named(subscriber_id, &timeline.name)
-            .is_some_and(|other| other.id != timeline.id);
-        let stored = self
-            .state
-            .timelines
-            .get_mut(&timeline.id)
-            .filter(|stored| &stored.subscriber_id == subscriber_id)
-            .ok_or(FeedRegistryError::TimelineNotFound {
-                timeline_id: timeline.id,
-            })?;
-        if name_in_use {
-            return Err(FeedRegistryError::TimelineNameAlreadyExists {
-                name: timeline.name.clone(),
-            });
-        }
-        stored.timeline.name.clone_from(&timeline.name);
-        stored.timeline.filter.clone_from(&timeline.filter);
-        Ok(())
     }
 
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {

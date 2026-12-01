@@ -43,7 +43,6 @@ mod subscription;
 mod timeline;
 
 pub use connection::MigrationError;
-pub(crate) use error::ToastyErrorExt;
 
 /// SQLite-backed registry database handle.
 #[derive(Clone)]
