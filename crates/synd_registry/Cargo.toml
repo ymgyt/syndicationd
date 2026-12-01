@@ -42,7 +42,6 @@ zstd        = { workspace = true }
 [features]
 default = []
 graphql = ["dep:async-graphql"]
-test    = []
 
 [dev-dependencies]
 anyhow = { workspace = true }
