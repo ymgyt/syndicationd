@@ -7419,7 +7419,7 @@ dependencies = [
 [[package]]
 name = "toasty"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "async-trait",
  "bit-set 0.11.1",
@@ -7449,7 +7449,7 @@ dependencies = [
 [[package]]
 name = "toasty-core"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "async-trait",
  "bit-set 0.11.1",
@@ -7470,7 +7470,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-mysql"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "async-trait",
  "jiff 0.2.46",
@@ -7486,7 +7486,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-postgresql"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "async-trait",
  "fallible-iterator 0.2.0",
@@ -7511,7 +7511,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-sqlite"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "async-trait",
  "indexmap",
@@ -7526,7 +7526,7 @@ dependencies = [
 [[package]]
 name = "toasty-driver-turso"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "async-trait",
  "serde",
@@ -7541,7 +7541,7 @@ dependencies = [
 [[package]]
 name = "toasty-macros"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "heck",
  "indexmap",
@@ -7555,7 +7555,7 @@ dependencies = [
 [[package]]
 name = "toasty-sql"
 version = "0.11.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=ad636d2bd3c47077e73221cd4bdce54f77677db2#ad636d2bd3c47077e73221cd4bdce54f77677db2"
+source = "git+https://github.com/tokio-rs/toasty?rev=96e92fb60490e1e84fb4e335954c3c087efa7b18#96e92fb60490e1e84fb4e335954c3c087efa7b18"
 dependencies = [
  "jiff 0.2.46",
  "serde",
