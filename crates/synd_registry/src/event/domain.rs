@@ -55,6 +55,9 @@ pub enum Event {
     #[serde(rename = "timeline.updated")]
     #[strum_discriminants(strum(serialize = "timeline.updated"))]
     TimelineUpdated(TimelineUpdatedEvent),
+    #[serde(rename = "timeline.deleted")]
+    #[strum_discriminants(strum(serialize = "timeline.deleted"))]
+    TimelineDeleted(TimelineDeletedEvent),
     #[serde(rename = "timeline.changed")]
     #[strum_discriminants(strum(serialize = "timeline.changed"))]
     TimelineChanged(TimelineChangedEvent),
@@ -331,6 +334,13 @@ pub struct TimelineUpdatedEvent {
     pub filter: Option<Filter>,
 }
 
+/// A subscriber's timeline was logically deleted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelineDeletedEvent {
+    pub timeline_id: TimelineId,
+    pub subscriber_id: SubscriberId,
+}
+
 /// Timeline membership changed for a subscriber.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineChangedEvent {
@@ -405,4 +415,8 @@ impl RegistryEvent for TimelineCreatedEvent {
 
 impl RegistryEvent for TimelineUpdatedEvent {
     const TYPE: EventType = EventType::TimelineUpdated;
+}
+
+impl RegistryEvent for TimelineDeletedEvent {
+    const TYPE: EventType = EventType::TimelineDeleted;
 }

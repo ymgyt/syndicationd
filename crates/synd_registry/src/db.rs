@@ -27,8 +27,7 @@ use crate::{
     },
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{
-        EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
-        Timeline, TimelineId,
+        EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, Timeline, TimelineId,
     },
 };
 
@@ -41,7 +40,7 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
 
     /// Loads the feed's last crawl, or `None` if it has never been crawled.
-    fn load_crawl_state(
+    fn find_crawl_state(
         &self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlState>>> + Send;
@@ -82,10 +81,9 @@ pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
         query: TimelinesQuery,
     ) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
 
-    /// Loads a timeline by ID within the subscriber's timelines.
-    fn load_timeline(
+    /// Loads the timeline by ID, returning None after logical deletion.
+    fn find_timeline(
         &self,
-        subscriber_id: &SubscriberId,
         timeline_id: TimelineId,
     ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
 
@@ -143,7 +141,7 @@ pub trait SubscriptionDb {
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<bool>> + Send;
 
-    fn load_feed_subscriptions(
+    fn find_feed_subscriptions(
         &mut self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<FeedSubscriptions>> + Send;
@@ -158,13 +156,13 @@ pub trait CrawlTargetDb {
         target: &CrawlTarget,
     ) -> impl Future<Output = RegistryDbResult<()>> + Send;
 
-    fn load_target(
+    fn find_target(
         &mut self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlTarget>>> + Send;
 
     /// Loads the scheduler facts for one active target.
-    fn load_crawl_due_input(
+    fn find_crawl_due_input(
         &mut self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlDueInput>>> + Send;
@@ -200,7 +198,7 @@ pub trait BlobDb {
         command: PutBlobCommand,
     ) -> impl Future<Output = RegistryDbResult<BlobRef>> + Send;
 
-    fn load_blob(
+    fn find_blob(
         &mut self,
         blob: BlobRef,
     ) -> impl Future<Output = RegistryDbResult<Vec<u8>>> + Send;
@@ -208,7 +206,7 @@ pub trait BlobDb {
 
 /// Transactional operations over parsed current feed state.
 pub trait FeedDb {
-    fn load_entries(
+    fn find_entries(
         &mut self,
         entry_ids: &[EntryId],
     ) -> impl Future<Output = RegistryDbResult<Entries>> + Send;
@@ -221,9 +219,14 @@ pub trait FeedDb {
 
 /// Transactional operations for reading and applying timeline membership.
 pub trait TimelineDb {
-    fn load_timeline(
+    /// Physically removes a logically deleted timeline and its membership rows.
+    fn hard_delete_timeline(
         &mut self,
-        subscriber_id: &SubscriberId,
+        timeline_id: TimelineId,
+    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
+
+    fn find_timeline(
+        &mut self,
         timeline_id: TimelineId,
     ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
 
@@ -244,21 +247,19 @@ pub trait TimelineDb {
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Vec<EntryId>>> + Send;
 
-    fn all_timelines(
-        &mut self,
-    ) -> impl Future<Output = RegistryDbResult<Vec<SubscriberTimeline>>> + Send;
+    fn all_timelines(&mut self) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
 
-    fn load_filter_contexts(
+    fn find_filter_contexts(
         &mut self,
         feed_urls: &[FeedUrl],
     ) -> impl Future<Output = RegistryDbResult<FilterContexts>> + Send;
 
-    fn load_selection_entries(
+    fn find_selection_entries(
         &mut self,
         entry_ids: &[EntryId],
     ) -> impl Future<Output = RegistryDbResult<SelectionEntries>> + Send;
 
-    fn load_entry_memberships(
+    fn find_entry_memberships(
         &mut self,
         entry_ids: &[EntryId],
     ) -> impl Future<Output = RegistryDbResult<EntryMemberships>> + Send;

@@ -91,8 +91,8 @@ struct PkRow {
 }
 
 impl FeedDb for super::SqliteRegistryTx<'_> {
-    async fn load_entries(&mut self, entry_ids: &[EntryId]) -> RegistryDbResult<Entries> {
-        entry::load(&mut self.tx, entry_ids).await.db()
+    async fn find_entries(&mut self, entry_ids: &[EntryId]) -> RegistryDbResult<Entries> {
+        entry::find(&mut self.tx, entry_ids).await.db()
     }
 
     async fn apply_feed_update(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {

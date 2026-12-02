@@ -232,7 +232,7 @@ where
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
         let started_at = job.started_at;
-        let previous_state = self.db.load_crawl_state(&feed_url).await?;
+        let previous_state = self.db.find_crawl_state(&feed_url).await?;
         let request = job.fetch_request(previous_state.as_ref());
 
         let outcome = tokio::select! {

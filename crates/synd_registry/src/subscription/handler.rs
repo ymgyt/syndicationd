@@ -38,7 +38,7 @@ impl<S> SubHandler<S> {
 
 impl SubState {
     /// Loads the current command-time state of one subscriber/feed relation.
-    async fn load<Tx>(tx: &mut Tx, subscription: &SubscriptionKey) -> RegistryDbResult<Self>
+    async fn find<Tx>(tx: &mut Tx, subscription: &SubscriptionKey) -> RegistryDbResult<Self>
     where
         Tx: SubscriptionDb + Send,
     {
@@ -136,7 +136,7 @@ where
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let (subscription, attrs) = command.into_parts(self.default_crawl_policy);
         let mut tx = self.db.begin().await?;
-        let state = SubState::load(&mut tx, &subscription).await?;
+        let state = SubState::find(&mut tx, &subscription).await?;
         let (outcome, event) = state.subscribe(subscription, attrs);
         let recorded_events = self.commit_event(tx, event).await?;
         Ok(HandledCommand {
@@ -160,7 +160,7 @@ where
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let subscription = command.into_subscription();
         let mut tx = self.db.begin().await?;
-        let state = SubState::load(&mut tx, &subscription).await?;
+        let state = SubState::find(&mut tx, &subscription).await?;
         let (outcome, event) = state.unsubscribe(subscription)?;
         let recorded_events = self.commit_event(tx, event).await?;
         Ok(HandledCommand {

@@ -8,7 +8,7 @@ use super::{
 };
 use crate::entry::{Changes, Entries};
 
-pub(super) async fn load(
+pub(super) async fn find(
     tx: &mut Transaction<'_, Sqlite>,
     entry_ids: &[EntryId],
 ) -> SqliteResult<Entries> {

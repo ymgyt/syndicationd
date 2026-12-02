@@ -156,9 +156,7 @@ impl FeedRegistry {
     }
 
     async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Option<Timeline>> {
-        let timeline = registry(cx)
-            .get_timeline(&subscriber_id(cx), timeline_id.parse()?)
-            .await?;
+        let timeline = registry(cx).find_timeline(timeline_id.parse()?).await?;
         Ok(timeline.map(Timeline))
     }
 }
@@ -193,7 +191,6 @@ impl Timeline {
         #[graphql(desc = "Include entries before this orderTime.")] until: Option<Rfc3339Time>,
     ) -> Result<Connection<String, TimelineEntry>> {
         let query = TimelineEntriesQuery {
-            subscriber_id: subscriber_id(cx),
             timeline_id: self.0.id,
             after: after
                 .as_deref()
@@ -216,7 +213,6 @@ impl Timeline {
         let limit = usize::try_from(first.unwrap_or(100).clamp(0, 500)).unwrap_or(0);
         let page = registry(cx)
             .list_timeline_changes(TimelineChangesQuery {
-                subscriber_id: subscriber_id(cx),
                 timeline_id: self.0.id,
                 since,
                 limit,

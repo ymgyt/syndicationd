@@ -1,9 +1,11 @@
 use std::{fmt, str::FromStr};
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use synd_feed::types::TimelineName;
 use uuid::Uuid;
 
+mod create;
 mod filter;
 mod handler;
 mod projection;
@@ -12,25 +14,37 @@ mod selection;
 mod update;
 
 pub use crate::command::UpdateTimelineCommand;
+use crate::{SubscriberId, event::TimelineDeletedEvent};
+pub use create::CreateParams;
 pub use filter::{
     CelText, EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext,
     FilterExpression,
 };
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
-pub use selection::{
-    EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
-};
+pub use selection::{EntryMemberships, FilterContexts, MembershipChange, SelectionEntries};
 
 /// A subscriber's named timeline and the filter that determines its entries.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct Timeline {
     pub id: TimelineId,
+    pub subscriber_id: SubscriberId,
     pub name: TimelineName,
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,
     #[sqlx(flatten)]
     pub filter: Filter,
+    pub(crate) deleted_at: Option<DateTime<Utc>>,
+}
+
+impl Timeline {
+    fn soft_delete(&mut self, deleted_at: DateTime<Utc>) -> TimelineDeletedEvent {
+        self.deleted_at = Some(deleted_at);
+        TimelineDeletedEvent {
+            timeline_id: self.id,
+            subscriber_id: self.subscriber_id.clone(),
+        }
+    }
 }
 
 /// Stable identity of a timeline, independent of its name.
@@ -41,7 +55,7 @@ pub struct Timeline {
 pub struct TimelineId(Uuid);
 
 impl TimelineId {
-    pub(crate) fn generate() -> Self {
+    fn generate() -> Self {
         Self(Uuid::new_v4())
     }
 

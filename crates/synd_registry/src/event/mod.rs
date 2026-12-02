@@ -12,7 +12,7 @@ pub use domain::{
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
     EntryDiscoveredEvent, Event, EventInterests, EventType, FeedSubscribedEvent,
     FeedUnsubscribedEvent, RegistryEvent, SubEvent, SubscriptionChangedEvent, TimelineChangedEvent,
-    TimelineCreatedEvent, TimelineUpdatedEvent,
+    TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
 };
 pub use journal::{
     EventCursor, EventCursorPos, EventJournal, EventJournalAppend, EventReadBatch, JournaledEvent,

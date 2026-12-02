@@ -9,18 +9,11 @@ use synd_feed::{
 };
 use tracing::warn;
 
-use super::{FilterContext, FilterExpression, Timeline, TimelineId};
+use super::{FilterContext, FilterExpression, TimelineId};
 use crate::{
     event::{EntryChangedEvent, EntryDiscoveredEvent},
     subscription::SubscriberId,
 };
-
-/// A named timeline together with the subscriber whose subscriptions it sees.
-#[derive(Clone, Debug)]
-pub struct SubscriberTimeline {
-    pub subscriber_id: SubscriberId,
-    pub timeline: Timeline,
-}
 
 pub type FilterContexts = HashMap<FeedUrl, HashMap<SubscriberId, FilterContext>>;
 pub type SelectionEntries = HashMap<EntryId, (FeedUrl, Entry)>;

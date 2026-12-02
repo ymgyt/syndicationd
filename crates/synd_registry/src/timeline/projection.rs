@@ -5,7 +5,7 @@ use synd_feed::types::FeedUrl;
 use tracing::{info, warn};
 
 use super::{
-    EntryMemberships, FilterCompiler, SubscriberTimeline, TimelineId,
+    EntryMemberships, FilterCompiler, Timeline, TimelineId,
     query::TimelinesQuery,
     selection::{EntrySelection, SelectionContext, SelectionTimeline},
 };
@@ -14,7 +14,8 @@ use crate::{
     event::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, FeedSubscribedEvent,
         FeedUnsubscribedEvent, InputBatch, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineUpdatedEvent,
+        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
+        TimelineUpdatedEvent,
     },
     subscription::{SubscriberId, SubscriptionKey},
 };
@@ -24,6 +25,7 @@ use crate::{
 pub enum TimelineProjInput {
     TimelineCreated(TimelineCreatedEvent),
     TimelineUpdated(TimelineUpdatedEvent),
+    TimelineDeleted(TimelineDeletedEvent),
     FeedSubscribed(FeedSubscribedEvent),
     FeedUnsubscribed(FeedUnsubscribedEvent),
     EntryDiscovered(EntryDiscoveredEvent),
@@ -34,6 +36,7 @@ impl EventInput for TimelineProjInput {
     const INTERESTS: &'static [EventType] = &[
         TimelineCreatedEvent::TYPE,
         TimelineUpdatedEvent::TYPE,
+        TimelineDeletedEvent::TYPE,
         FeedSubscribedEvent::TYPE,
         FeedUnsubscribedEvent::TYPE,
         EntryDiscoveredEvent::TYPE,
@@ -44,6 +47,7 @@ impl EventInput for TimelineProjInput {
         match event {
             Event::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
             Event::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
+            Event::TimelineDeleted(event) => Ok(Self::TimelineDeleted(event)),
             Event::FeedSubscribed(event) => Ok(Self::FeedSubscribed(event)),
             Event::FeedUnsubscribed(event) => Ok(Self::FeedUnsubscribed(event)),
             Event::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
@@ -80,24 +84,19 @@ impl TimelineProj {
     async fn reevaluate_timeline(
         &self,
         tx: &mut impl TimelineDb,
-        subscriber_id: &SubscriberId,
         timeline_id: TimelineId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let Some(timeline) = tx.load_timeline(subscriber_id, timeline_id).await? else {
+        let Some(timeline) = tx.find_timeline(timeline_id).await? else {
             return Ok(());
         };
-        let timelines = self
-            .compile_timelines([SubscriberTimeline {
-                subscriber_id: subscriber_id.clone(),
-                timeline,
-            }])
-            .await;
+        let subscriber_id = timeline.subscriber_id.clone();
+        let timelines = self.compile_timelines([timeline]).await;
         if timelines.is_empty() {
             return Ok(());
         }
 
-        let catalog = tx.subscribed_entry_ids(subscriber_id).await?;
+        let catalog = tx.subscribed_entry_ids(&subscriber_id).await?;
         let entries = catalog
             .iter()
             .map(|(feed, id)| EntrySelection::existing(feed, id));
@@ -116,12 +115,7 @@ impl TimelineProj {
                 subscriber_id: sub.subscriber_id.clone(),
             })
             .await?;
-        let timelines = self
-            .compile_timelines(timelines.into_iter().map(|timeline| SubscriberTimeline {
-                subscriber_id: sub.subscriber_id.clone(),
-                timeline,
-            }))
-            .await;
+        let timelines = self.compile_timelines(timelines).await;
         if timelines.is_empty() {
             return Ok(());
         }
@@ -209,9 +203,9 @@ impl TimelineProj {
         let feeds: Vec<_> = feeds.into_iter().cloned().collect();
         let ids: Vec<_> = ids.into_iter().cloned().collect();
 
-        let subscriptions = tx.load_filter_contexts(&feeds).await?;
-        let articles = tx.load_selection_entries(&ids).await?;
-        let memberships = tx.load_entry_memberships(&ids).await?;
+        let subscriptions = tx.find_filter_contexts(&feeds).await?;
+        let articles = tx.find_selection_entries(&ids).await?;
+        let memberships = tx.find_entry_memberships(&ids).await?;
         Ok((
             SelectionContext::new(articles, subscriptions, timelines),
             memberships,
@@ -220,18 +214,14 @@ impl TimelineProj {
 
     async fn compile_timelines(
         &self,
-        timelines: impl IntoIterator<Item = SubscriberTimeline>,
+        timelines: impl IntoIterator<Item = Timeline>,
     ) -> HashMap<SubscriberId, Vec<SelectionTimeline>> {
         let mut by_subscriber: HashMap<_, Vec<_>> = HashMap::new();
-        for stored in timelines {
-            let id = stored.timeline.id;
-            match self
-                .compiler
-                .compile(&stored.timeline.filter.expression)
-                .await
-            {
+        for timeline in timelines {
+            let id = timeline.id;
+            match self.compiler.compile(&timeline.filter.expression).await {
                 Ok(filter) => {
-                    let subscriber_id = stored.subscriber_id;
+                    let subscriber_id = timeline.subscriber_id;
                     by_subscriber
                         .entry(subscriber_id.clone())
                         .or_default()
@@ -300,12 +290,14 @@ where
                     self.project_entry_events(tx, &entries, &mut invalidations)
                         .await
                 }
-                MembershipUpdate::ReevaluateTimeline {
-                    subscriber_id,
-                    timeline_id,
-                } => {
-                    self.reevaluate_timeline(tx, subscriber_id, timeline_id, &mut invalidations)
+                MembershipUpdate::ReevaluateTimeline(timeline_id) => {
+                    self.reevaluate_timeline(tx, timeline_id, &mut invalidations)
                         .await
+                }
+                MembershipUpdate::HardDeleteTimeline(timeline_id) => {
+                    // Both deletes and the journal cursor must commit together.
+                    tx.hard_delete_timeline(timeline_id).await?;
+                    Ok(())
                 }
                 MembershipUpdate::FeedSubscribed(sub) => {
                     self.catchup_subscription(tx, sub, &mut invalidations).await
@@ -326,10 +318,8 @@ where
 /// Consecutive entries share a snapshot of membership up to the next lifecycle event.
 enum MembershipUpdate<'a> {
     Entries(Vec<EntrySelection<'a>>),
-    ReevaluateTimeline {
-        subscriber_id: &'a SubscriberId,
-        timeline_id: TimelineId,
-    },
+    ReevaluateTimeline(TimelineId),
+    HardDeleteTimeline(TimelineId),
     FeedSubscribed(&'a SubscriptionKey),
     FeedUnsubscribed(&'a SubscriptionKey),
 }
@@ -342,19 +332,17 @@ impl<'a> MembershipUpdate<'a> {
                 TimelineProjInput::EntryDiscovered(event) => EntrySelection::from(event),
                 TimelineProjInput::EntryChanged(event) => EntrySelection::from(event),
                 TimelineProjInput::TimelineCreated(event) => {
-                    updates.push(Self::ReevaluateTimeline {
-                        subscriber_id: &event.subscriber_id,
-                        timeline_id: event.timeline_id,
-                    });
+                    updates.push(Self::ReevaluateTimeline(event.timeline_id));
                     continue;
                 }
                 TimelineProjInput::TimelineUpdated(event) => {
                     if event.filter.is_some() {
-                        updates.push(Self::ReevaluateTimeline {
-                            subscriber_id: &event.subscriber_id,
-                            timeline_id: event.timeline_id,
-                        });
+                        updates.push(Self::ReevaluateTimeline(event.timeline_id));
                     }
+                    continue;
+                }
+                TimelineProjInput::TimelineDeleted(event) => {
+                    updates.push(Self::HardDeleteTimeline(event.timeline_id));
                     continue;
                 }
                 TimelineProjInput::FeedSubscribed(event) => {

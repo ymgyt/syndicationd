@@ -12,8 +12,7 @@ use crate::{
     query::{TimelineChange, TimelineEntry, TimelineEntryCursor, TimelinesQuery},
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{
-        EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, SubscriberTimeline,
-        Timeline, TimelineId,
+        EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, Timeline, TimelineId,
     },
 };
 
@@ -47,12 +46,12 @@ async fn subscriber_timeline_ids(
     tx: &mut Transaction<'_, Sqlite>,
     subscriber_id: &SubscriberId,
 ) -> SqliteResult<Vec<TimelineId>> {
-    Ok(
-        sqlx::query_scalar("SELECT timeline_id FROM timeline WHERE subscriber_id = ?")
-            .bind(subscriber_id.as_str())
-            .fetch_all(&mut **tx)
-            .await?,
+    Ok(sqlx::query_scalar(
+        "SELECT timeline_id FROM timeline WHERE subscriber_id = ? AND deleted_at IS NULL",
     )
+    .bind(subscriber_id.as_str())
+    .fetch_all(&mut **tx)
+    .await?)
 }
 
 async fn apply_feed_unsubscribed(
@@ -166,16 +165,33 @@ async fn alloc_seq_range(
 }
 
 impl TimelineDb for super::SqliteRegistryTx<'_> {
-    async fn load_timeline(
+    async fn hard_delete_timeline(&mut self, timeline_id: TimelineId) -> RegistryDbResult<()> {
+        sqlx::query(
+            "DELETE FROM timeline_entry WHERE timeline_id IN
+             (SELECT timeline_id FROM timeline WHERE timeline_id = ? AND deleted_at IS NOT NULL)",
+        )
+        .bind(timeline_id)
+        .execute(&mut *self.tx)
+        .await
+        .map_err(SqliteError::from)
+        .db()?;
+        sqlx::query("DELETE FROM timeline WHERE timeline_id = ? AND deleted_at IS NOT NULL")
+            .bind(timeline_id)
+            .execute(&mut *self.tx)
+            .await
+            .map_err(SqliteError::from)
+            .db()?;
+        Ok(())
+    }
+
+    async fn find_timeline(
         &mut self,
-        subscriber_id: &SubscriberId,
         timeline_id: TimelineId,
     ) -> RegistryDbResult<Option<Timeline>> {
         sqlx::query_as(
-            r#"SELECT timeline_id AS id, name, last_seq, filter_expression
-               FROM timeline WHERE subscriber_id = ? AND timeline_id = ?"#,
+            r#"SELECT timeline_id AS id, subscriber_id, name, last_seq, filter_expression, deleted_at
+               FROM timeline WHERE timeline_id = ? AND deleted_at IS NULL"#,
         )
-        .bind(subscriber_id.as_str())
         .bind(timeline_id)
         .fetch_optional(&mut *self.tx)
         .await
@@ -186,8 +202,8 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
     async fn list_timelines(&mut self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
         // TODO: Move this read with the projector transaction so it sees uncommitted changes (#485).
         sqlx::query_as(
-            r#"SELECT timeline_id AS id, name, last_seq, filter_expression
-               FROM timeline WHERE subscriber_id = ? ORDER BY name"#,
+            r#"SELECT timeline_id AS id, subscriber_id, name, last_seq, filter_expression, deleted_at
+               FROM timeline WHERE subscriber_id = ? AND deleted_at IS NULL ORDER BY name"#,
         )
         .bind(query.subscriber_id.as_str())
         .fetch_all(&mut *self.tx)
@@ -230,33 +246,33 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         .db()
     }
 
-    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<SubscriberTimeline>> {
+    async fn all_timelines(&mut self) -> RegistryDbResult<Vec<Timeline>> {
         membership::all_timelines(&mut self.tx).await.db()
     }
 
-    async fn load_filter_contexts(
+    async fn find_filter_contexts(
         &mut self,
         feed_urls: &[FeedUrl],
     ) -> RegistryDbResult<FilterContexts> {
-        membership::load_filter_contexts(&mut self.tx, feed_urls)
+        membership::find_filter_contexts(&mut self.tx, feed_urls)
             .await
             .db()
     }
 
-    async fn load_selection_entries(
+    async fn find_selection_entries(
         &mut self,
         entry_ids: &[EntryId],
     ) -> RegistryDbResult<SelectionEntries> {
-        membership::load_selection_entries(&mut self.tx, entry_ids)
+        membership::find_selection_entries(&mut self.tx, entry_ids)
             .await
             .db()
     }
 
-    async fn load_entry_memberships(
+    async fn find_entry_memberships(
         &mut self,
         entry_ids: &[EntryId],
     ) -> RegistryDbResult<EntryMemberships> {
-        membership::load_entry_memberships(&mut self.tx, entry_ids)
+        membership::find_entry_memberships(&mut self.tx, entry_ids)
             .await
             .db()
     }

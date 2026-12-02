@@ -9,13 +9,13 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 use thiserror::Error;
-use toasty::{Db, Transaction, models};
+use toasty::{Db, models};
 use toasty_driver_sqlite::Sqlite as ToastySqlite;
 use tracing::{debug, info};
 
-use super::SqliteFeedRegistryDb;
+use super::{SqliteFeedRegistryDb, db2};
 use crate::{
-    RegistryDbError, RegistryDbResult,
+    RegistryDbError,
     db::model::{
         CrawlState, CrawlTarget, Entry, EventJournalEntry, Feed, FeedEntry, FeedSnapshot,
         FeedSubscription, Timeline,
@@ -37,26 +37,6 @@ pub enum MigrationError {
 enum FileMode {
     Existing,
     CreateIfMissing,
-}
-
-pub(super) trait ToastyDbExt {
-    async fn with_tx<T>(
-        &self,
-        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> RegistryDbResult<T>,
-    ) -> RegistryDbResult<T>;
-}
-
-impl ToastyDbExt for Db {
-    async fn with_tx<T>(
-        &self,
-        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> RegistryDbResult<T>,
-    ) -> RegistryDbResult<T> {
-        let mut db = self.clone();
-        let mut tx = db.transaction().await?;
-        let result = operation(&mut tx).await?;
-        tx.commit().await?;
-        Ok(result)
-    }
 }
 
 impl SqliteFeedRegistryDb {
@@ -166,6 +146,9 @@ impl SqliteFeedRegistryDb {
             .build(ToastySqlite::open(&database).busy_timeout(SQLITE_BUSY_TIMEOUT))
             .await?;
         debug!(database = %database.display(), "Connected to SQLite");
-        Ok(Self { pool, toasty })
+        Ok(Self {
+            pool,
+            db2: db2::Db { inner: toasty },
+        })
     }
 }

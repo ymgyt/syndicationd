@@ -102,7 +102,7 @@ where
         let now = self.clock.now();
 
         let mut tx = self.db.begin().await?;
-        let input = tx.load_crawl_due_input(&feed_url).await?;
+        let input = tx.find_crawl_due_input(&feed_url).await?;
         let decision = CrawlRequestDecision::decide(&feed_url, input.as_ref())?;
 
         let mut recorded_events = RecordedEvents::with_capacity(1);

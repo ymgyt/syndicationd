@@ -53,7 +53,7 @@ where
     Ok(BlobRef::new(row.pk))
 }
 
-async fn load<C>(
+async fn find<C>(
     tx: &mut Transaction<'_, Sqlite>,
     compression: C,
     blob: BlobRef,
@@ -119,7 +119,7 @@ impl BlobDb for super::SqliteRegistryTx<'_> {
             .db()
     }
 
-    async fn load_blob(&mut self, blob: BlobRef) -> RegistryDbResult<Vec<u8>> {
-        load(&mut self.tx, DefaultCompressionCodec, blob).await.db()
+    async fn find_blob(&mut self, blob: BlobRef) -> RegistryDbResult<Vec<u8>> {
+        find(&mut self.tx, DefaultCompressionCodec, blob).await.db()
     }
 }

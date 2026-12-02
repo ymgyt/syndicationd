@@ -10,9 +10,9 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     api::{ApiEventPublisher, ApiEventSubscriber},
     command::{
-        CreateTimelineCommand, CreateTimelineOutput, RequestCrawlCommand, RequestCrawlOutput,
-        SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
-        UpdateTimelineCommand,
+        CreateTimelineCommand, CreateTimelineOutput, DeleteTimelineCommand, RequestCrawlCommand,
+        RequestCrawlOutput, SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand,
+        UnsubscribeFeedOutput, UpdateTimelineCommand,
     },
     config::FeedRegistryConfig,
     crawl::{
@@ -41,19 +41,16 @@ use crate::{
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
-pub(crate) struct FeedRegistryBuilder<S> {
-    db: S,
+struct FeedRegistryBuilder {
+    db: SqliteFeedRegistryDb,
     config: FeedRegistryConfig,
     event_dispatch: EventDispatch,
     clock: Arc<dyn Clock>,
     compiler: FilterCompiler,
 }
 
-impl<S> FeedRegistryBuilder<S>
-where
-    S: Clone,
-{
-    fn new(db: S, config: FeedRegistryConfig) -> Self {
+impl FeedRegistryBuilder {
+    fn new(db: SqliteFeedRegistryDb, config: FeedRegistryConfig) -> Self {
         Self {
             db,
             config,
@@ -71,7 +68,7 @@ where
         &self.clock
     }
 
-    pub(crate) fn build(self) -> FeedRegistry<S> {
+    fn build(self) -> FeedRegistry<SqliteFeedRegistryDb> {
         let handlers = RegistryHandlers {
             subscriptions: SubHandler::new(
                 self.db.clone(),
@@ -80,7 +77,7 @@ where
             ),
             crawl_requests: CrawlRequestHandler::new(self.db.clone(), Arc::clone(&self.clock)),
             timelines: TimelineHandler::new(
-                self.db.clone(),
+                self.db.db2.clone(),
                 Arc::clone(&self.clock),
                 self.compiler,
             ),
@@ -99,7 +96,7 @@ where
 pub(crate) struct RegistryHandlers<S> {
     subscriptions: SubHandler<S>,
     crawl_requests: CrawlRequestHandler<S>,
-    timelines: TimelineHandler<S>,
+    timelines: TimelineHandler,
 }
 
 /// Facade for registry commands, queries, and API event subscriptions.
@@ -115,10 +112,6 @@ where
     S: FeedRegistryDb,
     for<'tx> S::Tx<'tx>: EventJournalAppend + SubscriptionDb,
 {
-    pub(crate) fn builder(db: S, config: FeedRegistryConfig) -> FeedRegistryBuilder<S> {
-        FeedRegistryBuilder::new(db, config)
-    }
-
     pub fn subscribe_events(&self, subscriber_id: SubscriberId) -> ApiEventSubscriber {
         self.event_dispatch.api_events.subscribe(subscriber_id)
     }
@@ -163,19 +156,13 @@ where
     }
 }
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: BlobDb
-        + CrawlStateDb
-        + CrawlTargetDb
-        + FeedDb
-        + SubscriptionDb
-        + TimelineDb
-        + EventJournalAppend,
-{
-    pub fn start(db: S, config: FeedRegistryConfig, ct: CancellationToken) -> (Self, WorkerSet) {
-        let builder = FeedRegistry::builder(db.clone(), config);
+impl FeedRegistry<SqliteFeedRegistryDb> {
+    pub fn start(
+        db: SqliteFeedRegistryDb,
+        config: FeedRegistryConfig,
+        ct: CancellationToken,
+    ) -> (Self, WorkerSet) {
+        let builder = FeedRegistryBuilder::new(db.clone(), config);
         let event_dispatch = builder.event_dispatch();
         let workers = WorkerSpawnCtx::new(
             db,
@@ -235,13 +222,12 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         Ok(self.db.list_timelines(query).await?)
     }
 
-    /// Gets a named timeline, or `None` if this subscriber has no timeline with that ID.
-    pub async fn get_timeline(
+    /// Gets the timeline by ID, or `None` if it is missing or logically deleted.
+    pub async fn find_timeline(
         &self,
-        subscriber_id: &SubscriberId,
         timeline_id: TimelineId,
     ) -> Result<Option<Timeline>, FeedRegistryError> {
-        Ok(self.db.load_timeline(subscriber_id, timeline_id).await?)
+        Ok(self.db.find_timeline(timeline_id).await?)
     }
 
     pub async fn list_timeline_entries(
@@ -277,6 +263,19 @@ impl FeedRegistry<SqliteFeedRegistryDb> {
         command: UpdateTimelineCommand,
     ) -> Result<(), FeedRegistryError> {
         let handled = self.handlers.timelines.handle(command).await?;
+        self.event_dispatch
+            .wake_publisher
+            .publish(handled.recorded_events);
+        Ok(())
+    }
+
+    /// Deletes the timeline and releases its name when the command commits.
+    pub async fn delete_timeline(&self, timeline_id: TimelineId) -> Result<(), FeedRegistryError> {
+        let handled = self
+            .handlers
+            .timelines
+            .handle(DeleteTimelineCommand { timeline_id })
+            .await?;
         self.event_dispatch
             .wake_publisher
             .publish(handled.recorded_events);

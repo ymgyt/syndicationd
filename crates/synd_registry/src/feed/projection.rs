@@ -87,7 +87,7 @@ where
         let FeedProjInput::Accepted(source) = input else {
             return Ok(Vec::new());
         };
-        let bytes = tx.load_blob(source.body_blob).await?;
+        let bytes = tx.find_blob(source.body_blob).await?;
         default_pipeline()
             .run(FeedBody { source, bytes }, &mut Ctx::new(tx))
             .await

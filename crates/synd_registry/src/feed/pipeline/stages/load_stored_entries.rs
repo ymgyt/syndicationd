@@ -23,7 +23,7 @@ impl Stage for LoadStoredEntries {
             .iter()
             .map(|entry| entry.id().clone())
             .collect();
-        let mut stored = ctx.tx.load_entries(&ids).await?;
+        let mut stored = ctx.tx.find_entries(&ids).await?;
         let entries = batch
             .entries
             .into_iter()

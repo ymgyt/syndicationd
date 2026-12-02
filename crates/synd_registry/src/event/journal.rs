@@ -27,7 +27,7 @@ pub trait EventJournal {
     ) -> impl Future<Output = RegistryDbResult<EventReadBatch>> + Send;
 
     /// Loads the cursor for a processor, or `EventCursor::initial()` for a new processor.
-    fn load_cursor(
+    fn find_cursor(
         &mut self,
         processor: ProcessorId,
     ) -> impl Future<Output = RegistryDbResult<EventCursor>> + Send;

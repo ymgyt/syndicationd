@@ -9,12 +9,12 @@ use toasty::{
 };
 
 use crate::{
-    db::model::{FeedUrl, SubscriberId, Timeline, timeline::TimelineId},
+    db::model::{FeedUrl, timeline::TimelineId},
     timeline::query::TimelineEntryCursor,
 };
 
 /// A live timeline entry with its feed metadata and the timeline owner's subscription labels.
-// TODO: Preserve the view DDL from migration 0013 when switching migration generators (#485).
+// TODO: Preserve the view DDL from migration 0015 when switching migration generators (#485).
 #[derive(Debug, Model)]
 #[table = "timeline_entry_list"]
 #[key(timeline_id, entry_id)]
@@ -33,12 +33,6 @@ pub(crate) struct TimelineEntryView {
 }
 
 impl TimelineEntryView {
-    pub(crate) fn on_timeline(id: TimelineId, subscriber_id: SubscriberId) -> Expr<bool> {
-        Self::fields().timeline_id().in_query(
-            Timeline::by_id_for_subscriber(id, subscriber_id).select(Timeline::fields().id()),
-        )
-    }
-
     pub(crate) fn in_time_range(
         since: Option<DateTime<Utc>>,
         until: Option<DateTime<Utc>>,

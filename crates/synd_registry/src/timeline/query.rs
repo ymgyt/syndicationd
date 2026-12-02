@@ -19,10 +19,9 @@ pub struct TimelinesQuery {
     pub subscriber_id: SubscriberId,
 }
 
-/// Query for timeline entries visible to one subscriber.
+/// Query for the current entries in a timeline.
 #[derive(Debug, Clone)]
 pub struct TimelineEntriesQuery {
-    pub subscriber_id: SubscriberId,
     pub timeline_id: TimelineId,
     pub after: Option<TimelineEntryCursor>,
     pub first: usize,
@@ -118,7 +117,6 @@ pub type TimelineEntriesPage = Page<TimelineEntry, TimelineEntryCursor>;
 /// Query for timeline changes observed after a known seq.
 #[derive(Debug, Clone)]
 pub struct TimelineChangesQuery {
-    pub subscriber_id: SubscriberId,
     pub timeline_id: TimelineId,
     pub since: i64,
     pub limit: usize,

@@ -4,15 +4,13 @@ use std::collections::{BTreeSet, HashMap};
 
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use synd_feed::types::{FeedMeta, FeedUrl};
-use toasty::Db;
 
 use self::{
-    connection::ToastyDbExt,
     error::{IntoDbResult, SqliteResult},
     pagination::PageSizeExt,
 };
 use crate::{
-    RegistryDbError, RegistryDbResult, SubscriberId, Subscription,
+    RegistryDbError, RegistryDbResult, Subscription,
     crawl::{
         due::CrawlDueInput,
         state::{CrawlState, LastCrawlResult},
@@ -34,6 +32,7 @@ mod codec;
 mod compression;
 mod connection;
 mod crawl;
+pub(crate) mod db2;
 mod entry;
 mod error;
 mod feed;
@@ -48,7 +47,7 @@ pub use connection::MigrationError;
 #[derive(Clone)]
 pub struct SqliteFeedRegistryDb {
     pool: SqlitePool,
-    pub(crate) toasty: Db,
+    pub(crate) db2: db2::Db,
 }
 
 /// `SQLite` transaction used to atomically update registry state and event progress.
@@ -68,11 +67,11 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         Ok(SqliteRegistryTx { tx })
     }
 
-    async fn load_crawl_state(&self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlState>> {
+    async fn find_crawl_state(&self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlState>> {
         model::Feed::filter_by_url(model::FeedUrl::from(feed_url))
             .crawl_state()
             .first()
-            .exec(&mut self.toasty.clone())
+            .exec(&mut self.db2.inner.clone())
             .await?
             .map(CrawlState::try_from)
             .transpose()
@@ -87,15 +86,15 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .order_by(F::fields().url().asc())
             .paginate(1_000);
 
-        self.toasty
+        self.db2
             .with_tx(async |tx| {
                 let mut inputs = Vec::new();
-                let mut page = query.exec(tx).await?;
+                let mut page = query.exec(&mut tx.inner).await?;
                 loop {
                     for feed in page.items.drain(..) {
                         inputs.push(CrawlDueInput::try_from(feed)?);
                     }
-                    let Some(next) = page.next(tx).await? else {
+                    let Some(next) = page.next(&mut tx.inner).await? else {
                         return Ok(inputs);
                     };
                     page = next;
@@ -114,7 +113,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
             .filter(S::after_url(query.after.as_ref()))
             .order_by(S::fields().feed_url().asc())
             .limit(query.first.with_lookahead())
-            .exec(&mut self.toasty.clone())
+            .exec(&mut self.db2.inner.clone())
             .await?
             .into_iter()
             .map(Subscription::try_from)
@@ -128,13 +127,13 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
-        self.toasty
+        self.db2
             .with_tx(async |tx| {
                 let mut results = HashMap::new();
                 for urls in feed_urls.chunks(1_000) {
                     model::Feed::for_urls(urls)
                         .crawl_state()
-                        .exec(tx)
+                        .exec(&mut tx.inner)
                         .await?
                         .into_iter()
                         .try_for_each(|row| -> RegistryDbResult<()> {
@@ -157,13 +156,13 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
-        self.toasty
+        self.db2
             .with_tx(async |tx| {
                 let mut metadata = HashMap::new();
                 for urls in feed_urls.chunks(1_000) {
                     let feeds = model::Feed::for_urls(urls)
                         .include(model::Feed::fields().snapshot())
-                        .exec(tx)
+                        .exec(&mut tx.inner)
                         .await?;
                     for feed in feeds {
                         if let Some(meta) = feed.into_metadata()? {
@@ -184,12 +183,12 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
-        self.toasty
+        self.db2
             .with_tx(async |tx| {
                 let mut pages = HashMap::new();
                 for url in BTreeSet::from_iter(feed_urls) {
                     let rows = model::Feed::entries_for_url(url, limit_per_feed.with_lookahead())
-                        .exec(tx)
+                        .exec(&mut tx.inner)
                         .await?;
                     let page = FeedEntriesPage::from_rows(
                         rows.into_iter().map(TryInto::try_into),
@@ -203,28 +202,11 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
     }
 
     async fn list_timelines(&self, query: TimelinesQuery) -> RegistryDbResult<Vec<Timeline>> {
-        type T = model::Timeline;
-
-        Ok(T::filter_by_subscriber_id(query.subscriber_id.as_db())
-            .order_by(T::fields().name().asc())
-            .exec(&mut self.toasty.clone())
-            .await?
-            .into_iter()
-            .map(Timeline::from)
-            .collect())
+        model::Timeline::list(&mut self.db2.inner.clone(), query.subscriber_id.as_db()).await
     }
 
-    async fn load_timeline(
-        &self,
-        subscriber_id: &SubscriberId,
-        timeline_id: TimelineId,
-    ) -> RegistryDbResult<Option<Timeline>> {
-        let timeline =
-            model::Timeline::by_id_for_subscriber(timeline_id.as_db(), subscriber_id.as_db())
-                .first()
-                .exec(&mut self.toasty.clone())
-                .await?;
-        Ok(timeline.map(Timeline::from))
+    async fn find_timeline(&self, timeline_id: TimelineId) -> RegistryDbResult<Option<Timeline>> {
+        model::Timeline::find(&mut self.db2.inner.clone(), timeline_id).await
     }
 
     async fn list_timeline_entries(
@@ -233,20 +215,17 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
     ) -> RegistryDbResult<TimelineEntriesPage> {
         type E = model::view::TimelineEntryView;
 
-        E::filter(E::on_timeline(
-            query.timeline_id.as_db(),
-            query.subscriber_id.as_db(),
-        ))
-        .filter(E::in_time_range(query.since, query.until))
-        .filter(E::after_cursor(query.after.as_ref()))
-        .order_by(E::fields().order_time().desc())
-        .order_by(E::fields().entry_id().desc())
-        .limit(query.first.with_lookahead())
-        .exec(&mut self.toasty.clone())
-        .await?
-        .into_iter()
-        .map(TimelineEntry::try_from)
-        .collect_page(query.first, |entry| entry.cursor.clone())
+        E::filter(E::fields().timeline_id().eq(query.timeline_id.as_db()))
+            .filter(E::in_time_range(query.since, query.until))
+            .filter(E::after_cursor(query.after.as_ref()))
+            .order_by(E::fields().order_time().desc())
+            .order_by(E::fields().entry_id().desc())
+            .limit(query.first.with_lookahead())
+            .exec(&mut self.db2.inner.clone())
+            .await?
+            .into_iter()
+            .map(TimelineEntry::try_from)
+            .collect_page(query.first, |entry| entry.cursor.clone())
     }
 
     async fn list_timeline_changes(
@@ -256,13 +235,10 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
         type T = model::Timeline;
         type E = model::view::TimelineEntryChangeView;
 
-        self.toasty
+        self.db2
             .with_tx(async |tx| {
                 let timeline_id = query.timeline_id.as_db();
-                let Some(last_seq) = T::last_seq_for(timeline_id, query.subscriber_id.as_db())
-                    .exec(tx)
-                    .await?
-                else {
+                let Some(last_seq) = T::last_seq_for(timeline_id).exec(&mut tx.inner).await? else {
                     return Ok(TimelineChangesPage::default());
                 };
 
@@ -270,7 +246,7 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
                     .filter(E::fields().seq().gt(query.since))
                     .order_by(E::fields().seq().asc())
                     .limit(query.limit.with_lookahead())
-                    .exec(tx)
+                    .exec(&mut tx.inner)
                     .await?
                     .into_iter()
                     .map(|row| (row.seq, TimelineChange::try_from(row)))

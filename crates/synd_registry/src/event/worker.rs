@@ -497,7 +497,7 @@ where
     where
         Tx: EventJournal + Send,
     {
-        let cursor = tx.load_cursor(processor_id).await?;
+        let cursor = tx.find_cursor(processor_id).await?;
         let batch = tx.read_after(&cursor, interests).await?;
         let event_count = batch.events().len();
         let scanned_cursor = batch.scanned_cursor().clone();

@@ -47,7 +47,7 @@ async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> Sqlit
     Ok(())
 }
 
-async fn load(
+async fn find(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,
 ) -> SqliteResult<Option<CrawlTarget>> {
@@ -70,7 +70,7 @@ async fn load(
     row.map(CrawlTargetRow::into_target).transpose()
 }
 
-async fn load_due_input(
+async fn find_due_input(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,
 ) -> SqliteResult<Option<CrawlDueInput>> {
@@ -237,15 +237,15 @@ impl CrawlTargetDb for SqliteRegistryTx<'_> {
         upsert(&mut self.tx, target).await.db()
     }
 
-    async fn load_target(&mut self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlTarget>> {
-        load(&mut self.tx, feed_url).await.db()
+    async fn find_target(&mut self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlTarget>> {
+        find(&mut self.tx, feed_url).await.db()
     }
 
-    async fn load_crawl_due_input(
+    async fn find_crawl_due_input(
         &mut self,
         feed_url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlDueInput>> {
-        load_due_input(&mut self.tx, feed_url).await.db()
+        find_due_input(&mut self.tx, feed_url).await.db()
     }
 
     async fn set_manual_request(

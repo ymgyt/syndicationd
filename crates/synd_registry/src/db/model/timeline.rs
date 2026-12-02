@@ -1,10 +1,14 @@
-use toasty::{Embed, Executor, Model, schema::QueryMany, stmt::Query};
+use toasty::{
+    Embed, Executor, Model,
+    schema::QueryMany,
+    stmt::{Query, Timestamp},
+};
 use uuid::Uuid;
 
-use super::{AsDb, SubscriberId};
+use super::{AsDb, SubscriberId, utc_datetime};
 use crate::{
-    FeedRegistryError,
-    timeline::{self, Filter, SubscriberTimeline},
+    RegistryDbResult,
+    timeline::{self, Filter},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
@@ -32,7 +36,6 @@ impl AsDb for synd_feed::types::TimelineName {
 /// A subscriber's named timeline and its membership rule.
 #[derive(Debug, Model)]
 #[table = "timeline"]
-#[unique(subscriber_id, name)]
 pub(crate) struct Timeline {
     #[key]
     #[column("timeline_id")]
@@ -43,64 +46,59 @@ pub(crate) struct Timeline {
     last_seq: i64,
     #[default("true".to_owned())]
     filter_expression: String,
+    deleted_at: Option<Timestamp>,
 }
 
 impl Timeline {
-    pub(crate) async fn load(
+    fn active() -> QueryMany<Self> {
+        Self::filter(Self::fields().deleted_at().is_none())
+    }
+
+    pub(crate) async fn list(
+        executor: &mut impl Executor,
+        subscriber_id: SubscriberId,
+    ) -> RegistryDbResult<Vec<timeline::Timeline>> {
+        Ok(Self::active()
+            .filter(Self::fields().subscriber_id().eq(subscriber_id))
+            .order_by(Self::fields().name().asc())
+            .exec(executor)
+            .await?
+            .into_iter()
+            .map(timeline::Timeline::from)
+            .collect())
+    }
+
+    fn by_id(id: TimelineId) -> QueryMany<Self> {
+        Self::active().filter(Self::fields().id().eq(id))
+    }
+
+    pub(crate) async fn find(
         executor: &mut impl Executor,
         timeline_id: timeline::TimelineId,
-    ) -> Result<SubscriberTimeline, FeedRegistryError> {
-        Self::filter_by_id(timeline_id.as_db())
+    ) -> RegistryDbResult<Option<timeline::Timeline>> {
+        Ok(Self::by_id(timeline_id.as_db())
             .first()
             .exec(executor)
             .await?
-            .map(SubscriberTimeline::from)
-            .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })
+            .map(timeline::Timeline::from))
     }
 
-    pub(crate) fn by_id_for_subscriber(
-        id: TimelineId,
-        subscriber_id: SubscriberId,
-    ) -> QueryMany<Self> {
-        Self::filter_by_id(id).filter(Self::fields().subscriber_id().eq(subscriber_id))
-    }
-
-    pub(crate) fn last_seq_for(id: TimelineId, subscriber_id: SubscriberId) -> Query<Option<i64>> {
-        Self::by_id_for_subscriber(id, subscriber_id)
-            .select(Self::fields().last_seq())
-            .first()
-    }
-}
-
-impl timeline::Timeline {
-    pub(crate) async fn save(&self, executor: &mut impl Executor) -> Result<(), FeedRegistryError> {
-        Timeline::update_by_id(self.id.as_db())
-            .name(self.name.as_db())
-            .filter_expression(self.filter.expression.as_str())
-            .exec(executor)
-            .await
-            .map_err(|err| FeedRegistryError::from_timeline_write(err, &self.name))
-    }
-}
-
-impl From<Timeline> for SubscriberTimeline {
-    fn from(row: Timeline) -> Self {
-        Self {
-            subscriber_id: row.subscriber_id.into(),
-            timeline: timeline::Timeline {
-                id: row.id.0.into(),
-                name: row.name.0.into(),
-                last_seq: row.last_seq,
-                filter: Filter {
-                    expression: row.filter_expression.into(),
-                },
-            },
-        }
+    pub(crate) fn last_seq_for(id: TimelineId) -> Query<Option<i64>> {
+        Self::by_id(id).select(Self::fields().last_seq()).first()
     }
 }
 
 impl From<Timeline> for timeline::Timeline {
     fn from(row: Timeline) -> Self {
-        SubscriberTimeline::from(row).timeline
+        Self {
+            id: row.id.0.into(),
+            subscriber_id: row.subscriber_id.into(),
+            name: row.name.0.into(),
+            last_seq: row.last_seq,
+            deleted_at: row.deleted_at.map(utc_datetime),
+            filter: Filter {
+                expression: row.filter_expression.into(),
+            },
+        }
     }
 }

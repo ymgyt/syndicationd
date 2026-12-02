@@ -97,7 +97,7 @@ async fn contains(
     Ok(row.is_some())
 }
 
-async fn load_for_feed(
+async fn find_for_feed(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,
 ) -> SqliteResult<FeedSubscriptions> {
@@ -173,10 +173,10 @@ impl SubscriptionDb for SqliteRegistryTx<'_> {
         contains(&mut self.tx, subscriber_id, feed_url).await.db()
     }
 
-    async fn load_feed_subscriptions(
+    async fn find_feed_subscriptions(
         &mut self,
         feed_url: &FeedUrl,
     ) -> RegistryDbResult<FeedSubscriptions> {
-        load_for_feed(&mut self.tx, feed_url).await.db()
+        find_for_feed(&mut self.tx, feed_url).await.db()
     }
 }

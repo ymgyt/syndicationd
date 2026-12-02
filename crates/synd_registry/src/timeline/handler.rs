@@ -1,26 +1,26 @@
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
 use synd_support::time::Clock;
 
-use super::{Filter, FilterCompiler, SubscriberTimeline};
+use super::{FilterCompiler, Timeline, update::TimelineUpdate};
 use crate::{
-    CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, RegistryDbResult, TimelineId,
-    UpdateTimelineCommand,
-    db::model::{self, AsDb},
-    event::{Event, EventJournalAppend, EventRecorder, RecordedEvents, TimelineCreatedEvent},
+    CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
+    command::DeleteTimelineCommand,
+    event::{Event, EventRecorder, RecordedEvents},
     handler::{CommandHandler, HandledCommand},
-    sqlite::SqliteFeedRegistryDb,
+    sqlite::db2,
 };
 
 #[derive(Clone)]
-pub(crate) struct TimelineHandler<S> {
-    db: S,
+pub(crate) struct TimelineHandler {
+    db: db2::Db,
     compiler: FilterCompiler,
     clock: Arc<dyn Clock>,
 }
 
-impl<S> TimelineHandler<S> {
-    pub(crate) fn new(db: S, clock: Arc<dyn Clock>, compiler: FilterCompiler) -> Self {
+impl TimelineHandler {
+    pub(crate) fn new(db: db2::Db, clock: Arc<dyn Clock>, compiler: FilterCompiler) -> Self {
         Self {
             db,
             compiler,
@@ -30,18 +30,19 @@ impl<S> TimelineHandler<S> {
 
     async fn record_event(
         &self,
-        tx: &mut (impl EventJournalAppend + Send),
+        tx: &mut db2::Transaction<'_>,
         event: impl Into<Event>,
-    ) -> RegistryDbResult<RecordedEvents> {
+        occurred_at: DateTime<Utc>,
+    ) -> Result<RecordedEvents, FeedRegistryError> {
         let mut recorded = RecordedEvents::with_capacity(1);
         EventRecorder::new(tx, &mut recorded, self.clock.as_ref())
-            .record(event)
+            .record_at(event, occurred_at)
             .await?;
         Ok(recorded)
     }
 }
 
-impl CommandHandler<CreateTimelineCommand> for TimelineHandler<SqliteFeedRegistryDb> {
+impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
     type Output = CreateTimelineOutput;
     type Error = FeedRegistryError;
 
@@ -49,40 +50,25 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler<SqliteFeedRegistr
         &self,
         command: CreateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let expression = self.compiler.compile(&command.filter_expression).await?;
-        let timeline_id = TimelineId::generate();
-
-        let create_timeline = model::Timeline::create()
-            .id(timeline_id.as_db())
-            .subscriber_id(command.subscriber_id.as_db())
-            .name(command.name.as_db())
-            .filter_expression(expression.cel_text().as_str());
-        let timeline_created = |command: CreateTimelineCommand| TimelineCreatedEvent {
-            timeline_id,
-            subscriber_id: command.subscriber_id,
-            name: command.name,
-            filter: Filter::from(expression.as_ref()),
-        };
-
-        let mut db = self.db.toasty.clone();
-        let mut tx = db.transaction().await?;
-        create_timeline
-            .exec(&mut tx)
-            .await
-            .map_err(|err| FeedRegistryError::from_timeline_write(err, &command.name))?;
-
-        let event = timeline_created(command);
-        let recorded_events = self.record_event(&mut tx, event).await?;
-        tx.commit().await?;
+        let (timeline, event) = Timeline::create(command, &self.compiler).await?;
+        let recorded_events = self
+            .db
+            .with_tx(async |tx| {
+                tx.insert_timeline(&timeline).await?;
+                self.record_event(tx, event, self.clock.now()).await
+            })
+            .await?;
 
         Ok(HandledCommand {
-            output: CreateTimelineOutput { timeline_id },
+            output: CreateTimelineOutput {
+                timeline_id: timeline.id,
+            },
             recorded_events,
         })
     }
 }
 
-impl CommandHandler<UpdateTimelineCommand> for TimelineHandler<SqliteFeedRegistryDb> {
+impl CommandHandler<UpdateTimelineCommand> for TimelineHandler {
     type Output = ();
     type Error = FeedRegistryError;
 
@@ -90,21 +76,53 @@ impl CommandHandler<UpdateTimelineCommand> for TimelineHandler<SqliteFeedRegistr
         &self,
         command: UpdateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let mut db = self.db.toasty.clone();
-        let mut tx = db.transaction().await?;
-        let SubscriberTimeline {
-            subscriber_id,
-            mut timeline,
-        } = model::Timeline::load(&mut tx, command.timeline_id).await?;
-        let update = timeline.update(command).await?;
-        let recorded_events = if update.has_changes() {
-            let event = update.into_event(timeline.id, subscriber_id);
-            timeline.save(&mut tx).await?;
-            self.record_event(&mut tx, event).await?
-        } else {
-            RecordedEvents::empty()
-        };
-        tx.commit().await?;
+        let recorded_events = self
+            .db
+            .with_tx(async |tx| {
+                let timeline_id = command.timeline_id;
+                let mut timeline = tx
+                    .find_timeline(timeline_id)
+                    .await?
+                    .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
+                match timeline.update(command).await? {
+                    TimelineUpdate::Unchanged => Ok(RecordedEvents::empty()),
+                    TimelineUpdate::Changed(event) => {
+                        tx.save_timeline(&timeline).await?;
+                        self.record_event(tx, event, self.clock.now()).await
+                    }
+                }
+            })
+            .await?;
+
+        Ok(HandledCommand {
+            output: (),
+            recorded_events,
+        })
+    }
+}
+
+impl CommandHandler<DeleteTimelineCommand> for TimelineHandler {
+    type Output = ();
+    type Error = FeedRegistryError;
+
+    async fn handle(
+        &self,
+        command: DeleteTimelineCommand,
+    ) -> Result<HandledCommand<Self::Output>, Self::Error> {
+        let recorded_events = self
+            .db
+            .with_tx(async |tx| {
+                let timeline_id = command.timeline_id;
+                let mut timeline = tx
+                    .find_timeline(timeline_id)
+                    .await?
+                    .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
+                let deleted_at = self.clock.now();
+                let event = timeline.soft_delete(deleted_at);
+                tx.save_timeline(&timeline).await?;
+                self.record_event(tx, event, deleted_at).await
+            })
+            .await?;
 
         Ok(HandledCommand {
             output: (),

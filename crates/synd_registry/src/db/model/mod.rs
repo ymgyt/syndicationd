@@ -10,6 +10,7 @@ mod subscription;
 mod timeline;
 pub(crate) mod view;
 
+use crate::{RegistryDbError, RegistryDbResult};
 use chrono::{DateTime, TimeDelta, Utc};
 use toasty::stmt::Timestamp;
 
@@ -35,4 +36,12 @@ pub(crate) fn utc_datetime(timestamp: Timestamp) -> DateTime<Utc> {
     DateTime::UNIX_EPOCH
         + TimeDelta::seconds(timestamp.as_second())
         + TimeDelta::nanoseconds(i64::from(timestamp.subsec_nanosecond()))
+}
+
+pub(crate) fn db_timestamp(time: DateTime<Utc>) -> RegistryDbResult<Timestamp> {
+    Timestamp::new(
+        time.timestamp(),
+        time.timestamp_subsec_nanos().cast_signed(),
+    )
+    .map_err(RegistryDbError::permanent)
 }

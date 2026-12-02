@@ -8,39 +8,22 @@ use crate::{
     subscription::SubscriberId,
     timeline::{
         EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
-        SubscriberTimeline, Timeline, TimelineId,
+        Timeline, TimelineId,
     },
 };
 
-#[derive(sqlx::FromRow)]
-struct TimelineRow {
-    subscriber_id: String,
-    #[sqlx(flatten)]
-    timeline: Timeline,
-}
-
-impl From<TimelineRow> for SubscriberTimeline {
-    fn from(row: TimelineRow) -> Self {
-        Self {
-            subscriber_id: SubscriberId::new(row.subscriber_id),
-            timeline: row.timeline,
-        }
-    }
-}
-
-pub(super) async fn all_timelines(
-    tx: &mut Transaction<'_, Sqlite>,
-) -> SqliteResult<Vec<SubscriberTimeline>> {
+pub(super) async fn all_timelines(tx: &mut Transaction<'_, Sqlite>) -> SqliteResult<Vec<Timeline>> {
     let rows = sqlx::query(
-        r#"SELECT timeline_id AS id, name, last_seq, filter_expression, subscriber_id FROM timeline
+        r#"SELECT timeline_id AS id, name, last_seq, filter_expression, subscriber_id, deleted_at FROM timeline
+           WHERE deleted_at IS NULL
            ORDER BY subscriber_id, timeline_id"#,
     )
     .fetch_all(&mut **tx)
     .await?;
     Ok(rows
         .iter()
-        .filter_map(|row| match TimelineRow::from_row(row) {
-            Ok(timeline) => Some(timeline.into()),
+        .filter_map(|row| match Timeline::from_row(row) {
+            Ok(timeline) => Some(timeline),
             Err(error) => {
                 warn!(%error, "skipping invalid stored timeline");
                 None
@@ -49,7 +32,7 @@ pub(super) async fn all_timelines(
         .collect())
 }
 
-pub(super) async fn load_filter_contexts(
+pub(super) async fn find_filter_contexts(
     tx: &mut Transaction<'_, Sqlite>,
     feeds: &[FeedUrl],
 ) -> SqliteResult<FilterContexts> {
@@ -78,7 +61,7 @@ pub(super) async fn load_filter_contexts(
     Ok(contexts)
 }
 
-pub(super) async fn load_selection_entries(
+pub(super) async fn find_selection_entries(
     tx: &mut Transaction<'_, Sqlite>,
     ids: &[EntryId],
 ) -> SqliteResult<SelectionEntries> {
@@ -102,7 +85,7 @@ pub(super) async fn load_selection_entries(
     Ok(entries)
 }
 
-pub(super) async fn load_entry_memberships(
+pub(super) async fn find_entry_memberships(
     tx: &mut Transaction<'_, Sqlite>,
     ids: &[EntryId],
 ) -> SqliteResult<EntryMemberships> {

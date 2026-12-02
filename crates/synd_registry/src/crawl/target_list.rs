@@ -231,8 +231,8 @@ where
     ) -> ProcessorResult<Vec<Event>> {
         let Self::Input { event, .. } = input;
         let feed_url = event.affected_feed_url().clone();
-        let previous = tx.load_target(&feed_url).await?;
-        let subscriptions = tx.load_feed_subscriptions(&feed_url).await?;
+        let previous = tx.find_target(&feed_url).await?;
+        let subscriptions = tx.find_feed_subscriptions(&feed_url).await?;
         let target = subscriptions.crawl_target_decision();
         tx.upsert_target(&target).await?;
 

@@ -1,31 +1,10 @@
-use synd_feed::types::TimelineName;
-
 use super::{Filter, FilterCompileError, FilterCompiler, Timeline};
-use crate::{SubscriberId, TimelineId, UpdateTimelineCommand, event::TimelineUpdatedEvent};
+use crate::{UpdateTimelineCommand, event::TimelineUpdatedEvent};
 
-/// New values of the fields changed by one timeline update.
-pub(super) struct TimelineUpdate {
-    name: Option<TimelineName>,
-    filter: Option<Filter>,
-}
-
-impl TimelineUpdate {
-    pub(super) fn has_changes(&self) -> bool {
-        self.name.is_some() || self.filter.is_some()
-    }
-
-    pub(super) fn into_event(
-        self,
-        timeline_id: TimelineId,
-        subscriber_id: SubscriberId,
-    ) -> TimelineUpdatedEvent {
-        TimelineUpdatedEvent {
-            timeline_id,
-            subscriber_id,
-            name: self.name,
-            filter: self.filter,
-        }
-    }
+/// Outcome of applying an update to a timeline.
+pub(super) enum TimelineUpdate {
+    Unchanged,
+    Changed(TimelineUpdatedEvent),
 }
 
 impl Timeline {
@@ -38,6 +17,9 @@ impl Timeline {
             .filter_expression
             .as_ref()
             .filter(|&expr| expr != &self.filter.expression);
+        if name.is_none() && cel_text.is_none() {
+            return Ok(TimelineUpdate::Unchanged);
+        }
         let filter = match cel_text {
             Some(text) => {
                 let expression = FilterCompiler::shared().compile(text).await?;
@@ -52,6 +34,11 @@ impl Timeline {
         if let Some(filter) = &filter {
             self.filter.clone_from(filter);
         }
-        Ok(TimelineUpdate { name, filter })
+        Ok(TimelineUpdate::Changed(TimelineUpdatedEvent {
+            timeline_id: self.id,
+            subscriber_id: self.subscriber_id.clone(),
+            name,
+            filter,
+        }))
     }
 }
