@@ -72,8 +72,8 @@ strum                = { version = "0.28.0", features = ["derive"] }
 tempfile             = { version = "3.27.0" }
 thiserror            = { version = "2.0.21" }
 # tokio-rs/toasty#1273 updates the SQLite driver to rusqlite 0.43.
-toasty               = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "96e92fb60490e1e84fb4e335954c3c087efa7b18", default-features = false }
-toasty-driver-sqlite  = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "96e92fb60490e1e84fb4e335954c3c087efa7b18" }
+toasty               = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "d1d3b9a32bd59d839ffa64edec3bff6aa2ba3945", default-features = false }
+toasty-driver-sqlite  = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "d1d3b9a32bd59d839ffa64edec3bff6aa2ba3945" }
 tokio                = { version = "1.54.1", default-features = false }
 tokio-util           = { version = "0.7.20" }
 toml                 = { version = "1.2.3" }
