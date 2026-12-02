@@ -7,12 +7,12 @@ use crate::{
         dispatch::{DispatchEntry, DispatchQueueWriter, InflightCrawls},
         due::{CrawlDue, CrawlDueDecision},
     },
-    db::FeedRegistryDb,
     event::{
         CrawlJobFinishedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
         CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EventInterests, Reaction,
         Reconciler, RecordedEvents, RegistryEvent, WakeRequest, WorkerId, WorkerResult,
     },
+    sqlite::db2,
 };
 
 /// Pure dispatch decision for one scheduler pass over evaluated due inputs.
@@ -75,6 +75,7 @@ impl DispatchPlan {
 /// about the schedule is persisted, so restarts and missed wakes recover by
 /// re-derivation; the in-process inflight set is the only dispatch memory.
 pub(crate) struct CrawlDispatcher {
+    db: db2::Db,
     queue: DispatchQueueWriter,
     inflight: InflightCrawls,
     config: CrawlDispatchConfig,
@@ -82,11 +83,13 @@ pub(crate) struct CrawlDispatcher {
 
 impl CrawlDispatcher {
     pub(crate) fn new(
+        db: db2::Db,
         queue: DispatchQueueWriter,
         inflight: InflightCrawls,
         config: CrawlDispatchConfig,
     ) -> Self {
         Self {
+            db,
             queue,
             inflight,
             config,
@@ -108,7 +111,7 @@ impl CrawlDispatcher {
     }
 }
 
-impl<S: FeedRegistryDb> Reconciler<S> for CrawlDispatcher {
+impl Reconciler for CrawlDispatcher {
     fn id(&self) -> WorkerId {
         WorkerId::CrawlDispatcher
     }
@@ -123,10 +126,10 @@ impl<S: FeedRegistryDb> Reconciler<S> for CrawlDispatcher {
         ])
     }
 
-    async fn reconcile(&mut self, db: &S, now: DateTime<Utc>) -> WorkerResult<Reaction> {
+    async fn reconcile(&mut self, now: DateTime<Utc>) -> WorkerResult<Reaction> {
         // observe
         let capacity = self.queue.remaining_capacity();
-        let inputs = db.list_crawl_due_inputs().await?;
+        let inputs = self.db.list_crawl_due_inputs().await?;
 
         // decide: inflight feeds are excluded entirely; their completion
         // wake triggers the pass that re-evaluates them

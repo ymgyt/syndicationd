@@ -9,22 +9,13 @@ use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 use thiserror::Error;
-use toasty::{Db, models};
-use toasty_driver_sqlite::Sqlite as ToastySqlite;
 use tracing::{debug, info};
 
 use super::{SqliteFeedRegistryDb, db2};
-use crate::{
-    RegistryDbError,
-    db::model::{
-        CrawlState, CrawlTarget, Entry, EventJournalEntry, Feed, FeedEntry, FeedSnapshot,
-        FeedSubscription, Timeline,
-        view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
-    },
-};
+use crate::RegistryDbError;
 
-const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
-const SQLITE_MAX_CONNECTIONS: u32 = 1;
+pub(super) const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(super) const SQLITE_MAX_CONNECTIONS: u32 = 1;
 
 /// Error returned while migrating a `SQLite` database.
 #[derive(Debug, Error)]
@@ -127,28 +118,8 @@ impl SqliteFeedRegistryDb {
             .connect_with(opts)
             .await
             .map_err(RegistryDbError::retryable)?;
-        let toasty = Db::builder()
-            .models(models!(
-                Feed,
-                CrawlTarget,
-                CrawlState,
-                FeedSnapshot,
-                FeedEntry,
-                Entry,
-                EventJournalEntry,
-                FeedSubscription,
-                FeedSubscriptionView,
-                Timeline,
-                TimelineEntryView,
-                TimelineEntryChangeView
-            ))
-            .max_pool_size(1)
-            .build(ToastySqlite::open(&database).busy_timeout(SQLITE_BUSY_TIMEOUT))
-            .await?;
+        let db2 = db2::Db::open(&database).await?;
         debug!(database = %database.display(), "Connected to SQLite");
-        Ok(Self {
-            pool,
-            db2: db2::Db { inner: toasty },
-        })
+        Ok(Self { pool, db2 })
     }
 }

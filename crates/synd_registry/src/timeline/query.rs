@@ -2,16 +2,11 @@ use std::fmt;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use synd_feed::{entry::EntryId, types::FeedUrl};
+use synd_feed::entry::EntryId;
 use thiserror::Error;
 
 use crate::{
-    RegistryDbError,
-    db::{document::verify_document_key, model::view::TimelineEntryView},
-    entry::SubscribedEntry,
-    query::Page,
-    subscription::SubscriberId,
-    timeline::TimelineId,
+    entry::SubscribedEntry, query::Page, subscription::SubscriberId, timeline::TimelineId,
 };
 
 #[derive(Debug, Clone)]
@@ -85,30 +80,6 @@ pub enum TimelineEntryCursorError {
 pub struct TimelineEntry {
     pub subscribed_entry: SubscribedEntry,
     pub cursor: TimelineEntryCursor,
-}
-
-impl TryFrom<TimelineEntryView> for TimelineEntry {
-    type Error = RegistryDbError;
-
-    fn try_from(row: TimelineEntryView) -> Result<Self, Self::Error> {
-        let entry = row.entry.0;
-        let entry_id = EntryId::parse(row.entry_id).map_err(RegistryDbError::permanent)?;
-        verify_document_key("entry id", &entry_id, entry.id())
-            .map_err(RegistryDbError::permanent)?;
-        let feed_meta = row.feed_meta.0;
-        let feed_url = FeedUrl::try_from(row.feed_url).map_err(RegistryDbError::permanent)?;
-        verify_document_key("feed URL", &feed_url, feed_meta.url())
-            .map_err(RegistryDbError::permanent)?;
-        let order_time = row.order_time.parse().map_err(RegistryDbError::permanent)?;
-        Ok(Self {
-            cursor: TimelineEntryCursor::new(order_time, entry_id),
-            subscribed_entry: SubscribedEntry {
-                entry,
-                feed_meta,
-                subscription_labels: row.subscription_labels.0,
-            },
-        })
-    }
 }
 
 /// A page of entries in timeline display order.

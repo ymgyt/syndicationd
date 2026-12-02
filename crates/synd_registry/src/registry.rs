@@ -21,13 +21,13 @@ use crate::{
         request::CrawlRequestHandler,
         state::LastCrawlResult,
         target_list::CrawlTargetProj,
-        worker::CrawlWorkerPool,
+        worker::{CrawlWorker, CrawlWorkerPool},
     },
-    db::{BlobDb, CrawlStateDb, CrawlTargetDb, FeedDb, FeedRegistryDb, SubscriptionDb, TimelineDb},
+    db::{CrawlTargetDb, FeedRegistryDb, SubscriptionDb},
     error::FeedRegistryError,
     event::{
-        EventJournal, EventJournalAppend, EventLoop, EventWakePublisher, JournalWorker,
-        PostCommitWorker, Projector, ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
+        EventJournalAppend, EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker,
+        Projector, ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
     feed::FeedProj,
     handler::CommandHandler,
@@ -35,7 +35,7 @@ use crate::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
-    sqlite::SqliteFeedRegistryDb,
+    sqlite::{SqliteFeedRegistryDb, db2},
     subscription::{SubHandler, SubscriberId},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
@@ -84,7 +84,7 @@ impl FeedRegistryBuilder {
         };
 
         FeedRegistry {
-            db: self.db,
+            db2: self.db.db2,
             handlers,
             event_dispatch: self.event_dispatch,
         }
@@ -102,7 +102,7 @@ pub(crate) struct RegistryHandlers<S> {
 /// Facade for registry commands, queries, and API event subscriptions.
 #[derive(Clone)]
 pub struct FeedRegistry<S> {
-    db: S,
+    db2: db2::Db,
     handlers: RegistryHandlers<S>,
     event_dispatch: EventDispatch,
 }
@@ -181,12 +181,12 @@ impl FeedRegistry<SqliteFeedRegistryDb> {
     }
 }
 
-impl<S: FeedRegistryDb> FeedRegistry<S> {
+impl<S> FeedRegistry<S> {
     pub async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
     ) -> Result<Subscriptions, FeedRegistryError> {
-        Ok(self.db.list_subscriptions(query).await?)
+        Ok(self.db2.list_subscriptions(query).await?)
     }
 
     /// Returns the last completed crawl for each requested URL that has a result.
@@ -194,7 +194,7 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         &self,
         feed_urls: &[FeedUrl],
     ) -> Result<HashMap<FeedUrl, LastCrawlResult>, FeedRegistryError> {
-        Ok(self.db.list_last_crawl_results(feed_urls).await?)
+        Ok(self.db2.list_last_crawl_results(feed_urls).await?)
     }
 
     /// Lists the latest observed metadata for the requested feed URLs.
@@ -202,7 +202,7 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         &self,
         feed_urls: &[FeedUrl],
     ) -> Result<HashMap<FeedUrl, FeedMeta>, FeedRegistryError> {
-        Ok(self.db.list_feed_metadata(feed_urls).await?)
+        Ok(self.db2.list_feed_metadata(feed_urls).await?)
     }
 
     /// Lists the first current entries for each URL, including empty pages.
@@ -211,7 +211,10 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         feed_urls: &[FeedUrl],
         limit_per_feed: usize,
     ) -> Result<HashMap<FeedUrl, FeedEntriesPage>, FeedRegistryError> {
-        Ok(self.db.list_feed_entries(feed_urls, limit_per_feed).await?)
+        Ok(self
+            .db2
+            .list_feed_entries(feed_urls, limit_per_feed)
+            .await?)
     }
 
     /// Lists the subscriber's timelines in name order.
@@ -219,7 +222,7 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         &self,
         query: TimelinesQuery,
     ) -> Result<Vec<Timeline>, FeedRegistryError> {
-        Ok(self.db.list_timelines(query).await?)
+        Ok(self.db2.list_timelines(query).await?)
     }
 
     /// Gets the timeline by ID, or `None` if it is missing or logically deleted.
@@ -227,21 +230,21 @@ impl<S: FeedRegistryDb> FeedRegistry<S> {
         &self,
         timeline_id: TimelineId,
     ) -> Result<Option<Timeline>, FeedRegistryError> {
-        Ok(self.db.find_timeline(timeline_id).await?)
+        Ok(self.db2.find_timeline(timeline_id).await?)
     }
 
     pub async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
     ) -> Result<TimelineEntriesPage, FeedRegistryError> {
-        Ok(self.db.list_timeline_entries(query).await?)
+        Ok(self.db2.list_timeline_entries(query).await?)
     }
 
     pub async fn list_timeline_changes(
         &self,
         query: TimelineChangesQuery,
     ) -> Result<TimelineChangesPage, FeedRegistryError> {
-        Ok(self.db.list_timeline_changes(query).await?)
+        Ok(self.db2.list_timeline_changes(query).await?)
     }
 }
 
@@ -299,20 +302,17 @@ impl EventDispatch {
     }
 }
 
-struct WorkerSpawnCtx<S> {
-    db: S,
+struct WorkerSpawnCtx {
+    db: SqliteFeedRegistryDb,
     wake_publisher: EventWakePublisher,
     config: FeedRegistryConfig,
     ct: CancellationToken,
     clock: Arc<dyn Clock>,
 }
 
-impl<S> WorkerSpawnCtx<S>
-where
-    S: FeedRegistryDb,
-{
+impl WorkerSpawnCtx {
     fn new(
-        db: S,
+        db: SqliteFeedRegistryDb,
         wake_publisher: EventWakePublisher,
         config: FeedRegistryConfig,
         ct: CancellationToken,
@@ -327,18 +327,7 @@ where
         }
     }
 
-    fn spawn_all(self, api_events: ApiEventPublisher, timelines: TimelineProj) -> WorkerSet
-    where
-        for<'tx> S::Tx<'tx>: BlobDb
-            + CrawlStateDb
-            + CrawlTargetDb
-            + FeedDb
-            + SubscriptionDb
-            + TimelineDb
-            + EventJournal
-            + EventJournalAppend
-            + Send,
-    {
+    fn spawn_all(self, api_events: ApiEventPublisher, timelines: TimelineProj) -> WorkerSet {
         let (dispatch_queue_writer, dispatch_queue_reader) = self.dispatch_queue();
         // Shared between the dispatcher (claims) and crawl jobs (releases).
         let inflight = InflightCrawls::new();
@@ -353,40 +342,28 @@ where
         ])
     }
 
-    fn spawn_crawl_target_projection(&self) -> WorkerHandle
-    where
-        for<'tx> S::Tx<'tx>: CrawlTargetDb + SubscriptionDb + EventJournalAppend,
-    {
+    fn spawn_crawl_target_projection(&self) -> WorkerHandle {
         self.spawn_journal_worker(
             self.config.workers.crawl_target_projection_poll_interval,
             CrawlTargetProj::new(),
         )
     }
 
-    fn spawn_feed_projection(&self) -> WorkerHandle
-    where
-        for<'tx> S::Tx<'tx>: BlobDb + FeedDb + EventJournalAppend,
-    {
+    fn spawn_feed_projection(&self) -> WorkerHandle {
         self.spawn_journal_worker(
             self.config.workers.feed_projection_poll_interval,
             FeedProj::new(),
         )
     }
 
-    fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle
-    where
-        for<'tx> S::Tx<'tx>: TimelineDb + EventJournalAppend,
-    {
+    fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle {
         self.spawn_journal_worker(
             self.config.workers.timeline_projection_poll_interval,
             timelines,
         )
     }
 
-    fn spawn_api_event_publisher(&self, api_events: ApiEventPublisher) -> WorkerHandle
-    where
-        for<'tx> S::Tx<'tx>: EventJournalAppend,
-    {
+    fn spawn_api_event_publisher(&self, api_events: ApiEventPublisher) -> WorkerHandle {
         self.spawn_post_commit_worker(
             self.config.workers.api_event_publisher_poll_interval,
             api_events,
@@ -401,14 +378,15 @@ where
         &self,
         dispatch_queue_writer: DispatchQueueWriter,
         inflight: InflightCrawls,
-    ) -> WorkerHandle
-    where
-        for<'tx> S::Tx<'tx>: CrawlTargetDb + Send,
-    {
-        let dispatcher =
-            CrawlDispatcher::new(dispatch_queue_writer, inflight, self.config.crawl_dispatch);
+    ) -> WorkerHandle {
+        let dispatcher = CrawlDispatcher::new(
+            self.db.db2.clone(),
+            dispatch_queue_writer,
+            inflight,
+            self.config.crawl_dispatch,
+        );
         EventLoop::new(
-            ReconcilerWorker::new(self.db.clone(), dispatcher, Arc::clone(&self.clock)),
+            ReconcilerWorker::new(dispatcher, Arc::clone(&self.clock)),
             self.wake_publisher.clone(),
             self.config.workers.crawl_dispatcher_poll_interval,
             self.ct.clone(),
@@ -416,31 +394,30 @@ where
         .spawn()
     }
 
-    fn spawn_crawl_worker_pool(&self, dispatch_queue_reader: DispatchQueueReader) -> WorkerHandle
-    where
-        for<'tx> S::Tx<'tx>:
-            BlobDb + CrawlStateDb + CrawlTargetDb + EventJournal + EventJournalAppend + Send,
-    {
+    fn spawn_crawl_worker_pool(&self, dispatch_queue_reader: DispatchQueueReader) -> WorkerHandle {
         let fetcher = Arc::new(FeedService::new(
             self.config.crawl_worker_pool.fetch.user_agent,
             self.config.crawl_worker_pool.fetch.max_body_bytes,
         ));
-        CrawlWorkerPool::new(
+        let worker = CrawlWorker::new(
             self.db.clone(),
+            self.db.db2.clone(),
             fetcher,
             self.wake_publisher.clone(),
+            Arc::clone(&self.clock),
+        );
+        CrawlWorkerPool::new(
+            worker,
             dispatch_queue_reader,
             self.config.crawl_worker_pool,
             self.ct.clone(),
-            Arc::clone(&self.clock),
         )
         .spawn()
     }
 
     fn spawn_journal_worker<P>(&self, poll_interval: Duration, projector: P) -> WorkerHandle
     where
-        P: Projector<S>,
-        for<'tx> S::Tx<'tx>: EventJournalAppend,
+        P: Projector<SqliteFeedRegistryDb>,
     {
         EventLoop::new(
             JournalWorker::new(self.db.clone(), projector, Arc::clone(&self.clock)),

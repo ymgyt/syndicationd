@@ -1,103 +1,36 @@
 pub(crate) mod crawl_state;
 pub(crate) mod document;
-pub(crate) mod model;
 
-use std::{collections::HashMap, future::Future};
+use std::future::Future;
 
 use chrono::{DateTime, Utc};
-use synd_feed::{
-    entry::EntryId,
-    types::{FeedMeta, FeedUrl},
-};
+use synd_feed::{entry::EntryId, types::FeedUrl};
 
 use crate::{
     crawl::{
         blob::{BlobRef, PutBlobCommand},
         due::CrawlDueInput,
-        state::{CrawlState, LastCrawlResult, UpsertCrawlStateCommand},
+        state::UpsertCrawlStateCommand,
         target_list::{CrawlTarget, FeedSubscriptions},
     },
     entry::Entries,
     error::{RegistryDbError, RegistryDbResult},
     event::{EventJournal, EventJournalAppend},
     feed::FeedUpdate,
-    query::{
-        FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
-    },
+    query::TimelinesQuery,
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{
         EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, Timeline, TimelineId,
     },
 };
 
-/// Runs registry queries and opens transactions for commands and projections.
+/// Opens registry transactions for commands and projections.
 pub trait FeedRegistryDb: Clone + Send + Sync + 'static {
     type Tx<'a>: EventJournal + EventJournalAppend + CommitTx + Send
     where
         Self: 'a;
 
     fn begin(&self) -> impl Future<Output = Result<Self::Tx<'_>, RegistryDbError>> + Send;
-
-    /// Loads the feed's last crawl, or `None` if it has never been crawled.
-    fn find_crawl_state(
-        &self,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<Option<CrawlState>>> + Send;
-
-    /// Lists the scheduler facts for active crawl targets in feed URL order.
-    fn list_crawl_due_inputs(
-        &self,
-    ) -> impl Future<Output = RegistryDbResult<Vec<CrawlDueInput>>> + Send;
-
-    /// Lists subscriptions in feed URL order for the given subscriber.
-    fn list_subscriptions(
-        &self,
-        query: SubscriptionsQuery,
-    ) -> impl Future<Output = RegistryDbResult<Subscriptions>> + Send;
-
-    /// Lists the last completed crawl for requested feeds with a stored result.
-    fn list_last_crawl_results(
-        &self,
-        feed_urls: &[FeedUrl],
-    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, LastCrawlResult>>> + Send;
-
-    /// Lists metadata for requested feeds with a stored snapshot.
-    fn list_feed_metadata(
-        &self,
-        feed_urls: &[FeedUrl],
-    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, FeedMeta>>> + Send;
-
-    /// Returns a page of current entries per requested URL, newest first.
-    fn list_feed_entries(
-        &self,
-        feed_urls: &[FeedUrl],
-        limit_per_feed: usize,
-    ) -> impl Future<Output = RegistryDbResult<HashMap<FeedUrl, FeedEntriesPage>>> + Send;
-
-    /// Lists the subscriber's timelines in name order.
-    fn list_timelines(
-        &self,
-        query: TimelinesQuery,
-    ) -> impl Future<Output = RegistryDbResult<Vec<Timeline>>> + Send;
-
-    /// Loads the timeline by ID, returning None after logical deletion.
-    fn find_timeline(
-        &self,
-        timeline_id: TimelineId,
-    ) -> impl Future<Output = RegistryDbResult<Option<Timeline>>> + Send;
-
-    /// Lists the subscriber's visible entries in timeline order.
-    fn list_timeline_entries(
-        &self,
-        query: TimelineEntriesQuery,
-    ) -> impl Future<Output = RegistryDbResult<TimelineEntriesPage>> + Send;
-
-    /// Lists changes after a known position in this timeline.
-    fn list_timeline_changes(
-        &self,
-        query: TimelineChangesQuery,
-    ) -> impl Future<Output = RegistryDbResult<TimelineChangesPage>> + Send;
 }
 
 /// Runs a fallible operation in a transaction and returns its value after commit.

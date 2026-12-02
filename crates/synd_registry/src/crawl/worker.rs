@@ -20,6 +20,7 @@ use crate::{
         CrawlJobFinishedEvent, EventJournal, EventJournalAppend, EventRecorder, EventWakePublisher,
         RecordedEvents, WorkerHandle, WorkerId, WorkerResult,
     },
+    sqlite::db2,
 };
 
 /// Runtime configuration for the crawl job worker pool.
@@ -78,33 +79,24 @@ impl Default for CrawlWorkerFetchConfig {
 /// global and lane capacity, then runs the crawl on its own task. The
 /// dispatch queue is its only input; it does not consume registry events.
 pub(crate) struct CrawlWorkerPool<S, F> {
-    db: S,
-    fetcher: F,
-    wake_publisher: EventWakePublisher,
+    worker: CrawlWorker<S, F>,
     dispatch_queue: DispatchQueueReader,
     ct: CancellationToken,
     capacity: CrawlWorkerCapacity,
-    clock: Arc<dyn Clock>,
 }
 
 impl<S, F> CrawlWorkerPool<S, F> {
     pub(crate) fn new(
-        db: S,
-        fetcher: F,
-        wake_publisher: EventWakePublisher,
+        worker: CrawlWorker<S, F>,
         dispatch_queue: DispatchQueueReader,
         config: CrawlWorkerPoolConfig,
         ct: CancellationToken,
-        clock: Arc<dyn Clock>,
     ) -> Self {
         Self {
-            db,
-            fetcher,
-            wake_publisher,
+            worker,
             dispatch_queue,
             ct,
             capacity: CrawlWorkerCapacity::new(config),
-            clock,
         }
     }
 }
@@ -149,11 +141,8 @@ where
     }
 
     fn start_worker(&self, entry: DispatchEntry, slot: CrawlWorkerSlot) {
-        let db = self.db.clone();
-        let fetcher = self.fetcher.clone();
-        let wake_publisher = self.wake_publisher.clone();
+        let worker = self.worker.clone();
         let worker_ct = self.ct.child_token();
-        let clock = Arc::clone(&self.clock);
         let (job, inflight) = entry.into_crawl_job();
         tokio::spawn(async move {
             info!(
@@ -166,8 +155,7 @@ where
             );
 
             let lane = slot.lane();
-            let worker = CrawlWorker::new(db, fetcher, wake_publisher, worker_ct, clock);
-            if let Err(err) = worker.run(job, lane).await {
+            if let Err(err) = worker.run(job, lane, worker_ct).await {
                 error!(
                     worker = WorkerId::CrawlWorkerPool.as_str(),
                     queue = lane.as_str(),
@@ -185,27 +173,28 @@ where
 
 /// Runs one dispatched crawl through fetch, classification, and completion
 /// recording.
-struct CrawlWorker<S, F> {
+#[derive(Clone)]
+pub(crate) struct CrawlWorker<S, F> {
     db: S,
+    db2: db2::Db,
     fetcher: F,
     wake_publisher: EventWakePublisher,
-    ct: CancellationToken,
     clock: Arc<dyn Clock>,
 }
 
 impl<S, F> CrawlWorker<S, F> {
-    fn new(
+    pub(crate) fn new(
         db: S,
+        db2: db2::Db,
         fetcher: F,
         wake_publisher: EventWakePublisher,
-        ct: CancellationToken,
         clock: Arc<dyn Clock>,
     ) -> Self {
         Self {
             db,
+            db2,
             fetcher,
             wake_publisher,
-            ct,
             clock,
         }
     }
@@ -227,16 +216,21 @@ where
             queue = lane.as_str()
         )
     )]
-    async fn run(self, job: CrawlJob, lane: CrawlJobQueueLane) -> WorkerResult<()> {
+    async fn run(
+        self,
+        job: CrawlJob,
+        lane: CrawlJobQueueLane,
+        ct: CancellationToken,
+    ) -> WorkerResult<()> {
         let job_id = job.job_id.clone();
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
         let started_at = job.started_at;
-        let previous_state = self.db.find_crawl_state(&feed_url).await?;
+        let previous_state = self.db2.find_crawl_state(&feed_url).await?;
         let request = job.fetch_request(previous_state.as_ref());
 
         let outcome = tokio::select! {
-            () = self.ct.cancelled() => {
+            () = ct.cancelled() => {
                 debug!(
                     worker = WorkerId::CrawlWorkerPool.as_str(),
                     job_id = %job.job_id,

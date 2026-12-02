@@ -3,10 +3,7 @@ use std::{future::Future, sync::Arc};
 use chrono::{DateTime, Utc};
 use synd_support::time::Clock;
 
-use crate::{
-    db::FeedRegistryDb,
-    event::{EventInterests, EventWorker, Reaction, Trigger, WorkerId, WorkerResult},
-};
+use crate::event::{EventInterests, EventWorker, Reaction, Trigger, WorkerId, WorkerResult};
 
 /// A level-driven convergence loop over durable state.
 ///
@@ -18,10 +15,7 @@ use crate::{
 ///
 /// Implementations must be idempotent: reconciling an already-converged state
 /// is a no-op.
-pub(crate) trait Reconciler<S>: Send + 'static
-where
-    S: FeedRegistryDb,
-{
+pub(crate) trait Reconciler: Send + 'static {
     fn id(&self) -> WorkerId;
 
     /// Event types hinting that the observed level may have changed.
@@ -34,32 +28,25 @@ where
     /// sequenced correctly.
     fn reconcile(
         &mut self,
-        db: &S,
         now: DateTime<Utc>,
     ) -> impl Future<Output = WorkerResult<Reaction>> + Send;
 }
 
 /// Runs one reconciler on the shared wake-driven loop.
-pub(crate) struct ReconcilerWorker<S, R> {
-    db: S,
+pub(crate) struct ReconcilerWorker<R> {
     reconciler: R,
     clock: Arc<dyn Clock>,
 }
 
-impl<S, R> ReconcilerWorker<S, R> {
-    pub(crate) fn new(db: S, reconciler: R, clock: Arc<dyn Clock>) -> Self {
-        Self {
-            db,
-            reconciler,
-            clock,
-        }
+impl<R> ReconcilerWorker<R> {
+    pub(crate) fn new(reconciler: R, clock: Arc<dyn Clock>) -> Self {
+        Self { reconciler, clock }
     }
 }
 
-impl<S, R> EventWorker for ReconcilerWorker<S, R>
+impl<R> EventWorker for ReconcilerWorker<R>
 where
-    S: FeedRegistryDb,
-    R: Reconciler<S>,
+    R: Reconciler,
 {
     fn id(&self) -> WorkerId {
         self.reconciler.id()
@@ -70,6 +57,6 @@ where
     }
 
     async fn react(&mut self, _trigger: Trigger) -> WorkerResult<Reaction> {
-        self.reconciler.reconcile(&self.db, self.clock.now()).await
+        self.reconciler.reconcile(self.clock.now()).await
     }
 }

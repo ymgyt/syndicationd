@@ -4,11 +4,8 @@ use toasty::{
     stmt::{Expr, IntoExpr},
 };
 
-use crate::{
-    RegistryDbError, SubscriberId,
-    crawl::policy::CrawlPolicy,
-    db::model::{FeedPk, FeedUrl},
-};
+use super::super::{FeedPk, FeedUrl};
+use crate::{RegistryDbError, SubscriberId, crawl::policy::CrawlPolicy};
 
 /// One subscription and its feed URL, read from the SQLite view.
 // TODO: Keep the view DDL from migration 0010 when switching migration generators (#485).

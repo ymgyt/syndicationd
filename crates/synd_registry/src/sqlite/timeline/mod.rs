@@ -1,15 +1,11 @@
 use sqlx::{Sqlite, Transaction};
 use synd_feed::{entry::EntryId, types::FeedUrl};
 
-use super::{
-    codec::{decode_stored_entry, decode_stored_feed_meta},
-    error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
-};
+use super::error::{IntoDbResult, SqliteError, SqliteResult};
 use crate::{
     RegistryDbResult,
-    db::{TimelineDb, model::view::TimelineEntryChangeView},
-    entry::SubscribedEntry,
-    query::{TimelineChange, TimelineEntry, TimelineEntryCursor, TimelinesQuery},
+    db::TimelineDb,
+    query::TimelinesQuery,
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{
         EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, Timeline, TimelineId,
@@ -17,30 +13,6 @@ use crate::{
 };
 
 mod membership;
-
-impl TryFrom<TimelineEntryChangeView> for TimelineChange {
-    type Error = SqliteError;
-
-    fn try_from(row: TimelineEntryChangeView) -> SqliteResult<Self> {
-        if row.removed {
-            return Ok(Self::Remove {
-                entry_id: EntryId::parse(row.entry_id).decode()?,
-            });
-        }
-        let meta_json = row.meta_json.ok_or_else(|| {
-            SqliteError::decode_message("timeline change row without feed snapshot")
-        })?;
-        let entry = decode_stored_entry(&row.entry_id, &row.entry_json)?;
-        Ok(Self::Upsert(Box::new(TimelineEntry {
-            cursor: TimelineEntryCursor::new(row.order_time.parse().decode()?, entry.id().clone()),
-            subscribed_entry: SubscribedEntry {
-                entry,
-                feed_meta: decode_stored_feed_meta(&row.feed_url, &meta_json)?,
-                subscription_labels: serde_json::from_str(&row.labels_json)?,
-            },
-        })))
-    }
-}
 
 async fn subscriber_timeline_ids(
     tx: &mut Transaction<'_, Sqlite>,

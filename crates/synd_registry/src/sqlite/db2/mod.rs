@@ -1,20 +1,55 @@
-use chrono::{DateTime, Utc};
-use toasty::Json;
+use std::path::Path;
 
+use chrono::{DateTime, Utc};
+use toasty::{Json, models};
+use toasty_driver_sqlite::Sqlite as ToastySqlite;
+
+use self::model::{AsDb, EventJournalEntry, db_timestamp};
+use super::connection::{SQLITE_BUSY_TIMEOUT, SQLITE_MAX_CONNECTIONS};
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
-    db::model::{self, AsDb, EventJournalEntry, db_timestamp},
     event::{Event, EventJournalAppend, EventType},
     timeline::{Timeline, TimelineId},
 };
 
+mod error;
+mod model;
+mod query;
+
 /// Registry operations backed by the shared Toasty connection pool.
 #[derive(Clone)]
 pub(crate) struct Db {
-    pub(super) inner: toasty::Db,
+    inner: toasty::Db,
 }
 
 impl Db {
+    pub(super) async fn open(database: &Path) -> RegistryDbResult<Self> {
+        use model::{
+            CrawlState, CrawlTarget, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
+            Timeline,
+            view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
+        };
+        let inner = toasty::Db::builder()
+            .models(models!(
+                Feed,
+                CrawlTarget,
+                CrawlState,
+                FeedSnapshot,
+                FeedEntry,
+                Entry,
+                EventJournalEntry,
+                FeedSubscription,
+                FeedSubscriptionView,
+                Timeline,
+                TimelineEntryView,
+                TimelineEntryChangeView
+            ))
+            .max_pool_size(SQLITE_MAX_CONNECTIONS as usize)
+            .build(ToastySqlite::open(database).busy_timeout(SQLITE_BUSY_TIMEOUT))
+            .await?;
+        Ok(Self { inner })
+    }
+
     pub(crate) async fn with_tx<T, E>(
         &self,
         operation: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T, E>,
@@ -34,7 +69,7 @@ impl Db {
 
 /// Registry operations that share a single Toasty transaction.
 pub(crate) struct Transaction<'db> {
-    pub(super) inner: toasty::Transaction<'db>,
+    inner: toasty::Transaction<'db>,
 }
 
 impl Transaction<'_> {

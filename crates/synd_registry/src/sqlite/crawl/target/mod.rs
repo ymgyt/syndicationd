@@ -1,5 +1,3 @@
-use std::{fmt, str::FromStr};
-
 use chrono::{DateTime, Utc};
 use sqlx::{Row, Sqlite, Transaction};
 use synd_feed::types::FeedUrl;
@@ -16,12 +14,18 @@ use crate::{
         state::CrawlState,
         target_list::{CrawlTarget, CrawlTargetState},
     },
-    db::{CrawlTargetDb, model::CrawlTargetState as CrawlTargetStateDb},
+    db::CrawlTargetDb,
 };
 
 async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> SqliteResult<()> {
     let feed_pk = feed::resolve_pk(tx, &target.feed_url).await?;
-    let state = CrawlTargetStateRow::try_from(&target.state)?;
+    let (state, policy) = match &target.state {
+        CrawlTargetState::Active { effective_policy } => (
+            "active",
+            Some(codec::encode_crawl_policy_json(*effective_policy)?),
+        ),
+        CrawlTargetState::Inactive => ("inactive", None),
+    };
 
     // A pending manual request belongs to the request/completion lifecycle
     // and is preserved across target upserts.
@@ -39,8 +43,8 @@ async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> Sqlit
             "#,
     )
     .bind(feed_pk)
-    .bind(state.state.to_string())
-    .bind(state.effective_policy_json.as_deref())
+    .bind(state)
+    .bind(policy)
     .execute(&mut **tx)
     .await?;
 
@@ -142,75 +146,6 @@ async fn clear_manual_request(
     Ok(())
 }
 
-impl CrawlTargetStateDb {
-    const ACTIVE: &'static str = "active";
-    const INACTIVE: &'static str = "inactive";
-}
-
-impl fmt::Display for CrawlTargetStateDb {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Active => f.write_str(Self::ACTIVE),
-            Self::Inactive => f.write_str(Self::INACTIVE),
-        }
-    }
-}
-
-impl FromStr for CrawlTargetStateDb {
-    type Err = SqliteError;
-
-    fn from_str(state: &str) -> Result<Self, Self::Err> {
-        match state {
-            Self::ACTIVE => Ok(Self::Active),
-            Self::INACTIVE => Ok(Self::Inactive),
-            state => Err(SqliteError::decode_message(format!(
-                "unknown crawl target state: {state}"
-            ))),
-        }
-    }
-}
-
-struct CrawlTargetStateRow {
-    state: CrawlTargetStateDb,
-    effective_policy_json: Option<String>,
-}
-
-impl TryFrom<&CrawlTargetState> for CrawlTargetStateRow {
-    type Error = SqliteError;
-
-    fn try_from(state: &CrawlTargetState) -> Result<Self, Self::Error> {
-        match state {
-            CrawlTargetState::Active { effective_policy } => Ok(Self {
-                state: CrawlTargetStateDb::Active,
-                effective_policy_json: Some(codec::encode_crawl_policy_json(*effective_policy)?),
-            }),
-            CrawlTargetState::Inactive => Ok(Self {
-                state: CrawlTargetStateDb::Inactive,
-                effective_policy_json: None,
-            }),
-        }
-    }
-}
-
-impl TryFrom<CrawlTargetStateRow> for CrawlTargetState {
-    type Error = SqliteError;
-
-    fn try_from(row: CrawlTargetStateRow) -> Result<Self, Self::Error> {
-        match (row.state, row.effective_policy_json) {
-            (CrawlTargetStateDb::Active, Some(policy_json)) => Ok(CrawlTargetState::Active {
-                effective_policy: codec::decode_crawl_policy_json(&policy_json)?,
-            }),
-            (CrawlTargetStateDb::Active, None) => Err(SqliteError::decode_message(
-                "active crawl target requires an effective policy",
-            )),
-            (CrawlTargetStateDb::Inactive, None) => Ok(CrawlTargetState::Inactive),
-            (CrawlTargetStateDb::Inactive, Some(_)) => Err(SqliteError::decode_message(
-                "inactive crawl target must not have an effective policy",
-            )),
-        }
-    }
-}
-
 #[derive(sqlx::FromRow)]
 struct CrawlTargetRow {
     feed_url: String,
@@ -220,10 +155,27 @@ struct CrawlTargetRow {
 
 impl CrawlTargetRow {
     fn into_target(self) -> SqliteResult<CrawlTarget> {
-        let state = CrawlTargetState::try_from(CrawlTargetStateRow {
-            state: self.state.parse()?,
-            effective_policy_json: self.effective_policy_json,
-        })?;
+        let state = match (self.state.as_str(), self.effective_policy_json) {
+            ("active", Some(policy)) => CrawlTargetState::Active {
+                effective_policy: codec::decode_crawl_policy_json(&policy)?,
+            },
+            ("inactive", None) => CrawlTargetState::Inactive,
+            ("active", None) => {
+                return Err(SqliteError::decode_message(
+                    "active crawl target requires an effective policy",
+                ));
+            }
+            ("inactive", Some(_)) => {
+                return Err(SqliteError::decode_message(
+                    "inactive crawl target must not have an effective policy",
+                ));
+            }
+            (state, _) => {
+                return Err(SqliteError::decode_message(format!(
+                    "unknown crawl target state: {state}"
+                )));
+            }
+        };
 
         Ok(CrawlTarget {
             feed_url: FeedUrl::parse(&self.feed_url).decode()?,
