@@ -1,45 +1,15 @@
-use sqlx::{Row, Sqlite, Transaction, sqlite::SqliteRow};
-use synd_feed::{feed::service::FeedConditionalFetch, types::FeedUrl};
+use sqlx::{Sqlite, Transaction};
 
-use crate::sqlite::{
-    SqliteRegistryTx,
-    error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
-    feed,
-};
 use crate::{
     RegistryDbResult,
-    crawl::state::{CrawlState, LastCrawlResult, UpsertCrawlStateCommand},
-    db::{
-        CrawlStateDb,
-        crawl_state::{decode_error, decode_health, decode_http_status},
+    crawl::state::UpsertCrawlStateCommand,
+    db::CrawlStateDb,
+    sqlite::{
+        SqliteRegistryTx,
+        error::{IntoDbResult, SqliteError, SqliteResult},
+        feed,
     },
 };
-
-impl CrawlState {
-    pub(super) fn from_due_input_row(
-        row: &SqliteRow,
-        feed_url: &FeedUrl,
-    ) -> SqliteResult<Option<Self>> {
-        let Some(started_at) = row.try_get("last_started_at")? else {
-            return Ok(None);
-        };
-        Ok(Some(Self {
-            feed_url: feed_url.clone(),
-            last: LastCrawlResult {
-                started_at,
-                finished_at: row.try_get("last_finished_at")?,
-                http_status: decode_http_status(row.try_get("last_http_status")?).decode()?,
-                error: decode_error(row.try_get("last_error_kind")?).decode()?,
-                retry_after: row.try_get("retry_after")?,
-            },
-            health: decode_health(row.try_get("failure_streak")?).decode()?,
-            conditional: FeedConditionalFetch {
-                etag: row.try_get("etag")?,
-                last_modified: row.try_get("last_modified")?,
-            },
-        }))
-    }
-}
 
 async fn upsert(
     tx: &mut Transaction<'_, Sqlite>,

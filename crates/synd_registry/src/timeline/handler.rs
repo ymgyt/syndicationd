@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use synd_support::time::Clock;
 
 use super::{FilterCompiler, Timeline, update::TimelineUpdate};
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
     command::DeleteTimelineCommand,
-    event::{Event, EventRecorder, RecordedEvents},
+    event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
     sqlite::db2,
 };
@@ -27,19 +26,6 @@ impl TimelineHandler {
             clock,
         }
     }
-
-    async fn record_event(
-        &self,
-        tx: &mut db2::Transaction<'_>,
-        event: impl Into<Event>,
-        occurred_at: DateTime<Utc>,
-    ) -> Result<RecordedEvents, FeedRegistryError> {
-        let mut recorded = RecordedEvents::with_capacity(1);
-        EventRecorder::new(tx, &mut recorded, self.clock.as_ref())
-            .record_at(event, occurred_at)
-            .await?;
-        Ok(recorded)
-    }
 }
 
 impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
@@ -55,7 +41,7 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
             .db
             .with_write_tx(async |tx| {
                 tx.insert_timeline(&timeline).await?;
-                self.record_event(tx, event, self.clock.now()).await
+                tx.record_event(event, self.clock.now()).await
             })
             .await?;
 
@@ -88,7 +74,7 @@ impl CommandHandler<UpdateTimelineCommand> for TimelineHandler {
                     TimelineUpdate::Unchanged => Ok(RecordedEvents::empty()),
                     TimelineUpdate::Changed(event) => {
                         tx.save_timeline(&timeline).await?;
-                        self.record_event(tx, event, self.clock.now()).await
+                        tx.record_event(event, self.clock.now()).await
                     }
                 }
             })
@@ -120,7 +106,7 @@ impl CommandHandler<DeleteTimelineCommand> for TimelineHandler {
                 let deleted_at = self.clock.now();
                 let event = timeline.soft_delete(deleted_at);
                 tx.save_timeline(&timeline).await?;
-                self.record_event(tx, event, deleted_at).await
+                tx.record_event(event, deleted_at).await
             })
             .await?;
 

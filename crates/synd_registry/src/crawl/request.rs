@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
 use synd_feed::types::FeedUrl;
 use synd_support::time::Clock;
 use thiserror::Error;
-use tracing::info;
 
 use crate::{
     command::{RequestCrawlCommand, RequestCrawlOutput},
-    crawl::due::CrawlDueInput,
-    db::{CommitTx, CrawlTargetDb, FeedRegistryDb},
+    crawl::target_list::{CrawlTarget, CrawlTargetState},
     error::FeedRegistryError,
-    event::{CrawlRequestedEvent, EventJournalAppend, EventRecorder, RecordedEvents},
+    event::{CrawlRequestedEvent, RecordedEvents},
     handler::{CommandHandler, HandledCommand},
+    sqlite::db2,
 };
 
 /// Result of applying a crawl request to current crawl-target state.
@@ -39,33 +39,28 @@ pub enum CrawlRequestReject {
     NotActiveTarget(FeedUrl),
 }
 
-/// Decision made for one crawl request: the caller-visible outcome and
-/// whether the pending-request fact must be written and recorded.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct CrawlRequestDecision {
-    outcome: RequestCrawlOutcome,
-    event: Option<CrawlRequestedEvent>,
+/// Effect of requesting a manual crawl on the target.
+#[derive(Debug, PartialEq, Eq)]
+enum CrawlRequestDecision {
+    Requested(CrawlRequestedEvent),
+    AlreadyPending,
 }
 
-impl CrawlRequestDecision {
-    /// Pure decision over current crawl-target state for one crawl request.
-    fn decide(
-        feed_url: &FeedUrl,
-        input: Option<&CrawlDueInput>,
-    ) -> Result<Self, CrawlRequestReject> {
-        let Some(input) = input else {
-            return Err(CrawlRequestReject::NotActiveTarget(feed_url.clone()));
-        };
-        if input.manual_requested_at.is_some() {
-            return Ok(Self {
-                outcome: RequestCrawlOutcome::AlreadyPending,
-                event: None,
-            });
+impl CrawlTarget {
+    fn request_crawl(
+        &mut self,
+        now: DateTime<Utc>,
+    ) -> Result<CrawlRequestDecision, CrawlRequestReject> {
+        if self.state == CrawlTargetState::Inactive {
+            return Err(CrawlRequestReject::NotActiveTarget(self.feed_url.clone()));
         }
-        Ok(Self {
-            outcome: RequestCrawlOutcome::Requested,
-            event: Some(CrawlRequestedEvent::new(feed_url.clone())),
-        })
+        if self.manual_requested_at.is_some() {
+            return Ok(CrawlRequestDecision::AlreadyPending);
+        }
+        self.manual_requested_at = Some(now);
+        Ok(CrawlRequestDecision::Requested(CrawlRequestedEvent::new(
+            self.feed_url.clone(),
+        )))
     }
 }
 
@@ -75,22 +70,18 @@ impl CrawlRequestDecision {
 /// makes the feed due immediately, and the crawl that serves it clears the
 /// fact on completion.
 #[derive(Clone)]
-pub(crate) struct CrawlRequestHandler<S> {
-    db: S,
+pub(crate) struct CrawlRequestHandler {
+    db: db2::Db,
     clock: Arc<dyn Clock>,
 }
 
-impl<S> CrawlRequestHandler<S> {
-    pub(crate) fn new(db: S, clock: Arc<dyn Clock>) -> Self {
+impl CrawlRequestHandler {
+    pub(crate) fn new(db: db2::Db, clock: Arc<dyn Clock>) -> Self {
         Self { db, clock }
     }
 }
 
-impl<S> CommandHandler<RequestCrawlCommand> for CrawlRequestHandler<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: CrawlTargetDb + EventJournalAppend,
-{
+impl CommandHandler<RequestCrawlCommand> for CrawlRequestHandler {
     type Output = RequestCrawlOutput;
     type Error = FeedRegistryError;
 
@@ -99,31 +90,28 @@ where
         command: RequestCrawlCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let feed_url = command.feed_url;
-        let now = self.clock.now();
-
-        let mut tx = self.db.begin().await?;
-        let input = tx.find_crawl_due_input(&feed_url).await?;
-        let decision = CrawlRequestDecision::decide(&feed_url, input.as_ref())?;
-
-        let mut recorded_events = RecordedEvents::with_capacity(1);
-        if decision.event.is_some() {
-            tx.set_manual_request(&feed_url, now).await?;
-        }
-        EventRecorder::new(&mut tx, &mut recorded_events, self.clock.as_ref())
-            .record_all(decision.event)
+        let (outcome, recorded_events) = self
+            .db
+            .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
+                let mut target = tx
+                    .find_crawl_target(&feed_url)
+                    .await?
+                    .ok_or(CrawlRequestReject::NotActiveTarget(feed_url))?;
+                let now = self.clock.now();
+                match target.request_crawl(now)? {
+                    CrawlRequestDecision::AlreadyPending => {
+                        Ok((RequestCrawlOutcome::AlreadyPending, RecordedEvents::empty()))
+                    }
+                    CrawlRequestDecision::Requested(event) => {
+                        tx.save_manual_request(&target).await?;
+                        let recorded = tx.record_event(event, now).await?;
+                        Ok((RequestCrawlOutcome::Requested, recorded))
+                    }
+                }
+            })
             .await?;
-        tx.commit().await?;
-
-        info!(
-            feed_url = feed_url.as_str(),
-            outcome = decision.outcome.as_str(),
-            "crawl request committed"
-        );
-
         Ok(HandledCommand {
-            output: RequestCrawlOutput {
-                outcome: decision.outcome,
-            },
+            output: RequestCrawlOutput { outcome },
             recorded_events,
         })
     }
@@ -134,7 +122,7 @@ mod tests {
     use chrono::{DateTime, TimeZone, Utc};
 
     use super::*;
-    use crate::crawl::policy::PollingPolicy;
+    use crate::crawl::policy::CrawlPolicy;
 
     fn now() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 7, 4, 12, 0, 0).unwrap()
@@ -144,49 +132,40 @@ mod tests {
         FeedUrl::parse("https://example.com/feed.xml").unwrap()
     }
 
-    fn input(manual_requested_at: Option<DateTime<Utc>>) -> CrawlDueInput {
-        CrawlDueInput {
-            feed_url: feed_url(),
-            polling: PollingPolicy::manual(),
-            manual_requested_at,
-            state: None,
-        }
+    fn active_target() -> CrawlTarget {
+        CrawlTarget::new(
+            feed_url(),
+            CrawlTargetState::Active {
+                effective_policy: CrawlPolicy::manual(),
+            },
+        )
     }
 
     #[test]
-    fn rejects_unknown_or_inactive_feed() {
-        let result = CrawlRequestDecision::decide(&feed_url(), None);
-
+    fn rejects_inactive_feed() {
+        let result = CrawlTarget::inactive(feed_url()).request_crawl(now());
         assert_eq!(result, Err(CrawlRequestReject::NotActiveTarget(feed_url())));
     }
 
     #[test]
     fn requests_when_no_manual_request_is_pending() {
-        let input = input(None);
-
-        let result = CrawlRequestDecision::decide(&feed_url(), Some(&input));
-
+        let mut target = active_target();
+        let result = target.request_crawl(now());
         assert_eq!(
             result,
-            Ok(CrawlRequestDecision {
-                outcome: RequestCrawlOutcome::Requested,
-                event: Some(CrawlRequestedEvent::new(feed_url())),
-            })
+            Ok(CrawlRequestDecision::Requested(CrawlRequestedEvent::new(
+                feed_url()
+            )))
         );
+        assert_eq!(target.manual_requested_at, Some(now()));
     }
 
     #[test]
     fn reports_already_pending_for_outstanding_request() {
-        let input = input(Some(now()));
-
-        let result = CrawlRequestDecision::decide(&feed_url(), Some(&input));
-
-        assert_eq!(
-            result,
-            Ok(CrawlRequestDecision {
-                outcome: RequestCrawlOutcome::AlreadyPending,
-                event: None,
-            })
-        );
+        let mut target = active_target();
+        target.manual_requested_at = Some(now());
+        let result = target.request_crawl(now() + chrono::TimeDelta::minutes(1));
+        assert_eq!(result, Ok(CrawlRequestDecision::AlreadyPending));
+        assert_eq!(target.manual_requested_at, Some(now()));
     }
 }

@@ -9,7 +9,6 @@ use synd_feed::{entry::EntryId, types::FeedUrl};
 use crate::{
     crawl::{
         blob::{BlobRef, PutBlobCommand},
-        due::CrawlDueInput,
         state::UpsertCrawlStateCommand,
         target_list::{CrawlTarget, FeedSubscriptions},
     },
@@ -72,19 +71,6 @@ pub trait CrawlTargetDb {
         &mut self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlTarget>>> + Send;
-
-    /// Loads the scheduler facts for one active target.
-    fn find_crawl_due_input(
-        &mut self,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<Option<CrawlDueInput>>> + Send;
-
-    /// Marks a pending manual crawl request unless one is already pending.
-    fn set_manual_request(
-        &mut self,
-        feed_url: &FeedUrl,
-        requested_at: DateTime<Utc>,
-    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
 
     /// Clears a pending manual request served by a crawl that started at or
     /// after it. Requests made while the crawl was running stay pending.

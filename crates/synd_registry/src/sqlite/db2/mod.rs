@@ -9,10 +9,11 @@ use self::model::{AsDb, EventJournalEntry, db_timestamp};
 use super::connection::{SQLITE_BUSY_TIMEOUT, SQLITE_MAX_CONNECTIONS};
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
-    event::{Event, EventJournalAppend, EventType},
+    event::{Event, RecordedEvents},
     timeline::{Timeline, TimelineId},
 };
 
+mod crawl_target;
 mod error;
 mod model;
 mod query;
@@ -138,20 +139,19 @@ impl Transaction<'_> {
             .await
             .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))
     }
-}
 
-impl EventJournalAppend for Transaction<'_> {
-    async fn append_event(
+    pub(crate) async fn record_event(
         &mut self,
-        event: Event,
+        event: impl Into<Event>,
         occurred_at: DateTime<Utc>,
-    ) -> RegistryDbResult<EventType> {
+    ) -> Result<RecordedEvents, FeedRegistryError> {
+        let event = event.into();
         let event_type = event.event_type();
         EventJournalEntry::create()
             .occurred_at(db_timestamp(occurred_at)?)
             .payload(Json(event))
             .exec(&mut self.inner)
             .await?;
-        Ok(event_type)
+        Ok(RecordedEvents::new(vec![event_type]))
     }
 }

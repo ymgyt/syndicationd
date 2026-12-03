@@ -1,15 +1,13 @@
 use std::sync::Arc;
 
 use axum_server::tls_rustls::RustlsConfig;
-use synd_registry::{FeedRegistry, sqlite::SqliteFeedRegistryDb};
+pub use synd_registry::FeedRegistry as LiveFeedRegistry;
 use synd_support::html::{DefaultHtmlConverter, HtmlConverter};
 
 use crate::{
     monitor::Monitors,
     serve::{ServeOptions, auth::Authenticator},
 };
-
-pub type LiveFeedRegistry = FeedRegistry<SqliteFeedRegistryDb>;
 
 pub struct Dependency {
     pub authenticator: Authenticator,

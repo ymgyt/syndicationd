@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use synd_support::time::Clock;
 
 use crate::{
@@ -32,14 +31,7 @@ where
     where
         E: Into<Event>,
     {
-        self.record_at(event, self.clock.now()).await
-    }
-
-    pub(crate) async fn record_at(
-        &mut self,
-        event: impl Into<Event>,
-        occurred_at: DateTime<Utc>,
-    ) -> RegistryDbResult<()> {
+        let occurred_at = self.clock.now();
         #[expect(
             clippy::disallowed_methods,
             reason = "EventRecorder is the recording boundary for journal appends"

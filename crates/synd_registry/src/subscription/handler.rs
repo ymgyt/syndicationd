@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use synd_support::time::Clock;
 
 use super::{
@@ -13,7 +12,7 @@ use crate::{
         SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
     crawl::policy::CrawlPolicy,
-    event::{Event, EventRecorder, RecordedEvents},
+    event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
     sqlite::db2,
 };
@@ -38,19 +37,6 @@ impl SubHandler {
             clock,
         }
     }
-
-    async fn record_event(
-        &self,
-        tx: &mut db2::Transaction<'_>,
-        event: impl Into<Event>,
-        occurred_at: DateTime<Utc>,
-    ) -> Result<RecordedEvents, FeedRegistryError> {
-        let mut recorded = RecordedEvents::with_capacity(1);
-        EventRecorder::new(tx, &mut recorded, self.clock.as_ref())
-            .record_at(event, occurred_at)
-            .await?;
-        Ok(recorded)
-    }
 }
 
 impl CommandHandler<SubscribeFeedCommand> for SubHandler {
@@ -72,7 +58,7 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
                         let (subscription, event) =
                             Subscription::create(command, self.default_crawl_policy, now);
                         tx.insert_subscription(&subscription).await?;
-                        let recorded = self.record_event(tx, event, now).await?;
+                        let recorded = tx.record_event(event, now).await?;
                         Ok((SubscribeOutcome::Subscribed(key), recorded))
                     }
                     Some(mut subscription) => {
@@ -82,7 +68,7 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
                             }
                             SubscriptionUpdate::Changed(event) => {
                                 tx.save_subscription(&subscription).await?;
-                                let recorded = self.record_event(tx, event, now).await?;
+                                let recorded = tx.record_event(event, now).await?;
                                 Ok((SubscribeOutcome::Changed(key), recorded))
                             }
                         }
@@ -115,7 +101,7 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
                     .ok_or_else(|| SubReject::NotSubscribed(key.clone()))?;
                 let event = subscription.unsubscribe();
                 tx.delete_subscription(&key).await?;
-                self.record_event(tx, event, self.clock.now()).await
+                tx.record_event(event, self.clock.now()).await
             })
             .await?;
         Ok(HandledCommand {

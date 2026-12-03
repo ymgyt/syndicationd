@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use sqlx::{Row, Sqlite, Transaction};
+use sqlx::{Sqlite, Transaction};
 use synd_feed::types::FeedUrl;
 
 use super::super::{
@@ -9,11 +9,7 @@ use super::super::{
 };
 use crate::{
     RegistryDbResult,
-    crawl::{
-        due::CrawlDueInput,
-        state::CrawlState,
-        target_list::{CrawlTarget, CrawlTargetState},
-    },
+    crawl::target_list::{CrawlTarget, CrawlTargetState},
     db::CrawlTargetDb,
 };
 
@@ -60,7 +56,8 @@ async fn find(
             SELECT
                 f.url AS feed_url,
                 ct.state AS state,
-                ct.effective_policy_json AS effective_policy_json
+                ct.effective_policy_json AS effective_policy_json,
+                ct.manual_requested_at
             FROM crawl_target AS ct
             INNER JOIN feed AS f
                 ON f.pk = ct.feed_pk
@@ -72,58 +69,6 @@ async fn find(
     .await?;
 
     row.map(CrawlTargetRow::into_target).transpose()
-}
-
-async fn find_due_input(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-) -> SqliteResult<Option<CrawlDueInput>> {
-    let Some(row) = sqlx::query(
-        r#"
-        SELECT ct.effective_policy_json, ct.manual_requested_at, cs.*
-        FROM crawl_target AS ct
-        JOIN feed AS f ON f.pk = ct.feed_pk
-        LEFT JOIN crawl_state AS cs ON cs.feed_pk = ct.feed_pk
-        WHERE ct.state = 'active' AND f.url = ?
-        "#,
-    )
-    .bind(feed_url.as_str())
-    .fetch_optional(&mut **tx)
-    .await?
-    else {
-        return Ok(None);
-    };
-    let Some(policy_json) = row.try_get("effective_policy_json")? else {
-        return Err(SqliteError::decode_message(
-            "active crawl target requires an effective policy",
-        ));
-    };
-    Ok(Some(CrawlDueInput {
-        feed_url: feed_url.clone(),
-        polling: codec::decode_crawl_policy_json(policy_json)?.polling,
-        manual_requested_at: row.try_get("manual_requested_at")?,
-        state: CrawlState::from_due_input_row(&row, feed_url)?,
-    }))
-}
-
-async fn set_manual_request(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-    requested_at: DateTime<Utc>,
-) -> SqliteResult<()> {
-    sqlx::query(
-        r#"
-            UPDATE crawl_target
-            SET manual_requested_at = ?
-            WHERE feed_pk = (SELECT pk FROM feed WHERE url = ?)
-              AND manual_requested_at IS NULL
-            "#,
-    )
-    .bind(requested_at)
-    .bind(feed_url.as_str())
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
 }
 
 async fn clear_manual_request(
@@ -151,6 +96,7 @@ struct CrawlTargetRow {
     feed_url: String,
     state: String,
     effective_policy_json: Option<String>,
+    manual_requested_at: Option<DateTime<Utc>>,
 }
 
 impl CrawlTargetRow {
@@ -180,6 +126,7 @@ impl CrawlTargetRow {
         Ok(CrawlTarget {
             feed_url: FeedUrl::parse(&self.feed_url).decode()?,
             state,
+            manual_requested_at: self.manual_requested_at,
         })
     }
 }
@@ -191,23 +138,6 @@ impl CrawlTargetDb for SqliteRegistryTx<'_> {
 
     async fn find_target(&mut self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlTarget>> {
         find(&mut self.tx, feed_url).await.db()
-    }
-
-    async fn find_crawl_due_input(
-        &mut self,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<Option<CrawlDueInput>> {
-        find_due_input(&mut self.tx, feed_url).await.db()
-    }
-
-    async fn set_manual_request(
-        &mut self,
-        feed_url: &FeedUrl,
-        requested_at: DateTime<Utc>,
-    ) -> RegistryDbResult<()> {
-        set_manual_request(&mut self.tx, feed_url, requested_at)
-            .await
-            .db()
     }
 
     async fn clear_manual_request(

@@ -14,17 +14,21 @@ use crate::{
     subscription::SubscriptionKey,
 };
 
-/// Declaration: the crawl instruction for one feed derived from its active
-/// subscriptions. Boundary between the subscription world and the crawl world.
+/// A feed's subscription-derived crawl policy and pending manual request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlTarget {
     pub feed_url: FeedUrl,
     pub state: CrawlTargetState,
+    pub(crate) manual_requested_at: Option<DateTime<Utc>>,
 }
 
 impl CrawlTarget {
     pub fn new(feed_url: FeedUrl, state: CrawlTargetState) -> Self {
-        Self { feed_url, state }
+        Self {
+            feed_url,
+            state,
+            manual_requested_at: None,
+        }
     }
 
     pub fn inactive(feed_url: FeedUrl) -> Self {

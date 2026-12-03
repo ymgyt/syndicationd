@@ -15,7 +15,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use toasty::stmt::Timestamp;
 
 pub(crate) use crawl_state::CrawlState;
-pub(crate) use crawl_target::CrawlTarget;
+pub(crate) use crawl_target::{CrawlTarget, CrawlTargetState};
 pub(crate) use entry::{Entry, FeedEntry};
 pub(crate) use event_journal::EventJournalEntry;
 pub(crate) use feed::{Feed, FeedPk};

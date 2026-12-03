@@ -23,11 +23,10 @@ use crate::{
         target_list::CrawlTargetProj,
         worker::{CrawlWorker, CrawlWorkerPool},
     },
-    db::{CrawlTargetDb, FeedRegistryDb},
     error::FeedRegistryError,
     event::{
-        EventJournalAppend, EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker,
-        Projector, ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
+        EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
+        ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
     feed::FeedProj,
     handler::CommandHandler,
@@ -68,14 +67,14 @@ impl FeedRegistryBuilder {
         &self.clock
     }
 
-    fn build(self) -> FeedRegistry<SqliteFeedRegistryDb> {
+    fn build(self) -> FeedRegistry {
         let handlers = RegistryHandlers {
             subscriptions: SubHandler::new(
                 self.db.db2.clone(),
                 self.config.default_crawl_policy,
                 Arc::clone(&self.clock),
             ),
-            crawl_requests: CrawlRequestHandler::new(self.db.clone(), Arc::clone(&self.clock)),
+            crawl_requests: CrawlRequestHandler::new(self.db.db2.clone(), Arc::clone(&self.clock)),
             timelines: TimelineHandler::new(
                 self.db.db2.clone(),
                 Arc::clone(&self.clock),
@@ -93,21 +92,21 @@ impl FeedRegistryBuilder {
 
 /// Command handlers owned by the registry facade.
 #[derive(Clone)]
-pub(crate) struct RegistryHandlers<S> {
+pub(crate) struct RegistryHandlers {
     subscriptions: SubHandler,
-    crawl_requests: CrawlRequestHandler<S>,
+    crawl_requests: CrawlRequestHandler,
     timelines: TimelineHandler,
 }
 
 /// Facade for registry commands, queries, and API event subscriptions.
 #[derive(Clone)]
-pub struct FeedRegistry<S> {
+pub struct FeedRegistry {
     db2: db2::Db,
-    handlers: RegistryHandlers<S>,
+    handlers: RegistryHandlers,
     event_dispatch: EventDispatch,
 }
 
-impl<S> FeedRegistry<S> {
+impl FeedRegistry {
     pub fn subscribe_events(&self, subscriber_id: SubscriberId) -> ApiEventSubscriber {
         self.event_dispatch.api_events.subscribe(subscriber_id)
     }
@@ -133,13 +132,7 @@ impl<S> FeedRegistry<S> {
             .publish(handled.recorded_events);
         Ok(handled.output)
     }
-}
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: CrawlTargetDb + EventJournalAppend,
-{
     pub async fn request_crawl(
         &self,
         command: RequestCrawlCommand,
@@ -150,9 +143,7 @@ where
             .publish(handled.recorded_events);
         Ok(handled.output)
     }
-}
 
-impl FeedRegistry<SqliteFeedRegistryDb> {
     pub fn start(
         db: SqliteFeedRegistryDb,
         config: FeedRegistryConfig,
@@ -175,9 +166,7 @@ impl FeedRegistry<SqliteFeedRegistryDb> {
 
         (registry, workers)
     }
-}
 
-impl<S> FeedRegistry<S> {
     pub async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
@@ -242,9 +231,7 @@ impl<S> FeedRegistry<S> {
     ) -> Result<TimelineChangesPage, FeedRegistryError> {
         Ok(self.db2.list_timeline_changes(query).await?)
     }
-}
 
-impl FeedRegistry<SqliteFeedRegistryDb> {
     pub async fn create_timeline(
         &self,
         command: CreateTimelineCommand,
