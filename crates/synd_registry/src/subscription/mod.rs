@@ -6,13 +6,15 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
-use crate::crawl::policy::CrawlPolicy;
+use crate::{crawl::policy::CrawlPolicy, event::FeedUnsubscribedEvent};
 
+mod create;
 pub mod decider;
 mod handler;
 pub mod query;
+mod update;
 
-pub use decider::{SubReject, SubState};
+pub use decider::SubReject;
 pub(crate) use handler::SubHandler;
 
 /// Identifies a subscriber in the registry.
@@ -67,6 +69,7 @@ pub struct FeedSubscriptionAttrs {
 pub enum SubscribeOutcome {
     Subscribed(SubscriptionKey),
     Changed(SubscriptionKey),
+    Unchanged(SubscriptionKey),
 }
 
 /// Result of applying an unsubscribe operation to current subscription state.
@@ -84,4 +87,21 @@ pub struct Subscription {
     pub crawl_policy: CrawlPolicy,
     /// When the relation was created. Editing attributes keeps this value.
     pub subscribed_at: DateTime<Utc>,
+}
+
+impl Subscription {
+    fn key(&self) -> SubscriptionKey {
+        SubscriptionKey::new(self.subscriber_id.clone(), self.feed_url.clone())
+    }
+
+    fn attrs(&self) -> FeedSubscriptionAttrs {
+        FeedSubscriptionAttrs {
+            labels: self.labels.clone(),
+            crawl_policy: self.crawl_policy,
+        }
+    }
+
+    fn unsubscribe(self) -> FeedUnsubscribedEvent {
+        FeedUnsubscribedEvent::new(SubscriptionKey::new(self.subscriber_id, self.feed_url))
+    }
 }

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use chrono::{DateTime, Utc};
 use toasty::{Json, models};
+use toasty_core::driver::operation::TransactionMode;
 use toasty_driver_sqlite::Sqlite as ToastySqlite;
 
 use self::model::{AsDb, EventJournalEntry, db_timestamp};
@@ -15,6 +16,7 @@ use crate::{
 mod error;
 mod model;
 mod query;
+mod subscription;
 
 /// Registry operations backed by the shared Toasty connection pool.
 #[derive(Clone)]
@@ -50,8 +52,30 @@ impl Db {
         Ok(Self { inner })
     }
 
-    pub(crate) async fn with_tx<T, E>(
+    async fn with_read_tx<T, E>(
         &self,
+        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<RegistryDbError>,
+    {
+        self.run_tx(TransactionMode::Default, operation).await
+    }
+
+    // A command may write after reading. Reserve the writer before taking its WAL snapshot.
+    pub(crate) async fn with_write_tx<T, E>(
+        &self,
+        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<RegistryDbError>,
+    {
+        self.run_tx(TransactionMode::Immediate, operation).await
+    }
+
+    async fn run_tx<T, E>(
+        &self,
+        mode: TransactionMode,
         operation: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T, E>,
     ) -> Result<T, E>
     where
@@ -59,7 +83,12 @@ impl Db {
     {
         let mut db = self.inner.clone();
         let mut tx = Transaction {
-            inner: db.transaction().await.map_err(RegistryDbError::from)?,
+            inner: db
+                .transaction_builder()
+                .mode(mode)
+                .begin()
+                .await
+                .map_err(RegistryDbError::from)?,
         };
         let result = operation(&mut tx).await?;
         tx.inner.commit().await.map_err(RegistryDbError::from)?;

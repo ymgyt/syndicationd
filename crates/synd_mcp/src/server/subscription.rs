@@ -139,6 +139,7 @@ impl TryFrom<SubscribeFeedPayload> for SubscriptionChange {
         let disposition = match response.disposition {
             SubscribeDisposition::Subscribed => "subscribed".into(),
             SubscribeDisposition::Changed => "changed".into(),
+            SubscribeDisposition::Unchanged => "unchanged".into(),
             SubscribeDisposition::Other(value) => value,
         };
         Self::new(response.status, response.url, disposition)

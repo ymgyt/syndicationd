@@ -59,6 +59,7 @@ impl SubscribeCommand {
         match response.disposition {
             SubscribeDisposition::Subscribed => writeln!(stdout, "{url} subscription recorded."),
             SubscribeDisposition::Changed => writeln!(stdout, "{url} subscription updated."),
+            SubscribeDisposition::Unchanged => writeln!(stdout, "{url} subscription unchanged."),
             SubscribeDisposition::Other(disposition) => {
                 writeln!(stdout, "{url} subscription updated ({disposition}).")
             }

@@ -47,7 +47,7 @@ impl Db {
             .order_by(F::fields().url().asc())
             .paginate(1_000);
 
-        self.with_tx(async |tx| {
+        self.with_read_tx(async |tx| {
             let mut inputs = Vec::new();
             let mut page = query.exec(&mut tx.inner).await?;
             loop {
@@ -89,7 +89,7 @@ impl Db {
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
-        self.with_tx(async |tx| {
+        self.with_read_tx(async |tx| {
             let mut results = HashMap::new();
             for urls in feed_urls.chunks(1_000) {
                 model::Feed::for_urls(urls)
@@ -118,7 +118,7 @@ impl Db {
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
-        self.with_tx(async |tx| {
+        self.with_read_tx(async |tx| {
             let mut metadata = HashMap::new();
             for urls in feed_urls.chunks(1_000) {
                 let feeds = model::Feed::for_urls(urls)
@@ -145,7 +145,7 @@ impl Db {
         if feed_urls.is_empty() {
             return Ok(HashMap::new());
         }
-        self.with_tx(async |tx| {
+        self.with_read_tx(async |tx| {
             let mut pages = HashMap::new();
             for url in BTreeSet::from_iter(feed_urls) {
                 let rows = model::Feed::entries_for_url(url, limit_per_feed.with_lookahead())
@@ -206,7 +206,7 @@ impl Db {
         type T = model::Timeline;
         type E = model::view::TimelineEntryChangeView;
 
-        self.with_tx(async |tx| {
+        self.with_read_tx(async |tx| {
             let timeline_id = query.timeline_id.as_db();
             let Some(last_seq) = T::last_seq_for(timeline_id).exec(&mut tx.inner).await? else {
                 return Ok(TimelineChangesPage::default());

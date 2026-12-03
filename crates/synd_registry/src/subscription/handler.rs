@@ -2,131 +2,58 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use synd_support::time::Clock;
-use tracing::info;
 
+use super::{
+    SubReject, SubscribeOutcome, Subscription, SubscriptionKey, UnsubscribeOutcome,
+    update::SubscriptionUpdate,
+};
 use crate::{
+    FeedRegistryError,
     command::{
         SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
     crawl::policy::CrawlPolicy,
-    db::{CommitTx, FeedRegistryDb, SubscriptionDb},
-    error::{FeedRegistryError, RegistryDbResult},
-    event::{EventRecorder, RecordedEvents, SubEvent},
-    handler::{CommandHandler, HandledCommand, StateApplier},
-    subscription::{SubState, SubscriptionKey},
+    event::{Event, EventRecorder, RecordedEvents},
+    handler::{CommandHandler, HandledCommand},
+    sqlite::db2,
 };
 
-/// Handles subscription commands as DB state changes plus journaled domain events.
+/// Handles subscription commands and journals committed changes.
 #[derive(Clone)]
-pub(crate) struct SubHandler<S> {
-    db: S,
+pub(crate) struct SubHandler {
+    db: db2::Db,
     default_crawl_policy: CrawlPolicy,
     clock: Arc<dyn Clock>,
-    applier: SubStateApplier,
 }
 
-impl<S> SubHandler<S> {
-    pub(crate) fn new(db: S, default_crawl_policy: CrawlPolicy, clock: Arc<dyn Clock>) -> Self {
+impl SubHandler {
+    pub(crate) fn new(
+        db: db2::Db,
+        default_crawl_policy: CrawlPolicy,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             db,
             default_crawl_policy,
             clock,
-            applier: SubStateApplier,
         }
     }
-}
 
-impl SubState {
-    /// Loads the current command-time state of one subscriber/feed relation.
-    async fn find<Tx>(tx: &mut Tx, subscription: &SubscriptionKey) -> RegistryDbResult<Self>
-    where
-        Tx: SubscriptionDb + Send,
-    {
-        if tx
-            .has_subscription(&subscription.subscriber_id, &subscription.feed_url)
-            .await?
-        {
-            Ok(Self::Subscribed)
-        } else {
-            Ok(Self::NotSubscribed)
-        }
-    }
-}
-
-/// Applies subscription domain events to the subscription store transaction.
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct SubStateApplier;
-
-impl<Tx> StateApplier<Tx> for SubStateApplier
-where
-    Tx: SubscriptionDb + Send,
-{
-    type Event = SubEvent;
-
-    async fn apply(
+    async fn record_event(
         &self,
-        tx: &mut Tx,
-        event: &Self::Event,
-        now: DateTime<Utc>,
-    ) -> RegistryDbResult<()> {
-        match event {
-            SubEvent::Subscribed(event) => {
-                tx.upsert_subscription(&event.subscription, event.attrs.clone(), now)
-                    .await
-            }
-            SubEvent::Changed(event) => {
-                tx.upsert_subscription(&event.subscription, event.attrs.clone(), now)
-                    .await
-            }
-            SubEvent::Unsubscribed(event) => {
-                tx.delete_subscription(
-                    &event.subscription.subscriber_id,
-                    &event.subscription.feed_url,
-                )
-                .await
-            }
-        }
+        tx: &mut db2::Transaction<'_>,
+        event: impl Into<Event>,
+        occurred_at: DateTime<Utc>,
+    ) -> Result<RecordedEvents, FeedRegistryError> {
+        let mut recorded = RecordedEvents::with_capacity(1);
+        EventRecorder::new(tx, &mut recorded, self.clock.as_ref())
+            .record_at(event, occurred_at)
+            .await?;
+        Ok(recorded)
     }
 }
 
-impl<S> SubHandler<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: SubscriptionDb,
-{
-    /// Commits the subscription change and its journal event together.
-    async fn commit_event(
-        &self,
-        mut tx: S::Tx<'_>,
-        event: SubEvent,
-    ) -> RegistryDbResult<RecordedEvents> {
-        self.applier
-            .apply(&mut tx, &event, self.clock.now())
-            .await?;
-        let subscription = event.subscription().clone();
-        let outcome = event.outcome_label();
-        let event_type = event.event_type();
-        let mut recorded_events = RecordedEvents::with_capacity(1);
-        EventRecorder::new(&mut tx, &mut recorded_events, self.clock.as_ref())
-            .record(event)
-            .await?;
-        tx.commit().await?;
-        info!(
-            subscriber_id = subscription.subscriber_id.as_str(),
-            feed_url = subscription.feed_url.as_str(),
-            outcome,
-            %event_type,
-            "registry subscription committed"
-        );
-        Ok(recorded_events)
-    }
-}
-
-impl<S> CommandHandler<SubscribeFeedCommand> for SubHandler<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: SubscriptionDb,
-{
+impl CommandHandler<SubscribeFeedCommand> for SubHandler {
     type Output = SubscribeFeedOutput;
     type Error = FeedRegistryError;
 
@@ -134,11 +61,35 @@ where
         &self,
         command: SubscribeFeedCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let (subscription, attrs) = command.into_parts(self.default_crawl_policy);
-        let mut tx = self.db.begin().await?;
-        let state = SubState::find(&mut tx, &subscription).await?;
-        let (outcome, event) = state.subscribe(subscription, attrs);
-        let recorded_events = self.commit_event(tx, event).await?;
+        let key = SubscriptionKey::new(command.subscriber_id.clone(), command.feed_url.clone());
+        let (outcome, recorded_events) = self
+            .db
+            .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
+                let current = tx.find_subscription(&key).await?;
+                let now = self.clock.now();
+                match current {
+                    None => {
+                        let (subscription, event) =
+                            Subscription::create(command, self.default_crawl_policy, now);
+                        tx.insert_subscription(&subscription).await?;
+                        let recorded = self.record_event(tx, event, now).await?;
+                        Ok((SubscribeOutcome::Subscribed(key), recorded))
+                    }
+                    Some(mut subscription) => {
+                        match subscription.update(command, self.default_crawl_policy) {
+                            SubscriptionUpdate::Unchanged => {
+                                Ok((SubscribeOutcome::Unchanged(key), RecordedEvents::empty()))
+                            }
+                            SubscriptionUpdate::Changed(event) => {
+                                tx.save_subscription(&subscription).await?;
+                                let recorded = self.record_event(tx, event, now).await?;
+                                Ok((SubscribeOutcome::Changed(key), recorded))
+                            }
+                        }
+                    }
+                }
+            })
+            .await?;
         Ok(HandledCommand {
             output: SubscribeFeedOutput { outcome },
             recorded_events,
@@ -146,11 +97,7 @@ where
     }
 }
 
-impl<S> CommandHandler<UnsubscribeFeedCommand> for SubHandler<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: SubscriptionDb,
-{
+impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
     type Output = UnsubscribeFeedOutput;
     type Error = FeedRegistryError;
 
@@ -158,13 +105,23 @@ where
         &self,
         command: UnsubscribeFeedCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let subscription = command.into_subscription();
-        let mut tx = self.db.begin().await?;
-        let state = SubState::find(&mut tx, &subscription).await?;
-        let (outcome, event) = state.unsubscribe(subscription)?;
-        let recorded_events = self.commit_event(tx, event).await?;
+        let key = SubscriptionKey::new(command.subscriber_id, command.feed_url);
+        let recorded_events = self
+            .db
+            .with_write_tx(async |tx| {
+                let subscription = tx
+                    .find_subscription(&key)
+                    .await?
+                    .ok_or_else(|| SubReject::NotSubscribed(key.clone()))?;
+                let event = subscription.unsubscribe();
+                tx.delete_subscription(&key).await?;
+                self.record_event(tx, event, self.clock.now()).await
+            })
+            .await?;
         Ok(HandledCommand {
-            output: UnsubscribeFeedOutput { outcome },
+            output: UnsubscribeFeedOutput {
+                outcome: UnsubscribeOutcome::Unsubscribed(key),
+            },
             recorded_events,
         })
     }

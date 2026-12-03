@@ -23,7 +23,7 @@ use crate::{
         target_list::CrawlTargetProj,
         worker::{CrawlWorker, CrawlWorkerPool},
     },
-    db::{CrawlTargetDb, FeedRegistryDb, SubscriptionDb},
+    db::{CrawlTargetDb, FeedRegistryDb},
     error::FeedRegistryError,
     event::{
         EventJournalAppend, EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker,
@@ -71,7 +71,7 @@ impl FeedRegistryBuilder {
     fn build(self) -> FeedRegistry<SqliteFeedRegistryDb> {
         let handlers = RegistryHandlers {
             subscriptions: SubHandler::new(
-                self.db.clone(),
+                self.db.db2.clone(),
                 self.config.default_crawl_policy,
                 Arc::clone(&self.clock),
             ),
@@ -94,7 +94,7 @@ impl FeedRegistryBuilder {
 /// Command handlers owned by the registry facade.
 #[derive(Clone)]
 pub(crate) struct RegistryHandlers<S> {
-    subscriptions: SubHandler<S>,
+    subscriptions: SubHandler,
     crawl_requests: CrawlRequestHandler<S>,
     timelines: TimelineHandler,
 }
@@ -107,11 +107,7 @@ pub struct FeedRegistry<S> {
     event_dispatch: EventDispatch,
 }
 
-impl<S> FeedRegistry<S>
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: EventJournalAppend + SubscriptionDb,
-{
+impl<S> FeedRegistry<S> {
     pub fn subscribe_events(&self, subscriber_id: SubscriberId) -> ApiEventSubscriber {
         self.event_dispatch.api_events.subscribe(subscriber_id)
     }

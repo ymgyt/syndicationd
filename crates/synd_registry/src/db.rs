@@ -18,7 +18,7 @@ use crate::{
     event::{EventJournal, EventJournalAppend},
     feed::FeedUpdate,
     query::TimelinesQuery,
-    subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
+    subscription::{SubscriberId, SubscriptionKey},
     timeline::{
         EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, Timeline, TimelineId,
     },
@@ -53,27 +53,6 @@ impl<D: FeedRegistryDb> FeedRegistryDbExt for D {}
 
 /// Transactional operations over feed subscription state.
 pub trait SubscriptionDb {
-    /// Creates or updates the relation. `now` becomes `subscribed_at` on
-    /// creation; editing an existing relation keeps the original value.
-    fn upsert_subscription(
-        &mut self,
-        subscription: &SubscriptionKey,
-        attrs: FeedSubscriptionAttrs,
-        now: DateTime<Utc>,
-    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
-
-    fn delete_subscription(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
-
-    fn has_subscription(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<bool>> + Send;
-
     fn find_feed_subscriptions(
         &mut self,
         feed_url: &FeedUrl,

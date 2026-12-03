@@ -1,5 +1,5 @@
 use synd_feed::types;
-use toasty::{Deferred, Embed, Model, schema::QueryMany, stmt::in_list};
+use toasty::{Deferred, Embed, Executor, Model, schema::QueryMany, stmt::in_list};
 
 use super::{CrawlState, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
 use crate::{RegistryDbError, RegistryDbResult, db::document::verify_document_key};
@@ -32,6 +32,22 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
+    pub(crate) async fn find_or_create_pk(
+        executor: &mut impl Executor,
+        url: &types::FeedUrl,
+    ) -> RegistryDbResult<FeedPk> {
+        let url = FeedUrl::from(url);
+        if let Some(pk) = Self::filter_by_url(url.clone())
+            .select(Self::fields().pk())
+            .first()
+            .exec(executor)
+            .await?
+        {
+            return Ok(pk);
+        }
+        Ok(Self::create().url(url).exec(executor).await?.pk)
+    }
+
     pub(crate) fn for_urls(urls: &[types::FeedUrl]) -> QueryMany<Self> {
         let urls = urls.iter().map(FeedUrl::from).collect::<Vec<_>>();
         Self::filter(in_list(Self::fields().url(), urls))

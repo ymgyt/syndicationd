@@ -127,37 +127,7 @@ impl SubEvent {
     }
 
     pub fn affected_feed_url(&self) -> &FeedUrl {
-        match self {
-            Self::Subscribed(event) => &event.subscription.feed_url,
-            Self::Changed(event) => &event.subscription.feed_url,
-            Self::Unsubscribed(event) => &event.subscription.feed_url,
-        }
-    }
-
-    pub fn event_type(&self) -> EventType {
-        match self {
-            Self::Subscribed(_) => FeedSubscribedEvent::TYPE,
-            Self::Changed(_) => SubscriptionChangedEvent::TYPE,
-            Self::Unsubscribed(_) => FeedUnsubscribedEvent::TYPE,
-        }
-    }
-
-    pub fn outcome_label(&self) -> &'static str {
-        match self {
-            Self::Subscribed(_) => "subscribed",
-            Self::Changed(_) => "changed",
-            Self::Unsubscribed(_) => "unsubscribed",
-        }
-    }
-}
-
-impl From<SubEvent> for Event {
-    fn from(event: SubEvent) -> Self {
-        match event {
-            SubEvent::Subscribed(event) => Self::FeedSubscribed(event),
-            SubEvent::Changed(event) => Self::SubscriptionChanged(event),
-            SubEvent::Unsubscribed(event) => Self::FeedUnsubscribed(event),
-        }
+        &self.subscription().feed_url
     }
 }
 

@@ -1,8 +1,8 @@
-use synd_feed::types::SubscriptionLabels;
-use toasty::{Deferred, Json, Model};
+use synd_feed::types::{self, SubscriptionLabels};
+use toasty::{Deferred, Json, Model, schema::QueryMany};
 
-use super::{Feed, FeedPk};
-use crate::crawl::policy::CrawlPolicy;
+use super::{Feed, FeedPk, FeedUrl};
+use crate::{SubscriberId, crawl::policy::CrawlPolicy};
 
 /// One subscriber's terms for reading a registered feed.
 #[derive(Debug, Model)]
@@ -24,4 +24,15 @@ pub(crate) struct FeedSubscription {
     pub(crate) crawl_policy: Json<CrawlPolicy>,
     /// The timestamp stored as text by the existing SQLite writer.
     pub(crate) subscribed_at: String,
+}
+
+impl FeedSubscription {
+    pub(crate) fn for_subscriber_and_url(
+        subscriber: &SubscriberId,
+        url: &types::FeedUrl,
+    ) -> QueryMany<Self> {
+        Feed::filter_by_url(FeedUrl::from(url))
+            .subscriptions()
+            .filter(Self::fields().subscriber_id().eq(subscriber.as_str()))
+    }
 }

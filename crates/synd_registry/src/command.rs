@@ -2,9 +2,7 @@ use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
 
 use crate::{
     crawl::{policy::CrawlPolicy, request::RequestCrawlOutcome},
-    subscription::{
-        FeedSubscriptionAttrs, SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome,
-    },
+    subscription::{SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome},
     timeline::{CelText, TimelineId},
 };
 
@@ -37,20 +35,6 @@ pub struct SubscribeFeedCommand {
     pub crawl_policy: Option<CrawlPolicy>,
 }
 
-impl SubscribeFeedCommand {
-    pub(crate) fn into_parts(
-        self,
-        default_crawl_policy: CrawlPolicy,
-    ) -> (SubscriptionKey, FeedSubscriptionAttrs) {
-        let subscription = SubscriptionKey::new(self.subscriber_id, self.feed_url);
-        let attrs = FeedSubscriptionAttrs {
-            labels: self.labels,
-            crawl_policy: self.crawl_policy.unwrap_or(default_crawl_policy),
-        };
-        (subscription, attrs)
-    }
-}
-
 /// Result returned after handling a subscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscribeFeedOutput {
@@ -61,7 +45,8 @@ impl SubscribeFeedOutput {
     pub fn subscription(&self) -> &SubscriptionKey {
         match &self.outcome {
             SubscribeOutcome::Subscribed(subscription)
-            | SubscribeOutcome::Changed(subscription) => subscription,
+            | SubscribeOutcome::Changed(subscription)
+            | SubscribeOutcome::Unchanged(subscription) => subscription,
         }
     }
 }
@@ -71,12 +56,6 @@ impl SubscribeFeedOutput {
 pub struct UnsubscribeFeedCommand {
     pub subscriber_id: SubscriberId,
     pub feed_url: FeedUrl,
-}
-
-impl UnsubscribeFeedCommand {
-    pub(crate) fn into_subscription(self) -> SubscriptionKey {
-        SubscriptionKey::new(self.subscriber_id, self.feed_url)
-    }
 }
 
 /// Result returned after handling an unsubscribe request.

@@ -53,7 +53,7 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
         let (timeline, event) = Timeline::create(command, &self.compiler).await?;
         let recorded_events = self
             .db
-            .with_tx(async |tx| {
+            .with_write_tx(async |tx| {
                 tx.insert_timeline(&timeline).await?;
                 self.record_event(tx, event, self.clock.now()).await
             })
@@ -78,7 +78,7 @@ impl CommandHandler<UpdateTimelineCommand> for TimelineHandler {
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let recorded_events = self
             .db
-            .with_tx(async |tx| {
+            .with_write_tx(async |tx| {
                 let timeline_id = command.timeline_id;
                 let mut timeline = tx
                     .find_timeline(timeline_id)
@@ -111,7 +111,7 @@ impl CommandHandler<DeleteTimelineCommand> for TimelineHandler {
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let recorded_events = self
             .db
-            .with_tx(async |tx| {
+            .with_write_tx(async |tx| {
                 let timeline_id = command.timeline_id;
                 let mut timeline = tx
                     .find_timeline(timeline_id)

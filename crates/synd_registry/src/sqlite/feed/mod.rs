@@ -8,27 +8,6 @@ use super::{
 };
 use crate::{RegistryDbResult, db::FeedDb, entry::Entries, feed::FeedUpdate};
 
-/// Registers the URL in the feed ledger and returns its pk.
-pub(super) async fn upsert_pk(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-) -> SqliteResult<i64> {
-    let row = sqlx::query_as::<_, PkRow>(
-        r#"
-            INSERT INTO feed (url)
-            VALUES (?)
-            ON CONFLICT(url) DO UPDATE SET
-                url = excluded.url
-            RETURNING pk
-            "#,
-    )
-    .bind(feed_url.as_str())
-    .fetch_one(&mut **tx)
-    .await?;
-
-    Ok(row.pk)
-}
-
 pub(super) async fn resolve_pk(
     tx: &mut Transaction<'_, Sqlite>,
     feed_url: &FeedUrl,

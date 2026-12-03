@@ -1,6 +1,5 @@
 use std::{net::SocketAddr, path::PathBuf, sync::Once, time::Duration};
 
-use chrono::{DateTime, Utc};
 use futures_util::future;
 use synd_api::{
     client::github::GithubClient,
@@ -15,9 +14,8 @@ use synd_auth::{
 use synd_client::{Client, ClientOptions};
 use synd_feed::types::{FeedUrl, SubscriptionLabels};
 use synd_registry::{
-    FeedRegistry, FeedSubscriptionAttrs, SubscriberId, SubscriptionKey,
+    CrawlWorkerPoolConfig, FeedRegistry, SubscribeFeedCommand, SubscriberId,
     crawl::policy::{CrawlPolicy, PollingInterval},
-    db::{CommitTx, FeedRegistryDb, SubscriptionDb},
     sqlite::SqliteFeedRegistryDb,
 };
 use synd_term::integration::TestApplication;
@@ -243,31 +241,6 @@ fn polling_interval(duration: Duration) -> PollingInterval {
     PollingInterval::try_from(duration).unwrap()
 }
 
-struct SubscriptionFixture {
-    subscriber_id: SubscriberId,
-    feed_url: FeedUrl,
-    labels: SubscriptionLabels,
-    crawl_policy: CrawlPolicy,
-    subscribed_at: DateTime<Utc>,
-}
-
-async fn seed_subscription(
-    db: &SqliteFeedRegistryDb,
-    fixture: SubscriptionFixture,
-) -> anyhow::Result<()> {
-    let mut tx = db.begin().await?;
-    let subscription = SubscriptionKey::new(fixture.subscriber_id, fixture.feed_url.clone());
-    let attrs = FeedSubscriptionAttrs {
-        labels: fixture.labels,
-        crawl_policy: fixture.crawl_policy,
-    };
-    tx.upsert_subscription(&subscription, attrs, fixture.subscribed_at)
-        .await?;
-    tx.commit().await?;
-
-    Ok(())
-}
-
 pub async fn serve_api(
     oauth_provider_addr: SocketAddr,
     api_listener: TcpListener,
@@ -277,31 +250,6 @@ pub async fn serve_api(
     let db = {
         let db = SqliteFeedRegistryDb::create_or_open(sqlite_root_dir.join("synd.db")).await?;
         db.migrate().await?;
-
-        if !subscriptions.is_empty() {
-            let subscriber_id = SubscriberId::new(synd_test::TEST_USER_ID);
-            let subscribed_at = Utc::now();
-
-            for subscription in subscriptions {
-                let SubscriptionSeed {
-                    feed_url,
-                    labels,
-                    crawl_policy,
-                } = subscription;
-
-                seed_subscription(
-                    &db,
-                    SubscriptionFixture {
-                        subscriber_id: subscriber_id.clone(),
-                        feed_url,
-                        labels,
-                        crawl_policy,
-                        subscribed_at,
-                    },
-                )
-                .await?;
-            }
-        }
 
         db
     };
@@ -313,11 +261,26 @@ pub async fn serve_api(
 
     let shutdown = Shutdown::watch_signal(future::pending(), || {});
     let registry_config = synd_registry::FeedRegistryConfig {
+        // Feed-screen fixtures must not fetch their external URLs.
+        crawl_worker_pool: CrawlWorkerPoolConfig {
+            max_running_jobs: 0,
+            ..Default::default()
+        },
         default_crawl_policy: CrawlPolicy::interval(polling_interval(Duration::from_hours(1))),
         ..synd_registry::FeedRegistryConfig::default()
     };
     let (registry, event_workers) =
-        FeedRegistry::start(db.clone(), registry_config, shutdown.cancellation_token());
+        FeedRegistry::start(db, registry_config, shutdown.cancellation_token());
+    for seed in subscriptions {
+        registry
+            .subscribe(SubscribeFeedCommand {
+                subscriber_id: SubscriberId::new(synd_test::TEST_USER_ID),
+                feed_url: seed.feed_url,
+                labels: seed.labels,
+                crawl_policy: Some(seed.crawl_policy),
+            })
+            .await?;
+    }
     let tls_config =
         serve::rustls_config_from_pem_files(synd_test::certificate(), synd_test::private_key())
             .await

@@ -264,6 +264,7 @@ pub struct SubscribeFeedPayload {
 pub enum SubscribeDisposition {
     Subscribed,
     Changed,
+    Unchanged,
     Other(String),
 }
 
@@ -276,6 +277,7 @@ impl<'de> Deserialize<'de> for SubscribeDisposition {
         Ok(match value.as_str() {
             "SUBSCRIBED" => Self::Subscribed,
             "CHANGED" => Self::Changed,
+            "UNCHANGED" => Self::Unchanged,
             _ => Self::Other(value),
         })
     }

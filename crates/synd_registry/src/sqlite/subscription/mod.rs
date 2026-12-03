@@ -1,101 +1,15 @@
-use chrono::{DateTime, Utc};
 use sqlx::{Sqlite, Transaction};
 use synd_feed::types::FeedUrl;
 
 use super::{
     SqliteRegistryTx, codec,
     error::{DecodeResultExt, IntoDbResult, SqliteResult},
-    feed,
 };
 use crate::{
-    FeedSubscriptionAttrs, RegistryDbResult, SubscriberId, SubscriptionKey,
+    RegistryDbResult, SubscriberId, SubscriptionKey,
     crawl::target_list::{FeedSubscriptions, SubscriptionPolicy},
     db::SubscriptionDb,
 };
-
-async fn upsert(
-    tx: &mut Transaction<'_, Sqlite>,
-    subscription: &SubscriptionKey,
-    attrs: FeedSubscriptionAttrs,
-    now: DateTime<Utc>,
-) -> SqliteResult<()> {
-    let labels_json = serde_json::to_string(&attrs.labels)?;
-    let policy_json = codec::encode_crawl_policy_json(attrs.crawl_policy)?;
-    let feed_pk = feed::upsert_pk(tx, &subscription.feed_url).await?;
-
-    // Editing attributes keeps subscribed_at.
-    sqlx::query(
-        r#"
-            INSERT INTO feed_subscription (
-                subscriber_id,
-                feed_pk,
-                labels_json,
-                crawl_policy_json,
-                subscribed_at
-            )
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(subscriber_id, feed_pk) DO UPDATE SET
-                labels_json = excluded.labels_json,
-                crawl_policy_json = excluded.crawl_policy_json
-            "#,
-    )
-    .bind(subscription.subscriber_id.as_str())
-    .bind(feed_pk)
-    .bind(labels_json)
-    .bind(policy_json)
-    .bind(now)
-    .execute(&mut **tx)
-    .await?;
-
-    Ok(())
-}
-
-async fn delete(
-    tx: &mut Transaction<'_, Sqlite>,
-    subscriber_id: &SubscriberId,
-    feed_url: &FeedUrl,
-) -> SqliteResult<()> {
-    sqlx::query(
-        r#"
-            DELETE FROM feed_subscription
-            WHERE subscriber_id = ?
-              AND feed_pk = (
-                  SELECT pk
-                  FROM feed
-                  WHERE url = ?
-              )
-            "#,
-    )
-    .bind(subscriber_id.as_str())
-    .bind(feed_url.as_str())
-    .execute(&mut **tx)
-    .await?;
-
-    Ok(())
-}
-
-async fn contains(
-    tx: &mut Transaction<'_, Sqlite>,
-    subscriber_id: &SubscriberId,
-    feed_url: &FeedUrl,
-) -> SqliteResult<bool> {
-    let row = sqlx::query(
-        r#"
-            SELECT 1 AS found
-            FROM feed_subscription AS s
-            INNER JOIN feed AS f
-                ON f.pk = s.feed_pk
-            WHERE s.subscriber_id = ? AND f.url = ?
-            LIMIT 1
-            "#,
-    )
-    .bind(subscriber_id.as_str())
-    .bind(feed_url.as_str())
-    .fetch_optional(&mut **tx)
-    .await?;
-
-    Ok(row.is_some())
-}
 
 async fn find_for_feed(
     tx: &mut Transaction<'_, Sqlite>,
@@ -148,31 +62,6 @@ impl FeedSubscriptionRow {
 }
 
 impl SubscriptionDb for SqliteRegistryTx<'_> {
-    async fn upsert_subscription(
-        &mut self,
-        subscription: &SubscriptionKey,
-        attrs: FeedSubscriptionAttrs,
-        now: DateTime<Utc>,
-    ) -> RegistryDbResult<()> {
-        upsert(&mut self.tx, subscription, attrs, now).await.db()
-    }
-
-    async fn delete_subscription(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<()> {
-        delete(&mut self.tx, subscriber_id, feed_url).await.db()
-    }
-
-    async fn has_subscription(
-        &mut self,
-        subscriber_id: &SubscriberId,
-        feed_url: &FeedUrl,
-    ) -> RegistryDbResult<bool> {
-        contains(&mut self.tx, subscriber_id, feed_url).await.db()
-    }
-
     async fn find_feed_subscriptions(
         &mut self,
         feed_url: &FeedUrl,
