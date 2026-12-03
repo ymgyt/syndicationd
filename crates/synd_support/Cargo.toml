@@ -28,7 +28,7 @@ opentelemetry-appender-tracing     = { version = "0.33.1", optional = true, defa
 opentelemetry-http                 = { version = "0.33.1", optional = true }
 opentelemetry-otlp                 = { version = "0.33.1", optional = true, default-features = false, features = ["trace", "metrics", "logs", "grpc-tonic", "tls-ring"] }
 opentelemetry-semantic-conventions = { version = "0.33.1", optional = true, features = ["semconv_experimental"] }
-opentelemetry-stdout               = { version = "0.33.1", optional = true, default-features = false, features = ["metrics"] }
+opentelemetry-stdout               = { version = "0.33.2", optional = true, default-features = false, features = ["metrics"] }
 opentelemetry_sdk                  = { version = "0.33.1", optional = true, features = ["logs", "rt-tokio"] }
 rand                               = { workspace = true, optional = true }
 reqwest                            = { workspace = true, optional = true }
