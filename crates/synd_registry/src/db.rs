@@ -3,13 +3,11 @@ pub(crate) mod document;
 
 use std::future::Future;
 
-use chrono::{DateTime, Utc};
 use synd_feed::{entry::EntryId, types::FeedUrl};
 
 use crate::{
     crawl::{
-        blob::{BlobRef, PutBlobCommand},
-        state::UpsertCrawlStateCommand,
+        blob::BlobRef,
         target_list::{CrawlTarget, FeedSubscriptions},
     },
     entry::Entries,
@@ -71,31 +69,10 @@ pub trait CrawlTargetDb {
         &mut self,
         feed_url: &FeedUrl,
     ) -> impl Future<Output = RegistryDbResult<Option<CrawlTarget>>> + Send;
-
-    /// Clears a pending manual request served by a crawl that started at or
-    /// after it. Requests made while the crawl was running stay pending.
-    fn clear_manual_request(
-        &mut self,
-        feed_url: &FeedUrl,
-        served_by_crawl_started_at: DateTime<Utc>,
-    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
-}
-
-/// Transactional operations over per-feed crawl observation state.
-pub trait CrawlStateDb {
-    fn upsert_crawl_state(
-        &mut self,
-        command: UpsertCrawlStateCommand,
-    ) -> impl Future<Output = RegistryDbResult<()>> + Send;
 }
 
 /// Transactional generic blob-store operations.
 pub trait BlobDb {
-    fn put_blob(
-        &mut self,
-        command: PutBlobCommand,
-    ) -> impl Future<Output = RegistryDbResult<BlobRef>> + Send;
-
     fn find_blob(
         &mut self,
         blob: BlobRef,

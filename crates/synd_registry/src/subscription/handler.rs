@@ -94,14 +94,14 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
         let key = SubscriptionKey::new(command.subscriber_id, command.feed_url);
         let recorded_events = self
             .db
-            .with_write_tx(async |tx| {
+            .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let subscription = tx
                     .find_subscription(&key)
                     .await?
                     .ok_or_else(|| SubReject::NotSubscribed(key.clone()))?;
                 let event = subscription.unsubscribe();
                 tx.delete_subscription(&key).await?;
-                tx.record_event(event, self.clock.now()).await
+                Ok(tx.record_event(event, self.clock.now()).await?)
             })
             .await?;
         Ok(HandledCommand {

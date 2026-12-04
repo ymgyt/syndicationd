@@ -13,6 +13,8 @@ use crate::{
     timeline::{Timeline, TimelineId},
 };
 
+mod blob;
+mod crawl_state;
 mod crawl_target;
 mod error;
 mod model;
@@ -28,12 +30,13 @@ pub(crate) struct Db {
 impl Db {
     pub(super) async fn open(database: &Path) -> RegistryDbResult<Self> {
         use model::{
-            CrawlState, CrawlTarget, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
+            Blob, CrawlState, CrawlTarget, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
             Timeline,
             view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
         };
         let inner = toasty::Db::builder()
             .models(models!(
+                Blob,
                 Feed,
                 CrawlTarget,
                 CrawlState,
@@ -144,7 +147,7 @@ impl Transaction<'_> {
         &mut self,
         event: impl Into<Event>,
         occurred_at: DateTime<Utc>,
-    ) -> Result<RecordedEvents, FeedRegistryError> {
+    ) -> RegistryDbResult<RecordedEvents> {
         let event = event.into();
         let event_type = event.event_type();
         EventJournalEntry::create()

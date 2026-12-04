@@ -383,7 +383,6 @@ impl WorkerSpawnCtx {
             self.config.crawl_worker_pool.fetch.max_body_bytes,
         ));
         let worker = CrawlWorker::new(
-            self.db.clone(),
             self.db.db2.clone(),
             fetcher,
             self.wake_publisher.clone(),

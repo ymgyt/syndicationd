@@ -1,3 +1,4 @@
+mod blob;
 mod crawl_state;
 mod crawl_target;
 mod entry;
@@ -14,6 +15,7 @@ use crate::{RegistryDbError, RegistryDbResult};
 use chrono::{DateTime, TimeDelta, Utc};
 use toasty::stmt::Timestamp;
 
+pub(crate) use blob::Blob;
 pub(crate) use crawl_state::CrawlState;
 pub(crate) use crawl_target::{CrawlTarget, CrawlTargetState};
 pub(crate) use entry::{Entry, FeedEntry};

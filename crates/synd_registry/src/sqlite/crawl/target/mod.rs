@@ -71,26 +71,6 @@ async fn find(
     row.map(CrawlTargetRow::into_target).transpose()
 }
 
-async fn clear_manual_request(
-    tx: &mut Transaction<'_, Sqlite>,
-    feed_url: &FeedUrl,
-    served_by_crawl_started_at: DateTime<Utc>,
-) -> SqliteResult<()> {
-    sqlx::query(
-        r#"
-            UPDATE crawl_target
-            SET manual_requested_at = NULL
-            WHERE feed_pk = (SELECT pk FROM feed WHERE url = ?)
-              AND manual_requested_at <= ?
-            "#,
-    )
-    .bind(feed_url.as_str())
-    .bind(served_by_crawl_started_at)
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
-}
-
 #[derive(sqlx::FromRow)]
 struct CrawlTargetRow {
     feed_url: String,
@@ -138,15 +118,5 @@ impl CrawlTargetDb for SqliteRegistryTx<'_> {
 
     async fn find_target(&mut self, feed_url: &FeedUrl) -> RegistryDbResult<Option<CrawlTarget>> {
         find(&mut self.tx, feed_url).await.db()
-    }
-
-    async fn clear_manual_request(
-        &mut self,
-        feed_url: &FeedUrl,
-        served_by_crawl_started_at: DateTime<Utc>,
-    ) -> RegistryDbResult<()> {
-        clear_manual_request(&mut self.tx, feed_url, served_by_crawl_started_at)
-            .await
-            .db()
     }
 }

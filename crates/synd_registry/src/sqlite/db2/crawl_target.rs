@@ -53,6 +53,25 @@ impl Transaction<'_> {
             .await?;
         Ok(())
     }
+
+    pub(crate) async fn clear_manual_request(
+        &mut self,
+        url: &FeedUrl,
+        started_at: DateTime<Utc>,
+    ) -> RegistryDbResult<()> {
+        model::Feed::filter_by_url(model::FeedUrl::from(url))
+            .target()
+            .filter(
+                model::CrawlTarget::fields()
+                    .manual_requested_at()
+                    .le(started_at.to_rfc3339()),
+            )
+            .update()
+            .manual_requested_at(None::<String>)
+            .exec(&mut self.inner)
+            .await?;
+        Ok(())
+    }
 }
 
 fn decode_target_state(

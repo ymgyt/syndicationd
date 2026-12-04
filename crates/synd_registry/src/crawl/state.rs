@@ -199,28 +199,3 @@ impl fmt::Display for CrawlHttpErrorKind {
         f.write_str(self.as_str())
     }
 }
-
-/// Command to update current crawl state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UpsertCrawlStateCommand {
-    pub feed_url: FeedUrl,
-    pub last: LastCrawlResult,
-    pub health: CrawlHealth,
-    pub conditional: FeedConditionalFetch,
-}
-
-impl UpsertCrawlStateCommand {
-    pub fn new(
-        feed_url: FeedUrl,
-        last: LastCrawlResult,
-        health: CrawlHealth,
-        conditional: FeedConditionalFetch,
-    ) -> Self {
-        Self {
-            feed_url,
-            last,
-            health,
-            conditional,
-        }
-    }
-}

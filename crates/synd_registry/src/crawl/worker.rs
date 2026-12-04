@@ -9,16 +9,14 @@ use tracing::{debug, error, info};
 
 use crate::{
     crawl::{
-        blob::PutBlobCommand,
         completion::{CrawlCompletion, CrawlCompletionSummary},
         dispatch::{DispatchEntry, DispatchQueueReader},
         job::{CrawlJob, CrawlJobId, CrawlJobQueueLane, CrawlJobTrigger},
-        state::{CrawlHealth, CrawlState, UpsertCrawlStateCommand},
+        state::{CrawlHealth, CrawlState},
     },
-    db::{BlobDb, CommitTx, CrawlStateDb, CrawlTargetDb, FeedRegistryDb},
     event::{
-        CrawlJobFinishedEvent, EventJournal, EventJournalAppend, EventRecorder, EventWakePublisher,
-        RecordedEvents, WorkerHandle, WorkerId, WorkerResult,
+        CrawlJobFinishedEvent, EventWakePublisher, RecordedEvents, WorkerHandle, WorkerId,
+        WorkerResult,
     },
     sqlite::db2,
 };
@@ -78,16 +76,16 @@ impl Default for CrawlWorkerFetchConfig {
 /// The pool is queue-driven: it awaits the next dispatched entry, waits for
 /// global and lane capacity, then runs the crawl on its own task. The
 /// dispatch queue is its only input; it does not consume registry events.
-pub(crate) struct CrawlWorkerPool<S, F> {
-    worker: CrawlWorker<S, F>,
+pub(crate) struct CrawlWorkerPool<F> {
+    worker: CrawlWorker<F>,
     dispatch_queue: DispatchQueueReader,
     ct: CancellationToken,
     capacity: CrawlWorkerCapacity,
 }
 
-impl<S, F> CrawlWorkerPool<S, F> {
+impl<F> CrawlWorkerPool<F> {
     pub(crate) fn new(
-        worker: CrawlWorker<S, F>,
+        worker: CrawlWorker<F>,
         dispatch_queue: DispatchQueueReader,
         config: CrawlWorkerPoolConfig,
         ct: CancellationToken,
@@ -101,12 +99,9 @@ impl<S, F> CrawlWorkerPool<S, F> {
     }
 }
 
-impl<S, F> CrawlWorkerPool<S, F>
+impl<F> CrawlWorkerPool<F>
 where
-    S: FeedRegistryDb,
     F: FetchFeed + Clone + Send + Sync + 'static,
-    for<'tx> S::Tx<'tx>:
-        BlobDb + CrawlStateDb + CrawlTargetDb + EventJournalAppend + EventJournal + Send,
 {
     pub(crate) fn spawn(self) -> WorkerHandle {
         WorkerHandle::new(WorkerId::CrawlWorkerPool, tokio::spawn(self.run()))
@@ -174,25 +169,22 @@ where
 /// Runs one dispatched crawl through fetch, classification, and completion
 /// recording.
 #[derive(Clone)]
-pub(crate) struct CrawlWorker<S, F> {
-    db: S,
-    db2: db2::Db,
+pub(crate) struct CrawlWorker<F> {
+    db: db2::Db,
     fetcher: F,
     wake_publisher: EventWakePublisher,
     clock: Arc<dyn Clock>,
 }
 
-impl<S, F> CrawlWorker<S, F> {
+impl<F> CrawlWorker<F> {
     pub(crate) fn new(
-        db: S,
-        db2: db2::Db,
+        db: db2::Db,
         fetcher: F,
         wake_publisher: EventWakePublisher,
         clock: Arc<dyn Clock>,
     ) -> Self {
         Self {
             db,
-            db2,
             fetcher,
             wake_publisher,
             clock,
@@ -200,12 +192,9 @@ impl<S, F> CrawlWorker<S, F> {
     }
 }
 
-impl<S, F> CrawlWorker<S, F>
+impl<F> CrawlWorker<F>
 where
-    S: FeedRegistryDb,
     F: FetchFeed + Send + Sync,
-    for<'tx> S::Tx<'tx>:
-        BlobDb + CrawlStateDb + CrawlTargetDb + EventJournalAppend + EventJournal + Send,
 {
     #[tracing::instrument(
         name = "registry.crawl.worker.run",
@@ -226,7 +215,7 @@ where
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
         let started_at = job.started_at;
-        let previous_state = self.db2.find_crawl_state(&feed_url).await?;
+        let previous_state = self.db.find_crawl_state(&feed_url).await?;
         let request = job.fetch_request(previous_state.as_ref());
 
         let outcome = tokio::select! {
@@ -274,31 +263,27 @@ where
             CrawlCompletion::classify(outcome, job.started_at, finished_at, &previous_conditional);
         let health = CrawlHealth::for_last_result(&completion.last, previous_state.as_ref());
 
-        let mut tx = self.db.begin().await?;
-        let body_blob = match completion.body {
-            Some(bytes) => Some(tx.put_blob(PutBlobCommand::new(bytes, finished_at)).await?),
-            None => None,
-        };
-        tx.upsert_crawl_state(UpsertCrawlStateCommand::new(
-            job.feed_url.clone(),
-            completion.last,
+        let state = CrawlState {
+            feed_url: job.feed_url.clone(),
+            last: completion.last,
             health,
-            completion.conditional,
-        ))
-        .await?;
-        tx.clear_manual_request(&job.feed_url, job.started_at)
+            conditional: completion.conditional,
+        };
+        let recorded_events = self
+            .db
+            .with_write_tx(async |tx| {
+                let body_blob = match completion.body {
+                    Some(bytes) => Some(tx.put_blob(&bytes, finished_at).await?),
+                    None => None,
+                };
+                tx.save_crawl_state(state).await?;
+                tx.clear_manual_request(&job.feed_url, job.started_at)
+                    .await?;
+                let event =
+                    CrawlJobFinishedEvent::new(job.job_id, job.feed_url, job.started_at, body_blob);
+                tx.record_event(event, self.clock.now()).await
+            })
             .await?;
-
-        let mut recorded_events = RecordedEvents::with_capacity(1);
-        EventRecorder::new(&mut tx, &mut recorded_events, self.clock.as_ref())
-            .record(CrawlJobFinishedEvent::new(
-                job.job_id,
-                job.feed_url,
-                job.started_at,
-                body_blob,
-            ))
-            .await?;
-        tx.commit().await?;
         Ok((completion.summary, recorded_events))
     }
 }

@@ -14,7 +14,7 @@ pub(crate) struct CrawlTarget {
     pub(crate) state: CrawlTargetState,
     #[column("effective_policy_json", type = text)]
     pub(crate) effective_policy: Option<Json<CrawlPolicy>>,
-    // Completion still compares this column with SQLx's RFC 3339 UTC text.
+    // Requests and the completion cutoff use the same RFC 3339 UTC text as existing rows.
     pub(crate) manual_requested_at: Option<String>,
 }
 

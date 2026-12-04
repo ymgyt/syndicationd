@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Database reference to one stored byte blob.
@@ -17,18 +16,5 @@ impl BlobRef {
 
     pub fn pk(self) -> i64 {
         self.pk
-    }
-}
-
-/// Command to store generic byte payload.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PutBlobCommand {
-    pub bytes: Vec<u8>,
-    pub created_at: DateTime<Utc>,
-}
-
-impl PutBlobCommand {
-    pub fn new(bytes: Vec<u8>, created_at: DateTime<Utc>) -> Self {
-        Self { bytes, created_at }
     }
 }
