@@ -15,7 +15,8 @@ pub use domain::{
     TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
 };
 pub use journal::{
-    EventCursor, EventCursorPos, EventJournal, EventJournalAppend, EventReadBatch, JournaledEvent,
+    EventCursor, EventCursorPos, EventJournal, EventJournalAppend, EventReadBatch,
+    InvalidCursorPosition, JournaledEvent,
 };
 
 pub use processor::{

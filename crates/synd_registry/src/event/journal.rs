@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use chrono::{DateTime, Utc};
+use thiserror::Error;
 
 use crate::{
     error::RegistryDbResult,
@@ -32,7 +33,7 @@ pub trait EventJournal {
         processor: ProcessorId,
     ) -> impl Future<Output = RegistryDbResult<EventCursor>> + Send;
 
-    /// Advances the processor cursor in the current transaction.
+    /// Saves the scanned cursor returned by `read_after` in the same transaction.
     fn advance_cursor(
         &mut self,
         cursor: &EventCursor,
@@ -111,15 +112,18 @@ impl EventCursor {
     pub fn initial(processor: ProcessorId) -> Self {
         Self {
             processor,
-            position: EventCursorPos::initial(),
+            position: EventCursorPos::Initial,
         }
     }
 
-    pub fn at(processor: ProcessorId, position: EventCursorPos) -> Self {
-        Self {
-            processor,
-            position,
+    pub fn at(processor: ProcessorId, position: i64) -> Result<Self, InvalidCursorPosition> {
+        if position < 0 {
+            return Err(InvalidCursorPosition(position));
         }
+        Ok(Self {
+            processor,
+            position: EventCursorPos::Position(position),
+        })
     }
 
     pub fn processor(&self) -> ProcessorId {
@@ -135,15 +139,18 @@ impl EventCursor {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum EventCursorPos {
     Initial,
-    Position(String),
+    Position(i64),
 }
 
 impl EventCursorPos {
-    pub fn initial() -> Self {
-        Self::Initial
-    }
-
-    pub fn position(position: impl Into<String>) -> Self {
-        Self::Position(position.into())
+    pub fn as_i64(&self) -> i64 {
+        match self {
+            Self::Initial => 0,
+            Self::Position(position) => *position,
+        }
     }
 }
+
+#[derive(Debug, Error)]
+#[error("event cursor position must be non-negative: {0}")]
+pub struct InvalidCursorPosition(i64);

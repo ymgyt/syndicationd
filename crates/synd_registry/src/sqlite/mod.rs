@@ -40,9 +40,11 @@ impl FeedRegistryDb for SqliteFeedRegistryDb {
     type Tx<'a> = SqliteRegistryTx<'a>;
 
     async fn begin(&self) -> Result<Self::Tx<'_>, RegistryDbError> {
+        // Projectors read the journal before writing. Reserve the writer before
+        // a Toasty transaction can commit and invalidate their WAL snapshot.
         let tx = self
             .pool
-            .begin()
+            .begin_with("BEGIN IMMEDIATE")
             .await
             .map_err(RegistryDbError::retryable)?;
         Ok(SqliteRegistryTx { tx })

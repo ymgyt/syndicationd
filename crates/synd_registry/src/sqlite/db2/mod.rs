@@ -17,6 +17,7 @@ mod blob;
 mod crawl_state;
 mod crawl_target;
 mod error;
+mod journal;
 mod model;
 mod query;
 mod subscription;
@@ -30,9 +31,11 @@ pub(crate) struct Db {
 impl Db {
     pub(super) async fn open(database: &Path) -> RegistryDbResult<Self> {
         use model::{
-            Blob, CrawlState, CrawlTarget, Entry, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
-            Timeline,
-            view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
+            Blob, CrawlState, CrawlTarget, Entry, EventCursor, Feed, FeedEntry, FeedSnapshot,
+            FeedSubscription, Timeline,
+            view::{
+                EventJournalView, FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView,
+            },
         };
         let inner = toasty::Db::builder()
             .models(models!(
@@ -44,6 +47,8 @@ impl Db {
                 FeedEntry,
                 Entry,
                 EventJournalEntry,
+                EventJournalView,
+                EventCursor,
                 FeedSubscription,
                 FeedSubscriptionView,
                 Timeline,

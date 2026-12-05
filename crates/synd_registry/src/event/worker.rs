@@ -15,6 +15,7 @@ use crate::{
         InputBatch, ProcessorError, ProcessorId, Projector, Reaction, RecordedEvents, Sink,
         WakeRequest,
     },
+    sqlite::db2,
 };
 
 /// Result type returned by registry event workers.
@@ -426,20 +427,19 @@ where
 }
 
 /// Runs one post-commit sink on the shared wake-driven loop.
-pub(crate) struct PostCommitWorker<S, P> {
-    db: S,
+pub(crate) struct PostCommitWorker<P> {
+    db: db2::Db,
     processor: P,
 }
 
-impl<S, P> PostCommitWorker<S, P> {
-    pub fn new(db: S, processor: P) -> Self {
+impl<P> PostCommitWorker<P> {
+    pub fn new(db: db2::Db, processor: P) -> Self {
         Self { db, processor }
     }
 }
 
-impl<S, P> EventWorker for PostCommitWorker<S, P>
+impl<P> EventWorker for PostCommitWorker<P>
 where
-    S: FeedRegistryDb,
     P: Sink,
 {
     fn id(&self) -> WorkerId {
@@ -453,11 +453,14 @@ where
     async fn react(&mut self, _trigger: Trigger) -> WorkerResult<Reaction> {
         let processor_id = self.processor.id();
         let interests = self.processor.interests();
-        let mut tx = self.db.begin().await?;
-        let batch = ReadInputBatch::<P::Input>::read(&mut tx, processor_id, interests).await?;
-
-        tx.advance_cursor(&batch.scanned_cursor).await?;
-        tx.commit().await?;
+        let batch = self
+            .db
+            .with_write_tx(async |tx| -> WorkerResult<_> {
+                let batch = ReadInputBatch::<P::Input>::read(tx, processor_id, interests).await?;
+                tx.advance_cursor(&batch.scanned_cursor).await?;
+                Ok(batch)
+            })
+            .await?;
 
         for input in batch.inputs.into_inputs() {
             self.processor.sink(input).await;

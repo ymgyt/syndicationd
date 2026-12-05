@@ -3,13 +3,13 @@ use sqlx::{QueryBuilder, Sqlite, Transaction};
 
 use super::{
     SqliteRegistryTx,
-    error::{DecodeResultExt, IntoDbResult, SqliteError, SqliteResult},
+    error::{IntoDbResult, SqliteResult},
 };
 use crate::{
     RegistryDbResult,
     event::{
-        Event, EventCursor, EventCursorPos, EventEncoding, EventInterests, EventJournal,
-        EventJournalAppend, EventReadBatch, EventType, JournaledEvent, ProcessorId,
+        Event, EventCursor, EventEncoding, EventInterests, EventJournal, EventJournalAppend,
+        EventReadBatch, EventType, JournaledEvent, ProcessorId,
     },
 };
 
@@ -39,7 +39,7 @@ async fn read_after(
     cursor: &EventCursor,
     interests: EventInterests,
 ) -> SqliteResult<EventReadBatch> {
-    let position = decode_event_cursor_position(cursor.position())?;
+    let position = cursor.position().as_i64();
     let processor = cursor.processor();
     let event_types = interests
         .types()
@@ -60,10 +60,7 @@ async fn read_after(
     .fetch_one(&mut **tx)
     .await?;
 
-    let scanned_cursor = EventCursor::at(
-        processor,
-        EventCursorPos::position(scanned.scanned_position.to_string()),
-    );
+    let scanned_cursor = EventCursor::at(processor, scanned.scanned_position)?;
 
     if event_types.is_empty() || scanned.scanned_position <= position {
         return Ok(EventReadBatch::empty(scanned_cursor));
@@ -115,17 +112,14 @@ async fn find_cursor(
     let Some(row) = row else {
         return Ok(EventCursor::initial(processor));
     };
-    Ok(EventCursor::at(
-        processor,
-        EventCursorPos::position(row.position.to_string()),
-    ))
+    Ok(EventCursor::at(processor, row.position)?)
 }
 
 async fn advance_cursor(
     tx: &mut Transaction<'_, Sqlite>,
     cursor: &EventCursor,
 ) -> SqliteResult<()> {
-    let position = decode_event_cursor_position(cursor.position())?;
+    let position = cursor.position().as_i64();
     sqlx::query(
         r"
         INSERT INTO event_cursor (processor, position)
@@ -170,21 +164,6 @@ impl JournalRow {
 #[derive(sqlx::FromRow)]
 struct CursorRow {
     position: i64,
-}
-
-fn decode_event_cursor_position(position: &EventCursorPos) -> SqliteResult<i64> {
-    match position {
-        EventCursorPos::Initial => Ok(0),
-        EventCursorPos::Position(position) => {
-            let position = position.parse::<i64>().decode()?;
-            if position < 0 {
-                return Err(SqliteError::decode_message(format!(
-                    "event cursor position must be non-negative: {position}"
-                )));
-            }
-            Ok(position)
-        }
-    }
 }
 
 impl EventJournalAppend for SqliteRegistryTx<'_> {

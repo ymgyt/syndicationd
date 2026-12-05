@@ -415,7 +415,7 @@ impl WorkerSpawnCtx {
         P: Sink,
     {
         EventLoop::new(
-            PostCommitWorker::new(self.db.clone(), processor),
+            PostCommitWorker::new(self.db.db2.clone(), processor),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),

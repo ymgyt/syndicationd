@@ -2,7 +2,9 @@ use synd_feed::entry::EntryId;
 
 use super::compression::CompressionError;
 use crate::{
-    RegistryDbError, RegistryDbResult, db::document::DocumentKeyMismatch, event::EventEncodingError,
+    RegistryDbError, RegistryDbResult,
+    db::document::DocumentKeyMismatch,
+    event::{EventEncodingError, InvalidCursorPosition},
 };
 
 pub(crate) type SqliteResult<T> = Result<T, SqliteError>;
@@ -16,6 +18,8 @@ pub(crate) enum SqliteError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Event(#[from] EventEncodingError),
+    #[error(transparent)]
+    InvalidCursorPosition(#[from] InvalidCursorPosition),
     #[error(transparent)]
     Compression(#[from] CompressionError),
     #[error("decode: {0}")]
@@ -48,6 +52,7 @@ impl SqliteError {
         match self {
             Self::Sqlx(err) => sqlx_error_is_retryable(err),
             Self::Json(_)
+            | Self::InvalidCursorPosition(_)
             | Self::Event(_)
             | Self::Compression(_)
             | Self::DecodeMessage(_)
