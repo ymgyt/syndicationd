@@ -22,6 +22,10 @@ mod journal;
 mod model;
 mod query;
 mod subscription;
+mod timeline;
+
+// Bound the number of SQLite bind parameters per statement.
+const CHUNK_SIZE: usize = 500;
 
 /// Registry operations backed by the shared Toasty connection pool.
 #[derive(Clone)]
@@ -33,7 +37,7 @@ impl Db {
     pub(super) async fn open(database: &Path) -> RegistryDbResult<Self> {
         use model::{
             Blob, CrawlState, CrawlTarget, Entry, EventCursor, Feed, FeedEntry, FeedSnapshot,
-            FeedSubscription, Timeline,
+            FeedSubscription, Timeline, TimelineEntry,
             view::{
                 EventJournalView, FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView,
             },
@@ -53,6 +57,7 @@ impl Db {
                 FeedSubscription,
                 FeedSubscriptionView,
                 Timeline,
+                TimelineEntry,
                 TimelineEntryView,
                 TimelineEntryChangeView
             ))

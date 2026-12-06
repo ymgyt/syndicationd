@@ -4,7 +4,7 @@ use synd_feed::entry::{EntryId, SyndEntry};
 use toasty::{Json, stmt::in_list};
 
 use super::{
-    Transaction,
+    CHUNK_SIZE, Transaction,
     model::{self, Entry, Feed, FeedEntry, FeedPk, FeedSnapshot},
 };
 use crate::{
@@ -13,17 +13,11 @@ use crate::{
     feed::FeedUpdate,
 };
 
-// Bound the number of SQLite bind parameters per statement.
-const CHUNK_SIZE: usize = 500;
-
 impl Transaction<'_> {
     pub(crate) async fn find_entries(&mut self, ids: &[EntryId]) -> RegistryDbResult<Entries> {
         let mut entries = Vec::new();
         for ids in ids.chunks(CHUNK_SIZE) {
-            let ids = ids.iter().map(EntryId::as_str).collect::<Vec<_>>();
-            let rows = Entry::filter(in_list(Entry::fields().id(), ids))
-                .exec(&mut self.inner)
-                .await?;
+            let rows = Entry::for_ids(ids).exec(&mut self.inner).await?;
             for row in rows {
                 entries.push(SyndEntry::try_from(row)?);
             }

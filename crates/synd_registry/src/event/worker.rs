@@ -1,21 +1,18 @@
 pub(super) mod projection;
 
-use std::{fmt, future::Future, sync::Arc, time::Duration};
+use std::{fmt, future::Future, time::Duration};
 
 use chrono::{DateTime, Utc};
-use synd_support::time::Clock;
 use thiserror::Error;
 use tokio::{sync::broadcast, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, warn};
 
 use crate::{
-    db::{CommitTx, FeedRegistryDb},
     error::RegistryDbError,
     event::{
-        EventCursor, EventInput, EventInterests, EventJournal, EventJournalAppend, EventRecorder,
-        InputBatch, ProcessorError, ProcessorId, Projector, Reaction, RecordedEvents, Sink,
-        WakeRequest,
+        EventCursor, EventInput, EventInterests, EventJournal, InputBatch, ProcessorError,
+        ProcessorId, Reaction, RecordedEvents, Sink, WakeRequest,
     },
     sqlite::db2,
 };
@@ -366,65 +363,6 @@ where
                 WakeRequest::None
             }
         }
-    }
-}
-
-/// Runs one journal-backed projector on the shared wake-driven loop.
-pub(crate) struct JournalWorker<S, P> {
-    db: S,
-    projector: P,
-    clock: Arc<dyn Clock>,
-}
-
-impl<S, P> JournalWorker<S, P> {
-    pub fn new(db: S, projector: P, clock: Arc<dyn Clock>) -> Self {
-        Self {
-            db,
-            projector,
-            clock,
-        }
-    }
-}
-
-impl<S, P> EventWorker for JournalWorker<S, P>
-where
-    S: FeedRegistryDb,
-    P: Projector<S>,
-    for<'tx> S::Tx<'tx>: EventJournalAppend,
-{
-    fn id(&self) -> WorkerId {
-        self.projector.id().into()
-    }
-
-    fn interests(&self) -> EventInterests {
-        self.projector.interests()
-    }
-
-    async fn react(&mut self, _trigger: Trigger) -> WorkerResult<Reaction> {
-        let processor_id = self.projector.id();
-        let interests = self.projector.interests();
-        let mut tx = self.db.begin().await?;
-        let batch = ReadInputBatch::<P::Input>::read(&mut tx, processor_id, interests).await?;
-
-        let produced = self.projector.project_batch(&mut tx, batch.inputs).await?;
-        let mut recorded_events = RecordedEvents::with_capacity(produced.len());
-        {
-            let mut event_recorder =
-                EventRecorder::new(&mut tx, &mut recorded_events, self.clock.as_ref());
-            event_recorder.record_all(produced).await?;
-        }
-
-        tx.advance_cursor(&batch.scanned_cursor).await?;
-        tx.commit().await?;
-
-        debug!(
-            worker = self.id().as_str(),
-            event_count = batch.event_count,
-            cursor_position = ?batch.scanned_cursor.position(),
-            "registry journal worker advanced"
-        );
-
-        Ok(Reaction::done(recorded_events))
     }
 }
 

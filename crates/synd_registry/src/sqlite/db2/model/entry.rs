@@ -1,5 +1,5 @@
 use synd_feed::entry::{self, EntryId, EntryOrderKey, SyndEntry};
-use toasty::{Deferred, Json, Model};
+use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
 use super::{Feed, FeedPk};
 use crate::{RegistryDbError, db::document::verify_document_key};
@@ -13,9 +13,20 @@ pub(crate) struct Entry {
     #[column("entry_id")]
     id: String,
     feed_pk: FeedPk,
+    #[belongs_to(key = feed_pk, references = pk)]
+    feed: Deferred<Feed>,
     #[column("entry_json", type = text)]
     document: Json<entry::Entry>,
     order_time: String,
+}
+
+impl Entry {
+    pub(crate) fn for_ids(ids: &[EntryId]) -> QueryMany<Self> {
+        Self::filter(in_list(
+            Self::fields().id(),
+            ids.iter().map(EntryId::as_str).collect::<Vec<_>>(),
+        ))
+    }
 }
 
 impl TryFrom<Entry> for entry::Entry {

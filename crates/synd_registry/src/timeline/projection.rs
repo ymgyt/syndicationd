@@ -10,13 +10,13 @@ use super::{
     selection::{EntrySelection, SelectionContext, SelectionTimeline},
 };
 use crate::{
-    db::{FeedRegistryDb, TimelineDb},
     event::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, FeedSubscribedEvent,
         FeedUnsubscribedEvent, InputBatch, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
-        TimelineUpdatedEvent,
+        Projector2, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent,
+        TimelineDeletedEvent, TimelineUpdatedEvent,
     },
+    sqlite::db2,
     subscription::{SubscriberId, SubscriptionKey},
 };
 
@@ -83,7 +83,7 @@ impl TimelineProj {
 
     async fn reevaluate_timeline(
         &self,
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         timeline_id: TimelineId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
@@ -106,7 +106,7 @@ impl TimelineProj {
 
     async fn catchup_subscription(
         &self,
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         sub: &SubscriptionKey,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
@@ -130,7 +130,7 @@ impl TimelineProj {
 
     async fn project_existing_entries<'a>(
         &self,
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         mut entries: impl Iterator<Item = EntrySelection<'a>>,
         timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
         invalidations: &mut TimelineInvalidations,
@@ -148,7 +148,7 @@ impl TimelineProj {
     }
 
     async fn remove_unsubscribed_entries(
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         sub: &SubscriptionKey,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
@@ -160,7 +160,7 @@ impl TimelineProj {
 
     async fn project_entry_events(
         &self,
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         entries: &[EntrySelection<'_>],
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
@@ -171,7 +171,7 @@ impl TimelineProj {
 
     async fn project_entries(
         &self,
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         entries: &[EntrySelection<'_>],
         timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
         invalidations: &mut TimelineInvalidations,
@@ -192,7 +192,7 @@ impl TimelineProj {
     }
 
     async fn prepare_selection(
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         entries: &[EntrySelection<'_>],
         timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
     ) -> ProcessorResult<(SelectionContext, EntryMemberships)> {
@@ -238,7 +238,7 @@ impl TimelineProj {
     }
 
     async fn project_entry(
-        tx: &mut impl TimelineDb,
+        tx: &mut db2::Transaction<'_>,
         entry: &EntrySelection<'_>,
         context: &SelectionContext,
         present: &mut HashSet<TimelineId>,
@@ -264,22 +264,18 @@ impl Processor for TimelineProj {
     type Input = TimelineProjInput;
 }
 
-impl<S> Projector<S> for TimelineProj
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: TimelineDb + Send,
-{
+impl Projector2 for TimelineProj {
     async fn project(
         &mut self,
-        tx: &mut S::Tx<'_>,
+        tx: &mut db2::Transaction<'_>,
         input: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
-        <Self as Projector<S>>::project_batch(self, tx, InputBatch::new(vec![input])).await
+        self.project_batch(tx, InputBatch::new(vec![input])).await
     }
 
     async fn project_batch(
         &mut self,
-        tx: &mut S::Tx<'_>,
+        tx: &mut db2::Transaction<'_>,
         batch: InputBatch<Self::Input>,
     ) -> ProcessorResult<Vec<Event>> {
         let inputs = batch.into_inputs();

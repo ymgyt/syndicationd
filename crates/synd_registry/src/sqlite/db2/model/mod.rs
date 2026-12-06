@@ -27,7 +27,7 @@ pub(crate) use feed_snapshot::FeedSnapshot;
 pub(crate) use feed_url::FeedUrl;
 pub(crate) use subscriber_id::SubscriberId;
 pub(crate) use subscription::FeedSubscription;
-pub(crate) use timeline::Timeline;
+pub(crate) use timeline::{Timeline, TimelineEntry};
 
 /// Converts a borrowed domain value to its database representation.
 pub(crate) trait AsDb {

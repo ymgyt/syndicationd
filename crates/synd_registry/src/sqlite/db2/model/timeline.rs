@@ -1,11 +1,11 @@
 use toasty::{
-    Embed, Executor, Model,
+    Deferred, Embed, Executor, Model,
     schema::QueryMany,
     stmt::{Query, Timestamp},
 };
 use uuid::Uuid;
 
-use super::{AsDb, SubscriberId, utc_datetime};
+use super::{AsDb, Entry, SubscriberId, utc_datetime};
 use crate::{
     RegistryDbResult,
     timeline::{self, Filter},
@@ -13,6 +13,12 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineId(Uuid);
+
+impl From<TimelineId> for timeline::TimelineId {
+    fn from(id: TimelineId) -> Self {
+        id.0.into()
+    }
+}
 
 impl AsDb for timeline::TimelineId {
     type Db = TimelineId;
@@ -50,7 +56,7 @@ pub(crate) struct Timeline {
 }
 
 impl Timeline {
-    fn active() -> QueryMany<Self> {
+    pub(crate) fn active() -> QueryMany<Self> {
         Self::filter(Self::fields().deleted_at().is_none())
     }
 
@@ -91,7 +97,7 @@ impl Timeline {
 impl From<Timeline> for timeline::Timeline {
     fn from(row: Timeline) -> Self {
         Self {
-            id: row.id.0.into(),
+            id: row.id.into(),
             subscriber_id: row.subscriber_id.into(),
             name: row.name.0.into(),
             last_seq: row.last_seq,
@@ -101,4 +107,20 @@ impl From<Timeline> for timeline::Timeline {
             },
         }
     }
+}
+
+/// The latest membership change for an entry, retained after removal for sync.
+#[derive(Debug, Model)]
+#[table = "timeline_entry"]
+#[key(partition = timeline_id, local = entry_id)]
+pub(crate) struct TimelineEntry {
+    timeline_id: TimelineId,
+    #[belongs_to(key = timeline_id, references = id)]
+    timeline: Deferred<Timeline>,
+    entry_id: String,
+    #[belongs_to(key = entry_id, references = id)]
+    entry: Deferred<Entry>,
+    order_time: String,
+    seq: i64,
+    deleted: bool,
 }

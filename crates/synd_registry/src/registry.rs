@@ -25,8 +25,8 @@ use crate::{
     },
     error::FeedRegistryError,
     event::{
-        EventLoop, EventWakePublisher, JournalWorker, JournalWorker2, PostCommitWorker, Projector,
-        Projector2, ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
+        EventLoop, EventWakePublisher, JournalWorker2, PostCommitWorker, Projector2,
+        ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
     feed::FeedProj,
     handler::CommandHandler,
@@ -41,7 +41,7 @@ use crate::{
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
 struct FeedRegistryBuilder {
-    db: SqliteFeedRegistryDb,
+    db: db2::Db,
     config: FeedRegistryConfig,
     event_dispatch: EventDispatch,
     clock: Arc<dyn Clock>,
@@ -49,7 +49,7 @@ struct FeedRegistryBuilder {
 }
 
 impl FeedRegistryBuilder {
-    fn new(db: SqliteFeedRegistryDb, config: FeedRegistryConfig) -> Self {
+    fn new(db: db2::Db, config: FeedRegistryConfig) -> Self {
         Self {
             db,
             config,
@@ -70,20 +70,20 @@ impl FeedRegistryBuilder {
     fn build(self) -> FeedRegistry {
         let handlers = RegistryHandlers {
             subscriptions: SubHandler::new(
-                self.db.db2.clone(),
+                self.db.clone(),
                 self.config.default_crawl_policy,
                 Arc::clone(&self.clock),
             ),
-            crawl_requests: CrawlRequestHandler::new(self.db.db2.clone(), Arc::clone(&self.clock)),
+            crawl_requests: CrawlRequestHandler::new(self.db.clone(), Arc::clone(&self.clock)),
             timelines: TimelineHandler::new(
-                self.db.db2.clone(),
+                self.db.clone(),
                 Arc::clone(&self.clock),
                 self.compiler,
             ),
         };
 
         FeedRegistry {
-            db2: self.db.db2,
+            db2: self.db,
             handlers,
             event_dispatch: self.event_dispatch,
         }
@@ -149,6 +149,7 @@ impl FeedRegistry {
         config: FeedRegistryConfig,
         ct: CancellationToken,
     ) -> (Self, WorkerSet) {
+        let db = db.db2;
         let builder = FeedRegistryBuilder::new(db.clone(), config);
         let event_dispatch = builder.event_dispatch();
         let workers = WorkerSpawnCtx::new(
@@ -286,7 +287,7 @@ impl EventDispatch {
 }
 
 struct WorkerSpawnCtx {
-    db: SqliteFeedRegistryDb,
+    db: db2::Db,
     wake_publisher: EventWakePublisher,
     config: FeedRegistryConfig,
     ct: CancellationToken,
@@ -295,7 +296,7 @@ struct WorkerSpawnCtx {
 
 impl WorkerSpawnCtx {
     fn new(
-        db: SqliteFeedRegistryDb,
+        db: db2::Db,
         wake_publisher: EventWakePublisher,
         config: FeedRegistryConfig,
         ct: CancellationToken,
@@ -340,7 +341,7 @@ impl WorkerSpawnCtx {
     }
 
     fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle {
-        self.spawn_journal_worker(
+        self.spawn_journal_worker2(
             self.config.workers.timeline_projection_poll_interval,
             timelines,
         )
@@ -363,7 +364,7 @@ impl WorkerSpawnCtx {
         inflight: InflightCrawls,
     ) -> WorkerHandle {
         let dispatcher = CrawlDispatcher::new(
-            self.db.db2.clone(),
+            self.db.clone(),
             dispatch_queue_writer,
             inflight,
             self.config.crawl_dispatch,
@@ -383,7 +384,7 @@ impl WorkerSpawnCtx {
             self.config.crawl_worker_pool.fetch.max_body_bytes,
         ));
         let worker = CrawlWorker::new(
-            self.db.db2.clone(),
+            self.db.clone(),
             fetcher,
             self.wake_publisher.clone(),
             Arc::clone(&self.clock),
@@ -397,26 +398,13 @@ impl WorkerSpawnCtx {
         .spawn()
     }
 
-    fn spawn_journal_worker<P>(&self, poll_interval: Duration, projector: P) -> WorkerHandle
-    where
-        P: Projector<SqliteFeedRegistryDb>,
-    {
-        EventLoop::new(
-            JournalWorker::new(self.db.clone(), projector, Arc::clone(&self.clock)),
-            self.wake_publisher.clone(),
-            poll_interval,
-            self.ct.clone(),
-        )
-        .spawn()
-    }
-
     fn spawn_journal_worker2<P: Projector2>(
         &self,
         poll_interval: Duration,
         projector: P,
     ) -> WorkerHandle {
         EventLoop::new(
-            JournalWorker2::new(self.db.db2.clone(), projector, Arc::clone(&self.clock)),
+            JournalWorker2::new(self.db.clone(), projector, Arc::clone(&self.clock)),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),
@@ -429,7 +417,7 @@ impl WorkerSpawnCtx {
         P: Sink,
     {
         EventLoop::new(
-            PostCommitWorker::new(self.db.db2.clone(), processor),
+            PostCommitWorker::new(self.db.clone(), processor),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),
