@@ -25,6 +25,7 @@ pub use processor::{
 };
 pub(crate) use reconcile::{Reconciler, ReconcilerWorker};
 pub use recorder::EventRecorder;
+pub(crate) use worker::projection::{JournalWorker2, Projector2};
 pub(crate) use worker::{EventLoop, EventWorker, JournalWorker, PostCommitWorker};
 pub use worker::{
     EventWake, EventWakePublisher, EventWakeRecvError, EventWakeSubscriber, Trigger, WorkerError,

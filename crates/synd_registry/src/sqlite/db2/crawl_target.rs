@@ -41,6 +41,32 @@ impl Transaction<'_> {
         }))
     }
 
+    pub(crate) async fn save_crawl_target_state(
+        &mut self,
+        url: &FeedUrl,
+        state: &CrawlTargetState,
+    ) -> RegistryDbResult<()> {
+        let feed_pk = model::Feed::filter_by_url(model::FeedUrl::from(url))
+            .select(model::Feed::fields().pk())
+            .one()
+            .exec(&mut self.inner)
+            .await?;
+        let (state, policy) = match state {
+            CrawlTargetState::Active { effective_policy } => (
+                model::CrawlTargetState::Active,
+                Some(Json(*effective_policy)),
+            ),
+            CrawlTargetState::Inactive => (model::CrawlTargetState::Inactive, None),
+        };
+        // Only the request and completion handlers write manual_requested_at.
+        model::CrawlTarget::upsert_by_feed_pk(feed_pk)
+            .state(state)
+            .effective_policy(policy)
+            .exec(&mut self.inner)
+            .await?;
+        Ok(())
+    }
+
     pub(crate) async fn save_manual_request(
         &mut self,
         target: &CrawlTarget,

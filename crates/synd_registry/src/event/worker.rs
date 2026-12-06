@@ -1,3 +1,5 @@
+pub(super) mod projection;
+
 use std::{fmt, future::Future, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};

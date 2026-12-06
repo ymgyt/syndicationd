@@ -1,12 +1,36 @@
+use synd_feed::types::FeedUrl;
 use toasty::Json;
 
 use super::{
     Transaction,
     model::{self, FeedSubscription, view::FeedSubscriptionView},
 };
-use crate::{RegistryDbResult, Subscription, SubscriptionKey};
+use crate::{
+    RegistryDbResult, SubscriberId, Subscription, SubscriptionKey,
+    crawl::target_list::{FeedSubscriptions, SubscriptionPolicy},
+};
 
 impl Transaction<'_> {
+    pub(crate) async fn find_feed_subscriptions(
+        &mut self,
+        url: &FeedUrl,
+    ) -> RegistryDbResult<FeedSubscriptions> {
+        type S = FeedSubscriptionView;
+        let rows = S::filter(S::fields().feed_url().eq(model::FeedUrl::from(url)))
+            .order_by(S::fields().subscriber_id().asc())
+            .select((S::fields().subscriber_id(), S::fields().crawl_policy()))
+            .exec(&mut self.inner)
+            .await?;
+        let subscriptions = rows
+            .into_iter()
+            .map(|(subscriber, policy)| {
+                let key = SubscriptionKey::new(SubscriberId::new(subscriber), url.clone());
+                SubscriptionPolicy::new(key, policy.0)
+            })
+            .collect();
+        Ok(FeedSubscriptions::new(url.clone(), subscriptions))
+    }
+
     pub(crate) async fn find_subscription(
         &mut self,
         key: &SubscriptionKey,

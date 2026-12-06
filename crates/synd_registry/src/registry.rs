@@ -25,7 +25,7 @@ use crate::{
     },
     error::FeedRegistryError,
     event::{
-        EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
+        EventLoop, EventWakePublisher, JournalWorker, JournalWorker2, PostCommitWorker, Projector,
         ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
     feed::FeedProj,
@@ -326,10 +326,18 @@ impl WorkerSpawnCtx {
     }
 
     fn spawn_crawl_target_projection(&self) -> WorkerHandle {
-        self.spawn_journal_worker(
-            self.config.workers.crawl_target_projection_poll_interval,
+        let worker = JournalWorker2::new(
+            self.db.db2.clone(),
             CrawlTargetProj::new(),
+            Arc::clone(&self.clock),
+        );
+        EventLoop::new(
+            worker,
+            self.wake_publisher.clone(),
+            self.config.workers.crawl_target_projection_poll_interval,
+            self.ct.clone(),
         )
+        .spawn()
     }
 
     fn spawn_feed_projection(&self) -> WorkerHandle {

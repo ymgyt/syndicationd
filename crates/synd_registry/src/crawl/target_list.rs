@@ -4,13 +4,13 @@ use tracing::{debug, info};
 
 use crate::{
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
-    db::{CrawlTargetDb, FeedRegistryDb, SubscriptionDb},
     event::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         Event, EventInput, EventType, FeedSubscribedEvent, FeedUnsubscribedEvent, Processor,
-        ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent, SubEvent,
+        ProcessorError, ProcessorId, ProcessorResult, Projector2, RegistryEvent, SubEvent,
         SubscriptionChangedEvent,
     },
+    sqlite::db2,
     subscription::SubscriptionKey,
 };
 
@@ -223,22 +223,19 @@ impl Processor for CrawlTargetProj {
     }
 }
 
-impl<S> Projector<S> for CrawlTargetProj
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: CrawlTargetDb + SubscriptionDb + Send,
-{
+impl Projector2 for CrawlTargetProj {
     async fn project(
         &mut self,
-        tx: &mut S::Tx<'_>,
-        input: Self::Input,
+        tx: &mut db2::Transaction<'_>,
+        input: CrawlTargetProjInput,
     ) -> ProcessorResult<Vec<Event>> {
-        let Self::Input { event, .. } = input;
-        let feed_url = event.affected_feed_url().clone();
-        let previous = tx.find_target(&feed_url).await?;
-        let subscriptions = tx.find_feed_subscriptions(&feed_url).await?;
+        let CrawlTargetProjInput { event, .. } = input;
+        let feed_url = event.affected_feed_url();
+        let previous = tx.find_crawl_target(feed_url).await?;
+        let subscriptions = tx.find_feed_subscriptions(feed_url).await?;
         let target = subscriptions.crawl_target_decision();
-        tx.upsert_target(&target).await?;
+        tx.save_crawl_target_state(&target.feed_url, &target.state)
+            .await?;
 
         debug!(
             feed_url = target.feed_url.as_str(),
