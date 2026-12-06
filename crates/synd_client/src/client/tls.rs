@@ -3,6 +3,7 @@ use std::sync::Arc;
 use rustls::{
     ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+    crypto::aws_lc_rs,
     pki_types::{CertificateDer, ServerName, UnixTime, pem::PemObject as _},
 };
 use tokio_tungstenite::Connector;
@@ -52,7 +53,7 @@ impl ClientTls {
             return Ok(None);
         }
 
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = aws_lc_rs::default_provider();
         let supported_schemes = provider
             .signature_verification_algorithms
             .supported_schemes();

@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use rustls::crypto::{CryptoProvider, ring};
+use rustls::crypto::{CryptoProvider, aws_lc_rs};
 
-/// Installs ring as the process-wide rustls crypto provider.
+/// Installs aws-lc-rs as the process-wide rustls crypto provider.
 ///
 /// Returns the provider that could not be installed if a default already exists.
 pub fn install_tls_crypto_provider() -> Result<(), Arc<CryptoProvider>> {
-    ring::default_provider().install_default()
+    aws_lc_rs::default_provider().install_default()
 }
 
 #[cfg(test)]
