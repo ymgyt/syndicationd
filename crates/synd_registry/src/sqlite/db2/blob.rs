@@ -8,10 +8,33 @@ use super::{
 use crate::{
     RegistryDbError, RegistryDbResult,
     crawl::blob::BlobRef,
-    sqlite::compression::{CompressionAlgo, CompressionCodec, DefaultCompressionCodec},
+    sqlite::compression::{
+        CompressionAlgo, CompressionCodec, DefaultCompressionCodec, StoredCompressedBytes,
+    },
 };
 
 impl Transaction<'_> {
+    pub(crate) async fn find_blob(&mut self, blob: BlobRef) -> RegistryDbResult<Vec<u8>> {
+        let (algo, len, bytes) = Blob::filter_by_pk(blob.pk())
+            .select((
+                Blob::fields().compression_algo(),
+                Blob::fields().uncompressed_len(),
+                Blob::fields().bytes(),
+            ))
+            .one()
+            .exec(&mut self.inner)
+            .await?;
+        DefaultCompressionCodec
+            .decompress(
+                algo.parse().map_err(RegistryDbError::permanent)?,
+                StoredCompressedBytes {
+                    bytes: &bytes,
+                    uncompressed_len: usize::try_from(len).map_err(RegistryDbError::permanent)?,
+                },
+            )
+            .map_err(RegistryDbError::permanent)
+    }
+
     pub(crate) async fn put_blob(
         &mut self,
         bytes: &[u8],

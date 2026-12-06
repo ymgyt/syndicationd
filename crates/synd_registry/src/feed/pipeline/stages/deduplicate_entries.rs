@@ -2,7 +2,6 @@ use std::collections::{HashMap, hash_map::Entry as MapEntry};
 use synd_feed::entry::Entry;
 
 use crate::{
-    db::FeedDb,
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
 };
@@ -13,10 +12,10 @@ impl Stage for DeduplicateEntries {
     type Input = EntryBatch<Entry>;
     type Output = EntryBatch<Entry>;
 
-    async fn run<Tx: FeedDb + Send>(
+    async fn run(
         &self,
         mut batch: Self::Input,
-        ctx: &mut Ctx<'_, Tx>,
+        ctx: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
         let mut first_index = HashMap::new();
         let mut unique = Vec::with_capacity(batch.entries.len());

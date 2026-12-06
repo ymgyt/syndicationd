@@ -1,5 +1,4 @@
 use crate::{
-    db::FeedDb,
     entry::EntryChange,
     event::ProcessorResult,
     feed::FeedUpdate,
@@ -12,11 +11,7 @@ impl Stage for BuildFeedUpdate {
     type Input = EntryBatch<EntryChange>;
     type Output = FeedUpdate;
 
-    async fn run<Tx: FeedDb + Send>(
-        &self,
-        batch: Self::Input,
-        ctx: &mut Ctx<'_, Tx>,
-    ) -> ProcessorResult<FeedUpdate> {
+    async fn run(&self, batch: Self::Input, ctx: &mut Ctx<'_, '_>) -> ProcessorResult<FeedUpdate> {
         let membership = batch
             .entries
             .iter()

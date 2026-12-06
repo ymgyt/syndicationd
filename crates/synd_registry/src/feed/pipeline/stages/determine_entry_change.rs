@@ -2,7 +2,6 @@ use synd_feed::types::FeedMeta;
 
 use super::EntryWithPrevious;
 use crate::{
-    db::FeedDb,
     entry::EntryChange,
     event::ProcessorResult,
     feed::FeedUpdateError,
@@ -15,11 +14,11 @@ impl EntryStage for DetermineEntryChange {
     type Input = EntryWithPrevious;
     type Output = EntryChange;
 
-    async fn run_entry<Tx: FeedDb + Send>(
+    async fn run_entry(
         &self,
         input: EntryWithPrevious,
         _: &FeedMeta,
-        _: &mut Ctx<'_, Tx>,
+        _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<EntryChange>> {
         let change = EntryChange::determine(input.previous, input.observed)
             .map_err(FeedUpdateError::from)?;

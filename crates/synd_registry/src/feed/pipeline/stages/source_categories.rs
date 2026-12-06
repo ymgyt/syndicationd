@@ -4,7 +4,6 @@ use synd_feed::{
 };
 
 use crate::{
-    db::FeedDb,
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
 };
@@ -23,10 +22,10 @@ impl Stage for SourceCategories {
     type Input = EntryBatch<Entry>;
     type Output = EntryBatch<Entry>;
 
-    async fn run<Tx: FeedDb + Send>(
+    async fn run(
         &self,
         mut batch: Self::Input,
-        _: &mut Ctx<'_, Tx>,
+        _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
         if !matches!(
             batch.meta.r#type(),

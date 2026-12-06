@@ -2,7 +2,6 @@ use synd_feed::entry::Entry;
 
 use super::EntryWithPrevious;
 use crate::{
-    db::FeedDb,
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
 };
@@ -13,10 +12,10 @@ impl Stage for LoadStoredEntries {
     type Input = EntryBatch<Entry>;
     type Output = EntryBatch<EntryWithPrevious>;
 
-    async fn run<Tx: FeedDb + Send>(
+    async fn run(
         &self,
         batch: Self::Input,
-        ctx: &mut Ctx<'_, Tx>,
+        ctx: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
         let ids: Vec<_> = batch
             .entries

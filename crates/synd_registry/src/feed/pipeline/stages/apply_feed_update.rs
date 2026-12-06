@@ -1,5 +1,4 @@
 use crate::{
-    db::FeedDb,
     entry::Change,
     event::{EntryChangedEvent, EntryDiscoveredEvent, Event, ProcessorResult},
     feed::FeedUpdate,
@@ -12,11 +11,7 @@ impl Stage for ApplyFeedUpdate {
     type Input = FeedUpdate;
     type Output = Vec<Event>;
 
-    async fn run<Tx: FeedDb + Send>(
-        &self,
-        update: FeedUpdate,
-        ctx: &mut Ctx<'_, Tx>,
-    ) -> ProcessorResult<Vec<Event>> {
+    async fn run(&self, update: FeedUpdate, ctx: &mut Ctx<'_, '_>) -> ProcessorResult<Vec<Event>> {
         ctx.tx.apply_feed_update(&update).await?;
         let source = update.source();
         let mut events = Vec::new();

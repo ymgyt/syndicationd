@@ -17,6 +17,7 @@ mod blob;
 mod crawl_state;
 mod crawl_target;
 mod error;
+mod feed;
 mod journal;
 mod model;
 mod query;

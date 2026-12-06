@@ -4,7 +4,6 @@ use synd_feed::{
 };
 
 use crate::{
-    db::FeedDb,
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryStage},
 };
@@ -15,11 +14,11 @@ impl EntryStage for ConvertSourceFields {
     type Input = IdentifiedEntry;
     type Output = Entry;
 
-    async fn run_entry<Tx: FeedDb + Send>(
+    async fn run_entry(
         &self,
         input: IdentifiedEntry,
         _: &FeedMeta,
-        _: &mut Ctx<'_, Tx>,
+        _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<Entry>> {
         Ok(Some(input.into_entry()))
     }

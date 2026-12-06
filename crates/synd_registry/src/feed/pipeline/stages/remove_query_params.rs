@@ -2,7 +2,6 @@ use synd_feed::{entry::Entry, types::FeedMeta};
 use url::form_urlencoded;
 
 use crate::{
-    db::FeedDb,
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryStage},
 };
@@ -48,11 +47,11 @@ impl EntryStage for RemoveQueryParams {
     type Input = Entry;
     type Output = Entry;
 
-    async fn run_entry<Tx: FeedDb + Send>(
+    async fn run_entry(
         &self,
         mut entry: Entry,
         _: &FeedMeta,
-        _: &mut Ctx<'_, Tx>,
+        _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<Entry>> {
         for link in entry.links_mut() {
             self.apply_to_href(link.href_mut());

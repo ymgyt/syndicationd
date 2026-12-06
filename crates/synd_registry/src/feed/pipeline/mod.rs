@@ -2,9 +2,9 @@
 mod stages;
 
 use crate::{
-    db::FeedDb,
     event::{Event, ProcessorResult},
     feed::FeedSource,
+    sqlite::db2,
 };
 use stages::{
     ApplyFeedUpdate, BuildFeedUpdate, ConvertSourceFields, DeduplicateEntries,
@@ -20,13 +20,13 @@ pub(super) struct FeedBody {
 }
 
 /// Per-run dependencies and decisions shared across stages.
-pub(super) struct Ctx<'a, Tx> {
-    tx: &'a mut Tx,
+pub(super) struct Ctx<'a, 'db> {
+    tx: &'a mut db2::Transaction<'db>,
     conflicting_ids: HashSet<EntryId>,
 }
 
-impl<'a, Tx> Ctx<'a, Tx> {
-    pub fn new(tx: &'a mut Tx) -> Self {
+impl<'a, 'db> Ctx<'a, 'db> {
+    pub fn new(tx: &'a mut db2::Transaction<'db>) -> Self {
         Self {
             tx,
             conflicting_ids: HashSet::new(),
@@ -44,10 +44,10 @@ pub(super) trait Stage: Sync {
     type Input: Send;
     type Output: Send;
 
-    fn run<Tx: FeedDb + Send>(
+    fn run(
         &self,
         input: Self::Input,
-        ctx: &mut Ctx<'_, Tx>,
+        ctx: &mut Ctx<'_, '_>,
     ) -> impl Future<Output = ProcessorResult<Self::Output>> + Send;
 
     fn then<Next: Stage<Input = Self::Output>>(self, next: Next) -> Then<Self, Next>
@@ -64,11 +64,7 @@ impl<A: Stage, B: Stage<Input = A::Output>> Stage for Then<A, B> {
     type Input = A::Input;
     type Output = B::Output;
 
-    async fn run<Tx: FeedDb + Send>(
-        &self,
-        input: A::Input,
-        ctx: &mut Ctx<'_, Tx>,
-    ) -> ProcessorResult<B::Output> {
+    async fn run(&self, input: A::Input, ctx: &mut Ctx<'_, '_>) -> ProcessorResult<B::Output> {
         let output = self.0.run(input, ctx).await?;
         self.1.run(output, ctx).await
     }
@@ -84,11 +80,11 @@ struct EntryBatch<T> {
 trait EntryStage: Sync {
     type Input: Send;
     type Output: Send;
-    fn run_entry<Tx: FeedDb + Send>(
+    fn run_entry(
         &self,
         input: Self::Input,
         meta: &FeedMeta,
-        ctx: &mut Ctx<'_, Tx>,
+        ctx: &mut Ctx<'_, '_>,
     ) -> impl Future<Output = ProcessorResult<Option<Self::Output>>> + Send;
 }
 
@@ -98,10 +94,10 @@ impl<S: EntryStage> Stage for ForEachEntry<S> {
     type Input = EntryBatch<S::Input>;
     type Output = EntryBatch<S::Output>;
 
-    async fn run<Tx: FeedDb + Send>(
+    async fn run(
         &self,
         batch: Self::Input,
-        ctx: &mut Ctx<'_, Tx>,
+        ctx: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
         let mut entries = Vec::with_capacity(batch.entries.len());
         for input in batch.entries {
@@ -130,10 +126,10 @@ impl Stage for EntryPipeline {
     type Input = FeedBody;
     type Output = FeedBody;
 
-    fn run<Tx: FeedDb + Send>(
+    fn run(
         &self,
         body: FeedBody,
-        _: &mut Ctx<'_, Tx>,
+        _: &mut Ctx<'_, '_>,
     ) -> impl Future<Output = ProcessorResult<FeedBody>> + Send {
         std::future::ready(Ok(body))
     }

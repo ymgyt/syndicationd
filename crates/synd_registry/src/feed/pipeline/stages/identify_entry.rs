@@ -4,7 +4,6 @@ use synd_feed::{
 };
 
 use crate::{
-    db::FeedDb,
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryStage},
 };
@@ -15,11 +14,11 @@ impl EntryStage for IdentifyEntry {
     type Input = SourceEntry;
     type Output = IdentifiedEntry;
 
-    async fn run_entry<Tx: FeedDb + Send>(
+    async fn run_entry(
         &self,
         input: SourceEntry,
         meta: &FeedMeta,
-        _: &mut Ctx<'_, Tx>,
+        _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<IdentifiedEntry>> {
         match IdentifiedEntry::identify(meta.url(), meta.r#type(), input) {
             Ok(entry) => Ok(Some(entry)),

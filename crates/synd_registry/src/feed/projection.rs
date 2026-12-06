@@ -1,12 +1,12 @@
 use chrono::{DateTime, Utc};
 
 use crate::{
-    db::{BlobDb, FeedDb, FeedRegistryDb},
     event::{
         CrawlJobFinishedEvent, Event, EventInput, EventType, Processor, ProcessorId,
-        ProcessorResult, Projector, RegistryEvent,
+        ProcessorResult, Projector2, RegistryEvent,
     },
     feed::FeedSource,
+    sqlite::db2,
 };
 
 use super::pipeline::{Ctx, FeedBody, Stage, default_pipeline};
@@ -74,14 +74,10 @@ impl Processor for FeedProj {
     }
 }
 
-impl<S> Projector<S> for FeedProj
-where
-    S: FeedRegistryDb,
-    for<'tx> S::Tx<'tx>: BlobDb + FeedDb + Send,
-{
+impl Projector2 for FeedProj {
     async fn project(
         &mut self,
-        tx: &mut S::Tx<'_>,
+        tx: &mut db2::Transaction<'_>,
         input: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
         let FeedProjInput::Accepted(source) = input else {

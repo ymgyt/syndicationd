@@ -1,4 +1,4 @@
-use synd_feed::entry::{self, EntryId};
+use synd_feed::entry::{self, EntryId, EntryOrderKey, SyndEntry};
 use toasty::{Deferred, Json, Model};
 
 use super::{Feed, FeedPk};
@@ -26,6 +26,18 @@ impl TryFrom<Entry> for entry::Entry {
         let entry = row.document.0;
         verify_document_key("entry id", &id, entry.id()).map_err(RegistryDbError::permanent)?;
         Ok(entry)
+    }
+}
+
+impl TryFrom<Entry> for SyndEntry {
+    type Error = RegistryDbError;
+
+    fn try_from(row: Entry) -> Result<Self, Self::Error> {
+        let order_time = row.order_time.parse().map_err(RegistryDbError::permanent)?;
+        Ok(Self::builder()
+            .entry(entry::Entry::try_from(row)?)
+            .order_key(EntryOrderKey::from_datetime(order_time))
+            .build())
     }
 }
 
