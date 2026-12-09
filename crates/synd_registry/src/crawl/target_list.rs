@@ -7,7 +7,7 @@ use crate::{
     event::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         Event, EventInput, EventType, FeedSubscribedEvent, FeedUnsubscribedEvent, Processor,
-        ProcessorError, ProcessorId, ProcessorResult, Projector2, RegistryEvent, SubEvent,
+        ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent, SubEvent,
         SubscriptionChangedEvent,
     },
     sqlite::db2,
@@ -223,7 +223,7 @@ impl Processor for CrawlTargetProj {
     }
 }
 
-impl Projector2 for CrawlTargetProj {
+impl Projector for CrawlTargetProj {
     async fn project(
         &mut self,
         tx: &mut db2::Transaction<'_>,

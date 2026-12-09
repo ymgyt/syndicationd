@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use crate::{
     event::{
         CrawlJobFinishedEvent, Event, EventInput, EventType, Processor, ProcessorId,
-        ProcessorResult, Projector2, RegistryEvent,
+        ProcessorResult, Projector, RegistryEvent,
     },
     feed::FeedSource,
     sqlite::db2,
@@ -74,7 +74,7 @@ impl Processor for FeedProj {
     }
 }
 
-impl Projector2 for FeedProj {
+impl Projector for FeedProj {
     async fn project(
         &mut self,
         tx: &mut db2::Transaction<'_>,

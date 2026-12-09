@@ -25,7 +25,7 @@ use crate::{
     },
     error::FeedRegistryError,
     event::{
-        EventLoop, EventWakePublisher, JournalWorker2, PostCommitWorker, Projector2,
+        EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
         ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
     feed::FeedProj,
@@ -327,21 +327,21 @@ impl WorkerSpawnCtx {
     }
 
     fn spawn_crawl_target_projection(&self) -> WorkerHandle {
-        self.spawn_journal_worker2(
+        self.spawn_journal_worker(
             self.config.workers.crawl_target_projection_poll_interval,
             CrawlTargetProj::new(),
         )
     }
 
     fn spawn_feed_projection(&self) -> WorkerHandle {
-        self.spawn_journal_worker2(
+        self.spawn_journal_worker(
             self.config.workers.feed_projection_poll_interval,
             FeedProj::new(),
         )
     }
 
     fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle {
-        self.spawn_journal_worker2(
+        self.spawn_journal_worker(
             self.config.workers.timeline_projection_poll_interval,
             timelines,
         )
@@ -398,13 +398,13 @@ impl WorkerSpawnCtx {
         .spawn()
     }
 
-    fn spawn_journal_worker2<P: Projector2>(
+    fn spawn_journal_worker<P: Projector>(
         &self,
         poll_interval: Duration,
         projector: P,
     ) -> WorkerHandle {
         EventLoop::new(
-            JournalWorker2::new(self.db.clone(), projector, Arc::clone(&self.clock)),
+            JournalWorker::new(self.db.clone(), projector, Arc::clone(&self.clock)),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),

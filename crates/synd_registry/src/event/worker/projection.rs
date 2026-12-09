@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// Projects journal inputs in the worker's Toasty transaction.
-pub(crate) trait Projector2: Processor {
+pub(crate) trait Projector: Processor {
     fn project(
         &mut self,
         tx: &mut db2::Transaction<'_>,
@@ -39,13 +39,13 @@ pub(crate) trait Projector2: Processor {
 }
 
 /// Commits a projection's state, derived events, and cursor together.
-pub(crate) struct JournalWorker2<P> {
+pub(crate) struct JournalWorker<P> {
     db: db2::Db,
     projector: P,
     clock: Arc<dyn Clock>,
 }
 
-impl<P> JournalWorker2<P> {
+impl<P> JournalWorker<P> {
     pub(crate) fn new(db: db2::Db, projector: P, clock: Arc<dyn Clock>) -> Self {
         Self {
             db,
@@ -55,7 +55,7 @@ impl<P> JournalWorker2<P> {
     }
 }
 
-impl<P: Projector2> EventWorker for JournalWorker2<P> {
+impl<P: Projector> EventWorker for JournalWorker<P> {
     fn id(&self) -> WorkerId {
         self.projector.id().into()
     }

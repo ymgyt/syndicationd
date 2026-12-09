@@ -21,11 +21,11 @@ pub use journal::{
 
 pub use processor::{
     ClassifyError, EventInput, FailureClass, InputBatch, Processor, ProcessorError, ProcessorId,
-    ProcessorResult, Projector, Reaction, RecordedEvents, Sink, WakeRequest,
+    ProcessorResult, Reaction, RecordedEvents, Sink, WakeRequest,
 };
 pub(crate) use reconcile::{Reconciler, ReconcilerWorker};
 pub use recorder::EventRecorder;
-pub(crate) use worker::projection::{JournalWorker2, Projector2};
+pub(crate) use worker::projection::{JournalWorker, Projector};
 pub(crate) use worker::{EventLoop, EventWorker, PostCommitWorker};
 pub use worker::{
     EventWake, EventWakePublisher, EventWakeRecvError, EventWakeSubscriber, Trigger, WorkerError,

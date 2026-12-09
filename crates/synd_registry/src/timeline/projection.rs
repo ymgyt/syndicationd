@@ -13,8 +13,8 @@ use crate::{
     event::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, FeedSubscribedEvent,
         FeedUnsubscribedEvent, InputBatch, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector2, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent,
-        TimelineDeletedEvent, TimelineUpdatedEvent,
+        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
+        TimelineUpdatedEvent,
     },
     sqlite::db2,
     subscription::{SubscriberId, SubscriptionKey},
@@ -264,7 +264,7 @@ impl Processor for TimelineProj {
     type Input = TimelineProjInput;
 }
 
-impl Projector2 for TimelineProj {
+impl Projector for TimelineProj {
     async fn project(
         &mut self,
         tx: &mut db2::Transaction<'_>,

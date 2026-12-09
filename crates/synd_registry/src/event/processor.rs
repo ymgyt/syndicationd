@@ -6,7 +6,6 @@ use thiserror::Error;
 use tracing::warn;
 
 use crate::{
-    db::FeedRegistryDb,
     error::RegistryDbError,
     event::{Event, EventInterests, EventType},
     feed::FeedUpdateError,
@@ -193,41 +192,6 @@ impl<I> InputBatch<I> {
 
     pub fn into_inputs(self) -> Vec<I> {
         self.inputs
-    }
-}
-
-/// A cursor-driven projection over journaled facts.
-///
-/// Projectors are the only journal consumers: state updates, produced
-/// events, and the cursor advance are committed in one transaction, so
-/// every selected event is applied exactly once and never reordered.
-/// Time-driven convergence belongs to [`crate::event::Reconciler`] instead.
-pub trait Projector<S>: Processor
-where
-    S: FeedRegistryDb,
-{
-    fn project(
-        &mut self,
-        tx: &mut S::Tx<'_>,
-        input: Self::Input,
-    ) -> impl Future<Output = ProcessorResult<Vec<Event>>> + Send;
-
-    fn project_batch(
-        &mut self,
-        tx: &mut S::Tx<'_>,
-        batch: InputBatch<Self::Input>,
-    ) -> impl Future<Output = ProcessorResult<Vec<Event>>> + Send {
-        async move {
-            let processor = self.id();
-            let mut events = Vec::new();
-            for input in batch.into_inputs() {
-                match self.project(tx, input).await {
-                    Ok(mut produced) => events.append(&mut produced),
-                    Err(err) => err.skip_permanent(processor, "input")?,
-                }
-            }
-            Ok(events)
-        }
     }
 }
 
