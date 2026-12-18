@@ -33,7 +33,7 @@ thiserror          = { workspace = true }
 tokio              = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 toml               = { workspace = true }
 tracing            = { workspace = true }
-tracing-appender   = "0.2.5"
+tracing-appender   = "0.2.6"
 tracing-subscriber = { workspace = true }
 update-informer    = { version = "1.4.0", default-features = false, features = ["crates", "reqwest", "rustls"] }
 

@@ -78,8 +78,8 @@ toasty-driver-sqlite  = { version = "0.11.0", git = "https://github.com/tokio-rs
 tokio                = { version = "1.54.2", default-features = false }
 tokio-util           = { version = "0.7.20" }
 toml                 = { version = "1.2.3" }
-tracing              = { version = "0.1.44" }
-tracing-subscriber   = { version = "0.3.23", features = ["smallvec", "fmt", "ansi", "std", "env-filter", "time"], default-features = false }
+tracing              = { version = "0.1.45" }
+tracing-subscriber   = { version = "0.3.24", features = ["smallvec", "fmt", "ansi", "std", "env-filter", "time"], default-features = false }
 tuiframework         = { version = "0.1.0", git = "https://github.com/ymgyt/tuiframework", rev = "0fa5010dc43a1a587ec9bc32233501069cbfcf64" }
 unicode-segmentation = { version = "1.13.3" }
 unicode-width        = { version = "0.2.3" }
