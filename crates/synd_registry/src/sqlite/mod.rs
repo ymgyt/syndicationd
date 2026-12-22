@@ -18,11 +18,10 @@ mod entry;
 mod error;
 mod feed;
 mod journal;
+mod migration;
 mod pagination;
 mod subscription;
 mod timeline;
-
-pub use connection::MigrationError;
 
 /// SQLite-backed registry database handle.
 #[derive(Clone)]

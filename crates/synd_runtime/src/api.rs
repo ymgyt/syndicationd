@@ -63,7 +63,5 @@ async fn open_sqlite_registry_db(path: &Path) -> Result<SqliteFeedRegistryDb> {
         std::fs::create_dir_all(parent)?;
     }
 
-    let db = SqliteFeedRegistryDb::create_or_open(path).await?;
-    db.migrate().await?;
-    Ok(db)
+    Ok(SqliteFeedRegistryDb::migrate_and_open(path).await?)
 }

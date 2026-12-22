@@ -247,12 +247,7 @@ pub async fn serve_api(
     sqlite_root_dir: PathBuf,
     subscriptions: Vec<SubscriptionSeed>,
 ) -> anyhow::Result<()> {
-    let db = {
-        let db = SqliteFeedRegistryDb::create_or_open(sqlite_root_dir.join("synd.db")).await?;
-        db.migrate().await?;
-
-        db
-    };
+    let db = SqliteFeedRegistryDb::migrate_and_open(&sqlite_root_dir.join("synd.db")).await?;
     let serve_options = ServeOptions {
         timeout: Duration::from_secs(10),
         body_limit_bytes: 1024 * 2,

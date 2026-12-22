@@ -1,34 +1,16 @@
-use std::{
-    path::Path,
-    time::{Duration, Instant},
-};
+use std::{path::Path, time::Duration};
 
 use sqlx::{
     ConnectOptions as _,
-    migrate::MigrateError as SqlxMigrateError,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
-use thiserror::Error;
-use tracing::{debug, info};
+use tracing::debug;
 
 use super::{SqliteFeedRegistryDb, db2};
 use crate::RegistryDbError;
 
 pub(super) const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) const SQLITE_MAX_CONNECTIONS: u32 = 1;
-
-/// Error returned while migrating a `SQLite` database.
-#[derive(Debug, Error)]
-pub enum MigrationError {
-    #[error(transparent)]
-    Sqlx(#[from] SqlxMigrateError),
-}
-
-#[derive(Clone, Copy)]
-enum FileMode {
-    Existing,
-    CreateIfMissing,
-}
 
 impl SqliteFeedRegistryDb {
     /// Checks that an existing database has a readable SQLite schema.
@@ -46,59 +28,45 @@ impl SqliteFeedRegistryDb {
         Ok(())
     }
 
+    /// Applies migrations before opening the registry for normal use.
+    pub async fn migrate_and_open(path: &Path) -> Result<Self, RegistryDbError> {
+        if path == Path::new(":memory:") {
+            // Keep the database alive across migration and normal use.
+            let db = Self::open(path).await?;
+            let mut connection = db
+                .pool
+                .acquire()
+                .await
+                .map_err(RegistryDbError::retryable)?;
+            Self::migrate_sqlx(&mut connection).await?;
+            return Ok(db);
+        }
+
+        Self::migrate(path).await?;
+        Self::open(path).await
+    }
+
+    /// Opens an existing database without applying migrations.
     pub async fn open(db_path: impl AsRef<Path>) -> Result<Self, RegistryDbError> {
-        Self::open_file(db_path, FileMode::Existing).await
-    }
-
-    pub async fn create_or_open(db_path: impl AsRef<Path>) -> Result<Self, RegistryDbError> {
-        Self::open_file(db_path, FileMode::CreateIfMissing).await
-    }
-
-    pub async fn migrate(&self) -> Result<(), MigrationError> {
-        let migrator = sqlx::migrate!("./migrations");
-        let schema_version = migrator
-            .migrations
-            .last()
-            .map_or(0, |migration| migration.version);
-        let started_at = Instant::now();
-        debug!(schema_version, "Running SQLite migrations");
-        migrator.run(&self.pool).await?;
-        info!(
-            schema_version,
-            duration_ms = started_at.elapsed().as_millis(),
-            "SQLite database ready"
-        );
-
-        Ok(())
-    }
-
-    async fn open_file(db_path: impl AsRef<Path>, mode: FileMode) -> Result<Self, RegistryDbError> {
         let db_path = db_path.as_ref();
         debug!(
             database = %db_path.display(),
             read_only = false,
-            create_if_missing = matches!(mode, FileMode::CreateIfMissing),
             journal_mode = "wal",
             foreign_keys = true,
             busy_timeout_ms = SQLITE_BUSY_TIMEOUT.as_millis(),
             max_connections = SQLITE_MAX_CONNECTIONS,
             "Connecting to SQLite"
         );
-        let opts = Self::file_options(db_path, mode);
-        Self::connect(opts).await
+        Self::connect(Self::file_options(db_path)).await
     }
 
-    fn file_options(db_path: impl AsRef<Path>, mode: FileMode) -> SqliteConnectOptions {
-        Self::common_options(
-            SqliteConnectOptions::new()
-                .filename(db_path)
-                .create_if_missing(matches!(mode, FileMode::CreateIfMissing))
-                .journal_mode(SqliteJournalMode::Wal),
-        )
-    }
-
-    fn common_options(opts: SqliteConnectOptions) -> SqliteConnectOptions {
-        opts.foreign_keys(true).busy_timeout(SQLITE_BUSY_TIMEOUT)
+    pub(super) fn file_options(path: &Path) -> SqliteConnectOptions {
+        SqliteConnectOptions::new()
+            .filename(path)
+            .journal_mode(SqliteJournalMode::Wal)
+            .foreign_keys(true)
+            .busy_timeout(SQLITE_BUSY_TIMEOUT)
     }
 
     async fn connect(opts: SqliteConnectOptions) -> Result<Self, RegistryDbError> {
