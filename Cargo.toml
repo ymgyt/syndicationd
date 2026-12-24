@@ -70,7 +70,7 @@ sha2                 = { version = "0.11.3" }
 sqlx                 = { version = "0.9.1", default-features = false }
 strum                = { version = "0.28.0", features = ["derive"] }
 tempfile             = { version = "3.27.0" }
-thiserror            = { version = "2.0.21" }
+thiserror            = { version = "2.0.24" }
 # tokio-rs/toasty#1273 updates the SQLite driver to rusqlite 0.43.
 toasty               = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "d1d3b9a32bd59d839ffa64edec3bff6aa2ba3945", default-features = false }
 toasty-core          = { version = "0.11.0", git = "https://github.com/tokio-rs/toasty", rev = "d1d3b9a32bd59d839ffa64edec3bff6aa2ba3945", default-features = false }
@@ -86,7 +86,7 @@ unicode-width        = { version = "0.2.3" }
 url                  = { version = "2.5.9" }
 uuid                 = { version = "1.29.3" }
 webpki-roots         = { version = "1.0.12" }
-zstd                 = { version = "0.14.5", default-features = false }
+zstd                 = { version = "0.14.6", default-features = false }
 
 [profile.release]
 panic = "abort"
