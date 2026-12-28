@@ -1,9 +1,6 @@
 use toasty::stmt::in_list;
 
-use super::{
-    Transaction,
-    model::{self, view::EventJournalView},
-};
+use super::{Transaction, model};
 use crate::{
     RegistryDbError, RegistryDbResult,
     event::{EventCursor, EventInterests, EventJournal, EventReadBatch, EventType, ProcessorId},
@@ -28,7 +25,7 @@ impl EventJournal for Transaction<'_> {
         cursor: &EventCursor,
         interests: EventInterests,
     ) -> RegistryDbResult<EventReadBatch> {
-        type J = EventJournalView;
+        type J = model::EventJournal;
         let after = cursor.position().as_i64();
         let unread = J::filter(J::fields().position().gt(after));
         let end = unread

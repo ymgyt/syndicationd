@@ -1,15 +1,24 @@
 use toasty::{Json, Model, stmt::Timestamp};
 
-use crate::event::Event;
+use super::utc_datetime;
+use crate::event::{Event, JournaledEvent};
 
-/// A recorded event. SQLite derives the event type from the JSON payload.
+/// A recorded event.
 #[derive(Debug, Model)]
 #[table = "event_journal"]
-pub(crate) struct EventJournalEntry {
+#[index(event_type, position)]
+pub(crate) struct EventJournal {
     #[key]
     #[auto]
     position: i64,
+    event_type: String,
     occurred_at: Timestamp,
     #[column("payload_json", type = text)]
     payload: Json<Event>,
+}
+
+impl From<EventJournal> for JournaledEvent {
+    fn from(row: EventJournal) -> Self {
+        Self::new(row.payload.0, utc_datetime(row.occurred_at))
+    }
 }

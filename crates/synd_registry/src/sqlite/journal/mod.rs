@@ -22,12 +22,13 @@ async fn append_event(
     let event_type = encoded.event_type;
     sqlx::query(
         r"
-        INSERT INTO event_journal (occurred_at, payload_json)
-        VALUES (?, ?)
+        INSERT INTO event_journal (occurred_at, payload_json, event_type)
+        VALUES (?, ?, ?)
         ",
     )
     .bind(occurred_at)
     .bind(encoded.payload_json)
+    .bind(Into::<&'static str>::into(event_type))
     .execute(&mut **tx)
     .await?;
 

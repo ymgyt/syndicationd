@@ -5,7 +5,7 @@ use toasty::{Json, models};
 use toasty_core::driver::operation::TransactionMode;
 use toasty_driver_sqlite::Sqlite as ToastySqlite;
 
-use self::model::{AsDb, EventJournalEntry, db_timestamp};
+use self::model::{AsDb, EventJournal, db_timestamp};
 use super::connection::{SQLITE_BUSY_TIMEOUT, SQLITE_MAX_CONNECTIONS};
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
@@ -38,9 +38,7 @@ impl Db {
         use model::{
             Blob, CrawlState, CrawlTarget, Entry, EventCursor, Feed, FeedEntry, FeedSnapshot,
             FeedSubscription, Timeline, TimelineEntry,
-            view::{
-                EventJournalView, FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView,
-            },
+            view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
         };
         let inner = toasty::Db::builder()
             .models(models!(
@@ -51,8 +49,7 @@ impl Db {
                 FeedSnapshot,
                 FeedEntry,
                 Entry,
-                EventJournalEntry,
-                EventJournalView,
+                EventJournal,
                 EventCursor,
                 FeedSubscription,
                 FeedSubscriptionView,
@@ -161,7 +158,8 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<RecordedEvents> {
         let event = event.into();
         let event_type = event.event_type();
-        EventJournalEntry::create()
+        EventJournal::create()
+            .event_type(Into::<&'static str>::into(event_type))
             .occurred_at(db_timestamp(occurred_at)?)
             .payload(Json(event))
             .exec(&mut self.inner)
