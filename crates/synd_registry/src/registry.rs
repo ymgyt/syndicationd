@@ -16,9 +16,11 @@ use crate::{
     },
     config::FeedRegistryConfig,
     crawl::{
-        dispatch::{DispatchQueueReader, DispatchQueueWriter, InflightCrawls, dispatch_queue},
         dispatcher::CrawlDispatcher,
+        inflight::InflightCrawls,
+        queue::{DispatchQueueReader, DispatchQueueWriter, dispatch_queue},
         request::CrawlRequestHandler,
+        scheduler::CrawlScheduler,
         state::LastCrawlResult,
         target_list::CrawlTargetProj,
         worker::{CrawlWorker, CrawlWorkerPool},
@@ -364,7 +366,7 @@ impl WorkerSpawnCtx {
         inflight: InflightCrawls,
     ) -> WorkerHandle {
         let dispatcher = CrawlDispatcher::new(
-            self.db.clone(),
+            CrawlScheduler::new(self.db.clone()),
             dispatch_queue_writer,
             inflight,
             self.config.crawl_dispatch,

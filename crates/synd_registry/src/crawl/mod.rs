@@ -1,11 +1,13 @@
 pub mod blob;
 pub(crate) mod completion;
-pub(crate) mod dispatch;
 pub(crate) mod dispatcher;
 pub mod due;
+pub(crate) mod inflight;
 pub mod job;
 pub mod policy;
+pub(crate) mod queue;
 pub mod request;
+pub(crate) mod scheduler;
 pub mod state;
 pub mod target_list;
 pub mod worker;

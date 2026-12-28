@@ -3,9 +3,11 @@ use std::fmt;
 use chrono::{DateTime, Utc};
 use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
-use synd_feed::types::FeedUrl;
+use synd_feed::{feed::service::FeedFetchRequest, types::FeedUrl};
 
-/// One crawl accepted from the dispatch queue and handed to a worker.
+use crate::crawl::state::CrawlState;
+
+/// One fetch selected by the scheduler for dispatch.
 ///
 /// Crawl jobs live only for the duration of one fetch; durable facts about
 /// the run are recorded as crawl results keyed by `job_id`.
@@ -30,6 +32,13 @@ impl CrawlJob {
             trigger,
             started_at,
         }
+    }
+
+    /// Builds the conditional fetch request for this job from the previous
+    /// crawl state.
+    pub(super) fn fetch_request(&self, previous_state: Option<&CrawlState>) -> FeedFetchRequest {
+        let conditional = previous_state.map_or_default(|state| state.conditional.clone());
+        FeedFetchRequest::new(self.feed_url.clone()).with_conditional(conditional)
     }
 }
 

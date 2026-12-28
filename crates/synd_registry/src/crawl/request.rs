@@ -1,13 +1,11 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
 use synd_feed::types::FeedUrl;
 use synd_support::time::Clock;
 use thiserror::Error;
 
 use crate::{
     command::{RequestCrawlCommand, RequestCrawlOutput},
-    crawl::target_list::{CrawlTarget, CrawlTargetState},
     error::FeedRegistryError,
     event::{CrawlRequestedEvent, RecordedEvents},
     handler::{CommandHandler, HandledCommand},
@@ -41,27 +39,9 @@ pub enum CrawlRequestReject {
 
 /// Effect of requesting a manual crawl on the target.
 #[derive(Debug, PartialEq, Eq)]
-enum CrawlRequestDecision {
+pub(super) enum CrawlRequestDecision {
     Requested(CrawlRequestedEvent),
     AlreadyPending,
-}
-
-impl CrawlTarget {
-    fn request_crawl(
-        &mut self,
-        now: DateTime<Utc>,
-    ) -> Result<CrawlRequestDecision, CrawlRequestReject> {
-        if self.state == CrawlTargetState::Inactive {
-            return Err(CrawlRequestReject::NotActiveTarget(self.feed_url.clone()));
-        }
-        if self.manual_requested_at.is_some() {
-            return Ok(CrawlRequestDecision::AlreadyPending);
-        }
-        self.manual_requested_at = Some(now);
-        Ok(CrawlRequestDecision::Requested(CrawlRequestedEvent::new(
-            self.feed_url.clone(),
-        )))
-    }
 }
 
 /// Handles crawl requests as a pending-request fact on the crawl target.
@@ -122,7 +102,10 @@ mod tests {
     use chrono::{DateTime, TimeZone, Utc};
 
     use super::*;
-    use crate::crawl::policy::CrawlPolicy;
+    use crate::crawl::{
+        policy::CrawlPolicy,
+        target_list::{CrawlTarget, CrawlTargetState},
+    };
 
     fn now() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 7, 4, 12, 0, 0).unwrap()

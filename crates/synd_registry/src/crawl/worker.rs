@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use synd_feed::feed::service::{FeedFetchOutcome, FeedFetchRequest, FeedHttpStatus, FetchFeed};
+use synd_feed::feed::service::{FeedFetchOutcome, FeedHttpStatus, FetchFeed};
 use synd_support::time::Clock;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
@@ -10,8 +10,8 @@ use tracing::{debug, error, info};
 use crate::{
     crawl::{
         completion::{CrawlCompletion, CrawlCompletionSummary},
-        dispatch::{DispatchEntry, DispatchQueueReader},
-        job::{CrawlJob, CrawlJobId, CrawlJobQueueLane, CrawlJobTrigger},
+        job::{CrawlJob, CrawlJobQueueLane},
+        queue::{DispatchEntry, DispatchQueueReader},
         state::{CrawlHealth, CrawlState},
     },
     event::{
@@ -121,7 +121,7 @@ where
                     None => break,
                 },
             };
-            let lane = entry.trigger.queue_lane();
+            let lane = entry.job.trigger.queue_lane();
             let slot = tokio::select! {
                 () = self.ct.cancelled() => break,
                 slot = self.capacity.reserve(lane) => slot,
@@ -138,7 +138,7 @@ where
     fn start_worker(&self, entry: DispatchEntry, slot: CrawlWorkerSlot) {
         let worker = self.worker.clone();
         let worker_ct = self.ct.child_token();
-        let (job, inflight) = entry.into_crawl_job();
+        let DispatchEntry { job, inflight } = entry;
         tokio::spawn(async move {
             info!(
                 worker = WorkerId::CrawlWorkerPool.as_str(),
@@ -235,12 +235,16 @@ where
         let (summary, recorded) = self
             .record_completion(job, outcome, previous_state, finished_at)
             .await?;
-        summary.log_completed(
-            &job_id,
-            feed_url.as_str(),
-            lane,
-            trigger,
-            (finished_at - started_at).num_milliseconds(),
+        info!(
+            job_id = %job_id,
+            feed_url = feed_url.as_str(),
+            queue = lane.as_str(),
+            trigger = trigger.as_str(),
+            outcome = summary.outcome.as_str(),
+            http_status = summary.http_status.map(FeedHttpStatus::as_u16),
+            error_kind = summary.error_kind,
+            duration_ms = (finished_at - started_at).num_milliseconds(),
+            "crawl job completed"
         );
         self.wake_publisher.publish(recorded);
         Ok(())
@@ -285,53 +289,6 @@ where
             })
             .await?;
         Ok((completion.summary, recorded_events))
-    }
-}
-
-impl CrawlCompletionSummary {
-    fn log_completed(
-        &self,
-        job_id: &CrawlJobId,
-        feed_url: &str,
-        lane: CrawlJobQueueLane,
-        trigger: CrawlJobTrigger,
-        duration_ms: i64,
-    ) {
-        // `Option` fields are recorded only when present.
-        info!(
-            job_id = %job_id,
-            feed_url,
-            queue = lane.as_str(),
-            trigger = trigger.as_str(),
-            outcome = self.outcome.as_str(),
-            http_status = self.http_status.map(FeedHttpStatus::as_u16),
-            error_kind = self.error_kind,
-            duration_ms,
-            "crawl job completed"
-        );
-    }
-}
-
-impl DispatchEntry {
-    fn into_crawl_job(self) -> (CrawlJob, super::dispatch::InflightGuard) {
-        (
-            CrawlJob::new(
-                CrawlJobId::generate(),
-                self.feed_url,
-                self.trigger,
-                self.dispatched_at,
-            ),
-            self.inflight,
-        )
-    }
-}
-
-impl CrawlJob {
-    /// Builds the conditional fetch request for this job from the previous
-    /// crawl state.
-    fn fetch_request(&self, previous_state: Option<&CrawlState>) -> FeedFetchRequest {
-        let conditional = previous_state.map_or_default(|state| state.conditional.clone());
-        FeedFetchRequest::new(self.feed_url.clone()).with_conditional(conditional)
     }
 }
 
