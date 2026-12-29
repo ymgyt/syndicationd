@@ -1,7 +1,6 @@
 use toasty::{Json, Model, stmt::Timestamp};
 
-use super::utc_datetime;
-use crate::event::{Event, JournaledEvent};
+use crate::event::Event;
 
 /// A recorded event.
 #[derive(Debug, Model)]
@@ -15,10 +14,4 @@ pub(crate) struct EventJournal {
     occurred_at: Timestamp,
     #[column("payload_json", type = text)]
     payload: Json<Event>,
-}
-
-impl From<EventJournal> for JournaledEvent {
-    fn from(row: EventJournal) -> Self {
-        Self::new(row.payload.0, utc_datetime(row.occurred_at))
-    }
 }

@@ -1,10 +1,32 @@
-use toasty::stmt::in_list;
+use toasty::stmt::{IntoExpr, Timestamp, in_list};
+use tracing::error;
 
 use super::{Transaction, model};
 use crate::{
     RegistryDbError, RegistryDbResult,
-    event::{EventCursor, EventInterests, EventJournal, EventReadBatch, EventType, ProcessorId},
+    event::{
+        Event, EventCursor, EventEncoding, EventEncodingResult, EventInterests, EventJournal,
+        EventReadBatch, EventType, JournaledEvent, ProcessorId,
+    },
 };
+
+/// Read the payload as text so a decode error affects only this row.
+struct StoredEvent {
+    position: i64,
+    event_type: String,
+    occurred_at: Timestamp,
+    payload_json: String,
+}
+
+impl StoredEvent {
+    fn decode(&self) -> EventEncodingResult<JournaledEvent> {
+        let event = Event::decode(&self.event_type, &self.payload_json)?;
+        Ok(JournaledEvent::new(
+            event,
+            model::utc_datetime(self.occurred_at),
+        ))
+    }
+}
 
 impl EventJournal for Transaction<'_> {
     async fn find_cursor(&mut self, processor: ProcessorId) -> RegistryDbResult<EventCursor> {
@@ -48,16 +70,38 @@ impl EventJournal for Transaction<'_> {
             .copied()
             .map(<EventType as Into<&'static str>>::into)
             .collect::<Vec<_>>();
-        let events = unread
+        let rows = unread
             .filter(J::fields().position().le(end))
             .filter(in_list(J::fields().event_type(), types))
             .order_by(J::fields().position().asc())
+            .select((
+                J::fields().position(),
+                J::fields().event_type(),
+                J::fields().occurred_at(),
+                J::fields().payload().into_expr().cast::<String>(),
+            ))
             .exec(&mut self.inner)
             .await?;
-        Ok(EventReadBatch::new(
-            events.into_iter().map(Into::into).collect(),
-            scanned,
-        ))
+        let mut events = Vec::with_capacity(rows.len());
+        for (position, event_type, occurred_at, payload_json) in rows {
+            let row = StoredEvent {
+                position,
+                event_type,
+                occurred_at,
+                payload_json,
+            };
+            match row.decode() {
+                Ok(event) => events.push(event),
+                Err(err) => error!(
+                    processor = cursor.processor().as_str(),
+                    position = row.position,
+                    event_type = %row.event_type,
+                    error = %err,
+                    "skipping incompatible journal event"
+                ),
+            }
+        }
+        Ok(EventReadBatch::new(events, scanned))
     }
 
     async fn advance_cursor(&mut self, cursor: &EventCursor) -> RegistryDbResult<()> {
