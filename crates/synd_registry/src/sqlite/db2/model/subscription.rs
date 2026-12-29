@@ -2,7 +2,7 @@ use synd_feed::types::{self, SubscriptionLabels};
 use toasty::{Deferred, Json, Model, schema::QueryMany};
 
 use super::{Feed, FeedId, FeedUrl};
-use crate::{SubscriberId, crawl::policy::CrawlPolicy};
+use crate::{RegistryDbError, SubscriberId, Subscription, crawl::policy::CrawlPolicy};
 
 /// One subscriber's terms for reading a registered feed.
 #[derive(Debug, Model)]
@@ -34,5 +34,32 @@ impl FeedSubscription {
         Feed::filter_by_url(FeedUrl::from(url))
             .subscriptions()
             .filter(Self::fields().subscriber_id().eq(subscriber.as_str()))
+    }
+}
+
+impl TryFrom<FeedSubscription> for Subscription {
+    type Error = RegistryDbError;
+
+    fn try_from(row: FeedSubscription) -> Result<Self, Self::Error> {
+        if row.feed.is_unloaded() {
+            return Err(RegistryDbError::invariant(
+                "subscription feed was not loaded",
+            ));
+        }
+        Ok(Self {
+            subscriber_id: SubscriberId::new(row.subscriber_id),
+            feed_url: row
+                .feed
+                .into_inner()
+                .url
+                .try_into()
+                .map_err(RegistryDbError::permanent)?,
+            labels: row.labels.0,
+            crawl_policy: row.crawl_policy.0,
+            subscribed_at: row
+                .subscribed_at
+                .parse()
+                .map_err(RegistryDbError::permanent)?,
+        })
     }
 }

@@ -37,7 +37,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     sqlite::{SqliteFeedRegistryDb, db2},
-    subscription::{SubHandler, SubscriberId, SubscriptionProj},
+    subscription::{SubHandler, SubscriberId, Subscription, SubscriptionKey, SubscriptionProj},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
 
@@ -168,6 +168,14 @@ impl FeedRegistry {
         let registry = builder.build();
 
         (registry, workers)
+    }
+
+    /// Returns the established subscription, or `None` if absent or still pending.
+    pub async fn get_subscription(
+        &self,
+        key: &SubscriptionKey,
+    ) -> Result<Option<Subscription>, FeedRegistryError> {
+        Ok(self.db2.get_subscription(key).await?)
     }
 
     pub async fn list_subscriptions(

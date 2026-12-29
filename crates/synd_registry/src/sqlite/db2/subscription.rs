@@ -32,17 +32,12 @@ impl Transaction<'_> {
         Ok(FeedSubscriptions::new(url.clone(), subscriptions))
     }
 
-    pub(crate) async fn find_subscription(
+    pub(crate) async fn get_subscription(
         &mut self,
         key: &SubscriptionKey,
     ) -> RegistryDbResult<Option<Subscription>> {
-        type S = FeedSubscriptionView;
-        S::filter_by_subscriber_id(key.subscriber_id.as_str())
-            .filter(
-                S::fields()
-                    .feed_url()
-                    .eq(model::FeedUrl::from(&key.feed_url)),
-            )
+        FeedSubscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
+            .include(FeedSubscription::fields().feed())
             .first()
             .exec(&mut self.inner)
             .await?

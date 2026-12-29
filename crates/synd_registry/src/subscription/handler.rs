@@ -56,7 +56,7 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
         let (outcome, recorded_events) = self
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
-                let current = tx.find_subscription(&key).await?;
+                let current = tx.get_subscription(&key).await?;
                 match current {
                     None => {
                         if let Some(mut request) = tx.pending_subscription_request(&key).await? {
@@ -114,7 +114,7 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let subscription = tx
-                    .find_subscription(&key)
+                    .get_subscription(&key)
                     .await?
                     .ok_or_else(|| SubReject::NotSubscribed(key.clone()))?;
                 let event = subscription.unsubscribe();

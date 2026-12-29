@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use synd_feed::types::{FeedMeta, FeedUrl};
 
 use crate::{
-    RegistryDbError, RegistryDbResult, Subscription,
+    RegistryDbError, RegistryDbResult, Subscription, SubscriptionKey,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
         FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
@@ -26,6 +26,14 @@ impl Db {
         feed_url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlState>> {
         self.with_read_tx(async |tx| tx.find_crawl_state(feed_url).await)
+            .await
+    }
+
+    pub(crate) async fn get_subscription(
+        &self,
+        key: &SubscriptionKey,
+    ) -> RegistryDbResult<Option<Subscription>> {
+        self.with_read_tx(async |tx| tx.get_subscription(key).await)
             .await
     }
 
