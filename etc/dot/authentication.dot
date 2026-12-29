@@ -2,13 +2,17 @@ digraph {
     graph [
         layout=dot,
         rankdir=TB,
+        nodesep=0.8, ranksep=0.9,
         label="Device Authorization Grant",
         labelloc="top", // t(top) | b(bottom)
         labeljust="left", // l(left) | c(center) | r(right)
-        fontname="Helvetica,Arial,sans-serif"
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif"
         compound=true; 
         newrank=true
     ];
+
+    node [fontname="Noto Sans, Noto Sans CJK JP, sans-serif"];
+    edge [fontname="Noto Sans, Noto Sans CJK JP, sans-serif"];
 
     synd_term        [ label="synd_term" shape="ellipse" ]
     synd_api         [ label="synd_api" shape="ellipse" ]

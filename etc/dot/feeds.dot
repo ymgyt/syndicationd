@@ -2,15 +2,15 @@ digraph feeds {
     graph [
         rankdir=LR, newrank=true, bgcolor=white,
         pad=0.18, nodesep=0.28, ranksep=0.38,
-        fontname="Helvetica,Arial,sans-serif"
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif"
     ];
     node [
         shape=box, style=rounded, margin="0.14,0.10",
-        fontname="Helvetica,Arial,sans-serif", fontsize=14,
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif", fontsize=14,
         color="#58646c", fontcolor="#18222a"
     ];
     edge [
-        fontname="Helvetica,Arial,sans-serif", fontsize=12,
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif", fontsize=12,
         color="#53616a", fontcolor="#35424c", arrowsize=0.72
     ];
 

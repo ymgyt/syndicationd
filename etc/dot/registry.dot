@@ -2,14 +2,14 @@ digraph {
     graph [
         rankdir=TB, nodesep=0.30, ranksep=0.34, pad=0.16,
         label="Registry events", labelloc=t, labeljust=l,
-        fontsize=18, fontname="Helvetica,Arial,sans-serif"
+        fontsize=18, fontname="Noto Sans, Noto Sans CJK JP, sans-serif"
     ];
     node [
         shape=box, style=filled, fillcolor="#f2f2f2", color="#505050",
-        fontname="Helvetica,Arial,sans-serif", fontcolor="#171717",
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif", fontcolor="#171717",
         margin="0.14,0.10"
     ];
-    edge [color="#333333", fontname="Helvetica,Arial,sans-serif", fontsize=11, arrowsize=0.7];
+    edge [color="#333333", fontname="Noto Sans, Noto Sans CJK JP, sans-serif", fontsize=11, arrowsize=0.7];
 
     SubHandler [label=<<B>SubHandler</B><BR/>Subscribe, edit or unsubscribe>];
     CrawlTargetProj [label=<<B>CrawlTargetProj</B><BR/>Update the crawl target using<BR/>all subscriptions for this feed>];

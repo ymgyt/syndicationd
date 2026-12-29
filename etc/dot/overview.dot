@@ -5,7 +5,7 @@ digraph {
         label="Syndicationd application topology",
         labelloc="top",
         labeljust="left",
-        fontname="Helvetica,Arial,sans-serif",
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif",
         compound=true,
         newrank=true,
         nodesep=0.55,
@@ -17,13 +17,13 @@ digraph {
         style="rounded,filled",
         fillcolor="#f8fafc",
         color="#64748b",
-        fontname="Helvetica,Arial,sans-serif",
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif",
         margin="0.12,0.08"
     ];
 
     edge [
         color="#475569",
-        fontname="Helvetica,Arial,sans-serif",
+        fontname="Noto Sans, Noto Sans CJK JP, sans-serif",
         fontsize=10,
         arrowsize=0.7
     ];
