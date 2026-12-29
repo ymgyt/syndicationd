@@ -4,10 +4,14 @@ use super::FeedId;
 use crate::{RegistryDbResult, sqlite::Transaction};
 
 /// Resolves a registered feed's URL to its identity.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct FeedResolver;
 
 impl FeedResolver {
+    pub(crate) fn new() -> Self {
+        Self
+    }
+
     pub(crate) async fn resolve_url(
         &self,
         tx: &mut Transaction<'_>,

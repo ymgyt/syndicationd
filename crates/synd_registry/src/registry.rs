@@ -30,7 +30,7 @@ use crate::{
         EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
         ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
-    feed::FeedProj,
+    feed::{FeedProj, FeedResolver},
     handler::CommandHandler,
     query::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
@@ -48,6 +48,7 @@ struct FeedRegistryBuilder {
     event_dispatch: EventDispatch,
     clock: Arc<dyn Clock>,
     compiler: FilterCompiler,
+    resolver: FeedResolver,
 }
 
 impl FeedRegistryBuilder {
@@ -58,6 +59,7 @@ impl FeedRegistryBuilder {
             event_dispatch: EventDispatch::new(config),
             clock: Arc::new(SystemClock),
             compiler: FilterCompiler::shared().clone(),
+            resolver: FeedResolver::new(),
         }
     }
 
@@ -159,6 +161,7 @@ impl FeedRegistry {
         .spawn_all(
             event_dispatch.api_events.clone(),
             TimelineProj::with_compiler(builder.compiler.clone()),
+            builder.resolver.clone(),
         );
         let registry = builder.build();
 
@@ -313,7 +316,12 @@ impl WorkerSpawnCtx {
         }
     }
 
-    fn spawn_all(self, api_events: ApiEventPublisher, timelines: TimelineProj) -> WorkerSet {
+    fn spawn_all(
+        self,
+        api_events: ApiEventPublisher,
+        timelines: TimelineProj,
+        resolver: FeedResolver,
+    ) -> WorkerSet {
         let (dispatch_queue_writer, dispatch_queue_reader) = self.dispatch_queue();
         let inflight = InflightCrawls::new();
 
@@ -327,10 +335,10 @@ impl WorkerSpawnCtx {
                 CrawlCompletionProj::new(inflight),
             ),
             self.spawn_crawl_worker_pool(dispatch_queue_reader),
-            self.spawn_feed_projection(),
+            self.spawn_feed_projection(FeedProj::new(resolver.clone())),
             self.spawn_journal_worker(
                 self.config.workers.subscription_projection_poll_interval,
-                SubscriptionProj::new(self.clock.clone()),
+                SubscriptionProj::new(self.clock.clone(), resolver),
             ),
             self.spawn_timeline_projection(timelines),
             self.spawn_api_event_publisher(api_events),
@@ -344,11 +352,8 @@ impl WorkerSpawnCtx {
         )
     }
 
-    fn spawn_feed_projection(&self) -> WorkerHandle {
-        self.spawn_journal_worker(
-            self.config.workers.feed_projection_poll_interval,
-            FeedProj::new(),
-        )
+    fn spawn_feed_projection(&self, projector: FeedProj) -> WorkerHandle {
+        self.spawn_journal_worker(self.config.workers.feed_projection_poll_interval, projector)
     }
 
     fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle {

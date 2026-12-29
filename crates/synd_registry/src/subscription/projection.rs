@@ -46,10 +46,10 @@ pub(crate) struct SubscriptionProj {
 }
 
 impl SubscriptionProj {
-    pub(crate) fn new(clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(clock: Arc<dyn Clock>, resolver: FeedResolver) -> Self {
         Self {
             clock,
-            resolver: FeedResolver,
+            resolver,
             acceptor: CrawlRequestAcceptor,
         }
     }

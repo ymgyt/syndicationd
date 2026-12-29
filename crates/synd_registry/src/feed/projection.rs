@@ -36,17 +36,8 @@ pub struct FeedProj {
 }
 
 impl FeedProj {
-    /// Creates a feed projection processor.
-    pub fn new() -> Self {
-        Self {
-            resolver: FeedResolver,
-        }
-    }
-}
-
-impl Default for FeedProj {
-    fn default() -> Self {
-        Self::new()
+    pub(crate) fn new(resolver: FeedResolver) -> Self {
+        Self { resolver }
     }
 }
 
