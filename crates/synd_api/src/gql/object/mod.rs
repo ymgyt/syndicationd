@@ -226,7 +226,7 @@ impl From<SubscribedEntry> for Entry {
 }
 
 pub(super) struct Feed<'a> {
-    pub(super) meta: &'a types::FeedMeta,
+    pub(super) meta: types::FeedMeta,
     pub(super) entries: &'a SubscriptionFeedEntries,
     pub(super) subscription_labels: &'a SubscriptionLabels,
 }

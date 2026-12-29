@@ -1,5 +1,6 @@
 use std::{path::Path, time::Duration};
 
+use async_graphql::dataloader::DataLoader;
 use axum::{
     BoxError, Extension, Router,
     error_handling::HandleErrorLayer,
@@ -146,6 +147,10 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
     let cx = Context {
         gql_monitor: monitors.graphql_task_monitor(),
         schema: gql::schema_builder()
+            .data(DataLoader::new(
+                gql::FeedLoader(registry.clone()),
+                tokio::spawn,
+            ))
             .data(registry)
             .data(html_converter)
             .finish(),

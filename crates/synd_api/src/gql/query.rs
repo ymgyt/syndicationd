@@ -3,10 +3,11 @@ use std::sync::Arc;
 use async_graphql::{
     Context, Enum, ID, Json, Object, Result, SimpleObject, Union,
     connection::{Connection, Edge},
+    dataloader::DataLoader,
 };
-use synd_feed::types::{FeedMeta, FeedUrl, SubscriptionLabels, TimelineName};
+use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
 use synd_registry::{
-    Subscription as RegistrySubscription,
+    Subscription as RegistrySubscription, SubscriptionKey,
     crawl::policy::{CrawlPolicy as RegistryCrawlPolicy, PollingPolicy as RegistryPollingPolicy},
     query::{
         Subscriptions, SubscriptionsQuery, TimelineChange as RegistryTimelineChange,
@@ -16,15 +17,13 @@ use synd_registry::{
     timeline::{CelText, Timeline as RegistryTimeline},
 };
 
-use crate::{
-    dependency::LiveFeedRegistry,
-    gql::{
-        feed_entries::SubscriptionFeedEntries,
-        object::{self, Entry},
-        registry,
-        scalar::Rfc3339Time,
-        subscriber_id,
-    },
+use crate::gql::{
+    FeedLoader,
+    feed_entries::SubscriptionFeedEntries,
+    object::{self, Entry},
+    registry,
+    scalar::Rfc3339Time,
+    subscriber_id,
 };
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
@@ -69,7 +68,6 @@ impl From<RegistryCrawlPolicy> for CrawlPolicy {
 
 struct SubscribedFeed {
     subscription: RegistrySubscription,
-    metadata: Option<FeedMeta>,
     entries: Arc<SubscriptionFeedEntries>,
 }
 
@@ -87,40 +85,47 @@ impl SubscribedFeed {
         self.subscription.crawl_policy.into()
     }
 
-    async fn feed(&self) -> Option<object::Feed<'_>> {
-        self.metadata.as_ref().map(|meta| object::Feed {
+    async fn feed(&self, cx: &Context<'_>) -> Result<Option<object::Feed<'_>>> {
+        let loader = cx.data::<DataLoader<FeedLoader>>()?;
+        let meta = loader.load_one(self.subscription.feed_url.clone()).await?;
+        Ok(meta.map(|meta| object::Feed {
             meta,
             subscription_labels: &self.subscription.labels,
             entries: &self.entries,
-        })
+        }))
+    }
+}
+
+impl From<RegistrySubscription> for SubscribedFeed {
+    fn from(subscription: RegistrySubscription) -> Self {
+        let entries = Arc::new(SubscriptionFeedEntries::new(vec![
+            subscription.feed_url.clone(),
+        ]));
+        Self {
+            subscription,
+            entries,
+        }
     }
 }
 
 impl SubscribedFeed {
-    async fn connection(
-        registry: &LiveFeedRegistry,
-        page: Subscriptions,
-    ) -> Result<Connection<String, Self>> {
-        let feed_urls = page
+    fn connection(page: Subscriptions) -> Connection<String, Self> {
+        let urls = page
             .nodes
             .iter()
-            .map(|subscription| subscription.feed_url.clone())
+            .map(|node| node.feed_url.clone())
             .collect::<Vec<_>>();
-        let mut metadata = registry.list_feed_metadata(&feed_urls).await?;
-        let entries = Arc::new(SubscriptionFeedEntries::new(
-            metadata.keys().cloned().collect(),
-        ));
+        let entries = Arc::new(SubscriptionFeedEntries::new(urls));
         let mut connection = Connection::new(false, page.has_next_page);
         for subscription in page.nodes {
             let cursor = subscription.feed_url.to_string();
             let node = Self {
-                metadata: metadata.remove(&subscription.feed_url),
                 subscription,
                 entries: Arc::clone(&entries),
             };
             connection.edges.push(Edge::new(cursor, node));
         }
-        Ok(connection)
+        connection
     }
 }
 
@@ -128,6 +133,14 @@ struct FeedRegistry;
 
 #[Object]
 impl FeedRegistry {
+    async fn subscription(&self, cx: &Context<'_>, url: FeedUrl) -> Result<Option<SubscribedFeed>> {
+        let key = SubscriptionKey::new(subscriber_id(cx), url);
+        Ok(registry(cx)
+            .get_subscription(&key)
+            .await?
+            .map(SubscribedFeed::from))
+    }
+
     async fn subscriptions(
         &self,
         cx: &Context<'_>,
@@ -143,7 +156,7 @@ impl FeedRegistry {
                 first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
             })
             .await?;
-        SubscribedFeed::connection(registry, page).await
+        Ok(SubscribedFeed::connection(page))
     }
 
     async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Timeline>> {
