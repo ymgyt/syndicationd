@@ -164,6 +164,9 @@ impl Component<Components> for FeedsComponent {
                     .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
             Event::Feeds(FeedsEvent::Push {
+                event: payload::FeedEvent::CrawlJobQueued { feed_url },
+            }) => self.subscription.mark_crawl_queued(feed_url),
+            Event::Feeds(FeedsEvent::Push {
                 event:
                     payload::FeedEvent::SubscriptionStateChanged {
                         feed_url,

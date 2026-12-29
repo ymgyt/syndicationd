@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, ops::ControlFlow};
 
 use indexmap::IndexMap;
 use itertools::Itertools;
@@ -54,7 +54,6 @@ pub(super) struct PendingSubscription {
 #[derive(Debug, Clone, Copy)]
 enum InitialCrawlState {
     Awaiting,
-    #[expect(dead_code, reason = "Pending crawl event wiring")]
     Queued,
 }
 
@@ -134,6 +133,16 @@ impl SubscriptionWidget {
         if self.feeds.len() > visible {
             self.feeds.apply_list(ListCommand::First);
         }
+    }
+
+    pub(crate) fn mark_crawl_queued(&mut self, url: &FeedUrl) {
+        self.feeds.with_mut(|row| match row {
+            Subscription::Requested(request) if &request.url == url => {
+                request.initial_crawl = InitialCrawlState::Queued;
+                ControlFlow::Break(())
+            }
+            _ => ControlFlow::Continue(()),
+        });
     }
 
     pub(crate) fn upsert_subscribed_feed(&mut self, feed: payload::SubscribedFeed) {
