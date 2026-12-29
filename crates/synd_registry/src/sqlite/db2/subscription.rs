@@ -160,6 +160,21 @@ impl Transaction<'_> {
             .transpose()
     }
 
+    pub(crate) async fn pending_requests_for_url(
+        &mut self,
+        url: &FeedUrl,
+    ) -> RegistryDbResult<Vec<SubscriptionRequest>> {
+        let fields = model::SubscriptionRequest::fields();
+        model::SubscriptionRequest::filter(fields.state().is_pending())
+            .filter(fields.url().eq(model::FeedUrl::from(url)))
+            .order_by(fields.subscriber_id().asc())
+            .exec(&mut self.inner)
+            .await?
+            .into_iter()
+            .map(SubscriptionRequest::try_from)
+            .collect()
+    }
+
     pub(crate) async fn fulfill_subscription_request(
         &mut self,
         id: SubscriptionRequestId,
