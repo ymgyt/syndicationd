@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use indexmap::IndexMap;
 use itertools::Itertools;
 use ratatui::{
     prelude::{Buffer, Constraint, Layout, Rect},
@@ -140,13 +141,24 @@ impl SubscriptionWidget {
         populate: Populate,
         subscription: SubscriptionPayload,
     ) {
-        let feeds = subscription
+        let mut page: IndexMap<_, _> = subscription
             .feeds
             .nodes
             .into_iter()
-            .map(Subscription::from)
+            .map(|feed| (feed.url.clone(), feed))
             .collect();
-        FilterableVec::update(&mut self.feeds, populate, feeds);
+        self.feeds.update_items(|rows| {
+            // The subscription list only includes established subscriptions.
+            if populate == Populate::Replace {
+                rows.retain(|row| matches!(row, Subscription::Requested(_)));
+            }
+            for row in rows.iter_mut() {
+                if let Some(feed) = page.shift_remove(row.url()) {
+                    *row = Subscription::from(feed);
+                }
+            }
+            rows.extend(page.into_values().map(Subscription::from));
+        });
     }
 
     pub(crate) fn update_filterer(&mut self, filterer: FeedFilterer) {

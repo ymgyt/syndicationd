@@ -90,6 +90,11 @@ where
         self.refresh();
     }
 
+    pub(crate) fn update_items(&mut self, update: impl FnOnce(&mut Vec<T>)) {
+        update(&mut self.items);
+        self.refresh();
+    }
+
     pub(crate) fn update(&mut self, populate: Populate, items: Vec<T>) {
         match populate {
             Populate::Append => self.items.extend(items),
