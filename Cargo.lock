@@ -8023,8 +8023,9 @@ dependencies = [
 
 [[package]]
 name = "tuiframework"
-version = "0.1.0"
-source = "git+https://github.com/ymgyt/tuiframework?rev=0fa5010dc43a1a587ec9bc32233501069cbfcf64#0fa5010dc43a1a587ec9bc32233501069cbfcf64"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aebf88514e62c8e58e80ba43c2aaace3213e66de92233babb2732da2ff6ca39c"
 dependencies = [
  "bon",
  "crossterm",

@@ -80,7 +80,7 @@ tokio-util           = { version = "0.7.20" }
 toml                 = { version = "1.2.3" }
 tracing              = { version = "0.1.45" }
 tracing-subscriber   = { version = "0.3.24", features = ["smallvec", "fmt", "ansi", "std", "env-filter", "time"], default-features = false }
-tuiframework         = { version = "0.1.0", git = "https://github.com/ymgyt/tuiframework", rev = "0fa5010dc43a1a587ec9bc32233501069cbfcf64" }
+tuiframework         = "0.2.0"
 unicode-segmentation = { version = "1.13.3" }
 unicode-width        = { version = "0.2.3" }
 url                  = { version = "2.5.9" }
