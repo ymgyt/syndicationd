@@ -14,6 +14,13 @@
 Syndicationd is a TUI feed viewer, based on [feed-rs](https://github.com/feed-rs/feed-rs) and [ratatui](https://github.com/ratatui-org/ratatui).
 It also provides a CLI and an MCP server.
 
+* Vim/Helix-like [keybindings][keymap]
+* Custom [timelines][timeline] with [CEL](https://cel.dev/) filters
+* Built-in article reader
+* Background polling with per-feed intervals
+
+[timeline]: https://github.com/ymgyt/syndicationd/blob/main/docs/mdbook/src/data-model.md#timeline
+
 ## Installation
 
 Install from crates.io:
