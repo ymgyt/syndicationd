@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
@@ -56,7 +56,7 @@ impl CrawlScheduler {
         &self,
         context: ScheduleContext<'_>,
     ) -> RegistryDbResult<(Vec<CrawlJob>, ScheduleStatus)> {
-        let (targets, requests) = self
+        let (mut targets, requests) = self
             .db
             .with_read_tx(async |tx| -> RegistryDbResult<_> {
                 let targets = tx.active_crawl_targets().await?;
@@ -64,7 +64,7 @@ impl CrawlScheduler {
                 Ok((targets, requests))
             })
             .await?;
-        let mut pending = HashMap::new();
+        let mut pending = BTreeMap::new();
         for request in requests {
             let (due_at, ids) = pending
                 .entry(request.url)
@@ -72,17 +72,23 @@ impl CrawlScheduler {
             *due_at = (*due_at).min(request.requested_at);
             ids.push(request.id);
         }
-        let decisions = targets
+        // A request schedules its URL independently and takes precedence over polling.
+        targets.retain(|target| !pending.contains_key(&target.feed_url));
+        let requested = pending
             .into_iter()
-            .filter(|input| !context.inflight.contains(&input.feed_url))
-            .map(|input| match pending.remove(&input.feed_url) {
-                Some((due_at, ids)) => CrawlDueDecision::Due(CrawlDue {
-                    feed_url: input.feed_url,
+            .filter(|(url, _)| !context.inflight.contains(url))
+            .map(|(feed_url, (due_at, ids))| {
+                CrawlDueDecision::Due(CrawlDue {
+                    feed_url,
                     due_at,
                     reason: DueReason::Requested(ids),
-                }),
-                None => input.evaluate(context.now),
+                })
             });
+        let polling = targets
+            .into_iter()
+            .filter(|input| !context.inflight.contains(&input.feed_url))
+            .map(|input| input.evaluate(context.now));
+        let decisions = requested.chain(polling);
         Ok(Self::select_jobs(decisions, context.capacity))
     }
 
