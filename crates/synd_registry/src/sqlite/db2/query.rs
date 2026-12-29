@@ -25,13 +25,8 @@ impl Db {
         &self,
         feed_url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlState>> {
-        model::Feed::filter_by_url(model::FeedUrl::from(feed_url))
-            .crawl_state()
-            .first()
-            .exec(&mut self.inner.clone())
-            .await?
-            .map(CrawlState::try_from)
-            .transpose()
+        self.with_read_tx(async |tx| tx.find_crawl_state(feed_url).await)
+            .await
     }
 
     /// Lists subscriptions in feed URL order for the given subscriber.

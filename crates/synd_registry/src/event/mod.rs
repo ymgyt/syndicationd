@@ -8,9 +8,9 @@ mod worker;
 
 pub use codec::{EncodedEvent, EventEncoding, EventEncodingError, EventEncodingResult};
 pub use domain::{
-    CrawlJobFinishedEvent, CrawlJobFinishedEventV2, CrawlRequestedEvent, CrawlTargetActivatedEvent,
+    CrawlJobFinishedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
-    EntryDiscoveredEvent, Event, EventInterests, EventType, FeedSubscribedEvent,
+    EntryDiscoveredEvent, Event, EventInterests, EventType, FeedFetchedEvent, FeedSubscribedEvent,
     FeedUnsubscribedEvent, RegistryEvent, SubEvent, SubscriptionChangedEvent, TimelineChangedEvent,
     TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
 };

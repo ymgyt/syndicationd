@@ -43,9 +43,9 @@ pub enum Event {
     #[serde(rename = "crawl.job.finished")]
     #[strum_discriminants(strum(serialize = "crawl.job.finished"))]
     CrawlJobFinished(CrawlJobFinishedEvent),
-    #[serde(rename = "crawl.job.finished.v2")]
-    #[strum_discriminants(strum(serialize = "crawl.job.finished.v2"))]
-    CrawlJobFinishedV2(CrawlJobFinishedEventV2),
+    #[serde(rename = "feed.fetched")]
+    #[strum_discriminants(strum(serialize = "feed.fetched"))]
+    FeedFetched(FeedFetchedEvent),
     #[serde(rename = "entry.discovered")]
     #[strum_discriminants(strum(serialize = "entry.discovered"))]
     EntryDiscovered(EntryDiscoveredEvent),
@@ -231,39 +231,20 @@ impl CrawlRequestedEvent {
     }
 }
 
-/// A crawl job completed and moved out of the running set.
-///
-/// `body_blob` references the fetched body when the crawl observed one;
-/// events carry blob references, never the bytes themselves.
+/// The job's HTTP result is available for completion processing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrawlJobFinishedEvent {
     pub job_id: CrawlJobId,
-    pub feed_url: FeedUrl,
-    pub started_at: DateTime<Utc>,
-    pub body_blob: Option<BlobRef>,
-}
-
-impl CrawlJobFinishedEvent {
-    pub fn new(
-        job_id: CrawlJobId,
-        feed_url: FeedUrl,
-        started_at: DateTime<Utc>,
-        body_blob: Option<BlobRef>,
-    ) -> Self {
-        Self {
-            job_id,
-            feed_url,
-            started_at,
-            body_blob,
-        }
-    }
-}
-
-/// The job's HTTP result is available for completion processing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CrawlJobFinishedEventV2 {
-    pub job_id: CrawlJobId,
     pub request_ids: Vec<CrawlRequestId>,
+}
+
+/// A complete HTTP response was successfully parsed as a feed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedFetchedEvent {
+    pub job_id: CrawlJobId,
+    pub feed_url: FeedUrl,
+    pub fetched_at: DateTime<Utc>,
+    pub body_blob: BlobRef,
 }
 
 /// An entry became known to the registry for the first time.
@@ -377,8 +358,8 @@ impl RegistryEvent for CrawlJobFinishedEvent {
     const TYPE: EventType = EventType::CrawlJobFinished;
 }
 
-impl RegistryEvent for CrawlJobFinishedEventV2 {
-    const TYPE: EventType = EventType::CrawlJobFinishedV2;
+impl RegistryEvent for FeedFetchedEvent {
+    const TYPE: EventType = EventType::FeedFetched;
 }
 
 impl RegistryEvent for EntryDiscoveredEvent {

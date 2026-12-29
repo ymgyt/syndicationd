@@ -89,6 +89,10 @@ pub enum FailureClass {
 /// Classifies whether a processor failure should be retried from the same cursor.
 pub trait ClassifyError {
     fn classify(&self) -> FailureClass;
+
+    fn is_retryable(&self) -> bool {
+        self.classify() == FailureClass::Retryable
+    }
 }
 
 impl ClassifyError for RegistryDbError {
@@ -116,6 +120,7 @@ impl ClassifyError for ProcessorError {
 /// Stable identity for an event processor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProcessorId {
+    CrawlCompletionProjection,
     CrawlTargetProjection,
     FeedProjection,
     TimelineProjection,
@@ -125,6 +130,7 @@ pub enum ProcessorId {
 impl ProcessorId {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::CrawlCompletionProjection => "CrawlCompletionProjection",
             Self::CrawlTargetProjection => "CrawlTargetProjection",
 
             Self::FeedProjection => "FeedProjection",

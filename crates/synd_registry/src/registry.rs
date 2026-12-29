@@ -18,6 +18,7 @@ use crate::{
     crawl::{
         dispatcher::CrawlDispatcher,
         inflight::InflightCrawls,
+        projection::CrawlCompletionProj,
         queue::{DispatchQueueReader, DispatchQueueWriter, dispatch_queue},
         request::CrawlRequestHandler,
         scheduler::CrawlScheduler,
@@ -315,12 +316,17 @@ impl WorkerSpawnCtx {
 
     fn spawn_all(self, api_events: ApiEventPublisher, timelines: TimelineProj) -> WorkerSet {
         let (dispatch_queue_writer, dispatch_queue_reader) = self.dispatch_queue();
-        // Shared between the dispatcher (claims) and crawl jobs (releases).
         let inflight = InflightCrawls::new();
 
         WorkerSet::new(vec![
             self.spawn_crawl_target_projection(),
-            self.spawn_crawl_dispatcher(dispatch_queue_writer, inflight),
+            self.spawn_crawl_dispatcher(dispatch_queue_writer, inflight.clone()),
+            self.spawn_journal_worker(
+                self.config
+                    .workers
+                    .crawl_completion_projection_poll_interval,
+                CrawlCompletionProj::new(inflight),
+            ),
             self.spawn_crawl_worker_pool(dispatch_queue_reader),
             self.spawn_feed_projection(),
             self.spawn_timeline_projection(timelines),

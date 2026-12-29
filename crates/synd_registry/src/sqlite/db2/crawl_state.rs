@@ -1,3 +1,5 @@
+use synd_feed::types::FeedUrl;
+
 use super::{
     Transaction,
     model::{self, db_timestamp},
@@ -5,6 +7,20 @@ use super::{
 use crate::{RegistryDbError, RegistryDbResult, crawl::state::CrawlState};
 
 impl Transaction<'_> {
+    pub(crate) async fn find_crawl_state(
+        &mut self,
+        url: &FeedUrl,
+    ) -> RegistryDbResult<Option<CrawlState>> {
+        let fields = model::CrawlState::fields();
+        model::CrawlState::filter(fields.feed().url().eq(model::FeedUrl::from(url)))
+            .include(fields.feed())
+            .first()
+            .exec(&mut self.inner)
+            .await?
+            .map(CrawlState::try_from)
+            .transpose()
+    }
+
     pub(crate) async fn save_crawl_state(&mut self, state: CrawlState) -> RegistryDbResult<()> {
         let feed_pk = model::Feed::filter_by_url(model::FeedUrl::from(&state.feed_url))
             .select(model::Feed::fields().pk())

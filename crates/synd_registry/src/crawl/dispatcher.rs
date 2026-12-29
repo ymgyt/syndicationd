@@ -39,7 +39,7 @@ impl CrawlDispatcher {
 
     fn dispatch(&self, jobs: Vec<CrawlJob>) {
         for job in jobs {
-            let Some(inflight) = self.inflight.try_claim(&job.feed_url) else {
+            let Some(inflight) = self.inflight.try_claim(&job.feed_url, &job.job_id) else {
                 continue;
             };
             let entry = DispatchEntry { job, inflight };

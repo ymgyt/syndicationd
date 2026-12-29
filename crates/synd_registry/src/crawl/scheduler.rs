@@ -10,8 +10,8 @@ use crate::{
     },
     error::RegistryDbResult,
     event::{
-        CrawlJobFinishedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
-        CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EventInterests, RegistryEvent,
+        CrawlRequestedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
+        CrawlTargetPolicyChangedEvent, EventInterests, FeedFetchedEvent, RegistryEvent,
     },
     sqlite::db2,
 };
@@ -48,7 +48,7 @@ impl CrawlScheduler {
             CrawlTargetPolicyChangedEvent::TYPE,
             CrawlTargetDeactivatedEvent::TYPE,
             CrawlRequestedEvent::TYPE,
-            CrawlJobFinishedEvent::TYPE,
+            FeedFetchedEvent::TYPE,
         ])
     }
 

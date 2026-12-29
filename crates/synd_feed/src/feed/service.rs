@@ -120,7 +120,7 @@ impl FeedHttpResponse {
     }
 
     pub fn is_success(&self) -> bool {
-        (200..300).contains(&self.status.as_u16())
+        self.status.is_success()
     }
 
     pub fn is_not_modified(&self) -> bool {
@@ -139,6 +139,10 @@ impl FeedHttpStatus {
 
     pub fn as_u16(self) -> u16 {
         self.0
+    }
+
+    pub fn is_success(self) -> bool {
+        (200..300).contains(&self.0)
     }
 }
 

@@ -8,11 +8,11 @@ use tracing::{debug, error, info};
 
 use crate::{
     crawl::{
-        job::{CrawlJob, CrawlJobQueueLane},
+        job::CrawlJobQueueLane,
         queue::{DispatchEntry, DispatchQueueReader},
         result::{CrawlOutcome, CrawlResult},
     },
-    event::{CrawlJobFinishedEventV2, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
+    event::{CrawlJobFinishedEvent, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
     sqlite::db2,
 };
 
@@ -133,8 +133,8 @@ where
     fn start_worker(&self, entry: DispatchEntry, slot: CrawlWorkerSlot) {
         let worker = self.worker.clone();
         let worker_ct = self.ct.child_token();
-        let DispatchEntry { job, inflight } = entry;
         tokio::spawn(async move {
+            let job = &entry.job;
             info!(
                 worker = WorkerId::CrawlWorkerPool.as_str(),
                 job_id = %job.job_id,
@@ -145,7 +145,7 @@ where
             );
 
             let lane = slot.lane();
-            if let Err(err) = worker.run(job, lane, worker_ct).await {
+            if let Err(err) = worker.run(entry, lane, worker_ct).await {
                 error!(
                     worker = WorkerId::CrawlWorkerPool.as_str(),
                     queue = lane.as_str(),
@@ -153,7 +153,6 @@ where
                     "crawl worker failed job"
                 );
             }
-            drop(inflight);
             drop(slot);
         });
     }
@@ -193,16 +192,17 @@ where
         skip_all,
         fields(
             worker = WorkerId::CrawlWorkerPool.as_str(),
-            job_id = %job.job_id,
+            job_id = %entry.job.job_id,
             queue = lane.as_str()
         )
     )]
     async fn run(
         self,
-        job: CrawlJob,
+        entry: DispatchEntry,
         lane: CrawlJobQueueLane,
         ct: CancellationToken,
     ) -> WorkerResult<()> {
+        let DispatchEntry { job, inflight } = entry;
         let job_id = job.job_id.clone();
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
@@ -254,7 +254,7 @@ where
                 };
                 tx.insert_crawl_result(result).await?;
                 tx.insert_crawl_job_crawl_requests(&job).await?;
-                let event = CrawlJobFinishedEventV2 {
+                let event = CrawlJobFinishedEvent {
                     job_id: job.job_id,
                     request_ids: job.request_ids,
                 };
@@ -269,6 +269,7 @@ where
             duration_ms = (finished_at - started_at).num_milliseconds(),
             "crawl result recorded"
         );
+        inflight.hand_off_to_projection();
         self.wake_publisher.publish(recorded);
         Ok(())
     }
@@ -380,17 +381,15 @@ mod tests {
                 inflight::InflightCrawls,
                 job::CrawlJobTrigger,
                 policy::CrawlPolicy,
+                projection::CrawlCompletionProj,
+                queue::DispatchEntry,
                 request::CrawlRequestHandler,
                 result::CrawlOutcome,
                 scheduler::{CrawlScheduler, ScheduleContext},
                 target_list::CrawlTargetState,
                 worker::CrawlWorker,
             },
-            db::FeedRegistryDb,
-            event::{
-                Event, EventCursor, EventInterests, EventJournal, EventType, EventWakePublisher,
-                ProcessorId,
-            },
+            event::{EventWakePublisher, EventWorker, JournalWorker, Trigger},
             handler::CommandHandler,
             sqlite::SqliteFeedRegistryDb,
         };
@@ -410,7 +409,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn worker_records_the_result_and_leaves_requests_pending() -> anyhow::Result<()> {
+        async fn completion_serves_only_the_requests_selected_for_the_job() -> anyhow::Result<()> {
             let db = SqliteFeedRegistryDb::migrate_and_open(Path::new(":memory:")).await?;
             let url = FeedUrl::parse("https://example.org/feed")?;
             let subscription = Subscription {
@@ -461,9 +460,21 @@ mod tests {
             );
             let job = jobs.remove(0);
             let job_id = job.job_id.clone();
-            let selected = job.request_ids.clone();
             let lane = job.trigger.queue_lane();
-            worker.run(job, lane, CancellationToken::new()).await?;
+            let inflight = InflightCrawls::new();
+            let claim = inflight
+                .try_claim(&job.feed_url, &job.job_id)
+                .expect("claim");
+            worker
+                .run(
+                    DispatchEntry {
+                        job,
+                        inflight: claim,
+                    },
+                    lane,
+                    CancellationToken::new(),
+                )
+                .await?;
             let result = db
                 .db2
                 .with_read_tx(async |tx| tx.find_crawl_result(&job_id).await)
@@ -480,20 +491,20 @@ mod tests {
             for id in [first, second, third] {
                 assert!(pending.iter().any(|request| request.id == id));
             }
-            let batch = db
-                .begin()
-                .await?
-                .read_after(
-                    &EventCursor::initial(ProcessorId::FeedProjection),
-                    EventInterests::new([EventType::CrawlJobFinishedV2]),
-                )
+            assert!(inflight.contains(&result.feed_url));
+            let mut projector = JournalWorker::new(
+                db.db2.clone(),
+                CrawlCompletionProj::new(inflight.clone()),
+                Arc::new(SystemClock),
+            );
+            projector.react(Trigger::Wake).await?;
+            assert!(!inflight.contains(&result.feed_url));
+            let pending = db
+                .db2
+                .with_read_tx(async |tx| tx.pending_crawl_requests().await)
                 .await?;
-            assert_eq!(batch.events().len(), 1);
-            let Event::CrawlJobFinishedV2(event) = batch.events()[0].event() else {
-                panic!("expected a finished crawl");
-            };
-            assert_eq!(event.job_id, job_id);
-            assert_eq!(event.request_ids, selected);
+            assert_eq!(pending.len(), 1);
+            assert_eq!(pending[0].id, third);
             Ok(())
         }
     }

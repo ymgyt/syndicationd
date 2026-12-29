@@ -1,8 +1,9 @@
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     sync::{Arc, Mutex},
 };
 
+use super::job::CrawlJobId;
 use synd_feed::types::FeedUrl;
 
 /// In-process guard against dispatching a feed that is already being crawled.
@@ -11,7 +12,7 @@ use synd_feed::types::FeedUrl;
 /// re-derives due feeds from durable state (worst case: one duplicate crawl).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct InflightCrawls {
-    inner: Arc<Mutex<HashSet<FeedUrl>>>,
+    inner: Arc<Mutex<HashMap<FeedUrl, CrawlJobId>>>,
 }
 
 impl InflightCrawls {
@@ -23,32 +24,57 @@ impl InflightCrawls {
         self.inner
             .lock()
             .expect("inflight lock is never poisoned")
-            .contains(feed_url)
+            .contains_key(feed_url)
     }
 
     /// Claims the feed for one crawl. `None` while a claim is outstanding.
-    pub(crate) fn try_claim(&self, feed_url: &FeedUrl) -> Option<InflightGuard> {
-        let mut set = self.inner.lock().expect("inflight lock is never poisoned");
-        set.insert(feed_url.clone()).then(|| InflightGuard {
-            set: Arc::clone(&self.inner),
-            feed_url: feed_url.clone(),
+    pub(crate) fn try_claim(
+        &self,
+        feed_url: &FeedUrl,
+        job_id: &CrawlJobId,
+    ) -> Option<InflightGuard> {
+        let mut jobs = self.inner.lock().expect("inflight lock is never poisoned");
+        if jobs.contains_key(feed_url) {
+            return None;
+        }
+        jobs.insert(feed_url.clone(), job_id.clone());
+        Some(InflightGuard {
+            inflight: self.clone(),
+            job_id: Some(job_id.clone()),
         })
+    }
+
+    pub(super) fn complete(&self, job_id: &CrawlJobId) {
+        self.release(job_id);
+    }
+
+    fn release(&self, job_id: &CrawlJobId) {
+        // A replayed completion must never release a newer job for this URL.
+        self.inner
+            .lock()
+            .expect("inflight lock is never poisoned")
+            .retain(|_, id| id != job_id);
     }
 }
 
-/// Releases the inflight claim when the crawl ends, however it ends.
+/// Releases a cancelled or failed dispatch until its result has been committed.
 #[derive(Debug)]
 pub(crate) struct InflightGuard {
-    set: Arc<Mutex<HashSet<FeedUrl>>>,
-    feed_url: FeedUrl,
+    inflight: InflightCrawls,
+    job_id: Option<CrawlJobId>,
+}
+
+impl InflightGuard {
+    pub(super) fn hand_off_to_projection(mut self) {
+        self.job_id = None;
+    }
 }
 
 impl Drop for InflightGuard {
     fn drop(&mut self) {
-        self.set
-            .lock()
-            .expect("inflight lock is never poisoned")
-            .remove(&self.feed_url);
+        if let Some(id) = &self.job_id {
+            self.inflight.release(id);
+        }
     }
 }
 
@@ -61,10 +87,20 @@ mod tests {
         let inflight = InflightCrawls::new();
         let feed_url = FeedUrl::parse("https://example.com/feed.xml").unwrap();
 
-        let guard = inflight.try_claim(&feed_url).expect("first claim");
-        assert!(inflight.try_claim(&feed_url).is_none());
+        let guard = inflight
+            .try_claim(&feed_url, &CrawlJobId::generate())
+            .expect("first claim");
+        assert!(
+            inflight
+                .try_claim(&feed_url, &CrawlJobId::generate())
+                .is_none()
+        );
 
         drop(guard);
-        assert!(inflight.try_claim(&feed_url).is_some());
+        assert!(
+            inflight
+                .try_claim(&feed_url, &CrawlJobId::generate())
+                .is_some()
+        );
     }
 }

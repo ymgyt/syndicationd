@@ -4,8 +4,7 @@ use crate::crawl::{inflight::InflightGuard, job::CrawlJob};
 
 /// Worker-facing crawl request whose dispatch order has already been decided.
 ///
-/// Carries the inflight claim: dropping the entry (or finishing the crawl)
-/// releases the claim.
+/// Dropping an unprocessed entry releases its inflight claim.
 #[derive(Debug)]
 pub(crate) struct DispatchEntry {
     pub(crate) job: CrawlJob,
