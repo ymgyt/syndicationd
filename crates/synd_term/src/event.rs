@@ -46,8 +46,9 @@ pub(crate) enum FeedsEvent {
 /// Successful feed fact produced by a registered request.
 #[derive(Debug)]
 pub(crate) enum FeedRequestEvent {
-    FeedSubscribed {
-        url: FeedUrl,
+    SubscribeFeedCompleted {
+        input: payload::SubscribeFeedInput,
+        outcome: payload::SubscribeOutcome,
     },
     FeedUnsubscribed {
         url: FeedUrl,
@@ -239,7 +240,7 @@ impl AuthEvent {
 impl FeedRequestEvent {
     fn name(&self) -> &'static str {
         match self {
-            Self::FeedSubscribed { .. } => "FeedSubscribed",
+            Self::SubscribeFeedCompleted { .. } => "SubscribeFeedCompleted",
             Self::FeedUnsubscribed { .. } => "FeedUnsubscribed",
             Self::SubscriptionFetched { .. } => "SubscriptionFetched",
             Self::InitialTimelineOpened { .. } => "InitialTimelineOpened",

@@ -52,11 +52,17 @@ impl FeedDriver {
                 url: input.url.clone(),
             },
             async move {
-                let url = input.url.clone();
-                api.subscribe_feed(input)
+                let response = api
+                    .subscribe_feed(input.clone())
                     .await
                     .map_err(RequestError::SyndApi)?;
-                emit_feed_event(&context, FeedRequestEvent::FeedSubscribed { url });
+                emit_feed_event(
+                    &context,
+                    FeedRequestEvent::SubscribeFeedCompleted {
+                        input,
+                        outcome: response.outcome,
+                    },
+                );
                 Ok(())
             }
             .boxed(),

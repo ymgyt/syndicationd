@@ -85,6 +85,11 @@ impl<T, F> FilterableVec<T, F>
 where
     F: Filterable<T>,
 {
+    pub(crate) fn prepend(&mut self, item: T) {
+        self.items.insert(0, item);
+        self.refresh();
+    }
+
     pub(crate) fn update(&mut self, populate: Populate, items: Vec<T>) {
         match populate {
             Populate::Append => self.items.extend(items),

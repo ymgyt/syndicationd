@@ -1,6 +1,5 @@
 use synd_client::payload;
 use synd_feed::types::FeedUrl;
-use tracing::debug;
 use tuiframework::Component;
 
 use super::{Components, RenderContext, parse_website_url};
@@ -57,10 +56,16 @@ impl FeedsComponent {
 
     fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
         match event {
-            FeedRequestEvent::FeedSubscribed { url } => {
-                debug!(%url, "feed subscribed");
-                effects.operation(self.reload_subscription());
-            }
+            FeedRequestEvent::SubscribeFeedCompleted { input, outcome } => match outcome {
+                payload::SubscribeOutcome::Requested { requested_at } => {
+                    self.subscription.add_request(input, *requested_at);
+                }
+                payload::SubscribeOutcome::Changed
+                | payload::SubscribeOutcome::Unchanged
+                | payload::SubscribeOutcome::Other(_) => {
+                    effects.operation(self.reload_subscription());
+                }
+            },
             FeedRequestEvent::SubscriptionFetched {
                 generation,
                 populate,

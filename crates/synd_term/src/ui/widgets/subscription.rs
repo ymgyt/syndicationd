@@ -32,7 +32,6 @@ pub struct SubscriptionWidget {
 /// A row in Feeds, including requests awaiting the first crawl.
 #[derive(Debug, Clone)]
 pub(super) enum Subscription {
-    #[expect(dead_code, reason = "Pending subscribe response wiring")]
     Requested(PendingSubscription),
     Subscribed(Feed),
 }
@@ -52,12 +51,9 @@ pub(super) struct PendingSubscription {
 }
 
 #[derive(Debug, Clone, Copy)]
-#[expect(
-    dead_code,
-    reason = "Pending subscribe response and crawl event wiring"
-)]
 enum InitialCrawlState {
     Awaiting,
+    #[expect(dead_code, reason = "Pending crawl event wiring")]
     Queued,
 }
 
@@ -117,6 +113,25 @@ impl SubscriptionWidget {
         match self.feeds.selected()? {
             Subscription::Requested(_) => None,
             Subscription::Subscribed(feed) => Some(feed),
+        }
+    }
+
+    pub(crate) fn add_request(&mut self, input: &payload::SubscribeFeedInput, requested_at: Time) {
+        if self.is_already_subscribed(&input.url) {
+            return;
+        }
+
+        let request = PendingSubscription {
+            url: input.url.clone(),
+            requested_at,
+            labels: input.labels.clone(),
+            crawl_policy: input.crawl_policy.clone(),
+            initial_crawl: InitialCrawlState::Awaiting,
+        };
+        let visible = self.feeds.len();
+        self.feeds.prepend(Subscription::Requested(request));
+        if self.feeds.len() > visible {
+            self.feeds.apply_list(ListCommand::First);
         }
     }
 
