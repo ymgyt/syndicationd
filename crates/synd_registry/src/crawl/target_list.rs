@@ -11,7 +11,6 @@ use crate::{
         SubscriptionChangedEvent,
     },
     sqlite::db2,
-    subscription::SubscriptionKey,
 };
 
 /// A feed's subscription-derived crawl policy.
@@ -28,6 +27,23 @@ impl CrawlTarget {
 
     pub fn inactive(feed_url: FeedUrl) -> Self {
         Self::new(feed_url, CrawlTargetState::Inactive)
+    }
+
+    fn from_policies(feed_url: FeedUrl, policies: Vec<CrawlPolicy>) -> Self {
+        if policies.is_empty() {
+            return Self::inactive(feed_url);
+        }
+
+        // Manual applies only when no subscription requests periodic polling.
+        let interval = policies
+            .into_iter()
+            .filter_map(|policy| match policy.polling {
+                PollingPolicy::Manual => None,
+                PollingPolicy::Interval { interval } => Some(interval),
+            })
+            .reduce(PollingInterval::min);
+        let effective_policy = interval.map_or_else(CrawlPolicy::manual, CrawlPolicy::interval);
+        Self::new(feed_url, CrawlTargetState::Active { effective_policy })
     }
 
     pub fn is_active(&self) -> bool {
@@ -91,74 +107,6 @@ impl CrawlTarget {
 pub enum CrawlTargetState {
     Active { effective_policy: CrawlPolicy },
     Inactive,
-}
-
-/// One subscription's crawl policy over a feed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SubscriptionPolicy {
-    pub subscription: SubscriptionKey,
-    pub crawl_policy: CrawlPolicy,
-}
-
-impl SubscriptionPolicy {
-    pub fn new(subscription: SubscriptionKey, crawl_policy: CrawlPolicy) -> Self {
-        Self {
-            subscription,
-            crawl_policy,
-        }
-    }
-}
-
-/// Current subscription relations over one feed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FeedSubscriptions {
-    pub feed_url: FeedUrl,
-    pub subscriptions: Vec<SubscriptionPolicy>,
-}
-
-impl FeedSubscriptions {
-    pub fn new(feed_url: FeedUrl, subscriptions: Vec<SubscriptionPolicy>) -> Self {
-        debug_assert!(
-            subscriptions
-                .iter()
-                .all(|subscription| subscription.subscription.feed_url == feed_url)
-        );
-        Self {
-            feed_url,
-            subscriptions,
-        }
-    }
-
-    pub fn crawl_target_decision(self) -> CrawlTarget {
-        let state = if self.subscriptions.is_empty() {
-            CrawlTargetState::Inactive
-        } else {
-            CrawlTargetState::Active {
-                effective_policy: self.effective_policy(),
-            }
-        };
-
-        CrawlTarget::new(self.feed_url, state)
-    }
-
-    /// The most demanding polling policy across all subscriptions: the
-    /// shortest interval wins; manual applies only when every subscription is
-    /// manual.
-    fn effective_policy(&self) -> CrawlPolicy {
-        let interval = self
-            .subscriptions
-            .iter()
-            .filter_map(|subscription| match subscription.crawl_policy.polling {
-                PollingPolicy::Manual => None,
-                PollingPolicy::Interval { interval } => Some(interval),
-            })
-            .reduce(PollingInterval::min);
-
-        match interval {
-            Some(interval) => CrawlPolicy::interval(interval),
-            None => CrawlPolicy::manual(),
-        }
-    }
 }
 
 /// Event input used to project crawl target state.
@@ -231,8 +179,8 @@ impl Projector for CrawlTargetProj {
         let CrawlTargetProjInput { event, .. } = input;
         let feed_url = event.affected_feed_url();
         let previous = tx.find_crawl_target(feed_url).await?;
-        let subscriptions = tx.find_feed_subscriptions(feed_url).await?;
-        let target = subscriptions.crawl_target_decision();
+        let policies = tx.find_crawl_policies(feed_url).await?;
+        let target = CrawlTarget::from_policies(feed_url.clone(), policies);
         tx.save_crawl_target_state(&target.feed_url, &target.state)
             .await?;
 
@@ -255,12 +203,9 @@ mod tests {
 
     use synd_feed::types::FeedUrl;
 
-    use crate::{
-        crawl::{
-            policy::{CrawlPolicy, PollingInterval},
-            target_list::{CrawlTargetState, FeedSubscriptions, SubscriptionPolicy},
-        },
-        subscription::{SubscriberId, SubscriptionKey},
+    use crate::crawl::{
+        policy::{CrawlPolicy, PollingInterval},
+        target_list::{CrawlTarget, CrawlTargetState},
     };
 
     fn interval(duration: Duration) -> PollingInterval {
@@ -271,32 +216,15 @@ mod tests {
         FeedUrl::parse("https://example.com/feed.xml").unwrap()
     }
 
-    fn subscription(subscriber_id: &'static str, crawl_policy: CrawlPolicy) -> SubscriptionPolicy {
-        SubscriptionPolicy::new(
-            SubscriptionKey::new(SubscriberId::new(subscriber_id), feed_url()),
-            crawl_policy,
-        )
-    }
-
-    fn subscription_set(subscriptions: Vec<SubscriptionPolicy>) -> FeedSubscriptions {
-        FeedSubscriptions::new(feed_url(), subscriptions)
-    }
-
     #[test]
     fn crawl_target_decision_uses_shortest_interval_subscription() {
-        let subscriptions = subscription_set(vec![
-            subscription(
-                "one-hour",
-                CrawlPolicy::interval(interval(Duration::from_hours(1))),
-            ),
-            subscription(
-                "ten-minutes",
-                CrawlPolicy::interval(interval(Duration::from_mins(10))),
-            ),
-            subscription("manual", CrawlPolicy::manual()),
-        ]);
+        let policies = vec![
+            CrawlPolicy::interval(interval(Duration::from_hours(1))),
+            CrawlPolicy::interval(interval(Duration::from_mins(10))),
+            CrawlPolicy::manual(),
+        ];
 
-        let target = subscriptions.crawl_target_decision();
+        let target = CrawlTarget::from_policies(feed_url(), policies);
 
         assert_eq!(
             target.state,
@@ -308,9 +236,7 @@ mod tests {
 
     #[test]
     fn crawl_target_decision_is_manual_when_all_subscriptions_are_manual() {
-        let subscriptions = subscription_set(vec![subscription("manual", CrawlPolicy::manual())]);
-
-        let target = subscriptions.crawl_target_decision();
+        let target = CrawlTarget::from_policies(feed_url(), vec![CrawlPolicy::manual()]);
 
         assert_eq!(
             target.state,
@@ -322,9 +248,7 @@ mod tests {
 
     #[test]
     fn crawl_target_decision_is_inactive_without_subscriptions() {
-        let subscriptions = subscription_set(Vec::new());
-
-        let target = subscriptions.crawl_target_decision();
+        let target = CrawlTarget::from_policies(feed_url(), Vec::new());
 
         assert_eq!(target.state, CrawlTargetState::Inactive);
     }

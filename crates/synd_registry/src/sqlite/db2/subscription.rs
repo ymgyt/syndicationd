@@ -3,33 +3,26 @@ use toasty::Json;
 
 use super::{
     Transaction,
-    model::{self, AsDb, FeedSubscription, view::FeedSubscriptionView},
+    model::{self, AsDb, FeedSubscription},
 };
 use crate::{
-    CrawlRequestId, FeedId, RegistryDbResult, SubscriberId, Subscription, SubscriptionKey,
-    crawl::target_list::{FeedSubscriptions, SubscriptionPolicy},
+    CrawlRequestId, FeedId, RegistryDbResult, Subscription, SubscriptionKey,
+    crawl::policy::CrawlPolicy,
     subscription::{SubscriptionRequest, SubscriptionRequestId},
 };
 
 impl Transaction<'_> {
-    pub(crate) async fn find_feed_subscriptions(
+    pub(crate) async fn find_crawl_policies(
         &mut self,
         url: &FeedUrl,
-    ) -> RegistryDbResult<FeedSubscriptions> {
-        type S = FeedSubscriptionView;
-        let rows = S::filter(S::fields().feed_url().eq(model::FeedUrl::from(url)))
-            .order_by(S::fields().subscriber_id().asc())
-            .select((S::fields().subscriber_id(), S::fields().crawl_policy()))
+    ) -> RegistryDbResult<Vec<CrawlPolicy>> {
+        let policies = model::Feed::filter_by_url(model::FeedUrl::from(url))
+            .subscriptions()
+            .select(FeedSubscription::fields().crawl_policy())
             .exec(&mut self.inner)
             .await?;
-        let subscriptions = rows
-            .into_iter()
-            .map(|(subscriber, policy)| {
-                let key = SubscriptionKey::new(SubscriberId::new(subscriber), url.clone());
-                SubscriptionPolicy::new(key, policy.0)
-            })
-            .collect();
-        Ok(FeedSubscriptions::new(url.clone(), subscriptions))
+
+        Ok(policies.into_iter().map(|policy| policy.0).collect())
     }
 
     pub(crate) async fn get_subscription(

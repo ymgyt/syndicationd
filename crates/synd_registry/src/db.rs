@@ -6,10 +6,7 @@ use std::future::Future;
 use synd_feed::{entry::EntryId, types::FeedUrl};
 
 use crate::{
-    crawl::{
-        blob::BlobRef,
-        target_list::{CrawlTarget, FeedSubscriptions},
-    },
+    crawl::{blob::BlobRef, target_list::CrawlTarget},
     entry::Entries,
     error::{RegistryDbError, RegistryDbResult},
     event::{EventJournal, EventJournalAppend},
@@ -47,14 +44,6 @@ pub trait FeedRegistryDbExt: FeedRegistryDb {
 }
 
 impl<D: FeedRegistryDb> FeedRegistryDbExt for D {}
-
-/// Transactional operations over feed subscription state.
-pub trait SubscriptionDb {
-    fn find_feed_subscriptions(
-        &mut self,
-        feed_url: &FeedUrl,
-    ) -> impl Future<Output = RegistryDbResult<FeedSubscriptions>> + Send;
-}
 
 /// Transactional operations over crawl target state.
 pub trait CrawlTargetDb {

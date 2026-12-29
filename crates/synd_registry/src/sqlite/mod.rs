@@ -20,7 +20,6 @@ mod feed;
 mod journal;
 mod migration;
 mod pagination;
-mod subscription;
 mod timeline;
 
 /// SQLite-backed registry database handle.
