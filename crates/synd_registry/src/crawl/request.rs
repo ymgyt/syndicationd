@@ -2,6 +2,7 @@ use std::{fmt, sync::Arc};
 
 use bon::Builder;
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use synd_feed::types::FeedUrl;
 use synd_support::time::Clock;
 use thiserror::Error;
@@ -17,7 +18,7 @@ use crate::{
 };
 
 /// Identifies one request across scheduling and completion.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::From)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::From, Serialize, Deserialize)]
 pub struct CrawlRequestId(Uuid);
 
 impl CrawlRequestId {

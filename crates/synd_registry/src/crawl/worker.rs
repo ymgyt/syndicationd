@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
-use synd_feed::feed::service::{FeedFetchOutcome, FeedHttpStatus, FetchFeed};
+use synd_feed::feed::service::{FeedBodyFetchOutcome, FetchFeedBody};
 use synd_support::time::Clock;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
@@ -9,15 +8,11 @@ use tracing::{debug, error, info};
 
 use crate::{
     crawl::{
-        completion::{CrawlCompletion, CrawlCompletionSummary},
         job::{CrawlJob, CrawlJobQueueLane},
         queue::{DispatchEntry, DispatchQueueReader},
-        state::{CrawlHealth, CrawlState},
+        result::{CrawlOutcome, CrawlResult},
     },
-    event::{
-        CrawlJobFinishedEvent, EventWakePublisher, RecordedEvents, WorkerHandle, WorkerId,
-        WorkerResult,
-    },
+    event::{CrawlJobFinishedEventV2, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
     sqlite::db2,
 };
 
@@ -101,7 +96,7 @@ impl<F> CrawlWorkerPool<F> {
 
 impl<F> CrawlWorkerPool<F>
 where
-    F: FetchFeed + Clone + Send + Sync + 'static,
+    F: FetchFeedBody + Clone + 'static,
 {
     pub(crate) fn spawn(self) -> WorkerHandle {
         WorkerHandle::new(WorkerId::CrawlWorkerPool, tokio::spawn(self.run()))
@@ -158,16 +153,13 @@ where
                     "crawl worker failed job"
                 );
             }
-            // Keep the claim through the completion commit. A scheduler pass
-            // already in progress may still have read the old state.
             drop(inflight);
             drop(slot);
         });
     }
 }
 
-/// Runs one dispatched crawl through fetch, classification, and completion
-/// recording.
+/// Fetches and records the HTTP result of one dispatched crawl.
 #[derive(Clone)]
 pub(crate) struct CrawlWorker<F> {
     db: db2::Db,
@@ -194,7 +186,7 @@ impl<F> CrawlWorker<F> {
 
 impl<F> CrawlWorker<F>
 where
-    F: FetchFeed + Send + Sync,
+    F: FetchFeedBody,
 {
     #[tracing::instrument(
         name = "registry.crawl.worker.run",
@@ -214,10 +206,11 @@ where
         let job_id = job.job_id.clone();
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
-        let started_at = self.clock.now();
         let previous_state = self.db.find_crawl_state(&feed_url).await?;
         let request = job.fetch_request(previous_state.as_ref());
 
+        let conditional = request.conditional.clone();
+        let started_at = self.clock.now();
         let outcome = tokio::select! {
             () = ct.cancelled() => {
                 debug!(
@@ -228,67 +221,56 @@ where
                 );
                 return Ok(());
             }
-            outcome = self.fetcher.fetch_feed(request) => outcome,
+            outcome = self.fetcher.fetch_body(request) => outcome,
         };
 
         let finished_at = self.clock.now();
-        let (summary, recorded) = self
-            .record_completion(job, outcome, previous_state, started_at, finished_at)
+        let recorded = self
+            .db
+            .with_write_tx(async |tx| {
+                let outcome = match outcome {
+                    FeedBodyFetchOutcome::Fetched(body) => CrawlOutcome::Fetched {
+                        response: body.response.into(),
+                        body: tx.put_blob(&body.bytes, finished_at).await?,
+                    },
+                    FeedBodyFetchOutcome::NotModified(response) => {
+                        CrawlOutcome::NotModified(response.into())
+                    }
+                    FeedBodyFetchOutcome::BodyReadFailed(failure) => CrawlOutcome::BodyReadFailed {
+                        response: failure.response.into(),
+                        failure: failure.failure,
+                    },
+                    FeedBodyFetchOutcome::FetchFailed(failure) => {
+                        CrawlOutcome::FetchFailed(failure)
+                    }
+                };
+                let result = CrawlResult {
+                    job_id: job.job_id.clone(),
+                    feed_url: job.feed_url.clone(),
+                    started_at,
+                    finished_at,
+                    conditional,
+                    outcome,
+                };
+                tx.insert_crawl_result(result).await?;
+                tx.insert_crawl_job_crawl_requests(&job).await?;
+                let event = CrawlJobFinishedEventV2 {
+                    job_id: job.job_id,
+                    request_ids: job.request_ids,
+                };
+                tx.record_event(event, finished_at).await
+            })
             .await?;
         info!(
             job_id = %job_id,
             feed_url = feed_url.as_str(),
             queue = lane.as_str(),
             trigger = trigger.as_str(),
-            outcome = summary.outcome.as_str(),
-            http_status = summary.http_status.map(FeedHttpStatus::as_u16),
-            error_kind = summary.error_kind,
             duration_ms = (finished_at - started_at).num_milliseconds(),
-            "crawl job completed"
+            "crawl result recorded"
         );
         self.wake_publisher.publish(recorded);
         Ok(())
-    }
-
-    /// Records what the finished crawl leaves behind in one transaction:
-    /// the body blob, the crawl-state summary, the served requests,
-    /// and the `CrawlJobFinished` fact.
-    async fn record_completion(
-        &self,
-        job: CrawlJob,
-        outcome: FeedFetchOutcome,
-        previous_state: Option<CrawlState>,
-        started_at: DateTime<Utc>,
-        finished_at: DateTime<Utc>,
-    ) -> WorkerResult<(CrawlCompletionSummary, RecordedEvents)> {
-        let previous_conditional = previous_state
-            .as_ref()
-            .map_or_default(|state| state.conditional.clone());
-        let completion =
-            CrawlCompletion::classify(outcome, started_at, finished_at, &previous_conditional);
-        let health = CrawlHealth::for_last_result(&completion.last, previous_state.as_ref());
-
-        let state = CrawlState {
-            feed_url: job.feed_url.clone(),
-            last: completion.last,
-            health,
-            conditional: completion.conditional,
-        };
-        let recorded_events = self
-            .db
-            .with_write_tx(async |tx| {
-                let body_blob = match completion.body {
-                    Some(bytes) => Some(tx.put_blob(&bytes, finished_at).await?),
-                    None => None,
-                };
-                tx.save_crawl_state(state).await?;
-                tx.delete_crawl_requests(&job.request_ids).await?;
-                let event =
-                    CrawlJobFinishedEvent::new(job.job_id, job.feed_url, started_at, body_blob);
-                tx.record_event(event, self.clock.now()).await
-            })
-            .await?;
-        Ok((completion.summary, recorded_events))
     }
 }
 
@@ -381,14 +363,16 @@ mod tests {
 
     mod requests {
         use chrono::Utc;
-        use std::{path::Path, sync::Arc};
+        use std::{future::ready, path::Path, sync::Arc};
         use synd_feed::{
             feed::service::{
-                FeedFetchFailure, FeedFetchFailureKind, FeedFetchOutcome, FeedService,
+                FeedBodyFetchOutcome, FeedFetchFailure, FeedFetchFailureKind, FeedFetchRequest,
+                FetchFeedBody,
             },
             types::{FeedUrl, SubscriptionLabels},
         };
         use synd_support::time::SystemClock;
+        use tokio_util::sync::CancellationToken;
 
         use crate::{
             RequestCrawlCommand, SubscriberId, Subscription,
@@ -397,17 +381,36 @@ mod tests {
                 job::CrawlJobTrigger,
                 policy::CrawlPolicy,
                 request::CrawlRequestHandler,
+                result::CrawlOutcome,
                 scheduler::{CrawlScheduler, ScheduleContext},
                 target_list::CrawlTargetState,
                 worker::CrawlWorker,
             },
-            event::EventWakePublisher,
+            db::FeedRegistryDb,
+            event::{
+                Event, EventCursor, EventInterests, EventJournal, EventType, EventWakePublisher,
+                ProcessorId,
+            },
             handler::CommandHandler,
             sqlite::SqliteFeedRegistryDb,
         };
 
+        struct Timeout;
+
+        impl FetchFeedBody for Timeout {
+            fn fetch_body(
+                &self,
+                _: FeedFetchRequest,
+            ) -> impl Future<Output = FeedBodyFetchOutcome> + Send {
+                ready(FeedBodyFetchOutcome::FetchFailed(FeedFetchFailure {
+                    kind: FeedFetchFailureKind::Timeout,
+                    message: "timeout".to_owned(),
+                }))
+            }
+        }
+
         #[tokio::test]
-        async fn one_job_serves_only_the_requests_selected_for_it() -> anyhow::Result<()> {
+        async fn worker_records_the_result_and_leaves_requests_pending() -> anyhow::Result<()> {
             let db = SqliteFeedRegistryDb::migrate_and_open(Path::new(":memory:")).await?;
             let url = FeedUrl::parse("https://example.org/feed")?;
             let subscription = Subscription {
@@ -452,24 +455,45 @@ mod tests {
             let third = handler.handle(command).await?.output.request_id;
             let worker = CrawlWorker::new(
                 db.db2.clone(),
-                FeedService::new("test", 1024),
+                Timeout,
                 EventWakePublisher::new(8),
                 Arc::new(SystemClock),
             );
-            let outcome = FeedFetchOutcome::FetchFailed(FeedFetchFailure {
-                kind: FeedFetchFailureKind::Timeout,
-                message: "timeout".to_owned(),
-            });
-            let now = Utc::now();
-            worker
-                .record_completion(jobs.remove(0), outcome, None, now, now)
-                .await?;
+            let job = jobs.remove(0);
+            let job_id = job.job_id.clone();
+            let selected = job.request_ids.clone();
+            let lane = job.trigger.queue_lane();
+            worker.run(job, lane, CancellationToken::new()).await?;
+            let result = db
+                .db2
+                .with_read_tx(async |tx| tx.find_crawl_result(&job_id).await)
+                .await?
+                .expect("recorded crawl");
+            assert!(
+                matches!(result.outcome, CrawlOutcome::FetchFailed(failure) if failure.kind == FeedFetchFailureKind::Timeout)
+            );
             let pending = db
                 .db2
                 .with_read_tx(async |tx| tx.pending_crawl_requests().await)
                 .await?;
-            assert_eq!(pending.len(), 1);
-            assert_eq!(pending[0].id, third);
+            assert_eq!(pending.len(), 3);
+            for id in [first, second, third] {
+                assert!(pending.iter().any(|request| request.id == id));
+            }
+            let batch = db
+                .begin()
+                .await?
+                .read_after(
+                    &EventCursor::initial(ProcessorId::FeedProjection),
+                    EventInterests::new([EventType::CrawlJobFinishedV2]),
+                )
+                .await?;
+            assert_eq!(batch.events().len(), 1);
+            let Event::CrawlJobFinishedV2(event) = batch.events()[0].event() else {
+                panic!("expected a finished crawl");
+            };
+            assert_eq!(event.job_id, job_id);
+            assert_eq!(event.request_ids, selected);
             Ok(())
         }
     }

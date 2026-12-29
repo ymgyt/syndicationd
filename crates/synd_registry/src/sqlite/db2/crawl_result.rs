@@ -12,10 +12,6 @@ use crate::{
     },
 };
 
-#[expect(
-    dead_code,
-    reason = "pending CrawlWorker and CrawlCompletionProj integration"
-)]
 impl Transaction<'_> {
     pub(crate) async fn insert_crawl_result(
         &mut self,
@@ -65,6 +61,10 @@ impl Transaction<'_> {
         Ok(())
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "pending CrawlCompletionProj integration")
+    )]
     pub(crate) async fn find_crawl_result(
         &mut self,
         job_id: &CrawlJobId,

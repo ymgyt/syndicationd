@@ -35,6 +35,14 @@ pub trait FetchFeed: Send + Sync {
     async fn fetch_feed(&self, request: FeedFetchRequest) -> FeedFetchOutcome;
 }
 
+/// Fetches an HTTP response without parsing the feed.
+pub trait FetchFeedBody: Send + Sync {
+    fn fetch_body(
+        &self,
+        request: FeedFetchRequest,
+    ) -> impl Future<Output = FeedBodyFetchOutcome> + Send;
+}
+
 /// Request for fetching one feed URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedFetchRequest {
@@ -393,6 +401,15 @@ where
     }
 }
 
+impl<T> FetchFeedBody for Arc<T>
+where
+    T: FetchFeedBody,
+{
+    async fn fetch_body(&self, request: FeedFetchRequest) -> FeedBodyFetchOutcome {
+        self.as_ref().fetch_body(request).await
+    }
+}
+
 /// Feed Process entry point.
 #[derive(Clone)]
 pub struct FeedService {
@@ -404,6 +421,12 @@ pub struct FeedService {
 impl FetchFeed for FeedService {
     async fn fetch_feed(&self, request: FeedFetchRequest) -> FeedFetchOutcome {
         FeedService::fetch_feed(self, request).await
+    }
+}
+
+impl FetchFeedBody for FeedService {
+    async fn fetch_body(&self, request: FeedFetchRequest) -> FeedBodyFetchOutcome {
+        FeedService::fetch_body(self, request).await
     }
 }
 

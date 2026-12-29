@@ -8,7 +8,7 @@ use synd_feed::{
 };
 
 use crate::{
-    crawl::{blob::BlobRef, job::CrawlJobId, policy::CrawlPolicy},
+    crawl::{blob::BlobRef, job::CrawlJobId, policy::CrawlPolicy, request::CrawlRequestId},
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{Filter, TimelineId},
 };
@@ -43,6 +43,9 @@ pub enum Event {
     #[serde(rename = "crawl.job.finished")]
     #[strum_discriminants(strum(serialize = "crawl.job.finished"))]
     CrawlJobFinished(CrawlJobFinishedEvent),
+    #[serde(rename = "crawl.job.finished.v2")]
+    #[strum_discriminants(strum(serialize = "crawl.job.finished.v2"))]
+    CrawlJobFinishedV2(CrawlJobFinishedEventV2),
     #[serde(rename = "entry.discovered")]
     #[strum_discriminants(strum(serialize = "entry.discovered"))]
     EntryDiscovered(EntryDiscoveredEvent),
@@ -256,6 +259,13 @@ impl CrawlJobFinishedEvent {
     }
 }
 
+/// The job's HTTP result is available for completion processing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrawlJobFinishedEventV2 {
+    pub job_id: CrawlJobId,
+    pub request_ids: Vec<CrawlRequestId>,
+}
+
 /// An entry became known to the registry for the first time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntryDiscoveredEvent {
@@ -365,6 +375,10 @@ impl RegistryEvent for CrawlRequestedEvent {
 
 impl RegistryEvent for CrawlJobFinishedEvent {
     const TYPE: EventType = EventType::CrawlJobFinished;
+}
+
+impl RegistryEvent for CrawlJobFinishedEventV2 {
+    const TYPE: EventType = EventType::CrawlJobFinishedV2;
 }
 
 impl RegistryEvent for EntryDiscoveredEvent {
