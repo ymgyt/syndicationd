@@ -26,6 +26,7 @@ pub use config::{CrawlDispatchConfig, FeedRegistryConfig, FeedRegistryWorkerConf
 pub use crawl::request::{CrawlRequestId, CrawlRequestReject};
 pub use crawl::worker::{CrawlWorkerFetchConfig, CrawlWorkerPoolConfig, CrawlWorkerQueueConfig};
 pub use error::{FeedRegistryError, RegistryDbError, RegistryDbResult};
+pub use feed::FeedId;
 pub use registry::FeedRegistry;
 pub use subscription::{
     FeedSubscriptionAttrs, SubscribeOutcome, SubscriberId, Subscription, SubscriptionKey,

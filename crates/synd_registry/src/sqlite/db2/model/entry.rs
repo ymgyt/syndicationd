@@ -1,19 +1,19 @@
 use synd_feed::entry::{self, EntryId, EntryOrderKey, SyndEntry};
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
-use super::{Feed, FeedPk};
+use super::{Feed, FeedId};
 use crate::{RegistryDbError, db::document::verify_document_key};
 
 /// A catalog entry with the display order assigned when it was discovered.
 #[derive(Debug, Model)]
 #[table = "entry"]
-#[unique(feed_pk, id)]
+#[unique(feed_id, id)]
 pub(crate) struct Entry {
     #[key]
     #[column("entry_id")]
     id: String,
-    feed_pk: FeedPk,
-    #[belongs_to(key = feed_pk, references = pk)]
+    feed_id: FeedId,
+    #[belongs_to(key = feed_id, references = id)]
     feed: Deferred<Feed>,
     #[column("entry_json", type = text)]
     document: Json<entry::Entry>,
@@ -55,13 +55,13 @@ impl TryFrom<Entry> for SyndEntry {
 /// Membership of a catalog entry in the feed's latest snapshot.
 #[derive(Debug, Model)]
 #[table = "feed_entry"]
-#[key(partition = feed_pk, local = entry_id)]
+#[key(partition = feed_id, local = entry_id)]
 pub(crate) struct FeedEntry {
-    feed_pk: FeedPk,
-    #[belongs_to(key = feed_pk, references = pk)]
+    feed_id: FeedId,
+    #[belongs_to(key = feed_id, references = id)]
     feed: Deferred<Feed>,
     entry_id: String,
-    // entry_id uniquely identifies the catalog row. SQLite also checks its feed_pk.
+    // entry_id uniquely identifies the catalog row. SQLite also checks its feed_id.
     #[belongs_to(key = entry_id, references = id)]
     entry: Deferred<Entry>,
 }

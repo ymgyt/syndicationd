@@ -23,7 +23,7 @@ async fn find_for_feed(
                 s.crawl_policy_json AS crawl_policy_json
             FROM feed_subscription AS s
             INNER JOIN feed AS f
-                ON f.pk = s.feed_pk
+                ON f.id = s.feed_id
             WHERE f.url = ?
             ORDER BY s.subscriber_id
             "#,

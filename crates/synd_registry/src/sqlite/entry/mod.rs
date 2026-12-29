@@ -6,7 +6,10 @@ use super::{
     codec::{decode_stored_entry, encode_entry_json},
     error::{SqliteError, SqliteResult},
 };
-use crate::entry::{Changes, Entries};
+use crate::{
+    FeedId,
+    entry::{Changes, Entries},
+};
 
 pub(super) async fn find(
     tx: &mut Transaction<'_, Sqlite>,
@@ -45,18 +48,18 @@ pub(super) async fn find(
 
 pub(super) async fn apply_changes(
     tx: &mut Transaction<'_, Sqlite>,
-    feed_pk: i64,
+    feed_id: FeedId,
     changes: &Changes,
 ) -> SqliteResult<()> {
     for change in changes {
-        upsert(tx, feed_pk, change.entry()).await?;
+        upsert(tx, feed_id, change.entry()).await?;
     }
     Ok(())
 }
 
 pub(super) async fn sync_membership(
     tx: &mut Transaction<'_, Sqlite>,
-    feed_pk: i64,
+    feed_id: FeedId,
     membership: &[EntryId],
     preserve: &std::collections::HashSet<EntryId>,
 ) -> SqliteResult<()> {
@@ -67,7 +70,7 @@ pub(super) async fn sync_membership(
     sqlx::query(
         r#"
             DELETE FROM feed_entry
-            WHERE feed_pk = ?
+            WHERE feed_id = ?
               AND entry_id NOT IN (SELECT value FROM json_each(?))
               AND NOT EXISTS (
                   SELECT 1
@@ -76,7 +79,7 @@ pub(super) async fn sync_membership(
               )
             "#,
     )
-    .bind(feed_pk)
+    .bind(feed_id)
     .bind(retained_ids_json)
     .bind(&entry_ids_json)
     .execute(&mut **tx)
@@ -84,14 +87,14 @@ pub(super) async fn sync_membership(
 
     sqlx::query(
         r#"
-            INSERT INTO feed_entry (feed_pk, entry_id)
+            INSERT INTO feed_entry (feed_id, entry_id)
             SELECT ?, CAST(value AS TEXT)
             FROM json_each(?)
             WHERE true
-            ON CONFLICT(feed_pk, entry_id) DO NOTHING
+            ON CONFLICT(feed_id, entry_id) DO NOTHING
             "#,
     )
-    .bind(feed_pk)
+    .bind(feed_id)
     .bind(entry_ids_json)
     .execute(&mut **tx)
     .await?;
@@ -101,21 +104,21 @@ pub(super) async fn sync_membership(
 
 async fn upsert(
     tx: &mut Transaction<'_, Sqlite>,
-    feed_pk: i64,
+    feed_id: FeedId,
     entry: &SyndEntry,
 ) -> SqliteResult<()> {
     let entry_json = encode_entry_json(entry.entry())?;
     let result = sqlx::query(
         r#"
-            INSERT INTO entry (entry_id, feed_pk, entry_json, order_time)
+            INSERT INTO entry (entry_id, feed_id, entry_json, order_time)
             VALUES (?, ?, ?, ?)
             ON CONFLICT(entry_id) DO UPDATE SET
                 entry_json = excluded.entry_json
-            WHERE entry.feed_pk = excluded.feed_pk
+            WHERE entry.feed_id = excluded.feed_id
             "#,
     )
     .bind(entry.entry().id().as_str())
-    .bind(feed_pk)
+    .bind(feed_id)
     .bind(entry_json)
     .bind(entry.order_key().as_datetime())
     .execute(&mut **tx)
@@ -123,7 +126,7 @@ async fn upsert(
 
     if result.rows_affected() != 1 {
         return Err(SqliteError::EntryWriteCount {
-            feed_pk,
+            feed_id,
             entry_id: entry.entry().id().clone(),
             rows_affected: result.rows_affected(),
         });

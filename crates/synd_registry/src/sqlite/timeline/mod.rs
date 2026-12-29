@@ -55,7 +55,7 @@ async fn remove_feed_entries(
                 SELECT e.entry_id
                 FROM entry AS e
                 INNER JOIN feed AS f
-                    ON f.pk = e.feed_pk
+                    ON f.id = e.feed_id
                 WHERE f.url = ?
               )
             "#,
@@ -90,7 +90,7 @@ async fn remove_feed_entries(
                     SELECT e.entry_id
                     FROM entry AS e
                     INNER JOIN feed AS f
-                        ON f.pk = e.feed_pk
+                        ON f.id = e.feed_id
                     WHERE f.url = ?
                   )
             ) AS ranked
@@ -191,8 +191,8 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         sqlx::query_as(
             r#"SELECT f.url, e.entry_id
                FROM feed_subscription AS s
-               JOIN feed AS f ON f.pk = s.feed_pk
-               JOIN entry AS e ON e.feed_pk = f.pk
+               JOIN feed AS f ON f.id = s.feed_id
+               JOIN entry AS e ON e.feed_id = f.id
                WHERE s.subscriber_id = ?
                ORDER BY f.url, e.entry_id"#,
         )
@@ -207,7 +207,7 @@ impl TimelineDb for super::SqliteRegistryTx<'_> {
         sqlx::query_scalar(
             r#"SELECT fe.entry_id
                FROM feed_entry AS fe
-               JOIN feed AS f ON f.pk = fe.feed_pk
+               JOIN feed AS f ON f.id = fe.feed_id
                WHERE f.url = ?
                ORDER BY fe.entry_id"#,
         )

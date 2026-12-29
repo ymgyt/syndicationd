@@ -1,19 +1,19 @@
 use synd_feed::types::{self, SubscriptionLabels};
 use toasty::{Deferred, Json, Model, schema::QueryMany};
 
-use super::{Feed, FeedPk, FeedUrl};
+use super::{Feed, FeedId, FeedUrl};
 use crate::{SubscriberId, crawl::policy::CrawlPolicy};
 
 /// One subscriber's terms for reading a registered feed.
 #[derive(Debug, Model)]
 #[table = "feed_subscription"]
-#[key(subscriber_id, feed_pk)]
+#[key(subscriber_id, feed_id)]
 pub(crate) struct FeedSubscription {
     pub(crate) subscriber_id: String,
     // Toasty uses this index to resolve Feed::subscriptions by its foreign key.
     #[index]
-    pub(crate) feed_pk: FeedPk,
-    #[belongs_to(key = feed_pk, references = pk)]
+    pub(crate) feed_id: FeedId,
+    #[belongs_to(key = feed_id, references = id)]
     pub(crate) feed: Deferred<Feed>,
     // TODO: In the Toasty migration (#485), rename labels_json to labels and keep the JSON object.
     #[column("labels_json", type = text)]

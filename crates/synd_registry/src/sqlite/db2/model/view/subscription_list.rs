@@ -4,7 +4,7 @@ use toasty::{
     stmt::{Expr, IntoExpr},
 };
 
-use super::super::{FeedPk, FeedUrl};
+use super::super::{FeedId, FeedUrl};
 use crate::{RegistryDbError, SubscriberId, crawl::policy::CrawlPolicy};
 
 /// One subscription and its feed URL, read from the SQLite view.
@@ -12,11 +12,11 @@ use crate::{RegistryDbError, SubscriberId, crawl::policy::CrawlPolicy};
 // Toasty generates a table and index for this model.
 #[derive(Debug, Model)]
 #[table = "subscription_list"]
-#[key(subscriber_id, feed_pk)]
+#[key(subscriber_id, feed_id)]
 pub(crate) struct FeedSubscriptionView {
     #[index]
     subscriber_id: String,
-    feed_pk: FeedPk,
+    feed_id: FeedId,
     feed_url: FeedUrl,
     #[column(type = text)]
     labels: Json<SubscriptionLabels>,

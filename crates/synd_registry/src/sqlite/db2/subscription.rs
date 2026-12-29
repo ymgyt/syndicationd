@@ -53,11 +53,11 @@ impl Transaction<'_> {
         &mut self,
         subscription: &Subscription,
     ) -> RegistryDbResult<()> {
-        let feed_pk =
-            model::Feed::find_or_create_pk(&mut self.inner, &subscription.feed_url).await?;
+        let feed_id =
+            model::Feed::find_or_create_id(&mut self.inner, &subscription.feed_url).await?;
         FeedSubscription::create()
             .subscriber_id(subscription.subscriber_id.as_str())
-            .feed_pk(feed_pk)
+            .feed_id(feed_id)
             .labels(Json(subscription.labels.clone()))
             .crawl_policy(Json(subscription.crawl_policy))
             .subscribed_at(subscription.subscribed_at.to_rfc3339())

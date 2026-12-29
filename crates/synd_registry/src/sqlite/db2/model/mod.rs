@@ -26,7 +26,7 @@ pub(crate) use crawl_target::{CrawlTarget, CrawlTargetState};
 pub(crate) use entry::{Entry, FeedEntry};
 pub(crate) use event_cursor::EventCursor;
 pub(crate) use event_journal::EventJournal;
-pub(crate) use feed::{Feed, FeedPk};
+pub(crate) use feed::{Feed, FeedId};
 pub(crate) use feed_snapshot::FeedSnapshot;
 pub(crate) use feed_url::FeedUrl;
 pub(crate) use subscriber_id::SubscriberId;

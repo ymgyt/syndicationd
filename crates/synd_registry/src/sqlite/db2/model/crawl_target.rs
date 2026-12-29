@@ -1,6 +1,6 @@
 use toasty::{Deferred, Embed, Json, Model};
 
-use super::{Feed, FeedPk};
+use super::{Feed, FeedId};
 use crate::crawl::policy::CrawlPolicy;
 
 /// A feed's subscription-derived crawl policy.
@@ -8,8 +8,8 @@ use crate::crawl::policy::CrawlPolicy;
 #[table = "crawl_target"]
 pub(crate) struct CrawlTarget {
     #[key]
-    feed_pk: FeedPk,
-    #[belongs_to(key = feed_pk, references = pk)]
+    feed_id: FeedId,
+    #[belongs_to(key = feed_id, references = id)]
     pub(crate) feed: Deferred<Feed>,
     pub(crate) state: CrawlTargetState,
     #[column("effective_policy_json", type = text)]

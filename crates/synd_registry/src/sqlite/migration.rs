@@ -2,13 +2,16 @@ use std::{path::Path, time::Instant};
 
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, ErrorCode, OpenFlags};
-use sqlx::{ConnectOptions as _, Connection as _, SqliteConnection, migrate::MigrateError};
+use sqlx::{
+    ConnectOptions as _, Connection as _, QueryBuilder, Sqlite, SqliteConnection,
+    migrate::MigrateError,
+};
 use thiserror::Error;
 use tokio::task;
 use tracing::{debug, info};
 
 use super::SqliteFeedRegistryDb;
-use crate::{CrawlRequestId, RegistryDbError};
+use crate::{CrawlRequestId, FeedId, RegistryDbError};
 
 #[derive(Debug, Error)]
 pub(super) enum MigrationError {
@@ -111,15 +114,15 @@ impl SqliteFeedRegistryDb {
         // Until the Toasty migration, use run_direct to avoid the Acquire lifetime
         // bounds that prevent the daemon future from satisfying Send.
         migrator.run_direct(Some(17), connection, false).await?;
-        // Keep the legacy requests and their generated IDs under one writer lock.
+        // Prepare the temporary mappings under the same writer lock as their migrations.
         let mut tx = connection.begin_with("BEGIN IMMEDIATE").await?;
-        let migrated: bool =
-            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM _sqlx_migrations WHERE version = 18)")
-                .fetch_one(&mut *tx)
-                .await?;
-        if !migrated {
+        if !Self::migration_applied(&mut tx, 18).await? {
             Self::prepare_pending_crawls(&mut tx).await?;
-            migrator.run_direct(Some(18), &mut *tx, false).await?;
+        }
+        migrator.run_direct(Some(20), &mut *tx, false).await?;
+        if !Self::migration_applied(&mut tx, 21).await? {
+            Self::prepare_feed_ids(&mut tx).await?;
+            migrator.run_direct(Some(21), &mut *tx, false).await?;
         }
         tx.commit().await?;
         migrator.run_direct(None, connection, false).await?;
@@ -129,6 +132,16 @@ impl SqliteFeedRegistryDb {
             "SQLite database ready"
         );
         Ok(())
+    }
+
+    async fn migration_applied(
+        connection: &mut SqliteConnection,
+        version: i64,
+    ) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM _sqlx_migrations WHERE version = ?)")
+            .bind(version)
+            .fetch_one(connection)
+            .await
     }
 
     async fn prepare_pending_crawls(connection: &mut SqliteConnection) -> Result<(), sqlx::Error> {
@@ -146,6 +159,23 @@ impl SqliteFeedRegistryDb {
             .bind(requested_at.timestamp_micros())
             .execute(&mut *connection)
             .await?;
+        }
+        Ok(())
+    }
+
+    async fn prepare_feed_ids(connection: &mut SqliteConnection) -> Result<(), sqlx::Error> {
+        sqlx::query("CREATE TEMP TABLE feed_ids (pk INTEGER PRIMARY KEY, id BLOB NOT NULL)")
+            .execute(&mut *connection)
+            .await?;
+        let keys = sqlx::query_scalar::<_, i64>("SELECT pk FROM feed")
+            .fetch_all(&mut *connection)
+            .await?;
+        for batch in keys.chunks(500) {
+            let mut insert = QueryBuilder::<Sqlite>::new("INSERT INTO temp.feed_ids (pk, id) ");
+            insert.push_values(batch, |mut row, pk| {
+                row.push_bind(*pk).push_bind(FeedId::generate());
+            });
+            insert.build().execute(&mut *connection).await?;
         }
         Ok(())
     }

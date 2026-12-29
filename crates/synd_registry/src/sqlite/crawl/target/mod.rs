@@ -13,7 +13,7 @@ use crate::{
 };
 
 async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> SqliteResult<()> {
-    let feed_pk = feed::resolve_pk(tx, &target.feed_url).await?;
+    let feed_id = feed::resolve_id(tx, &target.feed_url).await?;
     let (state, policy) = match &target.state {
         CrawlTargetState::Active { effective_policy } => (
             "active",
@@ -25,17 +25,17 @@ async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> Sqlit
     sqlx::query(
         r#"
             INSERT INTO crawl_target (
-                feed_pk,
+                feed_id,
                 state,
                 effective_policy_json
             )
             VALUES (?, ?, ?)
-            ON CONFLICT(feed_pk) DO UPDATE SET
+            ON CONFLICT(feed_id) DO UPDATE SET
                 state = excluded.state,
                 effective_policy_json = excluded.effective_policy_json
             "#,
     )
-    .bind(feed_pk)
+    .bind(feed_id)
     .bind(state)
     .bind(policy)
     .execute(&mut **tx)
@@ -56,7 +56,7 @@ async fn find(
                 ct.effective_policy_json AS effective_policy_json
             FROM crawl_target AS ct
             INNER JOIN feed AS f
-                ON f.pk = ct.feed_pk
+                ON f.id = ct.feed_id
             WHERE f.url = ?
             "#,
     )

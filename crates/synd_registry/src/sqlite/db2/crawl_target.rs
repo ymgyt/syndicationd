@@ -17,7 +17,7 @@ impl Transaction<'_> {
         let fields = model::CrawlTarget::fields();
         let mut page = model::CrawlTarget::filter(fields.state().is_active())
             .include(fields.feed())
-            .order_by(fields.feed_pk().asc())
+            .order_by(fields.feed_id().asc())
             .paginate(1_000)
             .exec(&mut self.inner)
             .await?;
@@ -55,8 +55,8 @@ impl Transaction<'_> {
         url: &FeedUrl,
         state: &CrawlTargetState,
     ) -> RegistryDbResult<()> {
-        let feed_pk = model::Feed::filter_by_url(model::FeedUrl::from(url))
-            .select(model::Feed::fields().pk())
+        let feed_id = model::Feed::filter_by_url(model::FeedUrl::from(url))
+            .select(model::Feed::fields().id())
             .one()
             .exec(&mut self.inner)
             .await?;
@@ -67,7 +67,7 @@ impl Transaction<'_> {
             ),
             CrawlTargetState::Inactive => (model::CrawlTargetState::Inactive, None),
         };
-        model::CrawlTarget::upsert_by_feed_pk(feed_pk)
+        model::CrawlTarget::upsert_by_feed_id(feed_id)
             .state(state)
             .effective_policy(policy)
             .exec(&mut self.inner)

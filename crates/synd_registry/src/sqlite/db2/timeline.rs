@@ -68,8 +68,8 @@ impl Transaction<'_> {
                 .subscriber_id()
                 .eq(subscriber_id.as_str()),
         )
-        .select(FeedSubscription::fields().feed_pk());
-        let rows = Entry::filter(Entry::fields().feed_pk().in_query(feeds))
+        .select(FeedSubscription::fields().feed_id());
+        let rows = Entry::filter(Entry::fields().feed_id().in_query(feeds))
             .order_by(Entry::fields().feed().url().asc())
             .order_by(Entry::fields().id().asc())
             .select((Entry::fields().feed().url(), Entry::fields().id()))

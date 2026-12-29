@@ -2,7 +2,7 @@ use synd_feed::entry::EntryId;
 
 use super::compression::CompressionError;
 use crate::{
-    RegistryDbError, RegistryDbResult,
+    FeedId, RegistryDbError, RegistryDbResult,
     db::document::DocumentKeyMismatch,
     event::{EventEncodingError, InvalidCursorPosition},
 };
@@ -28,9 +28,9 @@ pub(crate) enum SqliteError {
     NotFound { entity: &'static str, key: String },
     #[error(transparent)]
     DocumentKeyMismatch(#[from] DocumentKeyMismatch),
-    #[error("entry write affected {rows_affected} rows: feed_pk={feed_pk}, entry_id={entry_id}")]
+    #[error("entry write affected {rows_affected} rows: feed_id={feed_id}, entry_id={entry_id}")]
     EntryWriteCount {
-        feed_pk: i64,
+        feed_id: FeedId,
         entry_id: EntryId,
         rows_affected: u64,
     },

@@ -38,7 +38,7 @@ pub(super) async fn find_filter_contexts(
 ) -> SqliteResult<FilterContexts> {
     let rows = sqlx::query_as::<_, (FeedUrl, String, String)>(
         r#"SELECT f.url, s.subscriber_id, s.labels_json FROM feed AS f
-           JOIN feed_subscription AS s ON s.feed_pk = f.pk
+           JOIN feed_subscription AS s ON s.feed_id = f.id
            WHERE f.url IN (SELECT value FROM json_each(?))"#,
     )
     .bind(serde_json::to_string(feeds)?)
@@ -67,7 +67,7 @@ pub(super) async fn find_selection_entries(
 ) -> SqliteResult<SelectionEntries> {
     let rows = sqlx::query_as::<_, (FeedUrl, String, String)>(
         r#"SELECT f.url, e.entry_id, e.entry_json FROM entry AS e
-           JOIN feed AS f ON f.pk = e.feed_pk
+           JOIN feed AS f ON f.id = e.feed_id
            WHERE e.entry_id IN (SELECT value FROM json_each(?))"#,
     )
     .bind(serde_json::to_string(ids)?)

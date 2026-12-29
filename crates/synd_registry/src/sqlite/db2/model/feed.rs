@@ -1,20 +1,34 @@
 use synd_feed::types;
 use toasty::{Deferred, Embed, Executor, Model, schema::QueryMany, stmt::in_list};
+use uuid::Uuid;
 
-use super::{CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
-use crate::{RegistryDbError, RegistryDbResult, db::document::verify_document_key};
+use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
+use crate::{RegistryDbError, RegistryDbResult, db::document::verify_document_key, feed};
 
-/// Internal feed identity shared by the feed row and its foreign keys.
+/// Feed identity stored as a SQLite UUID blob.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
-pub(crate) struct FeedPk(i64);
+pub(crate) struct FeedId(Uuid);
+
+impl From<FeedId> for feed::FeedId {
+    fn from(id: FeedId) -> Self {
+        id.0.into()
+    }
+}
+
+impl AsDb for feed::FeedId {
+    type Db = FeedId;
+
+    fn as_db(&self) -> FeedId {
+        FeedId(self.as_uuid())
+    }
+}
 
 /// A registered feed endpoint, including feeds that have never been crawled.
 #[derive(Debug, Model)]
 #[table = "feed"]
 pub(crate) struct Feed {
     #[key]
-    #[auto]
-    pub(crate) pk: FeedPk,
+    pub(crate) id: FeedId,
     #[unique]
     pub(crate) url: FeedUrl,
     #[has_many]
@@ -30,20 +44,22 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
-    pub(crate) async fn find_or_create_pk(
+    pub(crate) async fn find_or_create_id(
         executor: &mut impl Executor,
         url: &types::FeedUrl,
-    ) -> RegistryDbResult<FeedPk> {
+    ) -> RegistryDbResult<FeedId> {
         let url = FeedUrl::from(url);
-        if let Some(pk) = Self::filter_by_url(url.clone())
-            .select(Self::fields().pk())
+        if let Some(id) = Self::filter_by_url(url.clone())
+            .select(Self::fields().id())
             .first()
             .exec(executor)
             .await?
         {
-            return Ok(pk);
+            return Ok(id);
         }
-        Ok(Self::create().url(url).exec(executor).await?.pk)
+        let id = feed::FeedId::generate().as_db();
+        Self::create().id(id).url(url).exec(executor).await?;
+        Ok(id)
     }
 
     pub(crate) fn for_urls(urls: &[types::FeedUrl]) -> QueryMany<Self> {
