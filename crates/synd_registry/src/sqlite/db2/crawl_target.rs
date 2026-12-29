@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use synd_feed::types::FeedUrl;
 use toasty::Json;
 
@@ -19,26 +18,13 @@ impl Transaction<'_> {
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlTarget>> {
         let fields = model::CrawlTarget::fields();
-        let row = model::Feed::filter_by_url(model::FeedUrl::from(url))
-            .target()
-            .select((
-                fields.feed().url(),
-                fields.state(),
-                fields.effective_policy(),
-                fields.manual_requested_at(),
-            ))
+        model::CrawlTarget::filter(fields.feed().url().eq(model::FeedUrl::from(url)))
+            .include(fields.feed())
             .first()
             .exec(&mut self.inner)
-            .await?;
-        let Some((feed_url, state, policy, requested_at)) = row else {
-            return Ok(None);
-        };
-
-        Ok(Some(CrawlTarget {
-            feed_url: FeedUrl::try_from(feed_url).map_err(RegistryDbError::permanent)?,
-            state: decode_target_state(state, policy)?,
-            manual_requested_at: decode_requested_at(requested_at.as_deref())?,
-        }))
+            .await?
+            .map(CrawlTarget::try_from)
+            .transpose()
     }
 
     pub(crate) async fn save_crawl_target_state(
@@ -58,7 +44,6 @@ impl Transaction<'_> {
             ),
             CrawlTargetState::Inactive => (model::CrawlTargetState::Inactive, None),
         };
-        // Only the request and completion handlers write manual_requested_at.
         model::CrawlTarget::upsert_by_feed_pk(feed_pk)
             .state(state)
             .effective_policy(policy)
@@ -66,37 +51,22 @@ impl Transaction<'_> {
             .await?;
         Ok(())
     }
+}
 
-    pub(crate) async fn save_manual_request(
-        &mut self,
-        target: &CrawlTarget,
-    ) -> RegistryDbResult<()> {
-        model::Feed::filter_by_url(model::FeedUrl::from(&target.feed_url))
-            .target()
-            .update()
-            .manual_requested_at(target.manual_requested_at.map(|at| at.to_rfc3339()))
-            .exec(&mut self.inner)
-            .await?;
-        Ok(())
-    }
+impl TryFrom<model::CrawlTarget> for CrawlTarget {
+    type Error = RegistryDbError;
 
-    pub(crate) async fn clear_manual_request(
-        &mut self,
-        url: &FeedUrl,
-        started_at: DateTime<Utc>,
-    ) -> RegistryDbResult<()> {
-        model::Feed::filter_by_url(model::FeedUrl::from(url))
-            .target()
-            .filter(
-                model::CrawlTarget::fields()
-                    .manual_requested_at()
-                    .le(started_at.to_rfc3339()),
-            )
-            .update()
-            .manual_requested_at(None::<String>)
-            .exec(&mut self.inner)
-            .await?;
-        Ok(())
+    fn try_from(target: model::CrawlTarget) -> RegistryDbResult<Self> {
+        if target.feed.is_unloaded() {
+            return Err(RegistryDbError::invariant(
+                "crawl target feed was not loaded",
+            ));
+        }
+        let feed = target.feed.into_inner();
+        Ok(Self {
+            feed_url: FeedUrl::try_from(feed.url).map_err(RegistryDbError::permanent)?,
+            state: decode_target_state(target.state, target.effective_policy)?,
+        })
     }
 }
 
@@ -118,13 +88,6 @@ fn decode_target_state(
     }
 }
 
-fn decode_requested_at(value: Option<&str>) -> RegistryDbResult<Option<DateTime<Utc>>> {
-    value
-        .map(str::parse)
-        .transpose()
-        .map_err(RegistryDbError::permanent)
-}
-
 impl TryFrom<model::Feed> for CrawlDueInput {
     type Error = RegistryDbError;
 
@@ -143,7 +106,6 @@ impl TryFrom<model::Feed> for CrawlDueInput {
         Ok(Self {
             feed_url,
             polling: effective_policy.polling,
-            manual_requested_at: decode_requested_at(row.manual_requested_at.as_deref())?,
             state: feed
                 .crawl_state
                 .into_inner()

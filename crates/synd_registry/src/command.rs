@@ -1,7 +1,7 @@
 use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
 
 use crate::{
-    crawl::{policy::CrawlPolicy, request::RequestCrawlOutcome},
+    crawl::{policy::CrawlPolicy, request::CrawlRequestId},
     subscription::{SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome},
     timeline::{CelText, TimelineId},
 };
@@ -81,5 +81,5 @@ pub struct RequestCrawlCommand {
 /// Result returned after handling a crawl request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RequestCrawlOutput {
-    pub outcome: RequestCrawlOutcome,
+    pub request_id: CrawlRequestId,
 }

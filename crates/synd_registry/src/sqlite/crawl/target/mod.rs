@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use sqlx::{Sqlite, Transaction};
 use synd_feed::types::FeedUrl;
 
@@ -23,8 +22,6 @@ async fn upsert(tx: &mut Transaction<'_, Sqlite>, target: &CrawlTarget) -> Sqlit
         CrawlTargetState::Inactive => ("inactive", None),
     };
 
-    // A pending manual request belongs to the request/completion lifecycle
-    // and is preserved across target upserts.
     sqlx::query(
         r#"
             INSERT INTO crawl_target (
@@ -56,8 +53,7 @@ async fn find(
             SELECT
                 f.url AS feed_url,
                 ct.state AS state,
-                ct.effective_policy_json AS effective_policy_json,
-                ct.manual_requested_at
+                ct.effective_policy_json AS effective_policy_json
             FROM crawl_target AS ct
             INNER JOIN feed AS f
                 ON f.pk = ct.feed_pk
@@ -76,7 +72,6 @@ struct CrawlTargetRow {
     feed_url: String,
     state: String,
     effective_policy_json: Option<String>,
-    manual_requested_at: Option<DateTime<Utc>>,
 }
 
 impl CrawlTargetRow {
@@ -106,7 +101,6 @@ impl CrawlTargetRow {
         Ok(CrawlTarget {
             feed_url: FeedUrl::parse(&self.feed_url).decode()?,
             state,
-            manual_requested_at: self.manual_requested_at,
         })
     }
 }

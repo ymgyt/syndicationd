@@ -23,7 +23,7 @@ pub use command::{
     UpdateTimelineCommand,
 };
 pub use config::{CrawlDispatchConfig, FeedRegistryConfig, FeedRegistryWorkerConfig};
-pub use crawl::request::{CrawlRequestReject, RequestCrawlOutcome};
+pub use crawl::request::{CrawlRequestId, CrawlRequestReject};
 pub use crawl::worker::{CrawlWorkerFetchConfig, CrawlWorkerPoolConfig, CrawlWorkerQueueConfig};
 pub use error::{FeedRegistryError, RegistryDbError, RegistryDbResult};
 pub use registry::FeedRegistry;

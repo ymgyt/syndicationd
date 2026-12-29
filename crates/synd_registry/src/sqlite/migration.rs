@@ -1,13 +1,14 @@
 use std::{path::Path, time::Instant};
 
+use chrono::{DateTime, Utc};
 use rusqlite::{Connection, ErrorCode, OpenFlags};
-use sqlx::{ConnectOptions as _, SqliteConnection, migrate::MigrateError};
+use sqlx::{ConnectOptions as _, Connection as _, SqliteConnection, migrate::MigrateError};
 use thiserror::Error;
 use tokio::task;
 use tracing::{debug, info};
 
 use super::SqliteFeedRegistryDb;
-use crate::RegistryDbError;
+use crate::{CrawlRequestId, RegistryDbError};
 
 #[derive(Debug, Error)]
 pub(super) enum MigrationError {
@@ -107,12 +108,81 @@ impl SqliteFeedRegistryDb {
             .map_or(0, |migration| migration.version);
         let started_at = Instant::now();
         debug!(schema_version, "Running SQLite migrations");
+        migrator.run_to(17, &mut *connection).await?;
+        // Keep the legacy requests and their generated IDs under one writer lock.
+        let mut tx = connection.begin_with("BEGIN IMMEDIATE").await?;
+        let migrated: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM _sqlx_migrations WHERE version = 18)")
+                .fetch_one(&mut *tx)
+                .await?;
+        if !migrated {
+            Self::prepare_pending_crawls(&mut tx).await?;
+            migrator.run_to(18, &mut *tx).await?;
+        }
+        tx.commit().await?;
         migrator.run(connection).await?;
         info!(
             schema_version,
             duration_ms = started_at.elapsed().as_millis(),
             "SQLite database ready"
         );
+        Ok(())
+    }
+
+    async fn prepare_pending_crawls(connection: &mut SqliteConnection) -> Result<(), sqlx::Error> {
+        sqlx::query("CREATE TEMP TABLE pending_crawls (feed_pk INTEGER PRIMARY KEY, id BLOB NOT NULL, requested_at INTEGER NOT NULL)")
+            .execute(&mut *connection).await?;
+        let pending = sqlx::query_as::<_, (i64, DateTime<Utc>)>(
+            "SELECT feed_pk, manual_requested_at FROM crawl_target WHERE manual_requested_at IS NOT NULL",
+        ).fetch_all(&mut *connection).await?;
+        for (feed_pk, requested_at) in pending {
+            sqlx::query(
+                "INSERT INTO temp.pending_crawls (feed_pk, id, requested_at) VALUES (?, ?, ?)",
+            )
+            .bind(feed_pk)
+            .bind(CrawlRequestId::generate().as_uuid())
+            .bind(requested_at.timestamp_micros())
+            .execute(&mut *connection)
+            .await?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use uuid::Uuid;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn migrates_pending_requests_once() -> anyhow::Result<()> {
+        let mut db = SqliteConnection::connect(":memory:").await?;
+        sqlx::migrate!("./migrations").run_to(17, &mut db).await?;
+        sqlx::raw_sql(
+            "INSERT INTO feed (pk, url) VALUES (1, 'https://example.org/a'), (2, 'https://example.org/b');
+             INSERT INTO crawl_target (feed_pk, state, manual_requested_at) VALUES
+                 (1, 'inactive', '2026-12-29T01:02:03.456789+00:00'), (2, 'inactive', NULL);",
+        ).execute(&mut db).await?;
+
+        SqliteFeedRegistryDb::migrate_sqlx(&mut db).await?;
+        let pending = sqlx::query_as::<_, (Uuid, String, i64)>(
+            "SELECT id, url, requested_at FROM crawl_request",
+        )
+        .fetch_all(&mut db)
+        .await?;
+        assert_eq!(pending.len(), 1);
+        let (id, url, requested_at) = &pending[0];
+        assert_eq!(id.get_version_num(), 7);
+        assert_eq!(url, "https://example.org/a");
+        let original: DateTime<Utc> = "2026-12-29T01:02:03.456789Z".parse()?;
+        assert_eq!(*requested_at, original.timestamp_micros());
+
+        SqliteFeedRegistryDb::migrate_sqlx(&mut db).await?;
+        let ids = sqlx::query_scalar::<_, Uuid>("SELECT id FROM crawl_request")
+            .fetch_all(&mut db)
+            .await?;
+        assert_eq!(ids, [*id]);
         Ok(())
     }
 }

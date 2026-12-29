@@ -3,6 +3,8 @@ use std::error::Error as StdError;
 use synd_feed::types::TimelineName;
 use thiserror::Error;
 
+use crate::crawl::request::CrawlRequestError;
+
 /// Result type returned by registry storage adapters.
 pub type RegistryDbResult<T> = Result<T, RegistryDbError>;
 
@@ -54,4 +56,13 @@ pub enum FeedRegistryError {
     Rejected(#[from] crate::subscription::SubReject),
     #[error(transparent)]
     CrawlRequestRejected(#[from] crate::crawl::request::CrawlRequestReject),
+}
+
+impl From<CrawlRequestError> for FeedRegistryError {
+    fn from(err: CrawlRequestError) -> Self {
+        match err {
+            CrawlRequestError::Rejected(reason) => reason.into(),
+            CrawlRequestError::Db(err) => err.into(),
+        }
+    }
 }

@@ -3,55 +3,35 @@ use synd_feed::types::FeedUrl;
 use tracing::{debug, info};
 
 use crate::{
-    crawl::{
-        policy::{CrawlPolicy, PollingInterval, PollingPolicy},
-        request::{CrawlRequestDecision, CrawlRequestReject},
-    },
+    crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
     event::{
-        CrawlRequestedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
-        CrawlTargetPolicyChangedEvent, Event, EventInput, EventType, FeedSubscribedEvent,
-        FeedUnsubscribedEvent, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
-        RegistryEvent, SubEvent, SubscriptionChangedEvent,
+        CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
+        Event, EventInput, EventType, FeedSubscribedEvent, FeedUnsubscribedEvent, Processor,
+        ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent, SubEvent,
+        SubscriptionChangedEvent,
     },
     sqlite::db2,
     subscription::SubscriptionKey,
 };
 
-/// A feed's subscription-derived crawl policy and pending manual request.
+/// A feed's subscription-derived crawl policy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlTarget {
     pub feed_url: FeedUrl,
     pub state: CrawlTargetState,
-    pub(crate) manual_requested_at: Option<DateTime<Utc>>,
 }
 
 impl CrawlTarget {
     pub fn new(feed_url: FeedUrl, state: CrawlTargetState) -> Self {
-        Self {
-            feed_url,
-            state,
-            manual_requested_at: None,
-        }
+        Self { feed_url, state }
     }
 
     pub fn inactive(feed_url: FeedUrl) -> Self {
         Self::new(feed_url, CrawlTargetState::Inactive)
     }
 
-    pub(super) fn request_crawl(
-        &mut self,
-        now: DateTime<Utc>,
-    ) -> Result<CrawlRequestDecision, CrawlRequestReject> {
-        if self.state == CrawlTargetState::Inactive {
-            return Err(CrawlRequestReject::NotActiveTarget(self.feed_url.clone()));
-        }
-        if self.manual_requested_at.is_some() {
-            return Ok(CrawlRequestDecision::AlreadyPending);
-        }
-        self.manual_requested_at = Some(now);
-        Ok(CrawlRequestDecision::Requested(CrawlRequestedEvent::new(
-            self.feed_url.clone(),
-        )))
+    pub fn is_active(&self) -> bool {
+        matches!(self.state, CrawlTargetState::Active { .. })
     }
 
     /// The lifecycle event represented by the transition from `previous` to

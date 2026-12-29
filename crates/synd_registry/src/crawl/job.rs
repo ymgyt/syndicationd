@@ -1,11 +1,14 @@
 use std::fmt;
 
-use chrono::{DateTime, Utc};
 use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
 use synd_feed::{feed::service::FeedFetchRequest, types::FeedUrl};
 
-use crate::crawl::state::CrawlState;
+use crate::crawl::{
+    due::{CrawlDue, DueReason},
+    request::CrawlRequestId,
+    state::CrawlState,
+};
 
 /// One fetch selected by the scheduler for dispatch.
 ///
@@ -16,24 +19,26 @@ pub struct CrawlJob {
     pub job_id: CrawlJobId,
     pub feed_url: FeedUrl,
     pub trigger: CrawlJobTrigger,
-    pub started_at: DateTime<Utc>,
+    pub request_ids: Vec<CrawlRequestId>,
+}
+
+impl From<CrawlDue> for CrawlJob {
+    fn from(due: CrawlDue) -> Self {
+        let (trigger, request_ids) = match due.reason {
+            DueReason::Periodic => (CrawlJobTrigger::PeriodicDue, Vec::new()),
+            DueReason::Retry => (CrawlJobTrigger::RetryDue, Vec::new()),
+            DueReason::Requested(ids) => (CrawlJobTrigger::Requested, ids),
+        };
+        Self {
+            job_id: CrawlJobId::generate(),
+            feed_url: due.feed_url,
+            trigger,
+            request_ids,
+        }
+    }
 }
 
 impl CrawlJob {
-    pub fn new(
-        job_id: CrawlJobId,
-        feed_url: FeedUrl,
-        trigger: CrawlJobTrigger,
-        started_at: DateTime<Utc>,
-    ) -> Self {
-        Self {
-            job_id,
-            feed_url,
-            trigger,
-            started_at,
-        }
-    }
-
     /// Builds the conditional fetch request for this job from the previous
     /// crawl state.
     pub(super) fn fetch_request(&self, previous_state: Option<&CrawlState>) -> FeedFetchRequest {
@@ -71,7 +76,7 @@ impl fmt::Display for CrawlJobId {
 #[serde(rename_all = "snake_case")]
 pub enum CrawlJobTrigger {
     PeriodicDue,
-    ManualRequest,
+    Requested,
     RetryDue,
 }
 
@@ -79,7 +84,7 @@ impl CrawlJobTrigger {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::PeriodicDue => "periodic_due",
-            Self::ManualRequest => "manual_request",
+            Self::Requested => "requested",
             Self::RetryDue => "retry_due",
         }
     }
@@ -87,7 +92,7 @@ impl CrawlJobTrigger {
     /// The worker queue lane that runs jobs with this trigger.
     pub fn queue_lane(self) -> CrawlJobQueueLane {
         match self {
-            Self::ManualRequest => CrawlJobQueueLane::Manual,
+            Self::Requested => CrawlJobQueueLane::Manual,
             Self::RetryDue => CrawlJobQueueLane::Retry,
             Self::PeriodicDue => CrawlJobQueueLane::Default,
         }

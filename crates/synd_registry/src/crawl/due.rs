@@ -3,7 +3,7 @@ use std::{fmt, time::Duration};
 use chrono::{DateTime, Utc};
 use synd_feed::types::FeedUrl;
 
-use crate::crawl::{job::CrawlJobTrigger, policy::PollingPolicy, state::CrawlState};
+use crate::crawl::{policy::PollingPolicy, request::CrawlRequestId, state::CrawlState};
 
 /// Base delay applied to the first crawl retry after a failure.
 const RETRY_BACKOFF_BASE: Duration = Duration::from_mins(1);
@@ -12,36 +12,28 @@ const RETRY_BACKOFF_BASE: Duration = Duration::from_mins(1);
 const RETRY_BACKOFF_MAX_EXPONENT: u32 = 8;
 
 /// Why a feed's next crawl is due.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DueReason {
     Periodic,
-    Manual,
+    Requested(Vec<CrawlRequestId>),
     Retry,
 }
 
 impl DueReason {
-    pub fn as_str(self) -> &'static str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             Self::Periodic => "periodic",
-            Self::Manual => "manual",
+            Self::Requested(_) => "requested",
             Self::Retry => "retry",
         }
     }
 
-    /// Dispatch precedence: manual requests first, then retries, then periodic dues.
-    pub fn dispatch_priority(self) -> u8 {
+    /// Dispatch precedence: one-off requests first, then retries, then periodic dues.
+    pub fn dispatch_priority(&self) -> u8 {
         match self {
-            Self::Manual => 0,
+            Self::Requested(_) => 0,
             Self::Retry => 1,
             Self::Periodic => 2,
-        }
-    }
-
-    pub fn job_trigger(self) -> CrawlJobTrigger {
-        match self {
-            Self::Periodic => CrawlJobTrigger::PeriodicDue,
-            Self::Manual => CrawlJobTrigger::ManualRequest,
-            Self::Retry => CrawlJobTrigger::RetryDue,
         }
     }
 }
@@ -60,8 +52,6 @@ impl fmt::Display for DueReason {
 pub struct CrawlDueInput {
     pub feed_url: FeedUrl,
     pub polling: PollingPolicy,
-    /// Pending manual crawl request, cleared by the crawl that serves it.
-    pub manual_requested_at: Option<DateTime<Utc>>,
     pub state: Option<CrawlState>,
 }
 
@@ -84,19 +74,9 @@ pub struct CrawlDue {
 }
 
 impl CrawlDueInput {
-    /// Pure due evaluation over durable facts:
-    /// a pending manual request is due immediately; otherwise the next
-    /// periodic instant follows the last crawl, with failed crawls retried
+    /// The next periodic fetch follows the last crawl, with failures retried
     /// on a capped exponential backoff that honors `Retry-After`.
     pub fn evaluate(&self, now: DateTime<Utc>) -> CrawlDueDecision {
-        if let Some(requested_at) = self.manual_requested_at {
-            return CrawlDueDecision::Due(CrawlDue {
-                feed_url: self.feed_url.clone(),
-                due_at: requested_at,
-                reason: DueReason::Manual,
-            });
-        }
-
         let PollingPolicy::Interval { interval } = self.polling else {
             return CrawlDueDecision::Dormant;
         };
@@ -173,15 +153,10 @@ mod tests {
         PollingPolicy::interval(PollingInterval::try_from(duration).unwrap())
     }
 
-    fn input(
-        polling: PollingPolicy,
-        manual_requested_at: Option<DateTime<Utc>>,
-        state: Option<CrawlState>,
-    ) -> CrawlDueInput {
+    fn input(polling: PollingPolicy, state: Option<CrawlState>) -> CrawlDueInput {
         CrawlDueInput {
             feed_url: feed_url(),
             polling,
-            manual_requested_at,
             state,
         }
     }
@@ -213,30 +188,15 @@ mod tests {
     }
 
     #[test]
-    fn manual_request_is_due_immediately() {
-        let requested_at = now() - chrono::Duration::seconds(5);
-        let decision = input(PollingPolicy::manual(), Some(requested_at), None).evaluate(now());
-
-        assert_eq!(
-            decision,
-            CrawlDueDecision::Due(CrawlDue {
-                feed_url: feed_url(),
-                due_at: requested_at,
-                reason: DueReason::Manual,
-            })
-        );
-    }
-
-    #[test]
     fn manual_policy_without_request_is_dormant() {
-        let decision = input(PollingPolicy::manual(), None, None).evaluate(now());
+        let decision = input(PollingPolicy::manual(), None).evaluate(now());
 
         assert_eq!(decision, CrawlDueDecision::Dormant);
     }
 
     #[test]
     fn never_crawled_interval_target_is_due_now() {
-        let decision = input(interval_policy(Duration::from_hours(1)), None, None).evaluate(now());
+        let decision = input(interval_policy(Duration::from_hours(1)), None).evaluate(now());
 
         assert_eq!(
             decision,
@@ -253,7 +213,6 @@ mod tests {
         let finished_at = now() - chrono::Duration::minutes(30);
         let decision = input(
             interval_policy(Duration::from_hours(1)),
-            None,
             Some(normal_state(finished_at)),
         )
         .evaluate(now());
@@ -269,7 +228,6 @@ mod tests {
         let finished_at = now() - chrono::Duration::hours(2);
         let decision = input(
             interval_policy(Duration::from_hours(1)),
-            None,
             Some(normal_state(finished_at)),
         )
         .evaluate(now());
@@ -289,7 +247,6 @@ mod tests {
         // streak 3 -> 60s * 2^2 = 240s
         let decision = input(
             interval_policy(Duration::from_hours(1)),
-            None,
             Some(failed_state(3, None)),
         )
         .evaluate(now() + chrono::Duration::seconds(300));
@@ -308,7 +265,6 @@ mod tests {
     fn retry_backoff_is_capped_by_polling_interval() {
         let decision = input(
             interval_policy(Duration::from_mins(2)),
-            None,
             Some(failed_state(10, None)),
         )
         .evaluate(now() + chrono::Duration::minutes(3));
@@ -328,7 +284,6 @@ mod tests {
         let retry_after = now() + chrono::Duration::hours(3);
         let decision = input(
             interval_policy(Duration::from_hours(1)),
-            None,
             Some(failed_state(1, Some(retry_after))),
         )
         .evaluate(now());

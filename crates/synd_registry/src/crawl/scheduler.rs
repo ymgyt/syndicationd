@@ -1,10 +1,12 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 
 use crate::{
     crawl::{
-        due::CrawlDueDecision,
+        due::{CrawlDue, CrawlDueDecision, DueReason},
         inflight::InflightCrawls,
-        job::{CrawlJob, CrawlJobId},
+        job::CrawlJob,
     },
     error::RegistryDbResult,
     event::{
@@ -54,18 +56,33 @@ impl CrawlScheduler {
         &self,
         context: ScheduleContext<'_>,
     ) -> RegistryDbResult<(Vec<CrawlJob>, ScheduleStatus)> {
-        let inputs = self.db.list_crawl_due_inputs().await?;
+        let (inputs, requests) = self.db.list_crawl_due_inputs().await?;
+        let mut pending = HashMap::new();
+        for request in requests {
+            let (due_at, ids) = pending
+                .entry(request.url)
+                .or_insert_with(|| (request.requested_at, Vec::new()));
+            *due_at = (*due_at).min(request.requested_at);
+            ids.push(request.id);
+        }
         // Completion wakes the dispatcher to re-evaluate inflight URLs.
         let decisions = inputs
-            .iter()
+            .into_iter()
             .filter(|input| !context.inflight.contains(&input.feed_url))
-            .map(|input| input.evaluate(context.now));
-        Ok(Self::select_jobs(&context, decisions))
+            .map(|input| match pending.remove(&input.feed_url) {
+                Some((due_at, ids)) => CrawlDueDecision::Due(CrawlDue {
+                    feed_url: input.feed_url,
+                    due_at,
+                    reason: DueReason::Requested(ids),
+                }),
+                None => input.evaluate(context.now),
+            });
+        Ok(Self::select_jobs(decisions, context.capacity))
     }
 
     fn select_jobs(
-        context: &ScheduleContext<'_>,
         decisions: impl IntoIterator<Item = CrawlDueDecision>,
+        capacity: usize,
     ) -> (Vec<CrawlJob>, ScheduleStatus) {
         let mut dues = Vec::new();
         let mut next_due_at: Option<DateTime<Utc>> = None;
@@ -79,22 +96,15 @@ impl CrawlScheduler {
             }
         }
         dues.sort_by_key(|due| (due.reason.dispatch_priority(), due.due_at));
-        let status = if dues.len() > context.capacity {
+        let status = if dues.len() > capacity {
             ScheduleStatus::Pending
         } else {
             next_due_at.map_or(ScheduleStatus::Idle, ScheduleStatus::WaitUntil)
         };
         let jobs = dues
             .into_iter()
-            .take(context.capacity)
-            .map(|due| {
-                CrawlJob::new(
-                    CrawlJobId::generate(),
-                    due.feed_url,
-                    due.reason.job_trigger(),
-                    context.now,
-                )
-            })
+            .take(capacity)
+            .map(CrawlJob::from)
             .collect();
         (jobs, status)
     }
@@ -106,21 +116,7 @@ mod tests {
     use synd_feed::types::FeedUrl;
 
     use super::*;
-    use crate::crawl::due::{CrawlDue, DueReason};
-
-    fn select(
-        decisions: Vec<CrawlDueDecision>,
-        capacity: usize,
-    ) -> (Vec<CrawlJob>, ScheduleStatus) {
-        CrawlScheduler::select_jobs(
-            &ScheduleContext {
-                now: now(),
-                capacity,
-                inflight: &InflightCrawls::new(),
-            },
-            decisions,
-        )
-    }
+    use crate::CrawlRequestId;
 
     fn now() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 7, 4, 12, 0, 0).unwrap()
@@ -136,10 +132,14 @@ mod tests {
 
     #[test]
     fn orders_by_priority_then_due_time() {
-        let (jobs, status) = select(
+        let (jobs, status) = CrawlScheduler::select_jobs(
             vec![
                 due("periodic", DueReason::Periodic, now()),
-                due("manual", DueReason::Manual, now()),
+                due(
+                    "manual",
+                    DueReason::Requested(vec![CrawlRequestId::generate()]),
+                    now(),
+                ),
                 due(
                     "retry-late",
                     DueReason::Retry,
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn truncates_and_reports_saturation_beyond_capacity() {
-        let (jobs, status) = select(
+        let (jobs, status) = CrawlScheduler::select_jobs(
             vec![
                 due("a", DueReason::Periodic, now()),
                 due("b", DueReason::Periodic, now()),
@@ -189,7 +189,7 @@ mod tests {
     fn tracks_earliest_wait_instant() {
         let early = now() + chrono::Duration::minutes(10);
         let late = now() + chrono::Duration::hours(1);
-        let (jobs, status) = select(
+        let (jobs, status) = CrawlScheduler::select_jobs(
             vec![
                 CrawlDueDecision::Wait(late),
                 CrawlDueDecision::Wait(early),
@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn pending_takes_precedence_over_future_due_time() {
-        let (jobs, status) = select(
+        let (jobs, status) = CrawlScheduler::select_jobs(
             vec![
                 due("a", DueReason::Periodic, now()),
                 CrawlDueDecision::Wait(now() + chrono::Duration::hours(1)),

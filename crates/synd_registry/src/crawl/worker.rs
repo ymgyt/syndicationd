@@ -214,7 +214,7 @@ where
         let job_id = job.job_id.clone();
         let feed_url = job.feed_url.clone();
         let trigger = job.trigger;
-        let started_at = job.started_at;
+        let started_at = self.clock.now();
         let previous_state = self.db.find_crawl_state(&feed_url).await?;
         let request = job.fetch_request(previous_state.as_ref());
 
@@ -233,7 +233,7 @@ where
 
         let finished_at = self.clock.now();
         let (summary, recorded) = self
-            .record_completion(job, outcome, previous_state, finished_at)
+            .record_completion(job, outcome, previous_state, started_at, finished_at)
             .await?;
         info!(
             job_id = %job_id,
@@ -251,20 +251,21 @@ where
     }
 
     /// Records what the finished crawl leaves behind in one transaction:
-    /// the body blob, the crawl-state summary, the served manual request,
+    /// the body blob, the crawl-state summary, the served requests,
     /// and the `CrawlJobFinished` fact.
     async fn record_completion(
         &self,
         job: CrawlJob,
         outcome: FeedFetchOutcome,
         previous_state: Option<CrawlState>,
+        started_at: DateTime<Utc>,
         finished_at: DateTime<Utc>,
     ) -> WorkerResult<(CrawlCompletionSummary, RecordedEvents)> {
         let previous_conditional = previous_state
             .as_ref()
             .map_or_default(|state| state.conditional.clone());
         let completion =
-            CrawlCompletion::classify(outcome, job.started_at, finished_at, &previous_conditional);
+            CrawlCompletion::classify(outcome, started_at, finished_at, &previous_conditional);
         let health = CrawlHealth::for_last_result(&completion.last, previous_state.as_ref());
 
         let state = CrawlState {
@@ -281,10 +282,9 @@ where
                     None => None,
                 };
                 tx.save_crawl_state(state).await?;
-                tx.clear_manual_request(&job.feed_url, job.started_at)
-                    .await?;
+                tx.delete_crawl_requests(&job.request_ids).await?;
                 let event =
-                    CrawlJobFinishedEvent::new(job.job_id, job.feed_url, job.started_at, body_blob);
+                    CrawlJobFinishedEvent::new(job.job_id, job.feed_url, started_at, body_blob);
                 tx.record_event(event, self.clock.now()).await
             })
             .await?;
@@ -378,6 +378,98 @@ mod tests {
         CrawlWorkerCapacity, CrawlWorkerFetchConfig, CrawlWorkerPoolConfig, CrawlWorkerQueueConfig,
     };
     use crate::crawl::job::CrawlJobQueueLane;
+
+    mod requests {
+        use chrono::Utc;
+        use std::{path::Path, sync::Arc};
+        use synd_feed::{
+            feed::service::{
+                FeedFetchFailure, FeedFetchFailureKind, FeedFetchOutcome, FeedService,
+            },
+            types::{FeedUrl, SubscriptionLabels},
+        };
+        use synd_support::time::SystemClock;
+
+        use crate::{
+            RequestCrawlCommand, SubscriberId, Subscription,
+            crawl::{
+                inflight::InflightCrawls,
+                job::CrawlJobTrigger,
+                policy::CrawlPolicy,
+                request::CrawlRequestHandler,
+                scheduler::{CrawlScheduler, ScheduleContext},
+                target_list::CrawlTargetState,
+                worker::CrawlWorker,
+            },
+            event::EventWakePublisher,
+            handler::CommandHandler,
+            sqlite::SqliteFeedRegistryDb,
+        };
+
+        #[tokio::test]
+        async fn one_job_serves_only_the_requests_selected_for_it() -> anyhow::Result<()> {
+            let db = SqliteFeedRegistryDb::migrate_and_open(Path::new(":memory:")).await?;
+            let url = FeedUrl::parse("https://example.org/feed")?;
+            let subscription = Subscription {
+                subscriber_id: SubscriberId::new("alice"),
+                feed_url: url.clone(),
+                labels: SubscriptionLabels::default(),
+                crawl_policy: CrawlPolicy::manual(),
+                subscribed_at: Utc::now(),
+            };
+            db.db2
+                .with_write_tx(async |tx| {
+                    tx.insert_subscription(&subscription).await?;
+                    tx.save_crawl_target_state(
+                        &url,
+                        &CrawlTargetState::Active {
+                            effective_policy: subscription.crawl_policy,
+                        },
+                    )
+                    .await
+                })
+                .await?;
+            let handler = CrawlRequestHandler::new(db.db2.clone(), Arc::new(SystemClock));
+            let command = RequestCrawlCommand { feed_url: url };
+            let first = handler.handle(command.clone()).await?.output.request_id;
+            let second = handler.handle(command.clone()).await?.output.request_id;
+            assert_ne!(first, second);
+
+            let scheduler = CrawlScheduler::new(db.db2.clone());
+            let (mut jobs, _) = scheduler
+                .schedule(ScheduleContext {
+                    now: Utc::now(),
+                    capacity: 1,
+                    inflight: &InflightCrawls::new(),
+                })
+                .await?;
+            assert_eq!(jobs.len(), 1);
+            assert_eq!(jobs[0].trigger, CrawlJobTrigger::Requested);
+            assert_eq!(jobs[0].request_ids.len(), 2);
+            assert!(jobs[0].request_ids.contains(&first));
+            assert!(jobs[0].request_ids.contains(&second));
+
+            let third = handler.handle(command).await?.output.request_id;
+            let worker = CrawlWorker::new(
+                db.db2.clone(),
+                FeedService::new("test", 1024),
+                EventWakePublisher::new(8),
+                Arc::new(SystemClock),
+            );
+            let outcome = FeedFetchOutcome::FetchFailed(FeedFetchFailure {
+                kind: FeedFetchFailureKind::Timeout,
+                message: "timeout".to_owned(),
+            });
+            let now = Utc::now();
+            worker
+                .record_completion(jobs.remove(0), outcome, None, now, now)
+                .await?;
+            let (_, pending) = db.db2.list_crawl_due_inputs().await?;
+            assert_eq!(pending.len(), 1);
+            assert_eq!(pending[0].id, third);
+            Ok(())
+        }
+    }
 
     mod capacity {
         use super::{CrawlJobQueueLane, CrawlWorkerCapacity, config};
