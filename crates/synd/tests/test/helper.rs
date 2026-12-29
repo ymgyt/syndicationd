@@ -12,9 +12,8 @@ use synd_auth::{
     jwt,
 };
 use synd_client::{Client, ClientOptions};
-use synd_feed::types::{FeedUrl, SubscriptionLabels};
 use synd_registry::{
-    CrawlWorkerPoolConfig, FeedRegistry, SubscribeFeedCommand, SubscriberId,
+    CrawlWorkerPoolConfig, FeedRegistry,
     crawl::policy::{CrawlPolicy, PollingInterval},
     sqlite::SqliteFeedRegistryDb,
 };
@@ -39,24 +38,6 @@ pub struct TestCase {
     pub cache_dir: PathBuf,
 
     pub login_credential: Option<Credential>,
-    pub subscriptions: Vec<SubscriptionSeed>,
-}
-
-#[derive(Clone)]
-pub struct SubscriptionSeed {
-    pub feed_url: FeedUrl,
-    pub labels: SubscriptionLabels,
-    pub crawl_policy: CrawlPolicy,
-}
-
-impl SubscriptionSeed {
-    pub fn interval(feed_url: FeedUrl, labels: SubscriptionLabels, interval: Duration) -> Self {
-        Self {
-            feed_url,
-            labels,
-            crawl_policy: CrawlPolicy::interval(polling_interval(interval)),
-        }
-    }
 }
 
 impl Default for TestCase {
@@ -68,7 +49,6 @@ impl Default for TestCase {
             cache_dir: temp_dir().keep(),
 
             login_credential: None,
-            subscriptions: Vec::new(),
         }
     }
 }
@@ -80,32 +60,19 @@ struct ServiceAddrs {
 }
 
 impl TestCase {
-    pub fn already_logined(self) -> Self {
-        let cred = Credential::Gh {
-            access_token: "dummy_gh_token".into(),
-        };
-        self.with_credential(cred)
-    }
-
     pub fn with_credential(mut self, cred: Credential) -> Self {
         self.login_credential = Some(cred);
         self
     }
 
     async fn run_api(&self) -> anyhow::Result<ServiceAddrs> {
-        let TestCase {
-            sqlite_root_dir,
-            subscriptions,
-            ..
-        } = self.clone();
-
         let mock_listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let mock = mock_listener.local_addr()?;
         let _mock_server = synd_test::mock::spawn(mock_listener);
 
         let api_listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let api = api_listener.local_addr()?;
-        serve_api(mock, api_listener, sqlite_root_dir, subscriptions).await?;
+        serve_api(mock, api_listener, self.sqlite_root_dir.clone()).await?;
 
         Ok(ServiceAddrs { mock, api })
     }
@@ -245,7 +212,6 @@ pub async fn serve_api(
     oauth_provider_addr: SocketAddr,
     api_listener: TcpListener,
     sqlite_root_dir: PathBuf,
-    subscriptions: Vec<SubscriptionSeed>,
 ) -> anyhow::Result<()> {
     let db = SqliteFeedRegistryDb::migrate_and_open(&sqlite_root_dir.join("synd.db")).await?;
     let serve_options = ServeOptions {
@@ -266,16 +232,6 @@ pub async fn serve_api(
     };
     let (registry, event_workers) =
         FeedRegistry::start(db, registry_config, shutdown.cancellation_token());
-    for seed in subscriptions {
-        registry
-            .subscribe(SubscribeFeedCommand {
-                subscriber_id: SubscriberId::new(synd_test::TEST_USER_ID),
-                feed_url: seed.feed_url,
-                labels: seed.labels,
-                crawl_policy: Some(seed.crawl_policy),
-            })
-            .await?;
-    }
     let tls_config =
         serve::rustls_config_from_pem_files(synd_test::certificate(), synd_test::private_key())
             .await
