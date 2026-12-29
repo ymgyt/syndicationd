@@ -108,7 +108,9 @@ impl SqliteFeedRegistryDb {
             .map_or(0, |migration| migration.version);
         let started_at = Instant::now();
         debug!(schema_version, "Running SQLite migrations");
-        migrator.run_to(17, &mut *connection).await?;
+        // Until the Toasty migration, use run_direct to avoid the Acquire lifetime
+        // bounds that prevent the daemon future from satisfying Send.
+        migrator.run_direct(Some(17), connection, false).await?;
         // Keep the legacy requests and their generated IDs under one writer lock.
         let mut tx = connection.begin_with("BEGIN IMMEDIATE").await?;
         let migrated: bool =
@@ -117,10 +119,10 @@ impl SqliteFeedRegistryDb {
                 .await?;
         if !migrated {
             Self::prepare_pending_crawls(&mut tx).await?;
-            migrator.run_to(18, &mut *tx).await?;
+            migrator.run_direct(Some(18), &mut *tx, false).await?;
         }
         tx.commit().await?;
-        migrator.run(connection).await?;
+        migrator.run_direct(None, connection, false).await?;
         info!(
             schema_version,
             duration_ms = started_at.elapsed().as_millis(),
