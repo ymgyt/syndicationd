@@ -8,7 +8,12 @@ use synd_feed::{
 };
 
 use crate::{
-    crawl::{blob::BlobRef, job::CrawlJobId, policy::CrawlPolicy, request::CrawlRequestId},
+    crawl::{
+        blob::BlobRef,
+        job::{CrawlJob, CrawlJobId},
+        policy::CrawlPolicy,
+        request::CrawlRequestId,
+    },
     feed::FeedId,
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{Filter, TimelineId},
@@ -44,6 +49,9 @@ pub enum Event {
     #[serde(rename = "crawl.requested")]
     #[strum_discriminants(strum(serialize = "crawl.requested"))]
     CrawlRequested(CrawlRequestedEvent),
+    #[serde(rename = "crawl.job.queued")]
+    #[strum_discriminants(strum(serialize = "crawl.job.queued"))]
+    CrawlJobQueued(CrawlJobQueuedEvent),
     #[serde(rename = "crawl.job.finished")]
     #[strum_discriminants(strum(serialize = "crawl.job.finished"))]
     CrawlJobFinished(CrawlJobFinishedEvent),
@@ -250,6 +258,22 @@ impl CrawlRequestedEvent {
     }
 }
 
+/// The dispatcher handed the job to the worker queue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrawlJobQueuedEvent {
+    pub job_id: CrawlJobId,
+    pub feed_url: FeedUrl,
+}
+
+impl From<&CrawlJob> for CrawlJobQueuedEvent {
+    fn from(job: &CrawlJob) -> Self {
+        Self {
+            job_id: job.job_id.clone(),
+            feed_url: job.feed_url.clone(),
+        }
+    }
+}
+
 /// The job's HTTP result is available for completion processing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrawlJobFinishedEvent {
@@ -389,6 +413,10 @@ impl RegistryEvent for CrawlTargetDeactivatedEvent {
 
 impl RegistryEvent for CrawlRequestedEvent {
     const TYPE: EventType = EventType::CrawlRequested;
+}
+
+impl RegistryEvent for CrawlJobQueuedEvent {
+    const TYPE: EventType = EventType::CrawlJobQueued;
 }
 
 impl RegistryEvent for CrawlJobFinishedEvent {

@@ -21,7 +21,6 @@ use crate::{
         projection::CrawlCompletionProj,
         queue::{DispatchQueueReader, DispatchQueueWriter, dispatch_queue},
         request::CrawlRequestHandler,
-        scheduler::CrawlScheduler,
         state::LastCrawlResult,
         target_list::CrawlTargetProj,
         worker::{CrawlWorker, CrawlWorkerPool},
@@ -376,7 +375,8 @@ impl WorkerSpawnCtx {
         inflight: InflightCrawls,
     ) -> WorkerHandle {
         let dispatcher = CrawlDispatcher::new(
-            CrawlScheduler::new(self.db.clone()),
+            self.db.clone(),
+            Arc::clone(&self.clock),
             dispatch_queue_writer,
             inflight,
             self.config.crawl_dispatch,
