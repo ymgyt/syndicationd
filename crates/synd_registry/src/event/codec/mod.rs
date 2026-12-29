@@ -88,7 +88,9 @@ mod tests {
 
     #[test]
     fn event_encoding_roundtrips_tagged_event() {
+        let feed_id = crate::FeedId::generate();
         let event = Event::from(FeedSubscribedEvent::new(
+            feed_id,
             SubscriptionKey::new(
                 SubscriberId::new("reader"),
                 FeedUrl::parse("https://example.com/feed.xml").unwrap(),
@@ -107,6 +109,7 @@ mod tests {
             serde_json::from_str::<serde_json::Value>(&encoded.payload_json).unwrap(),
             serde_json::json!({
                 "type": "sub.feed.subscribed",
+                "feed_id": feed_id,
                 "subscription": {
                     "subscriber_id": "reader",
                     "feed_url": "https://example.com/feed.xml"

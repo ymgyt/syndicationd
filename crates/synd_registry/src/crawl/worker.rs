@@ -421,7 +421,7 @@ mod tests {
             };
             db.db2
                 .with_write_tx(async |tx| {
-                    tx.insert_subscription(&subscription).await?;
+                    tx.seed_subscription(&subscription).await?;
                     tx.save_crawl_target_state(
                         &url,
                         &CrawlTargetState::Active {

@@ -2,7 +2,7 @@ use chrono::DateTime;
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
 
-use super::{AsDb, FeedId, FeedUrl};
+use super::{AsDb, FeedId, FeedUrl, crawl_request::CrawlRequestId};
 use crate::{FeedSubscriptionAttrs, RegistryDbError, SubscriberId, SubscriptionKey, subscription};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
@@ -66,4 +66,13 @@ impl TryFrom<SubscriptionRequest> for subscription::SubscriptionRequest {
             })?,
         })
     }
+}
+
+/// Links a subscription request to a crawl even after that crawl completes.
+#[derive(Debug, Model)]
+#[table = "subscription_request_crawl"]
+#[key(subscription_request_id, crawl_request_id)]
+pub(crate) struct SubscriptionRequestCrawl {
+    subscription_request_id: SubscriptionRequestId,
+    crawl_request_id: CrawlRequestId,
 }

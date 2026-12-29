@@ -8,16 +8,19 @@ use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
 use crate::{crawl::policy::CrawlPolicy, event::FeedUnsubscribedEvent};
 
-mod request;
-pub(crate) use request::SubscriptionRequest;
-pub use request::SubscriptionRequestId;
+mod create;
 pub mod decider;
 mod handler;
+mod projection;
 pub mod query;
+mod request;
 mod update;
 
 pub use decider::SubReject;
 pub(crate) use handler::SubHandler;
+pub(crate) use projection::SubscriptionProj;
+pub(crate) use request::SubscriptionRequest;
+pub use request::SubscriptionRequestId;
 
 /// Identifies a subscriber in the registry.
 ///

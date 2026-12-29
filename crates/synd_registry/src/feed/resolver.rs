@@ -5,10 +5,10 @@ use crate::{RegistryDbResult, sqlite::db2::Transaction};
 
 /// Resolves a URL to a registered feed without creating one.
 #[derive(Debug, Clone, Default)]
-pub(super) struct FeedResolver;
+pub(crate) struct FeedResolver;
 
 impl FeedResolver {
-    pub(super) async fn resolve_url(
+    pub(crate) async fn resolve_url(
         &self,
         tx: &mut Transaction<'_>,
         url: &FeedUrl,

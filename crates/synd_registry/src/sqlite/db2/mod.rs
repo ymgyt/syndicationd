@@ -40,7 +40,7 @@ impl Db {
         use model::{
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
             EventCursor, Feed, FeedEntry, FeedSnapshot, FeedSubscription, SubscriptionRequest,
-            Timeline, TimelineEntry,
+            SubscriptionRequestCrawl, Timeline, TimelineEntry,
             view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
         };
         let inner = toasty::Db::builder()
@@ -59,6 +59,7 @@ impl Db {
                 EventCursor,
                 FeedSubscription,
                 SubscriptionRequest,
+                SubscriptionRequestCrawl,
                 FeedSubscriptionView,
                 Timeline,
                 TimelineEntry,

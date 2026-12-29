@@ -147,14 +147,20 @@ impl SubEvent {
 /// A subscription relation was created and became active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedSubscribedEvent {
+    pub feed_id: FeedId,
     /// The subscription relation that was created.
     pub subscription: SubscriptionKey,
     pub attrs: FeedSubscriptionAttrs,
 }
 
 impl FeedSubscribedEvent {
-    pub fn new(subscription: SubscriptionKey, attrs: FeedSubscriptionAttrs) -> Self {
+    pub fn new(
+        feed_id: FeedId,
+        subscription: SubscriptionKey,
+        attrs: FeedSubscriptionAttrs,
+    ) -> Self {
         Self {
+            feed_id,
             subscription,
             attrs,
         }

@@ -38,7 +38,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     sqlite::{SqliteFeedRegistryDb, db2},
-    subscription::{SubHandler, SubscriberId},
+    subscription::{SubHandler, SubscriberId, SubscriptionProj},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
 
@@ -329,6 +329,10 @@ impl WorkerSpawnCtx {
             ),
             self.spawn_crawl_worker_pool(dispatch_queue_reader),
             self.spawn_feed_projection(),
+            self.spawn_journal_worker(
+                self.config.workers.subscription_projection_poll_interval,
+                SubscriptionProj::new(self.clock.clone()),
+            ),
             self.spawn_timeline_projection(timelines),
             self.spawn_api_event_publisher(api_events),
         ])

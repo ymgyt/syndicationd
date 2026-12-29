@@ -48,10 +48,6 @@ pub(crate) struct CrawlRequestInput {
 #[derive(Debug)]
 pub(crate) enum CrawlRequestKind {
     Manual,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "pending SubscriptionProj integration")
-    )]
     Initial,
 }
 

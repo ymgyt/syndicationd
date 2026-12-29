@@ -123,6 +123,7 @@ pub enum ProcessorId {
     CrawlCompletionProjection,
     CrawlTargetProjection,
     FeedProjection,
+    SubscriptionProjection,
     TimelineProjection,
     ApiEventPublisher,
 }
@@ -134,6 +135,7 @@ impl ProcessorId {
             Self::CrawlTargetProjection => "CrawlTargetProjection",
 
             Self::FeedProjection => "FeedProjection",
+            Self::SubscriptionProjection => "SubscriptionProjection",
             Self::TimelineProjection => "TimelineProjection",
             Self::ApiEventPublisher => "ApiEventPublisher",
         }
