@@ -20,7 +20,7 @@ use super::{
 };
 
 impl Db {
-    /// Loads the feed's last crawl, or `None` if it has never been crawled.
+    /// Loads the URL's last crawl, or `None` if it has never been crawled.
     pub(crate) async fn find_crawl_state(
         &self,
         feed_url: &FeedUrl,
@@ -47,7 +47,7 @@ impl Db {
             .collect_page(query.first, |sub| sub.feed_url.clone())
     }
 
-    /// Lists the last completed crawl for requested feeds with a stored result.
+    /// Lists the last completed crawl for requested URLs with a stored result.
     pub(crate) async fn list_last_crawl_results(
         &self,
         feed_urls: &[FeedUrl],
@@ -58,18 +58,15 @@ impl Db {
         self.with_read_tx(async |tx| {
             let mut results = HashMap::new();
             for urls in feed_urls.chunks(1_000) {
-                model::Feed::for_urls(urls)
-                    .crawl_state()
+                let urls = urls.iter().map(model::FeedUrl::from).collect();
+                let rows = model::CrawlState::for_urls(urls)
                     .exec(&mut tx.inner)
-                    .await?
-                    .into_iter()
-                    .try_for_each(|row| -> RegistryDbResult<()> {
-                        let last = LastCrawlResult::try_from(&row)?;
-                        let url =
-                            FeedUrl::try_from(row.feed.url).map_err(RegistryDbError::permanent)?;
-                        results.insert(url, last);
-                        Ok(())
-                    })?;
+                    .await?;
+                for row in rows {
+                    let last = LastCrawlResult::try_from(&row)?;
+                    let url = FeedUrl::try_from(row.url).map_err(RegistryDbError::permanent)?;
+                    results.insert(url, last);
+                }
             }
             Ok(results)
         })

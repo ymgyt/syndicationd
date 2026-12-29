@@ -8,7 +8,7 @@ use synd_feed::{
     types::FeedUrl,
 };
 
-/// Observation: what crawling has learned about one feed — the summary of
+/// Observation: what crawling has learned about one URL — the summary of
 /// the last crawl plus the conditional-fetch context for the next one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlState {

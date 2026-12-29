@@ -1,7 +1,9 @@
+use std::collections::HashMap;
+
 use synd_feed::types::FeedUrl;
 
 use super::{
-    Transaction,
+    CHUNK_SIZE, Transaction,
     model::{self, db_timestamp},
 };
 use crate::{RegistryDbError, RegistryDbResult, crawl::state::CrawlState};
@@ -11,9 +13,7 @@ impl Transaction<'_> {
         &mut self,
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlState>> {
-        let fields = model::CrawlState::fields();
-        model::CrawlState::filter(fields.feed().url().eq(model::FeedUrl::from(url)))
-            .include(fields.feed())
+        model::CrawlState::filter_by_url(model::FeedUrl::from(url))
             .first()
             .exec(&mut self.inner)
             .await?
@@ -21,14 +21,27 @@ impl Transaction<'_> {
             .transpose()
     }
 
+    pub(crate) async fn find_crawl_states(
+        &mut self,
+        urls: &[&FeedUrl],
+    ) -> RegistryDbResult<HashMap<FeedUrl, CrawlState>> {
+        let mut states = HashMap::with_capacity(urls.len());
+        for chunk in urls.chunks(CHUNK_SIZE) {
+            let urls = chunk.iter().copied().map(model::FeedUrl::from).collect();
+            let rows = model::CrawlState::for_urls(urls)
+                .exec(&mut self.inner)
+                .await?;
+            for row in rows {
+                let state = CrawlState::try_from(row)?;
+                states.insert(state.feed_url.clone(), state);
+            }
+        }
+        Ok(states)
+    }
+
     pub(crate) async fn save_crawl_state(&mut self, state: CrawlState) -> RegistryDbResult<()> {
-        let feed_pk = model::Feed::filter_by_url(model::FeedUrl::from(&state.feed_url))
-            .select(model::Feed::fields().pk())
-            .one()
-            .exec(&mut self.inner)
-            .await?;
         let last = &state.last;
-        model::CrawlState::upsert_by_feed_pk(feed_pk)
+        model::CrawlState::upsert_by_url(model::FeedUrl::from(&state.feed_url))
             .last_started_at(db_timestamp(last.started_at)?)
             .last_finished_at(db_timestamp(last.finished_at)?)
             .last_http_status(last.http_status.map(|status| i64::from(status.as_u16())))

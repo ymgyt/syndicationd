@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     crawl::{
-        due::{CrawlDue, CrawlDueDecision, DueReason},
+        due::{CrawlDue, CrawlDueDecision, CrawlDueInput, DueReason},
         inflight::InflightCrawls,
         job::CrawlJob,
     },
@@ -56,12 +56,17 @@ impl CrawlScheduler {
         &self,
         context: ScheduleContext<'_>,
     ) -> RegistryDbResult<(Vec<CrawlJob>, ScheduleStatus)> {
-        let (mut targets, requests) = self
+        let (mut targets, requests, mut states) = self
             .db
             .with_read_tx(async |tx| -> RegistryDbResult<_> {
                 let targets = tx.active_crawl_targets().await?;
                 let requests = tx.pending_crawl_requests().await?;
-                Ok((targets, requests))
+                let urls = targets
+                    .iter()
+                    .map(|target| &target.feed_url)
+                    .collect::<Vec<_>>();
+                let states = tx.find_crawl_states(&urls).await?;
+                Ok((targets, requests, states))
             })
             .await?;
         let mut pending = BTreeMap::new();
@@ -86,7 +91,11 @@ impl CrawlScheduler {
             });
         let polling = targets
             .into_iter()
-            .filter(|input| !context.inflight.contains(&input.feed_url))
+            .filter(|target| !context.inflight.contains(&target.feed_url))
+            .filter_map(|target| {
+                let state = states.remove(&target.feed_url);
+                CrawlDueInput::from_target(target, state)
+            })
             .map(|input| input.evaluate(context.now));
         let decisions = requested.chain(polling);
         Ok(Self::select_jobs(decisions, context.capacity))

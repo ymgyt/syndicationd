@@ -3,7 +3,12 @@ use std::{fmt, time::Duration};
 use chrono::{DateTime, Utc};
 use synd_feed::types::FeedUrl;
 
-use crate::crawl::{policy::PollingPolicy, request::CrawlRequestId, state::CrawlState};
+use crate::crawl::{
+    policy::PollingPolicy,
+    request::CrawlRequestId,
+    state::CrawlState,
+    target_list::{CrawlTarget, CrawlTargetState},
+};
 
 /// Base delay applied to the first crawl retry after a failure.
 const RETRY_BACKOFF_BASE: Duration = Duration::from_mins(1);
@@ -74,6 +79,17 @@ pub struct CrawlDue {
 }
 
 impl CrawlDueInput {
+    pub(super) fn from_target(target: CrawlTarget, state: Option<CrawlState>) -> Option<Self> {
+        let CrawlTargetState::Active { effective_policy } = target.state else {
+            return None;
+        };
+        Some(Self {
+            feed_url: target.feed_url,
+            polling: effective_policy.polling,
+            state,
+        })
+    }
+
     /// The next periodic fetch follows the last crawl, with failures retried
     /// on a capped exponential backoff that honors `Retry-After`.
     pub fn evaluate(&self, now: DateTime<Utc>) -> CrawlDueDecision {

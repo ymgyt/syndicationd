@@ -1,7 +1,7 @@
 use synd_feed::types;
 use toasty::{Deferred, Embed, Executor, Model, schema::QueryMany, stmt::in_list};
 
-use super::{CrawlState, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
+use super::{CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
 use crate::{RegistryDbError, RegistryDbResult, db::document::verify_document_key};
 
 /// Internal feed identity shared by the feed row and its foreign keys.
@@ -23,8 +23,6 @@ pub(crate) struct Feed {
     pub(crate) snapshot: Deferred<Option<FeedSnapshot>>,
     #[has_one]
     pub(crate) target: Deferred<Option<CrawlTarget>>,
-    #[has_one]
-    pub(crate) crawl_state: Deferred<Option<CrawlState>>,
     #[has_many]
     memberships: Deferred<Vec<FeedEntry>>,
     #[has_many(via = memberships.entry)]

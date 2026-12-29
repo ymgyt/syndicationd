@@ -5,34 +5,35 @@ use super::{Transaction, model};
 use crate::{
     RegistryDbError, RegistryDbResult,
     crawl::{
-        due::CrawlDueInput,
         policy::CrawlPolicy,
-        state::CrawlState,
         target_list::{CrawlTarget, CrawlTargetState},
     },
 };
 
 impl Transaction<'_> {
-    pub(crate) async fn active_crawl_targets(&mut self) -> RegistryDbResult<Vec<CrawlDueInput>> {
-        let fields = model::Feed::fields();
-        let mut page = model::Feed::filter(fields.target().state().is_active())
-            .include(fields.target())
-            .include(fields.crawl_state())
-            .order_by(fields.url().asc())
+    pub(crate) async fn active_crawl_targets(&mut self) -> RegistryDbResult<Vec<CrawlTarget>> {
+        // Toasty's cursor misses rows when ordered by the related feed URL.
+        // Page by the target key, then restore URL order for equal due times.
+        let fields = model::CrawlTarget::fields();
+        let mut page = model::CrawlTarget::filter(fields.state().is_active())
+            .include(fields.feed())
+            .order_by(fields.feed_pk().asc())
             .paginate(1_000)
             .exec(&mut self.inner)
             .await?;
 
         let mut targets = Vec::new();
         loop {
-            for feed in page.items.drain(..) {
-                targets.push(CrawlDueInput::try_from(feed)?);
+            for row in page.items.drain(..) {
+                targets.push(CrawlTarget::try_from(row)?);
             }
             let Some(next) = page.next(&mut self.inner).await? else {
-                return Ok(targets);
+                break;
             };
             page = next;
         }
+        targets.sort_unstable_by(|a, b| a.feed_url.cmp(&b.feed_url));
+        Ok(targets)
     }
 
     pub(crate) async fn find_crawl_target(
@@ -107,32 +108,5 @@ fn decode_target_state(
         (model::CrawlTargetState::Inactive, Some(_)) => Err(RegistryDbError::invariant(
             "inactive crawl target must not have an effective policy",
         )),
-    }
-}
-
-impl TryFrom<model::Feed> for CrawlDueInput {
-    type Error = RegistryDbError;
-
-    fn try_from(feed: model::Feed) -> RegistryDbResult<Self> {
-        let feed_url = FeedUrl::try_from(feed.url).map_err(RegistryDbError::permanent)?;
-        let row = feed
-            .target
-            .into_inner()
-            .ok_or_else(|| RegistryDbError::invariant("missing active crawl target"))?;
-        let state = decode_target_state(row.state, row.effective_policy)?;
-        let CrawlTargetState::Active { effective_policy } = state else {
-            return Err(RegistryDbError::invariant(
-                "inactive target in crawl due inputs",
-            ));
-        };
-        Ok(Self {
-            feed_url,
-            polling: effective_policy.polling,
-            state: feed
-                .crawl_state
-                .into_inner()
-                .map(CrawlState::try_from)
-                .transpose()?,
-        })
     }
 }
