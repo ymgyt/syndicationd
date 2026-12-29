@@ -1,9 +1,9 @@
 use synd_feed::types::FeedUrl;
 
-use super::Feed;
+use super::FeedId;
 use crate::{RegistryDbResult, sqlite::Transaction};
 
-/// Resolves a URL to a registered feed without creating one.
+/// Resolves a registered feed's URL to its identity.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct FeedResolver;
 
@@ -12,10 +12,9 @@ impl FeedResolver {
         &self,
         tx: &mut Transaction<'_>,
         url: &FeedUrl,
-    ) -> RegistryDbResult<Option<Feed>> {
-        Ok(tx
-            .find_feed(url)
-            .await?
-            .map(|(id, meta)| Feed::restore(id, meta)))
+    ) -> RegistryDbResult<Option<FeedId>> {
+        // An earlier input in this batch may have inserted the feed.
+        // Caching its ID here would let it survive a rollback.
+        tx.find_feed_id(url).await
     }
 }

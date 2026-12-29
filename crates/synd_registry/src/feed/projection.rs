@@ -66,15 +66,16 @@ impl Projector for FeedProj {
     ) -> ProcessorResult<Vec<Event>> {
         let bytes = tx.find_blob(input.body_blob).await?;
         let (meta, entries) = FeedService::parse_body(input.feed_url.clone(), &bytes[..])?;
-        let existing = self.resolver.resolve_url(tx, &input.feed_url).await?;
+        let feed_id = self.resolver.resolve_url(tx, &input.feed_url).await?;
         tx.with_savepoint(async |tx| {
-            let (feed, event) = match existing {
+            let (feed, event) = match feed_id {
                 None => {
                     let (feed, event) = Feed::create(meta);
                     tx.insert_feed(&feed).await?;
                     (feed, Some(Event::from(event)))
                 }
-                Some(feed) => {
+                Some(id) => {
+                    let feed = tx.get_feed(id).await?;
                     let (feed, event) = feed.update(meta);
                     (feed, event.map(Event::from))
                 }

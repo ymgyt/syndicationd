@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use synd_feed::entry::{EntryId, SyndEntry};
-use synd_feed::types::{FeedMeta, FeedUrl};
+use synd_feed::types::FeedUrl;
 use toasty::{Json, stmt::in_list};
 
 use super::{
@@ -29,23 +29,28 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    pub(crate) async fn find_feed(
+    pub(crate) async fn find_feed_id(
         &mut self,
         url: &FeedUrl,
-    ) -> RegistryDbResult<Option<(feed::FeedId, FeedMeta)>> {
-        let Some(row) = Feed::filter_by_url(model::FeedUrl::from(url))
+    ) -> RegistryDbResult<Option<feed::FeedId>> {
+        Ok(Feed::filter_by_url(model::FeedUrl::from(url))
+            .first()
+            .exec(&mut self.inner)
+            .await?
+            .map(|row| row.id.into()))
+    }
+
+    pub(crate) async fn get_feed(&mut self, id: feed::FeedId) -> RegistryDbResult<feed::Feed> {
+        let row = Feed::filter_by_id(id.as_db())
             .include(Feed::fields().snapshot())
             .first()
             .exec(&mut self.inner)
             .await?
-        else {
-            return Ok(None);
-        };
-        let id = row.id.into();
+            .ok_or_else(|| RegistryDbError::invariant(format!("missing feed {id}")))?;
         let meta = row
             .into_metadata()?
             .ok_or_else(|| RegistryDbError::invariant(format!("missing snapshot for feed {id}")))?;
-        Ok(Some((id, meta)))
+        Ok(feed::Feed::restore(id, meta))
     }
 
     pub(crate) async fn insert_feed(&mut self, feed: &feed::Feed) -> RegistryDbResult<()> {

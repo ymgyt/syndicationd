@@ -26,7 +26,7 @@ pub struct Feed {
 }
 
 impl Feed {
-    fn restore(id: FeedId, meta: FeedMeta) -> Self {
+    pub(crate) fn restore(id: FeedId, meta: FeedMeta) -> Self {
         Self { id, meta }
     }
 
