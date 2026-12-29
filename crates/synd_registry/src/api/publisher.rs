@@ -1,16 +1,12 @@
 use std::fmt;
 
-use chrono::{DateTime, Utc};
 use tokio::sync::broadcast;
 use tracing::debug;
 
 use crate::{
     SubscriberId,
-    api::{ApiEvent, ApiTimelineChanged},
-    event::{
-        Event, EventInput, EventType, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        RegistryEvent, Sink, TimelineChangedEvent,
-    },
+    api::ApiEvent,
+    event::{Processor, ProcessorId, Sink},
 };
 
 /// Broadcasts committed API events to subscriber-scoped listeners.
@@ -64,22 +60,6 @@ impl Sink for ApiEventPublisher {
     }
 }
 
-impl EventInput for ApiEvent {
-    const INTERESTS: &'static [EventType] = &[TimelineChangedEvent::TYPE];
-
-    fn from_event(event: Event, occurred_at: DateTime<Utc>) -> ProcessorResult<Self> {
-        match event {
-            Event::TimelineChanged(event) => Ok(Self::TimelineChanged(ApiTimelineChanged::new(
-                event.subscriber_id,
-                occurred_at,
-                event.affected_feeds,
-                event.affected_timeline_ids,
-            ))),
-            event => Err(ProcessorError::unexpected_input("api event", &event)),
-        }
-    }
-}
-
 /// Receives API events for one subscriber.
 pub struct ApiEventSubscriber {
     subscriber_id: SubscriberId,
@@ -93,7 +73,7 @@ impl ApiEventSubscriber {
                 broadcast::error::RecvError::Closed => ApiEventRecvError::Closed,
                 broadcast::error::RecvError::Lagged(skipped) => ApiEventRecvError::Lagged(skipped),
             })?;
-            if event.subscriber_id() == &self.subscriber_id {
+            if event.is_for(&self.subscriber_id) {
                 return Ok(event);
             }
         }

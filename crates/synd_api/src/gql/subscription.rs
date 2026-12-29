@@ -1,7 +1,7 @@
 use async_graphql::{Context, ID, Result, SimpleObject, Subscription, Union};
 use futures_util::{Stream, StreamExt as _, stream};
 use synd_feed::types::FeedUrl;
-use synd_registry::api::{ApiEvent, ApiEventRecvError, ApiTimelineChanged};
+use synd_registry::api::{ApiEvent, ApiEventRecvError, ApiEventSubscriber, ApiTimelineChanged};
 
 use crate::gql::{registry, scalar, subscriber_id};
 
@@ -62,8 +62,8 @@ impl RegistrySubscription {
         let subscriber = registry(cx).subscribe_events(id);
 
         let events = stream::unfold(subscriber, move |mut subscriber| async move {
-            match subscriber.recv().await {
-                Ok(event) => Some((Ok(feed_event_from_api_event(event)), subscriber)),
+            match FeedEvent::recv(&mut subscriber).await {
+                Ok(event) => Some((Ok(event), subscriber)),
                 Err(ApiEventRecvError::Lagged(skipped)) if include_ready => {
                     // Completing the watch lets the client reconnect and catch up from its last seq.
                     tracing::warn!(skipped, "closing lagged feed event stream");
@@ -82,8 +82,13 @@ impl RegistrySubscription {
     }
 }
 
-fn feed_event_from_api_event(event: ApiEvent) -> FeedEvent {
-    match event {
-        ApiEvent::TimelineChanged(event) => FeedEvent::TimelineChanged(event.into()),
+impl FeedEvent {
+    async fn recv(subscriber: &mut ApiEventSubscriber) -> Result<Self, ApiEventRecvError> {
+        loop {
+            match subscriber.recv().await? {
+                ApiEvent::TimelineChanged(event) => return Ok(Self::TimelineChanged(event.into())),
+                ApiEvent::SubscriptionStateChanged(_) | ApiEvent::CrawlJobQueued(_) => {}
+            }
+        }
     }
 }
