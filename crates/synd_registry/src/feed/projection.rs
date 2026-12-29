@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     event::{
-        CrawlJobFinishedEvent, Event, EventInput, EventType, Processor, ProcessorId,
+        Event, EventInput, EventType, FeedFetchedEvent, Processor, ProcessorError, ProcessorId,
         ProcessorResult, Projector, RegistryEvent,
     },
     feed::FeedSource,
@@ -11,41 +11,17 @@ use crate::{
 
 use super::pipeline::{Ctx, FeedBody, Stage, default_pipeline};
 
-/// Event input used to project feed state: a finished crawl and when it was
-/// recorded.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FeedProjInput {
-    Accepted(FeedSource),
-    NoAcceptedBody,
-}
+impl EventInput for FeedFetchedEvent {
+    const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-impl EventInput for FeedProjInput {
-    const INTERESTS: &'static [EventType] = &[CrawlJobFinishedEvent::TYPE];
-
-    fn from_event(event: Event, occurred_at: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, _: DateTime<Utc>) -> ProcessorResult<Self> {
         match event {
-            Event::CrawlJobFinished(event) => Ok(Self::new(event, occurred_at)),
-            event => Err(crate::event::ProcessorError::unexpected_input(
-                "crawl job finished event",
-                &event,
+            Event::FeedFetched(fetched) => Ok(fetched),
+            other => Err(ProcessorError::unexpected_input(
+                "feed fetched event",
+                &other,
             )),
         }
-    }
-}
-
-impl FeedProjInput {
-    pub fn new(event: CrawlJobFinishedEvent, occurred_at: DateTime<Utc>) -> Self {
-        let Some(body_blob) = event.body_blob else {
-            return Self::NoAcceptedBody;
-        };
-        Self::Accepted(
-            FeedSource::builder()
-                .feed_url(event.feed_url)
-                .crawl_job_id(event.job_id)
-                .body_blob(body_blob)
-                .seen_at(occurred_at)
-                .build(),
-        )
     }
 }
 
@@ -67,7 +43,7 @@ impl Default for FeedProj {
 }
 
 impl Processor for FeedProj {
-    type Input = FeedProjInput;
+    type Input = FeedFetchedEvent;
 
     fn id(&self) -> ProcessorId {
         ProcessorId::FeedProjection
@@ -80,9 +56,7 @@ impl Projector for FeedProj {
         tx: &mut db2::Transaction<'_>,
         input: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
-        let FeedProjInput::Accepted(source) = input else {
-            return Ok(Vec::new());
-        };
+        let source = FeedSource::from(input);
         let bytes = tx.find_blob(source.body_blob).await?;
         default_pipeline()
             .run(FeedBody { source, bytes }, &mut Ctx::new(tx))
