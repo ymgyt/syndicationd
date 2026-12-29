@@ -57,11 +57,10 @@ impl Transaction<'_> {
         &mut self,
         subscription: &Subscription,
     ) -> RegistryDbResult<()> {
-        FeedSubscription::for_subscriber_and_url(
-            &subscription.subscriber_id,
-            &subscription.feed_url,
+        FeedSubscription::update_by_subscriber_id_and_feed_id(
+            subscription.subscriber_id.as_str(),
+            subscription.feed_id.as_db(),
         )
-        .update()
         .labels(Json(subscription.labels.clone()))
         .crawl_policy(Json(subscription.crawl_policy))
         .exec(&mut self.inner)
