@@ -2,11 +2,12 @@ use synd_client::payload;
 use synd_feed::types::Requirement;
 
 use crate::{
-    types::{self, EntryExt},
+    types::EntryExt,
     ui::widgets::filter::{
         CategoryFilterer, ComposedFilterer, FilterResult, Filterable, MatcherFilterer,
         category::CategoriesState, composed::Composable,
     },
+    ui::widgets::subscription::Subscription,
 };
 
 #[derive(Debug)]
@@ -60,8 +61,8 @@ impl Filterable<payload::Entry> for RequirementFilterer {
     }
 }
 
-impl Filterable<types::Feed> for RequirementFilterer {
-    fn filter(&self, feed: &types::Feed) -> FilterResult {
+impl Filterable<Subscription> for RequirementFilterer {
+    fn filter(&self, feed: &Subscription) -> FilterResult {
         if feed.requirement().is_satisfied(self.requirement) {
             FilterResult::Use
         } else {

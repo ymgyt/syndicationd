@@ -6,7 +6,8 @@ use synd_feed::types::Category;
 use crate::{
     application::Populate,
     config::{Categories, Icon},
-    types::{self, EntryExt, gh::Notification},
+    types::{EntryExt, gh::Notification},
+    ui::widgets::subscription::Subscription,
     ui::{
         self,
         widgets::filter::{Composable, FilterResult, Filterable},
@@ -151,8 +152,8 @@ impl Filterable<payload::TimelineEntry> for CategoryFilterer {
     }
 }
 
-impl Filterable<types::Feed> for CategoryFilterer {
-    fn filter(&self, feed: &types::Feed) -> super::FilterResult {
+impl Filterable<Subscription> for CategoryFilterer {
+    fn filter(&self, feed: &Subscription) -> super::FilterResult {
         self.filter_by_category(&feed.category())
     }
 }

@@ -2,8 +2,9 @@ use synd_client::payload;
 
 use crate::{
     matcher::Matcher,
-    types::{self, gh::Notification},
+    types::gh::Notification,
     ui::widgets::filter::{FilterResult, Filterable},
+    ui::widgets::subscription::Subscription,
 };
 
 #[derive(Default, Clone, Debug)]
@@ -39,15 +40,19 @@ impl Filterable<payload::Entry> for MatcherFilterer {
     }
 }
 
-impl Filterable<types::Feed> for MatcherFilterer {
-    fn filter(&self, feed: &types::Feed) -> super::FilterResult {
-        if self
-            .matcher
-            .r#match(feed.title.as_deref().unwrap_or_default())
-            || self
-                .matcher
-                .r#match(feed.website_url.as_deref().unwrap_or_default())
-        {
+impl Filterable<Subscription> for MatcherFilterer {
+    fn filter(&self, feed: &Subscription) -> super::FilterResult {
+        let matches = match feed {
+            Subscription::Requested(request) => self.matcher.r#match(request.url.as_str()),
+            Subscription::Subscribed(feed) => {
+                self.matcher
+                    .r#match(feed.title.as_deref().unwrap_or_default())
+                    || self
+                        .matcher
+                        .r#match(feed.website_url.as_deref().unwrap_or_default())
+            }
+        };
+        if matches {
             FilterResult::Use
         } else {
             FilterResult::Discard

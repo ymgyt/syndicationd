@@ -502,7 +502,7 @@ mod tests {
 
     use fake::{Fake, Faker};
 
-    use crate::types::Feed;
+    use crate::{types::Feed, ui::widgets::subscription::Subscription};
 
     use super::*;
 
@@ -519,6 +519,9 @@ mod tests {
         feed.title = Some("ABC".into());
         feed.website_url = Some("https://blog.ymgyt.io".into());
 
-        assert_eq!(filter.filter(&feed), FilterResult::Use);
+        assert_eq!(
+            filter.filter(&Subscription::Subscribed(feed)),
+            FilterResult::Use
+        );
     }
 }

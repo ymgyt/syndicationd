@@ -177,7 +177,7 @@ impl EntriesWidget {
         let constraints = [
             Constraint::Fill(1),
             Constraint::Length(feed_width),
-            table::DATE_WIDTH,
+            table::RELATIVE_TIME_WIDTH,
         ];
 
         let row = |(timeline_entry, selected): (&'a payload::TimelineEntry, bool)| {
@@ -199,7 +199,10 @@ impl EntriesWidget {
                     cx,
                 ),
                 Cell::from(Span::from(feed_title)),
-                table::date_cell(entry.published.as_ref().or(entry.updated.as_ref())),
+                table::relative_time_cell(
+                    entry.published.as_ref().or(entry.updated.as_ref()),
+                    cx.now,
+                ),
             ])
         };
 

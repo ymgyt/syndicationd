@@ -7,13 +7,13 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Cell, Padding, Row, Table as RatatuiTable, Widget},
 };
-use synd_client::payload::SubscriptionPayload;
-use synd_feed::types::{FeedType, FeedUrl};
+use synd_client::payload::{self, SubscriptionPayload};
+use synd_feed::types::{Category, FeedType, FeedUrl, Requirement, SubscriptionLabels};
 
 use crate::{
     application::Populate,
     command::ListCommand,
-    types::{self, Feed, TimeExt},
+    types::{Feed, Time, TimeExt},
     ui::{
         self, Context, icon,
         widgets::{
@@ -26,7 +26,73 @@ use crate::{
 };
 
 pub struct SubscriptionWidget {
-    feeds: FilterableVec<types::Feed, FeedFilterer>,
+    feeds: FilterableVec<Subscription, FeedFilterer>,
+}
+
+/// A row in Feeds, including requests awaiting the first crawl.
+#[derive(Debug, Clone)]
+pub(super) enum Subscription {
+    #[expect(dead_code, reason = "Pending subscribe response wiring")]
+    Requested(PendingSubscription),
+    Subscribed(Feed),
+}
+
+/// The accepted request and its progress before feed details are available.
+#[derive(Debug, Clone)]
+pub(super) struct PendingSubscription {
+    pub(super) url: FeedUrl,
+    requested_at: Time,
+    labels: SubscriptionLabels,
+    #[expect(
+        dead_code,
+        reason = "Retain the requested policy until subscription details arrive"
+    )]
+    crawl_policy: Option<payload::CrawlPolicyInput>,
+    initial_crawl: InitialCrawlState,
+}
+
+#[derive(Debug, Clone, Copy)]
+#[expect(
+    dead_code,
+    reason = "Pending subscribe response and crawl event wiring"
+)]
+enum InitialCrawlState {
+    Awaiting,
+    Queued,
+}
+
+impl Subscription {
+    fn url(&self) -> &FeedUrl {
+        match self {
+            Self::Requested(request) => &request.url,
+            Self::Subscribed(feed) => &feed.url,
+        }
+    }
+
+    fn labels(&self) -> &SubscriptionLabels {
+        match self {
+            Self::Requested(request) => &request.labels,
+            Self::Subscribed(feed) => &feed.labels,
+        }
+    }
+
+    pub(super) fn requirement(&self) -> Requirement {
+        self.labels()
+            .requirement()
+            .unwrap_or(ui::DEFAULT_REQUIREMENT)
+    }
+
+    pub(super) fn category(&self) -> Category<'static> {
+        self.labels()
+            .category()
+            .unwrap_or_else(|| ui::default_category().clone())
+    }
+}
+
+impl From<payload::SubscribedFeed> for Subscription {
+    fn from(feed: payload::SubscribedFeed) -> Self {
+        Self::Subscribed(feed.into())
+    }
 }
 
 impl SubscriptionWidget {
@@ -44,11 +110,14 @@ impl SubscriptionWidget {
         self.feeds
             .as_unfiltered_slice()
             .iter()
-            .any(|feed| &feed.url == url)
+            .any(|feed| feed.url() == url)
     }
 
-    pub(crate) fn selected_feed(&self) -> Option<&types::Feed> {
-        self.feeds.selected()
+    pub(crate) fn selected_feed(&self) -> Option<&Feed> {
+        match self.feeds.selected()? {
+            Subscription::Requested(_) => None,
+            Subscription::Subscribed(feed) => Some(feed),
+        }
     }
 
     pub(crate) fn update_subscription(
@@ -60,7 +129,7 @@ impl SubscriptionWidget {
             .feeds
             .nodes
             .into_iter()
-            .map(types::Feed::from)
+            .map(Subscription::from)
             .collect();
         FilterableVec::update(&mut self.feeds, populate, feeds);
     }
@@ -70,7 +139,7 @@ impl SubscriptionWidget {
     }
 
     pub(crate) fn remove_unsubscribed_feed(&mut self, url: &FeedUrl) {
-        self.feeds.retain(|feed| &feed.url != url);
+        self.feeds.retain(|feed| feed.url() != url);
     }
 
     pub(crate) fn apply_list(&mut self, command: ListCommand) {
@@ -139,28 +208,41 @@ impl SubscriptionWidget {
         let header = Row::new([
             Cell::from(format!("Feed {n}/{m}")),
             Cell::from("URL"),
-            Cell::from("Description"),
+            Cell::from("Poll"),
             Cell::from(Line::from("Updated").right_aligned()),
         ]);
 
         let constraints = [
             Constraint::Fill(1),
             Constraint::Fill(1),
-            Constraint::Fill(2),
-            Constraint::Length(10),
+            Constraint::Length(9),
+            table::RELATIVE_TIME_WIDTH,
         ];
 
-        let row = |(feed_meta, selected): (&'a Feed, bool)| {
-            let title = feed_meta.title.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
-            let website_url = feed_meta
-                .website_url
-                .as_deref()
-                .unwrap_or(ui::UNKNOWN_SYMBOL);
-            let desc = feed_meta.description.as_deref().unwrap_or("");
-            let updated = feed_meta
-                .updated_at()
-                .map_or_else(|| ui::UNKNOWN_SYMBOL.to_owned(), TimeExt::local_ymd);
-            let category = feed_meta.category();
+        let row = |(subscription, selected): (&'a Subscription, bool)| {
+            let (title, url, poll, updated) = match subscription {
+                Subscription::Requested(request) => (
+                    ui::UNKNOWN_SYMBOL,
+                    request.url.as_str(),
+                    match request.initial_crawl {
+                        InitialCrawlState::Awaiting => "Requested",
+                        InitialCrawlState::Queued => "Queued",
+                    },
+                    None,
+                ),
+                Subscription::Subscribed(feed) => (
+                    feed.title.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL),
+                    feed.website_url
+                        .as_deref()
+                        .unwrap_or(ui::UNKNOWN_SYMBOL)
+                        .trim_start_matches("http://")
+                        .trim_start_matches("https://")
+                        .trim_end_matches('/'),
+                    ui::UNKNOWN_SYMBOL,
+                    feed.updated_at(),
+                ),
+            };
+            let category = subscription.category();
             let icon = cx
                 .categories
                 .icon(&category)
@@ -173,14 +255,9 @@ impl SubscriptionWidget {
                     selected,
                     cx,
                 ),
-                Cell::from(Span::from(
-                    website_url
-                        .trim_start_matches("http://")
-                        .trim_start_matches("https://")
-                        .trim_end_matches('/'),
-                )),
-                Cell::from(Span::from(desc)),
-                Cell::from(Line::from(updated).right_aligned()),
+                Cell::from(url),
+                Cell::from(poll),
+                table::relative_time_cell(updated, cx.now),
             ])
         };
 
@@ -189,6 +266,31 @@ impl SubscriptionWidget {
             constraints,
             self.feeds.iter_with_selection().map(row),
         )
+    }
+
+    fn render_request_detail(
+        request: &PendingSubscription,
+        area: Rect,
+        buf: &mut Buffer,
+        cx: &Context<'_>,
+    ) {
+        let rows = [
+            Row::new([
+                Cell::new(Span::from("Src").bold()),
+                Cell::new(request.url.as_str()),
+            ]),
+            Row::new([
+                Cell::new(Span::from("Requested").bold()),
+                Cell::new(request.requested_at.local_ymd_hm()),
+            ]),
+            Row::new([
+                Cell::new(Span::from("Labels").bold()),
+                Cell::new(serde_json::to_string(&request.labels).unwrap_or_default()),
+            ]),
+        ];
+        RatatuiTable::new(rows, [Constraint::Length(11), Constraint::Fill(1)])
+            .style(cx.theme.subscription.background)
+            .render(area, buf);
     }
 
     #[allow(clippy::too_many_lines)]
@@ -206,16 +308,23 @@ impl SubscriptionWidget {
         let inner = block.inner(area);
         Widget::render(block, area, buf);
 
-        let Some(feed) = self.selected_feed() else {
+        let Some(subscription) = self.feeds.selected() else {
             return;
         };
+        let feed = match subscription {
+            Subscription::Requested(request) => {
+                Self::render_request_detail(request, inner, buf, cx);
+                return;
+            }
+            Subscription::Subscribed(feed) => feed,
+        };
 
-        let vertical = Layout::vertical([Constraint::Length(4), Constraint::Min(0)]);
+        let vertical = Layout::vertical([Constraint::Length(5), Constraint::Min(0)]);
         let [meta_area, entries_area] = vertical.areas(inner);
         let entries_area = Block::new().padding(Padding::top(1)).inner(entries_area);
 
         let meta_widths = [
-            Constraint::Length(11),
+            Constraint::Length(13),
             Constraint::Fill(1),
             Constraint::Fill(2),
         ];
@@ -275,6 +384,10 @@ impl SubscriptionWidget {
                 )
                 .column_span(2),
             ]),
+            Row::new([
+                Cell::new(Span::from(concat!(icon!(summary), " Description")).bold()),
+                Cell::new(feed.description.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL)).column_span(2),
+            ]),
         ];
 
         let table = RatatuiTable::new(meta_rows, meta_widths)
@@ -317,14 +430,13 @@ impl SubscriptionWidget {
 #[cfg(test)]
 mod tests {
     use fake::{Fake as _, Faker};
-    use synd_feed::types::Requirement;
 
     use super::*;
 
-    fn feed(url: &str) -> types::Feed {
-        let mut feed: types::Feed = Faker.fake();
+    fn feed(url: &str) -> Subscription {
+        let mut feed: Feed = Faker.fake();
         feed.labels.set_requirement(Requirement::May);
-        feed.with_url(url.try_into().unwrap())
+        Subscription::Subscribed(feed.with_url(url.try_into().unwrap()))
     }
 
     #[test]

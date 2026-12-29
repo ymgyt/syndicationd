@@ -378,13 +378,10 @@ impl GhNotificationsWidget {
             Constraint::Fill(1),
             Constraint::Max(self.max_repository_name.try_into().unwrap_or(30)),
             Constraint::Length(10),
-            Constraint::Length(8),
+            table::RELATIVE_TIME_WIDTH,
         ];
 
         let row = |(n, selected): (&'a Notification, bool)| {
-            let updated_at = HumanTime::from(n.updated_at.signed_duration_since(cx.now))
-                .to_text_en(Accuracy::Rough, Tense::Past);
-            let updated_at = short_human_time(&updated_at);
             let repo = n.repository.name.as_str();
             let reason = reason_label(&n.reason);
 
@@ -392,7 +389,7 @@ impl GhNotificationsWidget {
                 table::title_cell(n.subject_icon(), n.title(), selected, cx),
                 Cell::from(Span::from(repo)),
                 Cell::from(Span::from(reason)),
-                Cell::from(Line::from(updated_at).right_aligned()),
+                table::relative_time_cell(Some(&n.updated_at), cx.now),
             ])
         };
         (
@@ -633,32 +630,4 @@ fn reason_label(reason: &Reason) -> &str {
         Reason::WatchingRepo => "subscribed",
         Reason::Other(other) => other,
     }
-}
-
-// 3 days ago => "3d ago"
-fn short_human_time(s: &str) -> String {
-    if s == "now" {
-        return s.to_owned();
-    }
-    let mut seg = s.splitn(3, ' ');
-
-    let (Some(n), Some(u)) = (seg.next(), seg.next()) else {
-        return s.to_owned();
-    };
-    let u = match u {
-        "seconds" | "second" => "s",
-        "minutes" | "minute" => "m",
-        "hours" | "hour" => "h",
-        "days" | "day" => "d",
-        "weeks" | "week" => "w",
-        "months" | "month" => "mo",
-        "years" | "year" => "y",
-        _ => "",
-    };
-
-    let n = match n {
-        "an" | "a" => "1",
-        n => n,
-    };
-    format!("{n}{u} ago")
 }
