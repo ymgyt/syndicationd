@@ -15,7 +15,7 @@ pub trait FeedEventWatch: Send {
 pub trait FeedApi: Send + Sync + 'static {
     fn set_credential(&self, credential: ApiCredential) -> Result<(), SyndApiError>;
 
-    fn fetch_subscription(
+    fn list_subscriptions(
         &self,
         after: Option<String>,
         first: Option<i64>,

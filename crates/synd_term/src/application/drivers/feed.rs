@@ -89,7 +89,7 @@ impl FeedDriver {
         )
     }
 
-    pub(super) fn fetch_subscription(
+    pub(super) fn list_subscriptions(
         &self,
         context: RequestContext,
         generation: Generation,
@@ -103,7 +103,7 @@ impl FeedDriver {
             RequestKind::FetchSubscription { generation },
             async move {
                 let subscription = api
-                    .fetch_subscription(after, Some(first))
+                    .list_subscriptions(after, Some(first))
                     .await
                     .map_err(RequestError::SyndApi)?;
                 emit_feed_event(

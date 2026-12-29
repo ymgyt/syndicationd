@@ -5,29 +5,41 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        SubscribeFeedInput, SubscribeFeedPayload, SubscriptionPayload, UnsubscribeFeedPayload,
+        SubscribeFeedInput, SubscribeFeedPayload, SubscribedFeed, SubscriptionPayload,
+        UnsubscribeFeedPayload,
     },
 };
 
-const FETCH_SUBSCRIPTION_QUERY: &str = include_str!("query/fetch_subscription.gql");
+const GET_SUBSCRIPTION_QUERY: &str = concat!(
+    include_str!("query/get_subscription.gql"),
+    include_str!("query/subscribed_feed.gql"),
+);
+const LIST_SUBSCRIPTIONS_QUERY: &str = concat!(
+    include_str!("query/list_subscriptions.gql"),
+    include_str!("query/subscribed_feed.gql"),
+);
 const SUBSCRIBE_FEED_MUTATION: &str = include_str!("query/subscribe_feed.gql");
 const UNSUBSCRIBE_FEED_MUTATION: &str = include_str!("query/unsubscribe_feed.gql");
 
+#[derive(Debug, serde::Deserialize)]
+struct SubscriptionQueryData<T> {
+    output: T,
+}
+
 #[derive(Debug, serde::Serialize)]
-struct FetchSubscriptionVariables {
-    after: Option<String>,
-    first: Option<i64>,
+struct GetSubscriptionVariables<'a> {
+    url: &'a FeedUrl,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct FetchSubscriptionData {
-    output: SubscriptionPayload,
+struct GetSubscriptionOutput {
+    subscription: Option<SubscribedFeed>,
 }
 
-impl From<FetchSubscriptionData> for SubscriptionPayload {
-    fn from(data: FetchSubscriptionData) -> Self {
-        data.output
-    }
+#[derive(Debug, serde::Serialize)]
+struct ListSubscriptionsVariables {
+    after: Option<String>,
+    first: Option<i64>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -70,20 +82,36 @@ impl From<UnsubscribeFeedData> for UnsubscribeFeedPayload {
 }
 
 impl Client {
+    /// Returns the established subscription, or `None` if absent or still pending.
+    #[instrument(skip(self, url))]
+    pub async fn get_subscription(
+        &self,
+        url: &FeedUrl,
+    ) -> Result<Option<SubscribedFeed>, SyndApiError> {
+        let data: SubscriptionQueryData<GetSubscriptionOutput> = self
+            .execute_graphql(&GraphqlRequest::new(
+                GET_SUBSCRIPTION_QUERY,
+                GetSubscriptionVariables { url },
+            ))
+            .await?
+            .require_complete()?;
+        Ok(data.output.subscription)
+    }
+
     #[instrument(skip(self))]
-    pub async fn fetch_subscription(
+    pub async fn list_subscriptions(
         &self,
         after: Option<String>,
         first: Option<i64>,
     ) -> Result<SubscriptionPayload, SyndApiError> {
-        let data: FetchSubscriptionData = self
+        let data: SubscriptionQueryData<SubscriptionPayload> = self
             .execute_graphql(&GraphqlRequest::new(
-                FETCH_SUBSCRIPTION_QUERY,
-                FetchSubscriptionVariables { after, first },
+                LIST_SUBSCRIPTIONS_QUERY,
+                ListSubscriptionsVariables { after, first },
             ))
             .await?
             .require_complete()?;
-        Ok(data.into())
+        Ok(data.output)
     }
 
     #[instrument(skip(self))]

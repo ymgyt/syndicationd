@@ -1,0 +1,39 @@
+fragment SubscribedFeedFields on SubscribedFeed {
+  url
+  labels
+  crawlPolicy {
+    polling {
+      kind
+      intervalSeconds
+    }
+  }
+  feed {
+    type
+    title
+    updated
+    websiteUrl
+    description
+    generator
+    entries(first: 10) {
+      nodes {
+        title
+        published
+        updated
+        excerpt {
+          text
+        }
+      }
+    }
+    links {
+      nodes {
+        href
+        rel
+        mediaType
+        title
+      }
+    }
+    authors {
+      nodes
+    }
+  }
+}

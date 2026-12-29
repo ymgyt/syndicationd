@@ -89,7 +89,7 @@ impl FeedApi for MockFeedApi {
         Ok(())
     }
 
-    fn fetch_subscription(
+    fn list_subscriptions(
         &self,
         _after: Option<String>,
         _first: Option<i64>,

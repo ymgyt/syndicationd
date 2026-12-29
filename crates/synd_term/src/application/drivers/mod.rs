@@ -141,7 +141,7 @@ impl Driver for Drivers {
             } => {
                 Self::register_request(context, |cx| {
                     self.feed
-                        .fetch_subscription(cx, generation, populate, after, first)
+                        .list_subscriptions(cx, generation, populate, after, first)
                 });
             }
             Operation::OpenInitialTimeline => {

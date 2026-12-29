@@ -46,7 +46,7 @@ impl Export {
         let mut feeds = Vec::new();
         let mut after = None;
         loop {
-            let page = client.fetch_subscription(after, Some(50)).await?.feeds;
+            let page = client.list_subscriptions(after, Some(50)).await?.feeds;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));
             match page.page_info {
                 PageInfo::Complete { .. } => break,

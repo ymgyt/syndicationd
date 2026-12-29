@@ -1,0 +1,13 @@
+query ListSubscriptions($after: String, $first: Int) {
+  output: feedRegistry {
+    feeds: subscriptions(after: $after, first: $first) {
+      nodes {
+        ...SubscribedFeedFields
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

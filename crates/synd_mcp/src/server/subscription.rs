@@ -33,7 +33,7 @@ impl McpServer {
             .session
             .client()
             .await?
-            .fetch_subscription(page.into_after(), Some(first))
+            .list_subscriptions(page.into_after(), Some(first))
             .await?;
         Ok(Json(subscriptions.into()))
     }

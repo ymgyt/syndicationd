@@ -42,13 +42,13 @@ impl FeedApi for FeedClient {
             .set_credential(credential)
     }
 
-    fn fetch_subscription(
+    fn list_subscriptions(
         &self,
         after: Option<String>,
         first: Option<i64>,
     ) -> BoxFuture<'static, Result<payload::SubscriptionPayload, SyndApiError>> {
         let client = self.client();
-        async move { client.fetch_subscription(after, first).await }.boxed()
+        async move { client.list_subscriptions(after, first).await }.boxed()
     }
 
     fn subscribe_feed(
