@@ -1,5 +1,5 @@
 use synd_feed::{
-    entry::{Entry, SourceCategory},
+    entry::{Entry, EntryCategory},
     types::FeedType,
 };
 
@@ -8,17 +8,17 @@ use crate::{
     feed::pipeline::{Ctx, EntryBatch, Stage},
 };
 
-pub(in crate::feed::pipeline) struct SourceCategories {
+pub(in crate::feed::pipeline) struct SplitRssCategories {
     pub rss_delimiter: char,
 }
 
-impl Default for SourceCategories {
+impl Default for SplitRssCategories {
     fn default() -> Self {
         Self { rss_delimiter: ',' }
     }
 }
 
-impl Stage for SourceCategories {
+impl Stage for SplitRssCategories {
     type Input = EntryBatch<Entry>;
     type Output = EntryBatch<Entry>;
 
@@ -35,20 +35,17 @@ impl Stage for SourceCategories {
         }
 
         for entry in &mut batch.entries {
-            let Some(categories) = entry.source_categories()? else {
-                continue;
-            };
             let mut terms = Vec::new();
-            for category in categories {
+            for category in entry.categories() {
                 for term in category.term.split(self.rss_delimiter).map(str::trim) {
-                    terms.push(SourceCategory {
+                    terms.push(EntryCategory {
                         term: term.to_owned(),
                         scheme: category.scheme.clone(),
                         label: category.label.clone(),
                     });
                 }
             }
-            entry.set_source_categories(terms);
+            entry.set_categories(terms);
         }
         Ok(batch)
     }

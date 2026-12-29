@@ -20,6 +20,23 @@ mod excerpt;
 pub mod id;
 
 #[derive(SimpleObject)]
+struct EntryCategory<'a> {
+    term: &'a str,
+    scheme: Option<&'a str>,
+    label: Option<&'a str>,
+}
+
+impl<'a> From<&'a entry::EntryCategory> for EntryCategory<'a> {
+    fn from(category: &'a entry::EntryCategory) -> Self {
+        Self {
+            term: &category.term,
+            scheme: category.scheme.as_deref(),
+            label: category.label.as_deref(),
+        }
+    }
+}
+
+#[derive(SimpleObject)]
 pub(crate) struct Link {
     pub href: String,
     pub rel: Option<String>,
@@ -133,6 +150,14 @@ impl Entry {
 
     async fn links(&self) -> Vec<Link> {
         self.entry.links().iter().map(Link::from).collect()
+    }
+
+    async fn categories(&self) -> Vec<EntryCategory<'_>> {
+        self.entry
+            .categories()
+            .iter()
+            .map(EntryCategory::from)
+            .collect()
     }
 
     async fn labels(&self) -> Json<&BTreeMap<String, Value>> {

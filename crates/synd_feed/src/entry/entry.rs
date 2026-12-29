@@ -1,13 +1,9 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fmt,
-};
+use std::{collections::BTreeMap, fmt};
 
 use bon::Builder;
 use feed_rs::model as feedrs;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use thiserror::Error;
 
 use crate::types::{FeedType, FeedUrl, Link, Person, Text, Time, link};
 
@@ -17,7 +13,7 @@ pub use feed_rs::model::Entry as SourceEntry;
 
 /// A category declared by the publisher of an entry.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct SourceCategory {
+pub struct EntryCategory {
     pub term: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scheme: Option<String>,
@@ -25,11 +21,7 @@ pub struct SourceCategory {
     pub label: Option<String>,
 }
 
-impl SourceCategory {
-    pub const LABEL_KEY: &str = "source.categories";
-}
-
-impl From<feedrs::Category> for SourceCategory {
+impl From<feedrs::Category> for EntryCategory {
     fn from(category: feedrs::Category) -> Self {
         Self {
             term: category.term,
@@ -37,13 +29,6 @@ impl From<feedrs::Category> for SourceCategory {
             label: category.label,
         }
     }
-}
-
-#[derive(Debug, Error)]
-#[error("invalid entry label {key}: {source}")]
-pub struct LabelDecodeError {
-    key: &'static str,
-    source: serde_json::Error,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Builder)]
@@ -54,6 +39,9 @@ pub struct Entry {
     updated: Option<Time>,
     #[builder(default)]
     authors: Vec<Person>,
+    #[serde(default, deserialize_with = "deserialize_categories")]
+    #[builder(default, with = |categories: Vec<EntryCategory>| normalize_categories(categories))]
+    categories: Vec<EntryCategory>,
     content: Option<Content>,
     #[builder(default)]
     links: Vec<Link>,
@@ -62,6 +50,20 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[builder(default)]
     labels: BTreeMap<String, Value>,
+}
+
+// Entry equality determines whether a new observation produces an update.
+fn normalize_categories(mut categories: Vec<EntryCategory>) -> Vec<EntryCategory> {
+    categories.retain(|category| !category.term.is_empty());
+    categories.sort_unstable();
+    categories.dedup();
+    categories
+}
+
+fn deserialize_categories<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<EntryCategory>, D::Error> {
+    Vec::deserialize(deserializer).map(normalize_categories)
 }
 
 impl Entry {
@@ -105,31 +107,13 @@ impl Entry {
         &self.labels
     }
 
-    pub fn source_categories(&self) -> Result<Option<Vec<SourceCategory>>, LabelDecodeError> {
-        self.labels
-            .get(SourceCategory::LABEL_KEY)
-            .map(Vec::deserialize)
-            .transpose()
-            .map_err(|source| LabelDecodeError {
-                key: SourceCategory::LABEL_KEY,
-                source,
-            })
+    pub fn categories(&self) -> &[EntryCategory] {
+        &self.categories
     }
 
     /// Stores categories in a stable order for entry comparison and persistence.
-    pub fn set_source_categories(&mut self, categories: impl IntoIterator<Item = SourceCategory>) {
-        let categories: BTreeSet<_> = categories
-            .into_iter()
-            .filter(|category| !category.term.is_empty())
-            .collect();
-        if categories.is_empty() {
-            self.labels.remove(SourceCategory::LABEL_KEY);
-        } else {
-            self.labels.insert(
-                SourceCategory::LABEL_KEY.to_owned(),
-                serde_json::to_value(categories).expect("source categories contain only strings"),
-            );
-        }
+    pub fn set_categories(&mut self, categories: impl IntoIterator<Item = EntryCategory>) {
+        self.categories = normalize_categories(categories.into_iter().collect());
     }
 
     pub fn website_url(&self, feed_type: FeedType) -> Option<&str> {
@@ -175,10 +159,11 @@ impl IdentifiedEntry {
             links: links.into_iter().map(Into::into).collect(),
             summary: summary.map(Into::into),
             published,
+            categories: Vec::new(),
             labels: BTreeMap::new(),
         };
         if self.format != FeedType::JSON {
-            entry.set_source_categories(categories.into_iter().map(SourceCategory::from));
+            entry.set_categories(categories.into_iter().map(EntryCategory::from));
         }
         entry
     }
@@ -259,6 +244,26 @@ mod tests {
     }
 
     #[test]
+    fn category_order_and_duplicates_do_not_change_entry_equality() {
+        let categories = ["rust", "", "linux", "rust"].map(|term| EntryCategory {
+            term: term.into(),
+            scheme: None,
+            label: None,
+        });
+        let id = EntryId::parse(format!("synd:entry:v1:{}", "a".repeat(64))).unwrap();
+        let mut observed = Entry::builder().id(id.clone()).build();
+        observed.set_categories([categories[2].clone(), categories[0].clone()]);
+        let built = Entry::builder()
+            .id(id)
+            .categories(categories.to_vec())
+            .build();
+        let mut stored = serde_json::to_value(&built).unwrap();
+        stored["categories"] = serde_json::json!(categories);
+        assert_eq!(built, observed);
+        assert_eq!(serde_json::from_value::<Entry>(stored).unwrap(), observed);
+    }
+
+    #[test]
     fn atom_entry_categories_keep_their_terms_schemes_and_labels() {
         let url = FeedUrl::parse("https://example.com/feed").unwrap();
         let xml = r#"<feed xmlns="http://www.w3.org/2005/Atom">
@@ -268,32 +273,17 @@ mod tests {
             </entry></feed>"#;
         let feed = crate::feed::service::FeedService::parse_feed(url, xml.as_bytes()).unwrap();
         let entry = feed.entries().next().unwrap();
+        let stored = serde_json::to_value(entry).unwrap();
         assert_eq!(
-            entry.labels()["source.categories"],
+            stored["categories"],
             serde_json::json!([{ "term": "AI, ML", "scheme": "https://example.com/topics", "label": "Research" }])
         );
-    }
-
-    #[test]
-    fn labels_are_optional_and_decoded_only_on_typed_access() {
-        let mut document = serde_json::json!({
-            "id": format!("synd:entry:v1:{}", "a".repeat(64)),
-            "authors": [], "links": []
-        });
-        let legacy: Entry = serde_json::from_value(document.clone()).unwrap();
-        assert!(legacy.labels().is_empty());
-        assert!(legacy.source_categories().unwrap().is_none());
-
-        document["labels"] = serde_json::json!({
-            "source.categories": [{"term": 123}],
-            "custom.note": {"text": "read me"}
-        });
-        let entry: Entry = serde_json::from_value(document.clone()).unwrap();
-        assert_eq!(entry.labels()["custom.note"]["text"], "read me");
-        assert!(entry.source_categories().is_err());
+        assert!(entry.labels().is_empty());
         assert_eq!(
-            serde_json::to_value(entry).unwrap()["labels"],
-            document["labels"]
+            serde_json::from_value::<Entry>(stored)
+                .unwrap()
+                .categories(),
+            entry.categories()
         );
     }
 }

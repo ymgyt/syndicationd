@@ -307,7 +307,7 @@ async fn check_timeline_entry_pages(
     assert_eq!(entries.len(), 5);
     let first_entry = &entries[0].entry;
     assert!(
-        matches!(first_entry.source_categories.as_slice(), [category] if category.term == "This Week in Rust")
+        matches!(first_entry.categories.as_slice(), [category] if category.term == "This Week in Rust")
     );
     assert!(
         matches!(events.next_event().await?, FeedEvent::TimelineChanged(event)
@@ -320,7 +320,7 @@ async fn check_timeline_entry_pages(
         change,
         TimelineChange::Upsert { timeline_entry }
             if timeline_entry.entry.id == first_entry.id
-                && timeline_entry.entry.source_categories == first_entry.source_categories
+                && timeline_entry.entry.categories == first_entry.categories
     )));
 
     let newest = &page["items"][0];

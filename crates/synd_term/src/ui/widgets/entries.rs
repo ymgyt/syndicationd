@@ -8,7 +8,7 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Cell, Padding, Paragraph, Row, Widget, Wrap},
 };
 use synd_client::payload;
-use synd_feed::{entry::SourceCategory, types::FeedUrl};
+use synd_feed::{entry::EntryCategory, types::FeedUrl};
 
 use crate::{
     application::Populate,
@@ -240,7 +240,7 @@ impl EntriesWidget {
             metadata.push_span(url);
         }
 
-        let has_categories = !entry.source_categories.is_empty();
+        let has_categories = !entry.categories.is_empty();
         let show_metadata =
             !metadata.spans.is_empty() && inner.height > 1 + u16::from(has_categories);
         let [body, footer] = Layout::vertical([
@@ -255,7 +255,7 @@ impl EntriesWidget {
             let [summary_area, category_area] =
                 Layout::vertical([Constraint::Length(lines), Constraint::Min(1)]).areas(body);
             summary.render(summary_area, buf);
-            render_categories(&entry.source_categories, category_area, buf);
+            render_categories(&entry.categories, category_area, buf);
         } else {
             summary.render(body, buf);
         }
@@ -292,7 +292,7 @@ fn summary_paragraph(entry: &payload::Entry) -> Paragraph<'_> {
     Paragraph::new(text).wrap(Wrap { trim: false })
 }
 
-fn render_categories(categories: &[SourceCategory], area: Rect, buf: &mut Buffer) {
+fn render_categories(categories: &[EntryCategory], area: Rect, buf: &mut Buffer) {
     let terms: Vec<_> = categories.iter().map(display_category_term).collect();
     let paragraph = |visible: usize| {
         let mut line = Line::from(icon!(tag));
@@ -347,7 +347,7 @@ fn render_categories(categories: &[SourceCategory], area: Rect, buf: &mut Buffer
     }
 }
 
-fn display_category_term(category: &SourceCategory) -> Cow<'_, str> {
+fn display_category_term(category: &EntryCategory) -> Cow<'_, str> {
     let term = category.term.as_str();
     if term.contains(char::is_whitespace) {
         Cow::Owned(serde_json::to_string(term).expect("a string always serializes to JSON"))
@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn multiword_category_quotes_count_toward_the_preview_width() {
-        let categories = ["This Week in Rust", "Releases"].map(|term| SourceCategory {
+        let categories = ["This Week in Rust", "Releases"].map(|term| EntryCategory {
             term: term.to_owned(),
             scheme: None,
             label: None,
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn an_overlong_category_keeps_its_prefix_and_omission_count() {
-        let categories = ["東京都市圏", "地域"].map(|term| SourceCategory {
+        let categories = ["東京都市圏", "地域"].map(|term| EntryCategory {
             term: term.to_owned(),
             scheme: None,
             label: None,

@@ -9,7 +9,7 @@ use crate::{
 use stages::{
     ApplyFeedUpdate, BuildFeedUpdate, ConvertSourceFields, DeduplicateEntries,
     DetermineEntryChange, IdentifyEntry, LoadStoredEntries, ParseFeed, RemoveQueryParams,
-    SourceCategories,
+    SplitRssCategories,
 };
 use std::collections::HashSet;
 use synd_feed::{entry::EntryId, types::FeedMeta};
@@ -141,7 +141,7 @@ pub(super) fn default_pipeline() -> impl Stage<Input = FeedBody, Output = Vec<Ev
         .then(ForEachEntry(IdentifyEntry))
         .then(ForEachEntry(ConvertSourceFields))
         .then(ForEachEntry(RemoveQueryParams::default()))
-        .then(SourceCategories::default())
+        .then(SplitRssCategories::default())
         .then(DeduplicateEntries)
         .then(LoadStoredEntries)
         .then(ForEachEntry(DetermineEntryChange))

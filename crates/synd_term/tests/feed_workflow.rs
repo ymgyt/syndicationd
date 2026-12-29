@@ -209,9 +209,7 @@ mod bootstrapped_app {
         let [short, long] = entries.nodes.as_mut_slice() else {
             unreachable!()
         };
-        long.entry
-            .source_categories
-            .clone_from(&short.entry.source_categories);
+        long.entry.categories.clone_from(&short.entry.categories);
         long.entry.excerpt.as_mut().unwrap().text = "More about this entry.\n".repeat(20);
         let (_cache_dir, mut app) = start_app_with_entries(entries, None);
         let tx = app.input();
@@ -486,14 +484,12 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
                     "updated": null,
                     "websiteUrl": "https://example.com/rust-feed-architecture",
                     "excerpt": { "text": "A note about feed architecture." },
-                    "labels": {
-                        "source.categories": [
-                            { "term": "architecture:event-sourcing" },
-                            { "term": "programming:languages/rust" },
-                            { "term": "syndication:feed-formats/atom" },
-                            { "term": "syndication:feed-formats/rss-2.0" }
-                        ]
-                    },
+                    "categories": [
+                        { "term": "architecture:event-sourcing" },
+                        { "term": "programming:languages/rust" },
+                        { "term": "syndication:feed-formats/atom" },
+                        { "term": "syndication:feed-formats/rss-2.0" }
+                    ],
                     "feed": {
                         "title": "Engineering Notes",
                         "url": "https://example.com/feed.xml",
@@ -510,6 +506,7 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
                     "updated": null,
                     "websiteUrl": "https://example.com/async-graphql-testing",
                     "excerpt": { "text": "Testing a GraphQL Result<T>." },
+                    "categories": [],
                     "feed": {
                         "title": "Engineering Notes",
                         "url": "https://example.com/feed.xml",

@@ -12,7 +12,7 @@ query TimelineChanges($timelineId: ID!, $since: Int!, $first: Int!) {
                 title
                 published
                 updated
-                labels
+                categories { term scheme label }
                 excerpt {
                   text
                 }

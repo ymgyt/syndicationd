@@ -6,7 +6,7 @@ fragment TimelineEntriesPage on TimelineEntryConnection {
       title
       published
       updated
-      labels
+      categories { term scheme label }
       excerpt(maxUnicodeWidth: $maxUnicodeWidth) {
         text
       }
