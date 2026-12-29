@@ -10,9 +10,10 @@ pub use codec::{EncodedEvent, EventEncoding, EventEncodingError, EventEncodingRe
 pub use domain::{
     CrawlJobFinishedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
-    EntryDiscoveredEvent, Event, EventInterests, EventType, FeedFetchedEvent, FeedSubscribedEvent,
-    FeedUnsubscribedEvent, RegistryEvent, SubEvent, SubscriptionChangedEvent, TimelineChangedEvent,
-    TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
+    EntryDiscoveredEvent, Event, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
+    FeedFetchedEvent, FeedSubscribedEvent, FeedUnsubscribedEvent, RegistryEvent, SubEvent,
+    SubscriptionChangedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
+    TimelineUpdatedEvent,
 };
 pub use journal::{
     EventCursor, EventCursorPos, EventJournal, EventJournalAppend, EventReadBatch,

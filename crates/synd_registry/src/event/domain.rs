@@ -9,6 +9,7 @@ use synd_feed::{
 
 use crate::{
     crawl::{blob::BlobRef, job::CrawlJobId, policy::CrawlPolicy, request::CrawlRequestId},
+    feed::FeedId,
     subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     timeline::{Filter, TimelineId},
 };
@@ -46,6 +47,12 @@ pub enum Event {
     #[serde(rename = "feed.fetched")]
     #[strum_discriminants(strum(serialize = "feed.fetched"))]
     FeedFetched(FeedFetchedEvent),
+    #[serde(rename = "feed.discovered")]
+    #[strum_discriminants(strum(serialize = "feed.discovered"))]
+    FeedDiscovered(FeedDiscoveredEvent),
+    #[serde(rename = "feed.changed")]
+    #[strum_discriminants(strum(serialize = "feed.changed"))]
+    FeedChanged(FeedChangedEvent),
     #[serde(rename = "entry.discovered")]
     #[strum_discriminants(strum(serialize = "entry.discovered"))]
     EntryDiscovered(EntryDiscoveredEvent),
@@ -247,6 +254,20 @@ pub struct FeedFetchedEvent {
     pub body_blob: BlobRef,
 }
 
+/// The registry observed a feed for the first time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedDiscoveredEvent {
+    pub feed_id: FeedId,
+    pub feed_url: FeedUrl,
+}
+
+/// The metadata of a known feed changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedChangedEvent {
+    pub feed_id: FeedId,
+    pub feed_url: FeedUrl,
+}
+
 /// An entry became known to the registry for the first time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntryDiscoveredEvent {
@@ -360,6 +381,14 @@ impl RegistryEvent for CrawlJobFinishedEvent {
 
 impl RegistryEvent for FeedFetchedEvent {
     const TYPE: EventType = EventType::FeedFetched;
+}
+
+impl RegistryEvent for FeedDiscoveredEvent {
+    const TYPE: EventType = EventType::FeedDiscovered;
+}
+
+impl RegistryEvent for FeedChangedEvent {
+    const TYPE: EventType = EventType::FeedChanged;
 }
 
 impl RegistryEvent for EntryDiscoveredEvent {

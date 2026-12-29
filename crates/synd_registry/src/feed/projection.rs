@@ -1,15 +1,19 @@
 use chrono::{DateTime, Utc};
+use synd_feed::feed::service::FeedService;
 
 use crate::{
     event::{
         Event, EventInput, EventType, FeedFetchedEvent, Processor, ProcessorError, ProcessorId,
         ProcessorResult, Projector, RegistryEvent,
     },
-    feed::FeedSource,
     sqlite::db2,
 };
 
-use super::pipeline::{Ctx, FeedBody, Stage, default_pipeline};
+use super::{
+    Feed, FeedSource,
+    pipeline::{Ctx, EntryBatch, Stage, default_pipeline},
+    resolver::FeedResolver,
+};
 
 impl EventInput for FeedFetchedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
@@ -27,12 +31,16 @@ impl EventInput for FeedFetchedEvent {
 
 /// Projects successful crawl results into feed state.
 #[derive(Debug, Clone)]
-pub struct FeedProj;
+pub struct FeedProj {
+    resolver: FeedResolver,
+}
 
 impl FeedProj {
     /// Creates a feed projection processor.
     pub fn new() -> Self {
-        Self
+        Self {
+            resolver: FeedResolver,
+        }
     }
 }
 
@@ -56,10 +64,29 @@ impl Projector for FeedProj {
         tx: &mut db2::Transaction<'_>,
         input: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
-        let source = FeedSource::from(input);
-        let bytes = tx.find_blob(source.body_blob).await?;
-        default_pipeline()
-            .run(FeedBody { source, bytes }, &mut Ctx::new(tx))
-            .await
+        let bytes = tx.find_blob(input.body_blob).await?;
+        let (meta, entries) = FeedService::parse_body(input.feed_url.clone(), &bytes[..])?;
+        let existing = self.resolver.resolve_url(tx, &input.feed_url).await?;
+        tx.with_savepoint(async |tx| {
+            let (feed, event) = match existing {
+                None => {
+                    let (feed, event) = Feed::create(meta);
+                    tx.insert_feed(&feed).await?;
+                    (feed, Some(Event::from(event)))
+                }
+                Some(feed) => {
+                    let (feed, event) = feed.update(meta);
+                    (feed, event.map(Event::from))
+                }
+            };
+            let batch = EntryBatch {
+                source: FeedSource::from(input),
+                feed,
+                entries,
+            };
+            let entry_events = default_pipeline().run(batch, &mut Ctx::new(tx)).await?;
+            Ok(event.into_iter().chain(entry_events).collect())
+        })
+        .await
     }
 }

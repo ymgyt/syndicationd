@@ -119,6 +119,26 @@ pub(crate) struct Transaction<'db> {
 }
 
 impl Transaction<'_> {
+    /// Roll back one input if the journal worker skips it and commits the rest of the batch.
+    pub(crate) async fn with_savepoint<T, E>(
+        &mut self,
+        operation: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<RegistryDbError>,
+    {
+        let mut tx = Transaction {
+            inner: self
+                .inner
+                .transaction()
+                .await
+                .map_err(RegistryDbError::from)?,
+        };
+        let result = operation(&mut tx).await?;
+        tx.inner.commit().await.map_err(RegistryDbError::from)?;
+        Ok(result)
+    }
+
     pub(crate) async fn find_timeline(
         &mut self,
         id: TimelineId,

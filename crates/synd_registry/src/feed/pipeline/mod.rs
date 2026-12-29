@@ -3,21 +3,18 @@ mod stages;
 
 use crate::{
     event::{Event, ProcessorResult},
-    feed::FeedSource,
+    feed::{Feed, FeedSource},
     sqlite::db2,
 };
 use stages::{
     ApplyFeedUpdate, BuildFeedUpdate, ConvertSourceFields, DeduplicateEntries,
-    DetermineEntryChange, IdentifyEntry, LoadStoredEntries, ParseFeed, RemoveQueryParams,
-    SplitRssCategories,
+    DetermineEntryChange, IdentifyEntry, LoadStoredEntries, RemoveQueryParams, SplitRssCategories,
 };
 use std::collections::HashSet;
-use synd_feed::{entry::EntryId, types::FeedMeta};
-
-pub(super) struct FeedBody {
-    pub source: FeedSource,
-    pub bytes: Vec<u8>,
-}
+use synd_feed::{
+    entry::{EntryId, SourceEntry},
+    types::FeedMeta,
+};
 
 /// Per-run dependencies and decisions shared across stages.
 pub(super) struct Ctx<'a, 'db> {
@@ -70,10 +67,10 @@ impl<A: Stage, B: Stage<Input = A::Output>> Stage for Then<A, B> {
     }
 }
 
-struct EntryBatch<T> {
-    source: FeedSource,
-    meta: FeedMeta,
-    entries: Vec<T>,
+pub(super) struct EntryBatch<T> {
+    pub source: FeedSource,
+    pub feed: Feed,
+    pub entries: Vec<T>,
 }
 
 /// A per-entry stage may skip an individual entry or fail the feed.
@@ -101,44 +98,21 @@ impl<S: EntryStage> Stage for ForEachEntry<S> {
     ) -> ProcessorResult<Self::Output> {
         let mut entries = Vec::with_capacity(batch.entries.len());
         for input in batch.entries {
-            if let Some(entry) = self.0.run_entry(input, &batch.meta, ctx).await? {
+            if let Some(entry) = self.0.run_entry(input, &batch.feed.meta, ctx).await? {
                 entries.push(entry);
             }
         }
         Ok(EntryBatch {
-            meta: batch.meta,
+            feed: batch.feed,
             source: batch.source,
             entries,
         })
     }
 }
 
-struct EntryPipeline;
-
-impl EntryPipeline {
-    fn new() -> Self {
-        Self
-    }
-}
-
-// The empty pipeline accepts a loaded feed body. Appending stages refines its output type.
-impl Stage for EntryPipeline {
-    type Input = FeedBody;
-    type Output = FeedBody;
-
-    fn run(
-        &self,
-        body: FeedBody,
-        _: &mut Ctx<'_, '_>,
-    ) -> impl Future<Output = ProcessorResult<FeedBody>> + Send {
-        std::future::ready(Ok(body))
-    }
-}
-
-pub(super) fn default_pipeline() -> impl Stage<Input = FeedBody, Output = Vec<Event>> {
-    EntryPipeline::new()
-        .then(ParseFeed)
-        .then(ForEachEntry(IdentifyEntry))
+pub(super) fn default_pipeline() -> impl Stage<Input = EntryBatch<SourceEntry>, Output = Vec<Event>>
+{
+    ForEachEntry(IdentifyEntry)
         .then(ForEachEntry(ConvertSourceFields))
         .then(ForEachEntry(RemoveQueryParams::default()))
         .then(SplitRssCategories::default())

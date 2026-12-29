@@ -28,7 +28,7 @@ impl Stage for SplitRssCategories {
         _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
         if !matches!(
-            batch.meta.r#type(),
+            batch.feed.meta.r#type(),
             FeedType::RSS0 | FeedType::RSS1 | FeedType::RSS2
         ) {
             return Ok(batch);

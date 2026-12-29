@@ -1,19 +1,48 @@
 use std::collections::HashSet;
 
 use synd_feed::entry::{EntryId, SyndEntry};
+use synd_feed::types::{FeedMeta, FeedUrl};
 use toasty::{Json, stmt::in_list};
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, Entry, Feed, FeedEntry, FeedId, FeedSnapshot},
+    model::{self, AsDb, Entry, Feed, FeedEntry, FeedId, FeedSnapshot},
 };
 use crate::{
-    RegistryDbResult,
+    RegistryDbError, RegistryDbResult,
     entry::{Changes, Entries},
-    feed::FeedUpdate,
+    feed::{self, FeedUpdate},
 };
 
 impl Transaction<'_> {
+    pub(crate) async fn find_feed(
+        &mut self,
+        url: &FeedUrl,
+    ) -> RegistryDbResult<Option<(feed::FeedId, FeedMeta)>> {
+        let Some(row) = Feed::filter_by_url(model::FeedUrl::from(url))
+            .include(Feed::fields().snapshot())
+            .first()
+            .exec(&mut self.inner)
+            .await?
+        else {
+            return Ok(None);
+        };
+        let id = row.id.into();
+        let meta = row
+            .into_metadata()?
+            .ok_or_else(|| RegistryDbError::invariant(format!("missing snapshot for feed {id}")))?;
+        Ok(Some((id, meta)))
+    }
+
+    pub(crate) async fn insert_feed(&mut self, feed: &feed::Feed) -> RegistryDbResult<()> {
+        Feed::create()
+            .id(feed.id().as_db())
+            .url(model::FeedUrl::from(feed.meta().url()))
+            .exec(&mut self.inner)
+            .await?;
+        Ok(())
+    }
+
     pub(crate) async fn find_entries(&mut self, ids: &[EntryId]) -> RegistryDbResult<Entries> {
         let mut entries = Vec::new();
         for ids in ids.chunks(CHUNK_SIZE) {
@@ -26,22 +55,11 @@ impl Transaction<'_> {
     }
 
     pub(crate) async fn apply_feed_update(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
-        let feed_id = Feed::filter_by_url(model::FeedUrl::from(&update.source().feed_url))
-            .select(Feed::fields().id())
-            .one()
-            .exec(&mut self.inner)
+        let feed_id = update.feed_id().as_db();
+        self.save_feed_snapshot(feed_id, update).await?;
+        self.save_entry_changes(feed_id, update.entry_changes())
             .await?;
-
-        // A permanent input error is skipped by the worker. Roll back this feed's
-        // writes before it processes the next input in the same transaction.
-        let mut tx = Transaction {
-            inner: self.inner.transaction().await?,
-        };
-        tx.save_feed_snapshot(feed_id, update).await?;
-        tx.save_entry_changes(feed_id, update.entry_changes())
-            .await?;
-        tx.sync_feed_membership(feed_id, update).await?;
-        tx.inner.commit().await?;
+        self.sync_feed_membership(feed_id, update).await?;
         Ok(())
     }
 

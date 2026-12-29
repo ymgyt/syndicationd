@@ -33,7 +33,7 @@ impl Stage for LoadStoredEntries {
             .collect();
         Ok(EntryBatch {
             source: batch.source,
-            meta: batch.meta,
+            feed: batch.feed,
             entries,
         })
     }

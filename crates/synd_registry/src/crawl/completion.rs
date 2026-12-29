@@ -34,7 +34,7 @@ impl CrawlCompletion {
                 body: body_blob,
             } => {
                 let error = match body {
-                    Some(bytes) => match FeedService::parse_source(feed_url.clone(), bytes) {
+                    Some(bytes) => match FeedService::parse_body(feed_url.clone(), bytes) {
                         Ok(_) => {
                             conditional = response.validators();
                             fetched = Some(FeedFetchedEvent {

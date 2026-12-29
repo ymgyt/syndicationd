@@ -559,17 +559,17 @@ impl FeedService {
     where
         S: std::io::Read,
     {
-        let (meta, entries) = Self::parse_source(url, source)?;
+        let (meta, entries) = Self::parse_body(url, source)?;
         Ok(Feed::from_source(meta, entries))
     }
 
     /// Parses the feed metadata and preserves entry fields for the entry pipeline.
-    pub fn parse_source(
+    pub fn parse_body(
         url: FeedUrl,
-        source: impl std::io::Read,
+        body: impl std::io::Read,
     ) -> FeedParseResult<(FeedMeta, Vec<SourceEntry>)> {
         Self::build_parser(&url)
-            .parse(source)
+            .parse(body)
             .map(|feed| FeedMeta::split_source(url, feed))
             .map_err(FeedParseError::from)
     }

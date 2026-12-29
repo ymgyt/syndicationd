@@ -1,19 +1,17 @@
 use std::collections::HashSet;
 
-use synd_feed::{
-    entry::{EntryId, EntryIdMismatch},
-    types::FeedMeta,
-};
+use synd_feed::entry::{EntryId, EntryIdMismatch};
+use synd_feed::types::FeedMeta;
 use thiserror::Error;
 
-use super::FeedSource;
+use super::{Feed, FeedId, FeedSource};
 use crate::entry::Changes;
 
 /// Atomic state transition derived from one accepted feed observation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedUpdate {
     pub(super) source: FeedSource,
-    pub(super) meta: FeedMeta,
+    pub(super) feed: Feed,
     pub(super) membership: Vec<EntryId>,
     pub(super) preserve_membership: HashSet<EntryId>,
     pub(super) entry_changes: Changes,
@@ -24,8 +22,12 @@ impl FeedUpdate {
         &self.source
     }
 
+    pub(crate) fn feed_id(&self) -> FeedId {
+        self.feed.id
+    }
+
     pub(crate) fn meta(&self) -> &FeedMeta {
-        &self.meta
+        &self.feed.meta
     }
 
     pub(crate) fn membership(&self) -> &[EntryId] {

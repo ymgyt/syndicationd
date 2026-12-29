@@ -24,7 +24,7 @@ impl Stage for BuildFeedUpdate {
             .collect();
         Ok(FeedUpdate {
             source: batch.source,
-            meta: batch.meta,
+            feed: batch.feed,
             membership,
             preserve_membership: std::mem::take(&mut ctx.conflicting_ids),
             entry_changes: changes,
