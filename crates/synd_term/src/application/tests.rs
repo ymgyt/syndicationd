@@ -736,7 +736,7 @@ fn only_the_current_subscription_failure_reaches_the_activity_line() {
     assert!(compositor.is_busy());
     let (activity, hints) = footer(&compositor);
     assert!(activity.contains("Fetch subscriptions"));
-    assert!(hints.contains("a:Subscribe"));
+    assert!(hints.contains("a:"));
     let _ = compositor.apply_terminal_event(&key!(tab));
     let (after_switch, entry_hints) = footer(&compositor);
     assert_eq!(after_switch, activity);
@@ -904,7 +904,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
     ));
     finish(&mut compositor, 3, input.url.clone(), Ok(()));
     let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
-    assert!(Screen::new(frame.buffer).contains_text("a:Subscribe"));
+    assert!(Screen::new(frame.buffer).contains_text("a:"));
     assert!(!Screen::new(frame.buffer).contains_text("Subscribe to feed"));
 }
 
@@ -1119,7 +1119,7 @@ fn status_line_shows_the_main_actions_for_each_list() {
     let _ = compositor.apply_terminal_event(&key!(tab));
     assert_eq!(
         status(&compositor),
-        "Tab:󰹳  j/k:󰹹  Ent:󰏌  a:Subscribe  e:  d:󰼡  /:  q:"
+        "Tab:󰹳  j/k:󰹹  Ent:󰏌  a:  e:  d:󰼡  /:  q:"
     );
 }
 

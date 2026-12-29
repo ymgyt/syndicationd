@@ -44,7 +44,7 @@ const MAIN_ACTIONS: &[(&[CommandId], &str)] = &[
         &[CommandId::ReadEntry, CommandId::BrowseEntry],
         icon!(browse),
     ),
-    (&[CommandId::PromptFeedSubscription], "Subscribe"),
+    (&[CommandId::PromptFeedSubscription], ""),
     (&[CommandId::PromptFeedEdition], ""),
     (&[CommandId::PromptFeedUnsubscription], "󰼡"),
     (&[CommandId::MarkGhNotificationAsDone], icon!(check)),
