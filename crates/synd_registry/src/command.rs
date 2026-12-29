@@ -44,7 +44,7 @@ pub struct SubscribeFeedOutput {
 impl SubscribeFeedOutput {
     pub fn subscription(&self) -> &SubscriptionKey {
         match &self.outcome {
-            SubscribeOutcome::Subscribed(subscription)
+            SubscribeOutcome::Requested(subscription)
             | SubscribeOutcome::Changed(subscription)
             | SubscribeOutcome::Unchanged(subscription) => subscription,
         }

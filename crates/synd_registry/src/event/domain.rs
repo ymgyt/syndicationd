@@ -20,6 +20,9 @@ use crate::{
 #[strum_discriminants(name(EventType))]
 #[strum_discriminants(derive(Hash, Display, EnumString, IntoStaticStr))]
 pub enum Event {
+    #[serde(rename = "sub.subscription.requested")]
+    #[strum_discriminants(strum(serialize = "sub.subscription.requested"))]
+    SubscriptionRequested(SubscriptionRequestedEvent),
     #[serde(rename = "sub.feed.subscribed")]
     #[strum_discriminants(strum(serialize = "sub.feed.subscribed"))]
     FeedSubscribed(FeedSubscribedEvent),
@@ -347,6 +350,10 @@ impl TimelineChangedEvent {
     }
 }
 
+impl RegistryEvent for SubscriptionRequestedEvent {
+    const TYPE: EventType = EventType::SubscriptionRequested;
+}
+
 impl RegistryEvent for FeedSubscribedEvent {
     const TYPE: EventType = EventType::FeedSubscribed;
 }
@@ -413,4 +420,10 @@ impl RegistryEvent for TimelineUpdatedEvent {
 
 impl RegistryEvent for TimelineDeletedEvent {
     const TYPE: EventType = EventType::TimelineDeleted;
+}
+
+/// A subscriber requested a feed. The subscription is not yet established.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubscriptionRequestedEvent {
+    pub request_id: crate::subscription::SubscriptionRequestId,
 }

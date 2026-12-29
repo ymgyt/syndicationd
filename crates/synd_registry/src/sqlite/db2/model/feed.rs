@@ -1,5 +1,5 @@
 use synd_feed::types;
-use toasty::{Deferred, Embed, Executor, Model, schema::QueryMany, stmt::in_list};
+use toasty::{Deferred, Embed, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
@@ -44,8 +44,9 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
+    #[cfg(test)]
     pub(crate) async fn find_or_create_id(
-        executor: &mut impl Executor,
+        executor: &mut impl toasty::Executor,
         url: &types::FeedUrl,
     ) -> RegistryDbResult<FeedId> {
         let url = FeedUrl::from(url);

@@ -3,11 +3,12 @@ use toasty::Json;
 
 use super::{
     Transaction,
-    model::{self, FeedSubscription, view::FeedSubscriptionView},
+    model::{self, AsDb, FeedSubscription, view::FeedSubscriptionView},
 };
 use crate::{
     RegistryDbResult, SubscriberId, Subscription, SubscriptionKey,
     crawl::target_list::{FeedSubscriptions, SubscriptionPolicy},
+    subscription::SubscriptionRequest,
 };
 
 impl Transaction<'_> {
@@ -49,6 +50,7 @@ impl Transaction<'_> {
             .transpose()
     }
 
+    #[cfg(test)]
     pub(crate) async fn insert_subscription(
         &mut self,
         subscription: &Subscription,
@@ -88,6 +90,50 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<()> {
         FeedSubscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
             .delete()
+            .exec(&mut self.inner)
+            .await?;
+        Ok(())
+    }
+}
+
+impl Transaction<'_> {
+    pub(crate) async fn pending_subscription_request(
+        &mut self,
+        key: &SubscriptionKey,
+    ) -> RegistryDbResult<Option<SubscriptionRequest>> {
+        let fields = model::SubscriptionRequest::fields();
+        model::SubscriptionRequest::filter(fields.state().is_pending())
+            .filter(fields.subscriber_id().eq(key.subscriber_id.as_str()))
+            .filter(fields.url().eq(model::FeedUrl::from(&key.feed_url)))
+            .first()
+            .exec(&mut self.inner)
+            .await?
+            .map(SubscriptionRequest::try_from)
+            .transpose()
+    }
+
+    pub(crate) async fn insert_subscription_request(
+        &mut self,
+        request: &SubscriptionRequest,
+    ) -> RegistryDbResult<()> {
+        model::SubscriptionRequest::create()
+            .id(request.id.as_db())
+            .subscriber_id(request.key.subscriber_id.as_str())
+            .url(model::FeedUrl::from(&request.key.feed_url))
+            .attrs(Json(request.attrs.clone()))
+            .requested_at(request.requested_at.timestamp_micros())
+            .state(model::RequestState::Pending)
+            .exec(&mut self.inner)
+            .await?;
+        Ok(())
+    }
+
+    pub(crate) async fn update_subscription_request(
+        &mut self,
+        request: &SubscriptionRequest,
+    ) -> RegistryDbResult<()> {
+        model::SubscriptionRequest::update_by_id(request.id.as_db())
+            .attrs(Json(request.attrs.clone()))
             .exec(&mut self.inner)
             .await?;
         Ok(())

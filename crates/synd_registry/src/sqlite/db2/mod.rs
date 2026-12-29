@@ -39,7 +39,8 @@ impl Db {
     pub(super) async fn open(database: &Path) -> RegistryDbResult<Self> {
         use model::{
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
-            EventCursor, Feed, FeedEntry, FeedSnapshot, FeedSubscription, Timeline, TimelineEntry,
+            EventCursor, Feed, FeedEntry, FeedSnapshot, FeedSubscription, SubscriptionRequest,
+            Timeline, TimelineEntry,
             view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
         };
         let inner = toasty::Db::builder()
@@ -57,6 +58,7 @@ impl Db {
                 EventJournal,
                 EventCursor,
                 FeedSubscription,
+                SubscriptionRequest,
                 FeedSubscriptionView,
                 Timeline,
                 TimelineEntry,

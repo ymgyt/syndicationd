@@ -11,6 +11,7 @@ mod feed_snapshot;
 mod feed_url;
 mod subscriber_id;
 mod subscription;
+mod subscription_request;
 mod timeline;
 pub(crate) mod view;
 
@@ -31,6 +32,7 @@ pub(crate) use feed_snapshot::FeedSnapshot;
 pub(crate) use feed_url::FeedUrl;
 pub(crate) use subscriber_id::SubscriberId;
 pub(crate) use subscription::FeedSubscription;
+pub(crate) use subscription_request::{RequestState, SubscriptionRequest};
 pub(crate) use timeline::{Timeline, TimelineEntry};
 
 /// Converts a borrowed domain value to its database representation.

@@ -8,7 +8,9 @@ use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
 use crate::{crawl::policy::CrawlPolicy, event::FeedUnsubscribedEvent};
 
-mod create;
+mod request;
+pub(crate) use request::SubscriptionRequest;
+pub use request::SubscriptionRequestId;
 pub mod decider;
 mod handler;
 pub mod query;
@@ -67,7 +69,7 @@ pub struct FeedSubscriptionAttrs {
 /// Result of applying a subscribe operation to current subscription state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
-    Subscribed(SubscriptionKey),
+    Requested(SubscriptionKey),
     Changed(SubscriptionKey),
     Unchanged(SubscriptionKey),
 }

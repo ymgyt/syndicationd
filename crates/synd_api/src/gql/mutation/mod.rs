@@ -101,7 +101,7 @@ struct SubscribeFeedPayload {
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
 enum SubscribeDisposition {
-    Subscribed,
+    Requested,
     Changed,
     Unchanged,
 }
@@ -175,8 +175,8 @@ impl Mutation {
             .await?;
 
         let (url, disposition) = match out.outcome {
-            SubscribeOutcome::Subscribed(subscription) => {
-                (subscription.feed_url, SubscribeDisposition::Subscribed)
+            SubscribeOutcome::Requested(subscription) => {
+                (subscription.feed_url, SubscribeDisposition::Requested)
             }
             SubscribeOutcome::Unchanged(subscription) => {
                 (subscription.feed_url, SubscribeDisposition::Unchanged)
