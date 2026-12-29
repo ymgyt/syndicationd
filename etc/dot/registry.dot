@@ -1,0 +1,58 @@
+digraph {
+    graph [
+        rankdir=TB, nodesep=0.30, ranksep=0.34, pad=0.16,
+        label="Registry events", labelloc=t, labeljust=l,
+        fontsize=18, fontname="Helvetica,Arial,sans-serif"
+    ];
+    node [
+        shape=box, style=filled, fillcolor="#f2f2f2", color="#505050",
+        fontname="Helvetica,Arial,sans-serif", fontcolor="#171717",
+        margin="0.14,0.10"
+    ];
+    edge [color="#333333", fontname="Helvetica,Arial,sans-serif", fontsize=11, arrowsize=0.7];
+
+    SubHandler [label=<<B>SubHandler</B><BR/>Subscribe, edit or unsubscribe>];
+    CrawlTargetProj [label=<<B>CrawlTargetProj</B><BR/>Update the crawl target using<BR/>all subscriptions for this feed>];
+    CrawlRequestHandler [label=<<B>CrawlRequestHandler</B><BR/>Request a manual crawl>];
+    CrawlDispatcher [label=<<B>CrawlDispatcher</B><BR/>Check for due or requested crawls<BR/>on wake or poll>];
+    CrawlWorker [label=<<B>CrawlWorker</B><BR/>Fetch the feed and record the result>];
+    CrawlCompletionProj [label=<<B>CrawlCompletionProj</B><BR/>Record crawl status and<BR/>complete pending requests>];
+    FeedProj [label=<<B>FeedProj</B><BR/>Detect new and changed articles>];
+    TimelineHandler [label=<<B>TimelineHandler</B><BR/>Create, edit or delete a timeline>];
+
+    TimelineProj [label=<<B>TimelineProj</B><BR/>Maintain timeline membership>];
+    ApiEventPublisher [label=<<B>ApiEventPublisher</B><BR/>Notify the affected subscriber>];
+
+    node [shape=ellipse, fillcolor=white, height=0.36];
+    SubHandler -> { FeedSubscribed SubscriptionChanged FeedUnsubscribed };
+    { FeedSubscribed SubscriptionChanged FeedUnsubscribed } -> CrawlTargetProj;
+
+    CrawlTargetProj -> { CrawlTargetActivated CrawlTargetPolicyChanged CrawlTargetDeactivated };
+    CrawlRequestHandler -> CrawlRequested;
+    {
+        edge [style=dotted, penwidth=1.7];
+        { CrawlTargetActivated CrawlTargetPolicyChanged CrawlTargetDeactivated CrawlRequested } -> CrawlDispatcher;
+        FeedFetched:w -> CrawlDispatcher:w [label=" wakes"];
+    }
+    CrawlDispatcher -> CrawlWorker [label=" enqueue CrawlJob"];
+    CrawlWorker -> CrawlJobFinished;
+    CrawlJobFinished -> CrawlCompletionProj;
+    CrawlCompletionProj -> FeedFetched [label=" valid feed body"];
+    FeedFetched -> FeedProj;
+    FeedProj -> { EntryDiscovered EntryChanged };
+
+    TimelineHandler -> { TimelineCreated TimelineUpdated TimelineDeleted };
+
+    FeedSubscribed -> TimelineProj [label=" Evaluate existing\n feed entries"];
+    FeedUnsubscribed -> TimelineProj [label=" Remove entries\n from this feed"];
+    EntryDiscovered -> TimelineProj [label=" Evaluate the\n new entry"];
+    EntryChanged -> TimelineProj [label=" Reevaluate the\n changed entry"];
+    TimelineCreated -> TimelineProj [label=" Evaluate all\n subscribed entries"];
+    TimelineUpdated -> TimelineProj [label=" Reevaluate entries\n if the filter changed"];
+    TimelineDeleted -> TimelineProj [label=" Delete the timeline\n and its memberships"];
+    TimelineProj -> TimelineChanged [label=" if entries are affected"];
+    TimelineChanged -> ApiEventPublisher;
+
+    { rank=same; CrawlTargetProj; CrawlRequestHandler; }
+    { rank=same; FeedProj; TimelineHandler; }
+}
