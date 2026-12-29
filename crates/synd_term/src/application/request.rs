@@ -37,6 +37,7 @@ pub(crate) enum RequestKind {
     UnsubscribeFeed {
         url: FeedUrl,
     },
+    GetSubscription,
     FetchSubscription {
         generation: Generation,
     },
@@ -77,6 +78,7 @@ impl RequestKind {
             Self::PollDeviceFlowAccessToken { .. } => Cow::Borrowed("Poll device access token"),
             Self::SubscribeFeed { url } => Cow::Owned(format!("Save subscription {url}")),
             Self::UnsubscribeFeed { url } => Cow::Owned(format!("Unsubscribe feed {url}")),
+            Self::GetSubscription => Cow::Borrowed("Fetch subscription"),
             Self::FetchSubscription { .. } => Cow::Borrowed("Fetch subscriptions"),
             Self::OpenInitialTimeline => Cow::Borrowed("Open timeline"),
             Self::FetchArticle { .. } => Cow::Borrowed("Fetch article"),

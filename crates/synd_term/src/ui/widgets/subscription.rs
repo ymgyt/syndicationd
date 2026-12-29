@@ -136,6 +136,17 @@ impl SubscriptionWidget {
         }
     }
 
+    pub(crate) fn upsert_subscribed_feed(&mut self, feed: payload::SubscribedFeed) {
+        self.feeds.update_items(|rows| {
+            if let Some(row) = rows.iter_mut().find(|row| row.url() == &feed.url) {
+                *row = Subscription::from(feed);
+            } else {
+                // The notification can arrive before the subscribe response.
+                rows.insert(0, Subscription::from(feed));
+            }
+        });
+    }
+
     pub(crate) fn update_subscription(
         &mut self,
         populate: Populate,

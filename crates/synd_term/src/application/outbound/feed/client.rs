@@ -42,6 +42,14 @@ impl FeedApi for FeedClient {
             .set_credential(credential)
     }
 
+    fn get_subscription(
+        &self,
+        url: FeedUrl,
+    ) -> BoxFuture<'static, Result<Option<payload::SubscribedFeed>, SyndApiError>> {
+        let client = self.client();
+        async move { client.get_subscription(&url).await }.boxed()
+    }
+
     fn list_subscriptions(
         &self,
         after: Option<String>,

@@ -7,6 +7,10 @@ use synd_feed::types::{FeedUrl, TimelineName};
 use super::{FeedApi, FeedEventWatch};
 
 pub enum MockFeedApiResponse {
+    GetSubscription(
+        FeedUrl,
+        Result<Option<Box<payload::SubscribedFeed>>, SyndApiError>,
+    ),
     Subscription(Result<payload::SubscriptionPayload, SyndApiError>),
     SubscribeFeed(Result<payload::SubscribeFeedPayload, SyndApiError>),
     UnsubscribeFeed(Result<(), SyndApiError>),
@@ -87,6 +91,20 @@ impl MockFeedApi {
 impl FeedApi for MockFeedApi {
     fn set_credential(&self, _credential: ApiCredential) -> Result<(), SyndApiError> {
         Ok(())
+    }
+
+    fn get_subscription(
+        &self,
+        url: FeedUrl,
+    ) -> BoxFuture<'static, Result<Option<payload::SubscribedFeed>, SyndApiError>> {
+        let result = match self.pop_response(|response| {
+            matches!(response, MockFeedApiResponse::GetSubscription(key, _) if key == &url)
+        }) {
+            Ok(MockFeedApiResponse::GetSubscription(_, result)) => result.map(|feed| feed.map(|feed| *feed)),
+            Ok(_) => Err(Self::mismatch()),
+            Err(err) => Err(err),
+        };
+        future::ready(result).boxed()
     }
 
     fn list_subscriptions(

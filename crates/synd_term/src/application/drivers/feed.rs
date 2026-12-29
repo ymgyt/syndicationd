@@ -89,6 +89,31 @@ impl FeedDriver {
         )
     }
 
+    pub(super) fn get_subscription(
+        &self,
+        context: RequestContext,
+        url: FeedUrl,
+    ) -> (RequestKind, RequestFuture) {
+        let api = self.api.clone();
+        (
+            RequestKind::GetSubscription,
+            async move {
+                if let Some(feed) = api
+                    .get_subscription(url)
+                    .await
+                    .map_err(RequestError::SyndApi)?
+                {
+                    emit_feed_event(
+                        &context,
+                        FeedRequestEvent::SubscribedFeedFetched(Box::new(feed)),
+                    );
+                }
+                Ok(())
+            }
+            .boxed(),
+        )
+    }
+
     pub(super) fn list_subscriptions(
         &self,
         context: RequestContext,

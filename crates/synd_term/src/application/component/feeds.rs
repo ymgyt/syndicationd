@@ -66,6 +66,10 @@ impl FeedsComponent {
                     effects.operation(self.reload_subscription());
                 }
             },
+            FeedRequestEvent::SubscribedFeedFetched(feed) => {
+                self.subscription
+                    .upsert_subscribed_feed(feed.as_ref().clone());
+            }
             FeedRequestEvent::SubscriptionFetched {
                 generation,
                 populate,
@@ -159,8 +163,24 @@ impl Component<Components> for FeedsComponent {
                 self.subscription
                     .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
+            Event::Feeds(FeedsEvent::Push {
+                event:
+                    payload::FeedEvent::SubscriptionStateChanged {
+                        feed_url,
+                        state: payload::SubscriptionState::Subscribed { .. },
+                    },
+            }) => effects.operation(Operation::GetSubscription {
+                url: feed_url.clone(),
+            }),
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);
+            }
+            Event::RequestCompleted {
+                kind: kind @ RequestKind::GetSubscription,
+                result: Err(RequestError::SyndApi(error)),
+                ..
+            } => {
+                effects.emit(Event::request_failed(kind, synd_api_error_message(error)));
             }
             Event::RequestCompleted {
                 kind: kind @ RequestKind::FetchSubscription { generation },

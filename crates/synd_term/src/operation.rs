@@ -27,6 +27,9 @@ pub(crate) enum Operation {
     UnsubscribeFeed {
         url: FeedUrl,
     },
+    GetSubscription {
+        url: FeedUrl,
+    },
     FetchSubscription {
         generation: Generation,
         populate: Populate,
