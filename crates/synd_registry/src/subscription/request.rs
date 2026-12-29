@@ -43,7 +43,11 @@ impl SubscriptionRequest {
             attrs,
             requested_at,
         };
-        (request, SubscriptionRequestedEvent { request_id: id })
+        let event = SubscriptionRequestedEvent {
+            request_id: id,
+            subscription: request.key.clone(),
+        };
+        (request, event)
     }
 
     pub(super) fn update(&mut self, attrs: FeedSubscriptionAttrs) -> SubscriptionRequestUpdate {

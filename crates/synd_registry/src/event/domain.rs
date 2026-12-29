@@ -151,6 +151,7 @@ pub struct FeedSubscribedEvent {
     /// The subscription relation that was created.
     pub subscription: SubscriptionKey,
     pub attrs: FeedSubscriptionAttrs,
+    pub subscribed_at: DateTime<Utc>,
 }
 
 impl FeedSubscribedEvent {
@@ -158,11 +159,13 @@ impl FeedSubscribedEvent {
         feed_id: FeedId,
         subscription: SubscriptionKey,
         attrs: FeedSubscriptionAttrs,
+        subscribed_at: DateTime<Utc>,
     ) -> Self {
         Self {
             feed_id,
             subscription,
             attrs,
+            subscribed_at,
         }
     }
 }
@@ -432,4 +435,5 @@ impl RegistryEvent for TimelineDeletedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionRequestedEvent {
     pub request_id: crate::subscription::SubscriptionRequestId,
+    pub subscription: SubscriptionKey,
 }

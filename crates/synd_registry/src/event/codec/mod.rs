@@ -62,6 +62,7 @@ mod tests {
         event::FeedSubscribedEvent,
         subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     };
+    use chrono::DateTime;
     use std::time::Duration;
     use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
@@ -101,6 +102,7 @@ mod tests {
                     PollingInterval::try_from(Duration::from_hours(1)).unwrap(),
                 ),
             },
+            DateTime::UNIX_EPOCH,
         ));
 
         let encoded = event.encode().unwrap();
@@ -110,6 +112,7 @@ mod tests {
             serde_json::json!({
                 "type": "sub.feed.subscribed",
                 "feed_id": feed_id,
+                "subscribed_at": "1970-01-01T00:00:00Z",
                 "subscription": {
                     "subscriber_id": "reader",
                     "feed_url": "https://example.com/feed.xml"

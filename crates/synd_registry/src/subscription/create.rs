@@ -16,7 +16,12 @@ impl Subscription {
             crawl_policy: request.attrs.crawl_policy,
             subscribed_at,
         };
-        let event = FeedSubscribedEvent::new(feed_id, subscription.key(), subscription.attrs());
+        let event = FeedSubscribedEvent::new(
+            feed_id,
+            subscription.key(),
+            subscription.attrs(),
+            subscribed_at,
+        );
         (subscription, event)
     }
 }
