@@ -3,7 +3,7 @@ mod page;
 mod subscription;
 mod timeline;
 
-pub use event::{FeedEvent, TimelineChangeEvent};
+pub use event::{FeedEvent, SubscriptionState, TimelineChangeEvent};
 pub use page::PageInfo;
 pub use subscription::{
     AuthorsConnection, CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection,

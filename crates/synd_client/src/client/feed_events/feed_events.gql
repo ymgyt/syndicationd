@@ -6,5 +6,20 @@ subscription FeedEvents {
       affectedFeeds
       affectedTimelineIds
     }
+    ... on SubscriptionStateChanged {
+      feedUrl
+      state {
+        __typename
+        ... on SubscriptionRequested {
+          requestedAt
+        }
+        ... on Subscribed {
+          subscribedAt
+        }
+      }
+    }
+    ... on CrawlJobQueued {
+      feedUrl
+    }
   }
 }

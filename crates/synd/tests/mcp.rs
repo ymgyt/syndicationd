@@ -6,7 +6,10 @@ use anyhow::{Context as _, ensure};
 use serde_json::{Value, json};
 use synd_client::{
     Client,
-    payload::{CreateTimelineInput, FeedEvent, TimelineChange, TimelineEntriesRequest, TimelineId},
+    payload::{
+        CreateTimelineInput, FeedEvent, SubscriptionState, TimelineChange, TimelineEntriesRequest,
+        TimelineId,
+    },
 };
 use synd_runtime::{Runtime, RuntimeConfig, RuntimeDatabase};
 use tokio::{
@@ -101,29 +104,14 @@ async fn test_stdio() -> anyhow::Result<()> {
 
     check_fetch_entry_body(&mut peer).await?;
 
-    let first = "http://127.0.0.1:1/first.xml";
-    let second = "http://127.0.0.1:1/second.xml";
-    for url in [first, second] {
-        let subscribed = peer.tool("subscribe_feed", json!({"url": url})).await?;
-        assert_eq!(subscribed, json!({"url": url, "disposition": "subscribed"}));
-    }
-    let page = peer.tool("list_subscriptions", json!({"first": 1})).await?;
-    assert_eq!(page["items"], json!([{"url": first, "title": null}]));
-    let next_cursor = page["next_cursor"]
-        .as_str()
-        .context("No continuation cursor")?;
-    let page = peer
-        .tool(
-            "list_subscriptions",
-            json!({"first": 1, "after": next_cursor}),
-        )
-        .await?;
-    assert_eq!(
-        page,
-        json!({"items": [{"url": second, "title": null}], "next_cursor": null})
-    );
-
-    check_timeline_tools(&mut peer, dir).await?;
+    let runtime = Runtime::try_new(
+        RuntimeConfig::new(RuntimeDatabase::sqlite(dir.join("synd.db")))
+            .with_runtime_root(dir.join("run")),
+    )?;
+    let session = runtime.acquire_session().await?;
+    let first = check_subscriptions(&mut peer, session.client()).await?;
+    check_timeline_tools(&mut peer, session.client()).await?;
+    session.close().await?;
 
     shutdown_daemon(dir).await?;
     let removed = peer.tool("unsubscribe_feed", json!({"url": first})).await?;
@@ -204,7 +192,55 @@ async fn check_fetch_entry_body(peer: &mut McpPeer) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn check_timeline_tools(peer: &mut McpPeer, dir: &Path) -> anyhow::Result<()> {
+async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Result<String> {
+    use axum::{Router, routing::get};
+
+    // Empty feeds let us observe subscription progress independently of timeline changes.
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let origin = format!("http://{}", listener.local_addr()?);
+    let app = Router::new().route("/{feed}", get(|| async {
+        r#"<rss version="2.0"><channel><title>Empty</title><link>https://example.org/</link><description>Test</description></channel></rss>"#
+    }));
+    let server = tokio::spawn(async move { axum::serve(listener, app).await });
+    let first = format!("{origin}/first.xml");
+    let second = format!("{origin}/second.xml");
+    let mut events = client.watch_feed_events().await?;
+    assert!(matches!(
+        events.next_event().await?,
+        FeedEvent::FeedEventsReady
+    ));
+    for url in [&first, &second] {
+        let response = peer.tool("subscribe_feed", json!({"url": url})).await?;
+        assert_eq!(response, json!({"url": url, "disposition": "REQUESTED"}));
+        assert!(matches!(events.next_event().await?,
+            FeedEvent::SubscriptionStateChanged { feed_url, state: SubscriptionState::Requested { .. } }
+            if feed_url.as_str() == url));
+        assert!(matches!(events.next_event().await?,
+            FeedEvent::CrawlJobQueued { feed_url } if feed_url.as_str() == url));
+        assert!(matches!(events.next_event().await?,
+            FeedEvent::SubscriptionStateChanged { feed_url, state: SubscriptionState::Subscribed { .. } }
+            if feed_url.as_str() == url));
+    }
+    server.abort();
+    let page = peer.tool("list_subscriptions", json!({"first": 1})).await?;
+    assert_eq!(page["items"], json!([{"url": first, "title": "Empty"}]));
+    let next_cursor = page["next_cursor"]
+        .as_str()
+        .context("No continuation cursor")?;
+    let page = peer
+        .tool(
+            "list_subscriptions",
+            json!({"first": 1, "after": next_cursor}),
+        )
+        .await?;
+    assert_eq!(
+        page,
+        json!({"items": [{"url": second, "title": "Empty"}], "next_cursor": null})
+    );
+    Ok(first)
+}
+
+async fn check_timeline_tools(peer: &mut McpPeer, client: &Client) -> anyhow::Result<()> {
     let timelines = peer.tool("list_timelines", json!({})).await?;
     assert_eq!(timelines, json!({"items": []}));
     let error = peer
@@ -213,13 +249,7 @@ async fn check_timeline_tools(peer: &mut McpPeer, dir: &Path) -> anyhow::Result<
         .unwrap_err();
     assert!(error.to_string().contains("timeline_id"), "{error}");
 
-    let runtime = Runtime::try_new(
-        RuntimeConfig::new(RuntimeDatabase::sqlite(dir.join("synd.db")))
-            .with_runtime_root(dir.join("run")),
-    )?;
-    let session = runtime.acquire_session().await?;
-    let timeline_id = session
-        .client()
+    let timeline_id = client
         .create_timeline(CreateTimelineInput {
             name: "reading".into(),
             filter_expression: "true".into(),
@@ -231,8 +261,7 @@ async fn check_timeline_tools(peer: &mut McpPeer, dir: &Path) -> anyhow::Result<
         timelines,
         json!({"items": [{"id": timeline_id, "name": "reading"}]})
     );
-    check_timeline_entry_pages(peer, session.client(), timeline_id).await?;
-    session.close().await?;
+    check_timeline_entry_pages(peer, client, timeline_id).await?;
 
     let error = peer
         .tool(
@@ -309,9 +338,16 @@ async fn check_timeline_entry_pages(
     assert!(
         matches!(first_entry.categories.as_slice(), [category] if category.term == "This Week in Rust")
     );
-    assert!(
-        matches!(events.next_event().await?, FeedEvent::TimelineChanged(event)
-        if event.affected_timeline_ids.as_deref() == Some(&[timeline_id]))
+    let change = loop {
+        match events.next_event().await? {
+            FeedEvent::TimelineChanged(event) => break event,
+            FeedEvent::SubscriptionStateChanged { .. } | FeedEvent::CrawlJobQueued { .. } => {}
+            FeedEvent::FeedEventsReady => anyhow::bail!("unexpected second FeedEventsReady"),
+        }
+    };
+    assert_eq!(
+        change.affected_timeline_ids.as_deref(),
+        Some([timeline_id].as_slice())
     );
     let changes = client
         .fetch_timeline_changes(timeline_id, selected.last_seq, 20)

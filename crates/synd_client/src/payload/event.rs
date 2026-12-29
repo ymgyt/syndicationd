@@ -2,10 +2,29 @@ use serde::Deserialize;
 use synd_feed::types::{FeedUrl, Time};
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(tag = "__typename")]
+#[serde(tag = "__typename", rename_all_fields = "camelCase")]
 pub enum FeedEvent {
     FeedEventsReady,
     TimelineChanged(TimelineChangeEvent),
+    SubscriptionStateChanged {
+        feed_url: FeedUrl,
+        state: SubscriptionState,
+    },
+    CrawlJobQueued {
+        feed_url: FeedUrl,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "__typename", rename_all_fields = "camelCase")]
+pub enum SubscriptionState {
+    #[serde(rename = "SubscriptionRequested")]
+    Requested {
+        requested_at: Time,
+    },
+    Subscribed {
+        subscribed_at: Time,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize)]
