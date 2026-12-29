@@ -66,7 +66,7 @@ impl Db {
         Ok(Self { inner })
     }
 
-    async fn with_read_tx<T, E>(
+    pub(crate) async fn with_read_tx<T, E>(
         &self,
         operation: impl AsyncFnOnce(&mut Transaction<'_>) -> Result<T, E>,
     ) -> Result<T, E>

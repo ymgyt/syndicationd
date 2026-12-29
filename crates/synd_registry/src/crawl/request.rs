@@ -191,7 +191,10 @@ mod tests {
             result,
             Err(FeedRegistryError::CrawlRequestRejected(CrawlRequestReject::NotActiveTarget(rejected))) if rejected == url
         ));
-        let (_, pending) = db.db2.list_crawl_due_inputs().await?;
+        let pending = db
+            .db2
+            .with_read_tx(async |tx| tx.pending_crawl_requests().await)
+            .await?;
         assert!(pending.is_empty());
         Ok(())
     }
@@ -211,7 +214,10 @@ mod tests {
             .with_write_tx(async |tx| CrawlRequestAcceptor.accept(tx, request).await)
             .await?;
         assert_eq!(event.feed_url, url);
-        let (_, pending) = db.db2.list_crawl_due_inputs().await?;
+        let pending = db
+            .db2
+            .with_read_tx(async |tx| tx.pending_crawl_requests().await)
+            .await?;
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id, id);
         assert_eq!(pending[0].url, url);

@@ -4,11 +4,7 @@ use synd_feed::types::{FeedMeta, FeedUrl};
 
 use crate::{
     RegistryDbError, RegistryDbResult, Subscription,
-    crawl::{
-        due::CrawlDueInput,
-        request::CrawlRequest,
-        state::{CrawlState, LastCrawlResult},
-    },
+    crawl::state::{CrawlState, LastCrawlResult},
     query::{
         FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
@@ -36,34 +32,6 @@ impl Db {
             .await?
             .map(CrawlState::try_from)
             .transpose()
-    }
-
-    /// Read target states and pending requests from the same snapshot.
-    pub(crate) async fn list_crawl_due_inputs(
-        &self,
-    ) -> RegistryDbResult<(Vec<CrawlDueInput>, Vec<CrawlRequest>)> {
-        type F = model::Feed;
-
-        let query = F::filter(F::fields().target().state().is_active())
-            .include(F::fields().target())
-            .include(F::fields().crawl_state())
-            .order_by(F::fields().url().asc())
-            .paginate(1_000);
-
-        self.with_read_tx(async |tx| {
-            let mut inputs = Vec::new();
-            let mut page = query.exec(&mut tx.inner).await?;
-            loop {
-                for feed in page.items.drain(..) {
-                    inputs.push(CrawlDueInput::try_from(feed)?);
-                }
-                let Some(next) = page.next(&mut tx.inner).await? else {
-                    return Ok((inputs, tx.pending_crawl_requests().await?));
-                };
-                page = next;
-            }
-        })
-        .await
     }
 
     /// Lists subscriptions in feed URL order for the given subscriber.

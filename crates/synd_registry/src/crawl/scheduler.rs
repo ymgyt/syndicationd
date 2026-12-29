@@ -56,7 +56,14 @@ impl CrawlScheduler {
         &self,
         context: ScheduleContext<'_>,
     ) -> RegistryDbResult<(Vec<CrawlJob>, ScheduleStatus)> {
-        let (inputs, requests) = self.db.list_crawl_due_inputs().await?;
+        let (targets, requests) = self
+            .db
+            .with_read_tx(async |tx| -> RegistryDbResult<_> {
+                let targets = tx.active_crawl_targets().await?;
+                let requests = tx.pending_crawl_requests().await?;
+                Ok((targets, requests))
+            })
+            .await?;
         let mut pending = HashMap::new();
         for request in requests {
             let (due_at, ids) = pending
@@ -65,8 +72,7 @@ impl CrawlScheduler {
             *due_at = (*due_at).min(request.requested_at);
             ids.push(request.id);
         }
-        // Completion wakes the dispatcher to re-evaluate inflight URLs.
-        let decisions = inputs
+        let decisions = targets
             .into_iter()
             .filter(|input| !context.inflight.contains(&input.feed_url))
             .map(|input| match pending.remove(&input.feed_url) {

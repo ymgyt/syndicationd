@@ -23,7 +23,7 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    pub(super) async fn pending_crawl_requests(&mut self) -> RegistryDbResult<Vec<CrawlRequest>> {
+    pub(crate) async fn pending_crawl_requests(&mut self) -> RegistryDbResult<Vec<CrawlRequest>> {
         model::CrawlRequest::all()
             .exec(&mut self.inner)
             .await?

@@ -464,7 +464,10 @@ mod tests {
             worker
                 .record_completion(jobs.remove(0), outcome, None, now, now)
                 .await?;
-            let (_, pending) = db.db2.list_crawl_due_inputs().await?;
+            let pending = db
+                .db2
+                .with_read_tx(async |tx| tx.pending_crawl_requests().await)
+                .await?;
             assert_eq!(pending.len(), 1);
             assert_eq!(pending[0].id, third);
             Ok(())

@@ -13,6 +13,28 @@ use crate::{
 };
 
 impl Transaction<'_> {
+    pub(crate) async fn active_crawl_targets(&mut self) -> RegistryDbResult<Vec<CrawlDueInput>> {
+        let fields = model::Feed::fields();
+        let mut page = model::Feed::filter(fields.target().state().is_active())
+            .include(fields.target())
+            .include(fields.crawl_state())
+            .order_by(fields.url().asc())
+            .paginate(1_000)
+            .exec(&mut self.inner)
+            .await?;
+
+        let mut targets = Vec::new();
+        loop {
+            for feed in page.items.drain(..) {
+                targets.push(CrawlDueInput::try_from(feed)?);
+            }
+            let Some(next) = page.next(&mut self.inner).await? else {
+                return Ok(targets);
+            };
+            page = next;
+        }
+    }
+
     pub(crate) async fn find_crawl_target(
         &mut self,
         url: &FeedUrl,
