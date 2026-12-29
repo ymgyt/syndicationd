@@ -48,6 +48,7 @@ impl TryFrom<FeedSubscription> for Subscription {
         }
         Ok(Self {
             subscriber_id: SubscriberId::new(row.subscriber_id),
+            feed_id: row.feed_id.into(),
             feed_url: row
                 .feed
                 .into_inner()

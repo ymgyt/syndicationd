@@ -11,13 +11,14 @@ impl Subscription {
     ) -> (Self, FeedSubscribedEvent) {
         let subscription = Self {
             subscriber_id: request.key.subscriber_id,
+            feed_id,
             feed_url: request.key.feed_url,
             labels: request.attrs.labels,
             crawl_policy: request.attrs.crawl_policy,
             subscribed_at,
         };
         let event = FeedSubscribedEvent::new(
-            feed_id,
+            subscription.feed_id,
             subscription.key(),
             subscription.attrs(),
             subscribed_at,

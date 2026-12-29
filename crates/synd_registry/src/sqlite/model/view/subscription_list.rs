@@ -40,6 +40,7 @@ impl TryFrom<FeedSubscriptionView> for crate::Subscription {
     fn try_from(subscription: FeedSubscriptionView) -> Result<Self, Self::Error> {
         Ok(Self {
             subscriber_id: SubscriberId::new(subscription.subscriber_id),
+            feed_id: subscription.feed_id.into(),
             feed_url: subscription
                 .feed_url
                 .try_into()

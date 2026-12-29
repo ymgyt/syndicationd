@@ -44,25 +44,6 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
-    #[cfg(test)]
-    pub(crate) async fn find_or_create_id(
-        executor: &mut impl toasty::Executor,
-        url: &types::FeedUrl,
-    ) -> RegistryDbResult<FeedId> {
-        let url = FeedUrl::from(url);
-        if let Some(id) = Self::filter_by_url(url.clone())
-            .select(Self::fields().id())
-            .first()
-            .exec(executor)
-            .await?
-        {
-            return Ok(id);
-        }
-        let id = feed::FeedId::generate().as_db();
-        Self::create().id(id).url(url).exec(executor).await?;
-        Ok(id)
-    }
-
     pub(crate) fn for_urls(urls: &[types::FeedUrl]) -> QueryMany<Self> {
         let urls = urls.iter().map(FeedUrl::from).collect::<Vec<_>>();
         Self::filter(in_list(Self::fields().url(), urls))

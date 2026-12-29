@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
-use crate::{crawl::policy::CrawlPolicy, event::FeedUnsubscribedEvent};
+use crate::{FeedId, crawl::policy::CrawlPolicy, event::FeedUnsubscribedEvent};
 
 mod create;
 pub mod decider;
@@ -86,6 +86,7 @@ pub enum UnsubscribeOutcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Subscription {
     pub subscriber_id: SubscriberId,
+    pub feed_id: FeedId,
     pub feed_url: FeedUrl,
     pub labels: SubscriptionLabels,
     pub crawl_policy: CrawlPolicy,

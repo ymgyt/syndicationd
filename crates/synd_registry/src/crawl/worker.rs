@@ -376,7 +376,7 @@ mod tests {
         use tokio_util::sync::CancellationToken;
 
         use crate::{
-            RequestCrawlCommand, SubscriberId, Subscription,
+            FeedId, RequestCrawlCommand, SubscriberId, Subscription,
             crawl::{
                 inflight::InflightCrawls,
                 job::CrawlJobTrigger,
@@ -414,13 +414,15 @@ mod tests {
             let url = FeedUrl::parse("https://example.org/feed")?;
             let subscription = Subscription {
                 subscriber_id: SubscriberId::new("alice"),
+                feed_id: FeedId::generate(),
                 feed_url: url.clone(),
                 labels: SubscriptionLabels::default(),
                 crawl_policy: CrawlPolicy::manual(),
                 subscribed_at: Utc::now(),
             };
             db.with_write_tx(async |tx| {
-                tx.seed_subscription(&subscription).await?;
+                tx.seed_feed(subscription.feed_id, &url).await?;
+                tx.insert_subscription(&subscription).await?;
                 tx.save_crawl_target_state(
                     &url,
                     &CrawlTargetState::Active {

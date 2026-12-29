@@ -38,24 +38,13 @@ impl Transaction<'_> {
             .transpose()
     }
 
-    #[cfg(test)]
-    pub(crate) async fn seed_subscription(
-        &mut self,
-        subscription: &Subscription,
-    ) -> RegistryDbResult<()> {
-        let feed_id =
-            model::Feed::find_or_create_id(&mut self.inner, &subscription.feed_url).await?;
-        self.insert_subscription(subscription, feed_id.into()).await
-    }
-
     pub(crate) async fn insert_subscription(
         &mut self,
         subscription: &Subscription,
-        feed_id: FeedId,
     ) -> RegistryDbResult<()> {
         FeedSubscription::create()
             .subscriber_id(subscription.subscriber_id.as_str())
-            .feed_id(feed_id.as_db())
+            .feed_id(subscription.feed_id.as_db())
             .labels(Json(subscription.labels.clone()))
             .crawl_policy(Json(subscription.crawl_policy))
             .subscribed_at(subscription.subscribed_at.to_rfc3339())

@@ -90,8 +90,9 @@ impl SubscriptionProj {
     ) -> ProcessorResult<Event> {
         let id = request.id;
         let (subscription, event) = Subscription::create(request, feed_id, self.clock.now());
-        tx.insert_subscription(&subscription, feed_id).await?;
-        tx.fulfill_subscription_request(id, feed_id).await?;
+        tx.insert_subscription(&subscription).await?;
+        tx.fulfill_subscription_request(id, subscription.feed_id)
+            .await?;
         Ok(event.into())
     }
 
