@@ -143,31 +143,26 @@ impl Transaction<'_> {
         &mut self,
         urls: &[FeedUrl],
     ) -> RegistryDbResult<FilterContexts> {
-        type S = model::view::FeedSubscriptionView;
         let mut contexts = FilterContexts::new();
         for urls in urls.chunks(CHUNK_SIZE) {
-            let urls = urls.iter().map(model::FeedUrl::from).collect::<Vec<_>>();
-            // Decode stored JSON per row so a bad subscription only skips its own context.
-            let rows = S::filter(in_list(S::fields().feed_url(), urls))
-                .select((
-                    S::fields().feed_url(),
-                    S::fields().subscriber_id(),
-                    S::fields().labels().into_expr().cast::<String>(),
-                ))
+            let feeds = Feed::for_urls(urls)
+                .include(Feed::fields().subscriptions())
                 .exec(&mut self.inner)
                 .await?;
-            for (url, subscriber, json) in rows {
-                let url = FeedUrl::try_from(url).map_err(RegistryDbError::permanent)?;
-                match serde_json::from_str(&json) {
-                    Ok(labels) => {
-                        contexts
-                            .entry(url)
-                            .or_default()
-                            .insert(SubscriberId::new(subscriber), FilterContext { labels });
-                    }
-                    Err(error) => {
-                        warn!(%error, feed_url = %url, subscriber_id = %subscriber, "skipping invalid subscription labels");
-                    }
+            for feed in feeds {
+                let subscriptions = feed.subscriptions.into_inner();
+                if subscriptions.is_empty() {
+                    continue;
+                }
+                let url = FeedUrl::try_from(feed.url).map_err(RegistryDbError::permanent)?;
+                let subscribers = contexts.entry(url).or_default();
+                for subscription in subscriptions {
+                    subscribers.insert(
+                        SubscriberId::new(subscription.subscriber_id),
+                        FilterContext {
+                            labels: subscription.labels.0,
+                        },
+                    );
                 }
             }
         }
