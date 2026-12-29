@@ -1,5 +1,6 @@
 mod blob;
 mod crawl_request;
+mod crawl_result;
 mod crawl_state;
 mod crawl_target;
 mod entry;
@@ -19,6 +20,7 @@ use toasty::stmt::Timestamp;
 
 pub(crate) use blob::Blob;
 pub(crate) use crawl_request::CrawlRequest;
+pub(crate) use crawl_result::{CrawlJobCrawlRequest, CrawlResult};
 pub(crate) use crawl_state::CrawlState;
 pub(crate) use crawl_target::{CrawlTarget, CrawlTargetState};
 pub(crate) use entry::{Entry, FeedEntry};

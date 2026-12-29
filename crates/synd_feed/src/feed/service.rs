@@ -3,6 +3,7 @@ use std::{fmt, sync::Arc, time::Duration};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use feed_rs::parser::{ParseFeedError, Parser};
+use serde::{Deserialize, Serialize};
 
 use crate::{
     entry::SourceEntry,
@@ -120,7 +121,7 @@ impl FeedHttpResponse {
 }
 
 /// HTTP status code for a feed response.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedHttpStatus(u16);
 
 impl FeedHttpStatus {
@@ -210,7 +211,7 @@ pub struct FeedBodyReadFailure {
 }
 
 /// Fetch failure classified for callers that need retry/error policy.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedFetchFailure {
     pub kind: FeedFetchFailureKind,
     pub message: String,
@@ -253,7 +254,8 @@ impl fmt::Display for FeedFetchFailure {
 impl std::error::Error for FeedFetchFailure {}
 
 /// Coarse fetch failure kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FeedFetchFailureKind {
     Connect,
     Timeout,

@@ -7,6 +7,7 @@ pub mod job;
 pub mod policy;
 pub(crate) mod queue;
 pub mod request;
+pub(crate) mod result;
 pub(crate) mod scheduler;
 pub mod state;
 pub mod target_list;

@@ -158,8 +158,8 @@ where
                     "crawl worker failed job"
                 );
             }
-            // The inflight claim releases only after the completion commit,
-            // so the dispatcher never double-dispatches a running feed.
+            // Keep the claim through the completion commit. A scheduler pass
+            // already in progress may still have read the old state.
             drop(inflight);
             drop(slot);
         });
