@@ -10,7 +10,7 @@ use crate::{
         ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent, SubEvent,
         SubscriptionChangedEvent,
     },
-    sqlite::db2,
+    sqlite::Transaction,
 };
 
 /// A feed's subscription-derived crawl policy.
@@ -173,7 +173,7 @@ impl Processor for CrawlTargetProj {
 impl Projector for CrawlTargetProj {
     async fn project(
         &mut self,
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         input: CrawlTargetProjInput,
     ) -> ProcessorResult<Vec<Event>> {
         let CrawlTargetProjInput { event, .. } = input;

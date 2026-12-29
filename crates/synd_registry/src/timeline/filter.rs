@@ -10,11 +10,10 @@ mod evaluation;
 pub use evaluation::{EvaluationError, FilterContext};
 
 /// The original CEL source text of a timeline filter expression.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "graphql", derive(async_graphql::NewType))]
 #[cfg_attr(not(feature = "graphql"), derive(derive_more::From))]
 #[serde(transparent)]
-#[sqlx(transparent)]
 pub struct CelText(String);
 
 impl CelText {
@@ -43,9 +42,8 @@ impl FilterExpression {
 }
 
 /// The stored membership rule of a timeline.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Filter {
-    #[sqlx(rename = "filter_expression")]
     pub expression: CelText,
 }
 

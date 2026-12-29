@@ -7,7 +7,7 @@ use crate::{
         ClassifyError, CrawlJobFinishedEvent, Event, EventInput, EventType, Processor,
         ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
     },
-    sqlite::db2,
+    sqlite::Transaction,
 };
 
 impl EventInput for CrawlJobFinishedEvent {
@@ -35,7 +35,7 @@ impl CrawlCompletionProj {
     }
 
     async fn complete(
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         event: &CrawlJobFinishedEvent,
     ) -> ProcessorResult<Vec<Event>> {
         let result = tx.find_crawl_result(&event.job_id).await?.ok_or_else(|| {
@@ -70,7 +70,7 @@ impl Processor for CrawlCompletionProj {
 impl Projector for CrawlCompletionProj {
     async fn project(
         &mut self,
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         event: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
         let outcome = Self::complete(tx, &event).await;

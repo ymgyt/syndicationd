@@ -13,7 +13,7 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-synd-feed    = { workspace = true, features = ["sqlx"] }
+synd-feed    = { workspace = true }
 synd-support = { workspace = true }
 
 async-graphql = { workspace = true, optional = true }

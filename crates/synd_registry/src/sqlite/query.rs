@@ -10,7 +10,7 @@ use crate::{
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
         TimelineEntriesQuery, TimelineEntry, TimelinesQuery,
     },
-    sqlite::{error::IntoDbResult, pagination::PageSizeExt},
+    sqlite::pagination::PageSizeExt,
     timeline::{Timeline, TimelineId},
 };
 
@@ -192,7 +192,6 @@ impl Db {
                 .into_iter()
                 .map(|row| (row.seq, TimelineChange::try_from(row)))
                 .collect_changes(&query, last_seq)
-                .db()
         })
         .await
     }

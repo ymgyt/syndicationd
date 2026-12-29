@@ -1,3 +1,5 @@
+use chrono::{DateTime, Utc};
+use toasty::Json;
 use toasty::stmt::{IntoExpr, Timestamp, in_list};
 use tracing::error;
 
@@ -6,7 +8,7 @@ use crate::{
     RegistryDbError, RegistryDbResult,
     event::{
         Event, EventCursor, EventEncoding, EventEncodingResult, EventInterests, EventJournal,
-        EventReadBatch, EventType, JournaledEvent, ProcessorId,
+        EventReadBatch, EventType, JournaledEvent, ProcessorId, RecordedEvents,
     },
 };
 
@@ -25,6 +27,24 @@ impl StoredEvent {
             event,
             model::utc_datetime(self.occurred_at),
         ))
+    }
+}
+
+impl Transaction<'_> {
+    pub(crate) async fn record_event(
+        &mut self,
+        event: impl Into<Event>,
+        occurred_at: DateTime<Utc>,
+    ) -> RegistryDbResult<RecordedEvents> {
+        let event = event.into();
+        let event_type = event.event_type();
+        model::EventJournal::create()
+            .event_type(Into::<&'static str>::into(event_type))
+            .occurred_at(model::db_timestamp(occurred_at)?)
+            .payload(Json(event))
+            .exec(&mut self.inner)
+            .await?;
+        Ok(RecordedEvents::new(vec![event_type]))
     }
 }
 

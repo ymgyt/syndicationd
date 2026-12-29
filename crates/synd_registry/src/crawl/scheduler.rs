@@ -13,12 +13,12 @@ use crate::{
         CrawlRequestedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
         CrawlTargetPolicyChangedEvent, EventInterests, FeedFetchedEvent, RegistryEvent,
     },
-    sqlite::db2,
+    sqlite::Db,
 };
 
 /// Selects jobs from durable crawl facts on each scheduling pass.
 pub(crate) struct CrawlScheduler {
-    db: db2::Db,
+    db: Db,
 }
 
 /// Runtime observations supplied by the dispatcher for one pass.
@@ -38,7 +38,7 @@ pub(super) enum ScheduleStatus {
 }
 
 impl CrawlScheduler {
-    pub(crate) fn new(db: db2::Db) -> Self {
+    pub(crate) fn new(db: Db) -> Self {
         Self { db }
     }
 

@@ -9,20 +9,20 @@ use crate::{
         Event, EventInterests, EventJournal, InputBatch, Processor, ProcessorResult, Reaction,
         RecordedEvents,
     },
-    sqlite::db2,
+    sqlite::{Db, Transaction},
 };
 
 /// Projects journal inputs in the worker's Toasty transaction.
 pub(crate) trait Projector: Processor {
     fn project(
         &mut self,
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         input: Self::Input,
     ) -> impl Future<Output = ProcessorResult<Vec<Event>>> + Send;
 
     fn project_batch(
         &mut self,
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         batch: InputBatch<Self::Input>,
     ) -> impl Future<Output = ProcessorResult<Vec<Event>>> + Send {
         async move {
@@ -40,13 +40,13 @@ pub(crate) trait Projector: Processor {
 
 /// Commits a projection's state, derived events, and cursor together.
 pub(crate) struct JournalWorker<P> {
-    db: db2::Db,
+    db: Db,
     projector: P,
     clock: Arc<dyn Clock>,
 }
 
 impl<P> JournalWorker<P> {
-    pub(crate) fn new(db: db2::Db, projector: P, clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(db: Db, projector: P, clock: Arc<dyn Clock>) -> Self {
         Self {
             db,
             projector,

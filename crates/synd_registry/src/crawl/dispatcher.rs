@@ -17,12 +17,12 @@ use crate::{
         CrawlJobQueuedEvent, EventInterests, Reaction, Reconciler, RecordedEvents, WakeRequest,
         WorkerId, WorkerResult,
     },
-    sqlite::db2,
+    sqlite::Db,
 };
 
 /// Drives scheduling from the event loop and submits jobs to the worker queue.
 pub(crate) struct CrawlDispatcher {
-    db: db2::Db,
+    db: Db,
     clock: Arc<dyn Clock>,
     scheduler: CrawlScheduler,
     queue: DispatchQueueWriter,
@@ -32,7 +32,7 @@ pub(crate) struct CrawlDispatcher {
 
 impl CrawlDispatcher {
     pub(crate) fn new(
-        db: db2::Db,
+        db: Db,
         clock: Arc<dyn Clock>,
         queue: DispatchQueueWriter,
         inflight: InflightCrawls,

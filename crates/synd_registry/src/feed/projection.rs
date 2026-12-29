@@ -6,7 +6,7 @@ use crate::{
         Event, EventInput, EventType, FeedFetchedEvent, Processor, ProcessorError, ProcessorId,
         ProcessorResult, Projector, RegistryEvent,
     },
-    sqlite::db2,
+    sqlite::Transaction,
 };
 
 use super::{
@@ -61,7 +61,7 @@ impl Processor for FeedProj {
 impl Projector for FeedProj {
     async fn project(
         &mut self,
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         input: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
         let bytes = tx.find_blob(input.body_blob).await?;

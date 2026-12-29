@@ -26,8 +26,7 @@ pub use request::SubscriptionRequestId;
 ///
 /// API and UI layers decide how authenticated principals map to this value.
 /// The registry does not model local users or authentication providers.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type)]
-#[sqlx(transparent)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SubscriberId(String);
 
 impl SubscriberId {

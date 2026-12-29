@@ -14,7 +14,7 @@ use crate::{
         EventCursor, EventInput, EventInterests, EventJournal, InputBatch, ProcessorError,
         ProcessorId, Reaction, RecordedEvents, Sink, WakeRequest,
     },
-    sqlite::db2,
+    sqlite::Db,
 };
 
 /// Result type returned by registry event workers.
@@ -368,12 +368,12 @@ where
 
 /// Runs one post-commit sink on the shared wake-driven loop.
 pub(crate) struct PostCommitWorker<P> {
-    db: db2::Db,
+    db: Db,
     processor: P,
 }
 
 impl<P> PostCommitWorker<P> {
-    pub fn new(db: db2::Db, processor: P) -> Self {
+    pub fn new(db: Db, processor: P) -> Self {
         Self { db, processor }
     }
 }

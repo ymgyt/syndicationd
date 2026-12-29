@@ -5,9 +5,7 @@ use synd_api::{
     serve::{ServeOptions, auth::Authenticator},
     shutdown::Shutdown,
 };
-use synd_registry::{
-    FeedRegistry, FeedRegistryConfig, event::WorkerSet, sqlite::SqliteFeedRegistryDb,
-};
+use synd_registry::{FeedRegistry, FeedRegistryConfig, event::WorkerSet, sqlite::Db};
 
 use crate::{Result, RuntimeDatabase};
 
@@ -57,11 +55,11 @@ impl ApiService {
     }
 }
 
-/// Opens and migrates the registry database as `SqliteFeedRegistryDb`.
-async fn open_sqlite_registry_db(path: &Path) -> Result<SqliteFeedRegistryDb> {
+/// Opens and migrates the SQLite registry database.
+async fn open_sqlite_registry_db(path: &Path) -> Result<Db> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
 
-    Ok(SqliteFeedRegistryDb::migrate_and_open(path).await?)
+    Ok(Db::migrate_and_open(path).await?)
 }

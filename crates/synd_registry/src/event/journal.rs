@@ -5,18 +5,8 @@ use thiserror::Error;
 
 use crate::{
     error::RegistryDbResult,
-    event::{Event, EventInterests, EventType, ProcessorId},
+    event::{Event, EventInterests, ProcessorId},
 };
-
-/// Transactional event journal append operation used by `EventRecorder`.
-pub trait EventJournalAppend {
-    /// Records that the event happened in the current transaction.
-    fn append_event(
-        &mut self,
-        event: Event,
-        occurred_at: DateTime<Utc>,
-    ) -> impl Future<Output = RegistryDbResult<EventType>> + Send;
-}
 
 /// Transactional event journal read and cursor operations.
 pub trait EventJournal {

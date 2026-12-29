@@ -10,7 +10,7 @@ use thiserror::Error;
 use tokio::task;
 use tracing::{debug, info};
 
-use super::SqliteFeedRegistryDb;
+use super::Db;
 use crate::{CrawlRequestId, FeedId, RegistryDbError};
 
 #[derive(Debug, Error)]
@@ -89,7 +89,7 @@ impl MigrationState {
     }
 }
 
-impl SqliteFeedRegistryDb {
+impl Db {
     pub(super) async fn migrate(path: &Path) -> Result<(), MigrationError> {
         // Keep SQLx startup until the initial Toasty schema and import are available.
         let options = match MigrationState::detect(path).await? {
@@ -173,7 +173,7 @@ impl SqliteFeedRegistryDb {
         for batch in keys.chunks(500) {
             let mut insert = QueryBuilder::<Sqlite>::new("INSERT INTO temp.feed_ids (pk, id) ");
             insert.push_values(batch, |mut row, pk| {
-                row.push_bind(*pk).push_bind(FeedId::generate());
+                row.push_bind(*pk).push_bind(FeedId::generate().as_uuid());
             });
             insert.build().execute(&mut *connection).await?;
         }
@@ -197,7 +197,7 @@ mod tests {
                  (1, 'inactive', '2026-12-29T01:02:03.456789+00:00'), (2, 'inactive', NULL);",
         ).execute(&mut db).await?;
 
-        SqliteFeedRegistryDb::migrate_sqlx(&mut db).await?;
+        Db::migrate_sqlx(&mut db).await?;
         let pending = sqlx::query_as::<_, (Uuid, String, i64)>(
             "SELECT id, url, requested_at FROM crawl_request",
         )
@@ -210,7 +210,7 @@ mod tests {
         let original: DateTime<Utc> = "2026-12-29T01:02:03.456789Z".parse()?;
         assert_eq!(*requested_at, original.timestamp_micros());
 
-        SqliteFeedRegistryDb::migrate_sqlx(&mut db).await?;
+        Db::migrate_sqlx(&mut db).await?;
         let ids = sqlx::query_scalar::<_, Uuid>("SELECT id FROM crawl_request")
             .fetch_all(&mut db)
             .await?;

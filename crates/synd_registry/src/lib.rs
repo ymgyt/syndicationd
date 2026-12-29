@@ -5,7 +5,6 @@ pub mod api;
 pub mod command;
 pub mod config;
 pub mod crawl;
-pub mod db;
 pub mod entry;
 pub mod error;
 pub mod event;

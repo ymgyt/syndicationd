@@ -4,7 +4,7 @@ mod stages;
 use crate::{
     event::{Event, ProcessorResult},
     feed::{Feed, FeedSource},
-    sqlite::db2,
+    sqlite::Transaction,
 };
 use stages::{
     ApplyFeedUpdate, BuildFeedUpdate, ConvertSourceFields, DeduplicateEntries,
@@ -18,12 +18,12 @@ use synd_feed::{
 
 /// Per-run dependencies and decisions shared across stages.
 pub(super) struct Ctx<'a, 'db> {
-    tx: &'a mut db2::Transaction<'db>,
+    tx: &'a mut Transaction<'db>,
     conflicting_ids: HashSet<EntryId>,
 }
 
 impl<'a, 'db> Ctx<'a, 'db> {
-    pub fn new(tx: &'a mut db2::Transaction<'db>) -> Self {
+    pub fn new(tx: &'a mut Transaction<'db>) -> Self {
         Self {
             tx,
             conflicting_ids: HashSet::new(),

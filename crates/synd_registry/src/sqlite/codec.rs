@@ -3,40 +3,24 @@ use synd_feed::{
     types::{FeedMeta, FeedUrl},
 };
 
-use super::error::{SqliteError, SqliteResult};
-use crate::crawl::policy::CrawlPolicy;
-use crate::db::document::verify_document_key;
+use super::document::verify_document_key;
+use crate::{RegistryDbError, RegistryDbResult};
 
-pub(super) fn encode_crawl_policy_json(policy: CrawlPolicy) -> SqliteResult<String> {
-    Ok(serde_json::to_string(&policy)?)
-}
-
-pub(super) fn decode_crawl_policy_json(policy_json: &str) -> SqliteResult<CrawlPolicy> {
-    Ok(serde_json::from_str(policy_json)?)
-}
-
-pub(super) fn encode_entry_json(entry: &Entry) -> SqliteResult<String> {
-    Ok(serde_json::to_string(entry)?)
-}
-
-pub(super) fn decode_stored_entry(entry_id: &str, entry_json: &str) -> SqliteResult<Entry> {
-    let relational = EntryId::parse(entry_id).map_err(|err| {
-        SqliteError::decode_message(format!("invalid entry id {entry_id}: {err}"))
-    })?;
-    let entry = serde_json::from_str::<Entry>(entry_json)?;
-    verify_document_key("entry id", &relational, entry.id())?;
+pub(super) fn decode_stored_entry(entry_id: &str, entry_json: &str) -> RegistryDbResult<Entry> {
+    let relational = EntryId::parse(entry_id)
+        .map_err(|err| RegistryDbError::invariant(format!("invalid entry id {entry_id}: {err}")))?;
+    let entry = serde_json::from_str::<Entry>(entry_json).map_err(RegistryDbError::permanent)?;
+    verify_document_key("entry id", &relational, entry.id()).map_err(RegistryDbError::permanent)?;
     Ok(entry)
 }
 
-pub(super) fn encode_feed_meta_json(meta: &FeedMeta) -> SqliteResult<String> {
-    Ok(serde_json::to_string(meta)?)
-}
-
-pub(super) fn decode_stored_feed_meta(feed_url: &str, meta_json: &str) -> SqliteResult<FeedMeta> {
-    let relational = FeedUrl::parse(feed_url).map_err(|err| {
-        SqliteError::decode_message(format!("invalid feed URL {feed_url}: {err}"))
-    })?;
-    let meta = serde_json::from_str::<FeedMeta>(meta_json)?;
-    verify_document_key("feed URL", &relational, meta.url())?;
+pub(super) fn decode_stored_feed_meta(
+    feed_url: &str,
+    meta_json: &str,
+) -> RegistryDbResult<FeedMeta> {
+    let relational = FeedUrl::parse(feed_url)
+        .map_err(|err| RegistryDbError::invariant(format!("invalid feed URL {feed_url}: {err}")))?;
+    let meta = serde_json::from_str::<FeedMeta>(meta_json).map_err(RegistryDbError::permanent)?;
+    verify_document_key("feed URL", &relational, meta.url()).map_err(RegistryDbError::permanent)?;
     Ok(meta)
 }

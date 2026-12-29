@@ -6,7 +6,7 @@ use crate::{
 };
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum InvalidCrawlState {
+pub(super) enum InvalidCrawlState {
     #[error("crawl state http status out of range: {0}")]
     HttpStatus(i64),
     #[error("crawl state failure streak must be non-negative: {0}")]
@@ -21,7 +21,7 @@ impl From<InvalidCrawlState> for RegistryDbError {
     }
 }
 
-pub(crate) fn decode_http_status(
+pub(super) fn decode_http_status(
     value: Option<i64>,
 ) -> Result<Option<FeedHttpStatus>, InvalidCrawlState> {
     value
@@ -33,14 +33,14 @@ pub(crate) fn decode_http_status(
         .transpose()
 }
 
-pub(crate) fn decode_health(value: i64) -> Result<CrawlHealth, InvalidCrawlState> {
+pub(super) fn decode_health(value: i64) -> Result<CrawlHealth, InvalidCrawlState> {
     let count = u64::try_from(value).map_err(|_| InvalidCrawlState::FailureStreak(value))?;
     Ok(CrawlHealth {
         failure_streak: FailureStreak::new(count),
     })
 }
 
-pub(crate) fn decode_error(
+pub(super) fn decode_error(
     value: Option<&str>,
 ) -> Result<Option<CrawlStateError>, InvalidCrawlState> {
     let Some(value) = value else { return Ok(None) };

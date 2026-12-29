@@ -8,18 +8,18 @@ use crate::{
     command::DeleteTimelineCommand,
     event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
-    sqlite::db2,
+    sqlite::Db,
 };
 
 #[derive(Clone)]
 pub(crate) struct TimelineHandler {
-    db: db2::Db,
+    db: Db,
     compiler: FilterCompiler,
     clock: Arc<dyn Clock>,
 }
 
 impl TimelineHandler {
-    pub(crate) fn new(db: db2::Db, clock: Arc<dyn Clock>, compiler: FilterCompiler) -> Self {
+    pub(crate) fn new(db: Db, clock: Arc<dyn Clock>, compiler: FilterCompiler) -> Self {
         Self {
             db,
             compiler,

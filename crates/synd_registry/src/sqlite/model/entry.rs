@@ -2,7 +2,7 @@ use synd_feed::entry::{self, EntryId, EntryOrderKey, SyndEntry};
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
 use super::{Feed, FeedId};
-use crate::{RegistryDbError, db::document::verify_document_key};
+use crate::{RegistryDbError, sqlite::document::verify_document_key};
 
 /// A catalog entry with the display order assigned when it was discovered.
 #[derive(Debug, Model)]

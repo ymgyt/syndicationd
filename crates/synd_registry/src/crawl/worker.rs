@@ -13,7 +13,7 @@ use crate::{
         result::{CrawlOutcome, CrawlResult},
     },
     event::{CrawlJobFinishedEvent, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
-    sqlite::db2,
+    sqlite::Db,
 };
 
 /// Runtime configuration for the crawl job worker pool.
@@ -161,7 +161,7 @@ where
 /// Fetches and records the HTTP result of one dispatched crawl.
 #[derive(Clone)]
 pub(crate) struct CrawlWorker<F> {
-    db: db2::Db,
+    db: Db,
     fetcher: F,
     wake_publisher: EventWakePublisher,
     clock: Arc<dyn Clock>,
@@ -169,7 +169,7 @@ pub(crate) struct CrawlWorker<F> {
 
 impl<F> CrawlWorker<F> {
     pub(crate) fn new(
-        db: db2::Db,
+        db: Db,
         fetcher: F,
         wake_publisher: EventWakePublisher,
         clock: Arc<dyn Clock>,
@@ -391,7 +391,7 @@ mod tests {
             },
             event::{EventWakePublisher, EventWorker, JournalWorker, Trigger},
             handler::CommandHandler,
-            sqlite::SqliteFeedRegistryDb,
+            sqlite::Db,
         };
 
         struct Timeout;
@@ -410,7 +410,7 @@ mod tests {
 
         #[tokio::test]
         async fn completion_serves_only_the_requests_selected_for_the_job() -> anyhow::Result<()> {
-            let db = SqliteFeedRegistryDb::migrate_and_open(Path::new(":memory:")).await?;
+            let db = Db::migrate_and_open(Path::new(":memory:")).await?;
             let url = FeedUrl::parse("https://example.org/feed")?;
             let subscription = Subscription {
                 subscriber_id: SubscriberId::new("alice"),
@@ -419,25 +419,24 @@ mod tests {
                 crawl_policy: CrawlPolicy::manual(),
                 subscribed_at: Utc::now(),
             };
-            db.db2
-                .with_write_tx(async |tx| {
-                    tx.seed_subscription(&subscription).await?;
-                    tx.save_crawl_target_state(
-                        &url,
-                        &CrawlTargetState::Active {
-                            effective_policy: subscription.crawl_policy,
-                        },
-                    )
-                    .await
-                })
-                .await?;
-            let handler = CrawlRequestHandler::new(db.db2.clone(), Arc::new(SystemClock));
+            db.with_write_tx(async |tx| {
+                tx.seed_subscription(&subscription).await?;
+                tx.save_crawl_target_state(
+                    &url,
+                    &CrawlTargetState::Active {
+                        effective_policy: subscription.crawl_policy,
+                    },
+                )
+                .await
+            })
+            .await?;
+            let handler = CrawlRequestHandler::new(db.clone(), Arc::new(SystemClock));
             let command = RequestCrawlCommand { feed_url: url };
             let first = handler.handle(command.clone()).await?.output.request_id;
             let second = handler.handle(command.clone()).await?.output.request_id;
             assert_ne!(first, second);
 
-            let scheduler = CrawlScheduler::new(db.db2.clone());
+            let scheduler = CrawlScheduler::new(db.clone());
             let (mut jobs, _) = scheduler
                 .schedule(ScheduleContext {
                     now: Utc::now(),
@@ -453,7 +452,7 @@ mod tests {
 
             let third = handler.handle(command).await?.output.request_id;
             let worker = CrawlWorker::new(
-                db.db2.clone(),
+                db.clone(),
                 Timeout,
                 EventWakePublisher::new(8),
                 Arc::new(SystemClock),
@@ -476,7 +475,6 @@ mod tests {
                 )
                 .await?;
             let result = db
-                .db2
                 .with_read_tx(async |tx| tx.find_crawl_result(&job_id).await)
                 .await?
                 .expect("recorded crawl");
@@ -484,7 +482,6 @@ mod tests {
                 matches!(result.outcome, CrawlOutcome::FetchFailed(failure) if failure.kind == FeedFetchFailureKind::Timeout)
             );
             let pending = db
-                .db2
                 .with_read_tx(async |tx| tx.pending_crawl_requests().await)
                 .await?;
             assert_eq!(pending.len(), 3);
@@ -493,14 +490,13 @@ mod tests {
             }
             assert!(inflight.contains(&result.feed_url));
             let mut projector = JournalWorker::new(
-                db.db2.clone(),
+                db.clone(),
                 CrawlCompletionProj::new(inflight.clone()),
                 Arc::new(SystemClock),
             );
             projector.react(Trigger::Wake).await?;
             assert!(!inflight.contains(&result.feed_url));
             let pending = db
-                .db2
                 .with_read_tx(async |tx| tx.pending_crawl_requests().await)
                 .await?;
             assert_eq!(pending.len(), 1);

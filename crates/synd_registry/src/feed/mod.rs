@@ -61,10 +61,7 @@ impl Feed {
 }
 
 /// Stable identity of a registered feed, shared by all its subscribers.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, derive_more::From,
-)]
-#[sqlx(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, derive_more::From)]
 pub struct FeedId(Uuid);
 
 impl FeedId {

@@ -3,7 +3,6 @@ mod domain;
 mod journal;
 mod processor;
 mod reconcile;
-mod recorder;
 mod worker;
 
 pub use codec::{EncodedEvent, EventEncoding, EventEncodingError, EventEncodingResult};
@@ -16,8 +15,8 @@ pub use domain::{
     TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
 };
 pub use journal::{
-    EventCursor, EventCursorPos, EventJournal, EventJournalAppend, EventReadBatch,
-    InvalidCursorPosition, JournaledEvent,
+    EventCursor, EventCursorPos, EventJournal, EventReadBatch, InvalidCursorPosition,
+    JournaledEvent,
 };
 
 pub use processor::{
@@ -25,7 +24,6 @@ pub use processor::{
     ProcessorResult, Reaction, RecordedEvents, Sink, WakeRequest,
 };
 pub(crate) use reconcile::{Reconciler, ReconcilerWorker};
-pub use recorder::EventRecorder;
 pub(crate) use worker::projection::{JournalWorker, Projector};
 pub(crate) use worker::{EventLoop, EventWorker, PostCommitWorker};
 pub use worker::{

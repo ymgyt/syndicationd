@@ -1,7 +1,7 @@
 use synd_feed::types::FeedUrl;
 
 use super::Feed;
-use crate::{RegistryDbResult, sqlite::db2::Transaction};
+use crate::{RegistryDbResult, sqlite::Transaction};
 
 /// Resolves a URL to a registered feed without creating one.
 #[derive(Debug, Clone, Default)]

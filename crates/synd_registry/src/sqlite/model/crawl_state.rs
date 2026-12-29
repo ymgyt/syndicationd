@@ -5,12 +5,14 @@ use toasty::{
     stmt::{Timestamp, in_list},
 };
 
+use self::decode::{decode_error, decode_health, decode_http_status};
 use super::{FeedUrl, utc_datetime};
 use crate::{
     RegistryDbError,
     crawl::state::{self, LastCrawlResult},
-    db::crawl_state::{decode_error, decode_health, decode_http_status},
 };
+
+mod decode;
 
 /// The last completed crawl for a URL, including its HTTP cache validators.
 #[derive(Debug, Model)]

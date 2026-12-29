@@ -239,10 +239,6 @@ impl RecordedEvents {
     pub(crate) fn extend(&mut self, events: Self) {
         self.types.extend(events.types);
     }
-
-    pub fn push(&mut self, event_type: EventType) {
-        self.types.push(event_type);
-    }
 }
 
 #[cfg(test)]

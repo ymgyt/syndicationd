@@ -3,7 +3,7 @@ use toasty::{Deferred, Embed, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
-use crate::{RegistryDbError, RegistryDbResult, db::document::verify_document_key, feed};
+use crate::{RegistryDbError, RegistryDbResult, feed, sqlite::document::verify_document_key};
 
 /// Feed identity stored as a SQLite UUID blob.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]

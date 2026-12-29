@@ -15,23 +15,19 @@ use crate::{
     crawl::policy::CrawlPolicy,
     event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
-    sqlite::db2,
+    sqlite::Db,
 };
 
 /// Handles subscription commands and journals committed changes.
 #[derive(Clone)]
 pub(crate) struct SubHandler {
-    db: db2::Db,
+    db: Db,
     default_crawl_policy: CrawlPolicy,
     clock: Arc<dyn Clock>,
 }
 
 impl SubHandler {
-    pub(crate) fn new(
-        db: db2::Db,
-        default_crawl_policy: CrawlPolicy,
-        clock: Arc<dyn Clock>,
-    ) -> Self {
+    pub(crate) fn new(db: Db, default_crawl_policy: CrawlPolicy, clock: Arc<dyn Clock>) -> Self {
         Self {
             db,
             default_crawl_policy,

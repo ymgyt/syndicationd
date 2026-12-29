@@ -15,7 +15,7 @@ use synd_client::{Client, ClientOptions};
 use synd_registry::{
     CrawlWorkerPoolConfig, FeedRegistry,
     crawl::policy::{CrawlPolicy, PollingInterval},
-    sqlite::SqliteFeedRegistryDb,
+    sqlite::Db,
 };
 use synd_term::integration::TestApplication;
 use synd_term::{
@@ -213,7 +213,7 @@ pub async fn serve_api(
     api_listener: TcpListener,
     sqlite_root_dir: PathBuf,
 ) -> anyhow::Result<()> {
-    let db = SqliteFeedRegistryDb::migrate_and_open(&sqlite_root_dir.join("synd.db")).await?;
+    let db = Db::migrate_and_open(&sqlite_root_dir.join("synd.db")).await?;
     let serve_options = ServeOptions {
         timeout: Duration::from_secs(10),
         body_limit_bytes: 1024 * 2,

@@ -14,7 +14,7 @@ use crate::{
         ProcessorResult, Projector, RegistryEvent, SubscriptionRequestedEvent,
     },
     feed::FeedResolver,
-    sqlite::db2::Transaction,
+    sqlite::Transaction,
 };
 
 pub(crate) enum SubscriptionProjInput {

@@ -36,14 +36,14 @@ use crate::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
-    sqlite::{SqliteFeedRegistryDb, db2},
+    sqlite::Db,
     subscription::{SubHandler, SubscriberId, Subscription, SubscriptionKey, SubscriptionProj},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
 struct FeedRegistryBuilder {
-    db: db2::Db,
+    db: Db,
     config: FeedRegistryConfig,
     event_dispatch: EventDispatch,
     clock: Arc<dyn Clock>,
@@ -51,7 +51,7 @@ struct FeedRegistryBuilder {
 }
 
 impl FeedRegistryBuilder {
-    fn new(db: db2::Db, config: FeedRegistryConfig) -> Self {
+    fn new(db: Db, config: FeedRegistryConfig) -> Self {
         Self {
             db,
             config,
@@ -85,7 +85,7 @@ impl FeedRegistryBuilder {
         };
 
         FeedRegistry {
-            db2: self.db,
+            db: self.db,
             handlers,
             event_dispatch: self.event_dispatch,
         }
@@ -103,7 +103,7 @@ pub(crate) struct RegistryHandlers {
 /// Facade for registry commands, queries, and API event subscriptions.
 #[derive(Clone)]
 pub struct FeedRegistry {
-    db2: db2::Db,
+    db: Db,
     handlers: RegistryHandlers,
     event_dispatch: EventDispatch,
 }
@@ -146,12 +146,7 @@ impl FeedRegistry {
         Ok(handled.output)
     }
 
-    pub fn start(
-        db: SqliteFeedRegistryDb,
-        config: FeedRegistryConfig,
-        ct: CancellationToken,
-    ) -> (Self, WorkerSet) {
-        let db = db.db2;
+    pub fn start(db: Db, config: FeedRegistryConfig, ct: CancellationToken) -> (Self, WorkerSet) {
         let builder = FeedRegistryBuilder::new(db.clone(), config);
         let event_dispatch = builder.event_dispatch();
         let workers = WorkerSpawnCtx::new(
@@ -175,14 +170,14 @@ impl FeedRegistry {
         &self,
         key: &SubscriptionKey,
     ) -> Result<Option<Subscription>, FeedRegistryError> {
-        Ok(self.db2.get_subscription(key).await?)
+        Ok(self.db.get_subscription(key).await?)
     }
 
     pub async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
     ) -> Result<Subscriptions, FeedRegistryError> {
-        Ok(self.db2.list_subscriptions(query).await?)
+        Ok(self.db.list_subscriptions(query).await?)
     }
 
     /// Returns the last completed crawl for each requested URL that has a result.
@@ -190,7 +185,7 @@ impl FeedRegistry {
         &self,
         feed_urls: &[FeedUrl],
     ) -> Result<HashMap<FeedUrl, LastCrawlResult>, FeedRegistryError> {
-        Ok(self.db2.list_last_crawl_results(feed_urls).await?)
+        Ok(self.db.list_last_crawl_results(feed_urls).await?)
     }
 
     /// Lists the latest observed metadata for the requested feed URLs.
@@ -198,7 +193,7 @@ impl FeedRegistry {
         &self,
         feed_urls: &[FeedUrl],
     ) -> Result<HashMap<FeedUrl, FeedMeta>, FeedRegistryError> {
-        Ok(self.db2.list_feed_metadata(feed_urls).await?)
+        Ok(self.db.list_feed_metadata(feed_urls).await?)
     }
 
     /// Lists the first current entries for each URL, including empty pages.
@@ -207,10 +202,7 @@ impl FeedRegistry {
         feed_urls: &[FeedUrl],
         limit_per_feed: usize,
     ) -> Result<HashMap<FeedUrl, FeedEntriesPage>, FeedRegistryError> {
-        Ok(self
-            .db2
-            .list_feed_entries(feed_urls, limit_per_feed)
-            .await?)
+        Ok(self.db.list_feed_entries(feed_urls, limit_per_feed).await?)
     }
 
     /// Lists the subscriber's timelines in name order.
@@ -218,7 +210,7 @@ impl FeedRegistry {
         &self,
         query: TimelinesQuery,
     ) -> Result<Vec<Timeline>, FeedRegistryError> {
-        Ok(self.db2.list_timelines(query).await?)
+        Ok(self.db.list_timelines(query).await?)
     }
 
     /// Gets the timeline by ID, or `None` if it is missing or logically deleted.
@@ -226,21 +218,21 @@ impl FeedRegistry {
         &self,
         timeline_id: TimelineId,
     ) -> Result<Option<Timeline>, FeedRegistryError> {
-        Ok(self.db2.find_timeline(timeline_id).await?)
+        Ok(self.db.find_timeline(timeline_id).await?)
     }
 
     pub async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
     ) -> Result<TimelineEntriesPage, FeedRegistryError> {
-        Ok(self.db2.list_timeline_entries(query).await?)
+        Ok(self.db.list_timeline_entries(query).await?)
     }
 
     pub async fn list_timeline_changes(
         &self,
         query: TimelineChangesQuery,
     ) -> Result<TimelineChangesPage, FeedRegistryError> {
-        Ok(self.db2.list_timeline_changes(query).await?)
+        Ok(self.db.list_timeline_changes(query).await?)
     }
 
     pub async fn create_timeline(
@@ -297,7 +289,7 @@ impl EventDispatch {
 }
 
 struct WorkerSpawnCtx {
-    db: db2::Db,
+    db: Db,
     wake_publisher: EventWakePublisher,
     config: FeedRegistryConfig,
     ct: CancellationToken,
@@ -306,7 +298,7 @@ struct WorkerSpawnCtx {
 
 impl WorkerSpawnCtx {
     fn new(
-        db: db2::Db,
+        db: Db,
         wake_publisher: EventWakePublisher,
         config: FeedRegistryConfig,
         ct: CancellationToken,

@@ -14,7 +14,7 @@ use crate::{
     error::{FeedRegistryError, RegistryDbError},
     event::CrawlRequestedEvent,
     handler::{CommandHandler, HandledCommand},
-    sqlite::db2,
+    sqlite::{Db, Transaction},
 };
 
 /// Identifies one request across scheduling and completion.
@@ -66,7 +66,7 @@ pub(crate) struct CrawlRequestAcceptor;
 impl CrawlRequestAcceptor {
     pub(crate) async fn accept(
         &self,
-        tx: &mut db2::Transaction<'_>,
+        tx: &mut Transaction<'_>,
         input: CrawlRequestInput,
     ) -> Result<(CrawlRequestId, CrawlRequestedEvent), CrawlRequestError> {
         match input.kind {
@@ -115,13 +115,13 @@ pub enum CrawlRequestReject {
 /// Records manual requests and their events in the same transaction.
 #[derive(Clone)]
 pub(crate) struct CrawlRequestHandler {
-    db: db2::Db,
+    db: Db,
     clock: Arc<dyn Clock>,
     acceptor: CrawlRequestAcceptor,
 }
 
 impl CrawlRequestHandler {
-    pub(crate) fn new(db: db2::Db, clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(db: Db, clock: Arc<dyn Clock>) -> Self {
         Self {
             db,
             clock,
@@ -169,15 +169,12 @@ mod tests {
         CrawlRequestAcceptor, CrawlRequestHandler, CrawlRequestInput, CrawlRequestKind,
         CrawlRequestReject,
     };
-    use crate::{
-        FeedRegistryError, RequestCrawlCommand, handler::CommandHandler,
-        sqlite::SqliteFeedRegistryDb,
-    };
+    use crate::{FeedRegistryError, RequestCrawlCommand, handler::CommandHandler, sqlite::Db};
 
     #[tokio::test]
     async fn manual_request_rejects_unknown_url_without_saving() -> anyhow::Result<()> {
-        let db = SqliteFeedRegistryDb::migrate_and_open(Path::new(":memory:")).await?;
-        let handler = CrawlRequestHandler::new(db.db2.clone(), Arc::new(SystemClock));
+        let db = Db::migrate_and_open(Path::new(":memory:")).await?;
+        let handler = CrawlRequestHandler::new(db.clone(), Arc::new(SystemClock));
         let url = FeedUrl::parse("https://example.org/feed")?;
         let result = handler
             .handle(RequestCrawlCommand {
@@ -189,7 +186,6 @@ mod tests {
             Err(FeedRegistryError::CrawlRequestRejected(CrawlRequestReject::NotActiveTarget(rejected))) if rejected == url
         ));
         let pending = db
-            .db2
             .with_read_tx(async |tx| tx.pending_crawl_requests().await)
             .await?;
         assert!(pending.is_empty());
@@ -198,7 +194,7 @@ mod tests {
 
     #[tokio::test]
     async fn initial_request_accepts_unknown_url() -> anyhow::Result<()> {
-        let db = SqliteFeedRegistryDb::migrate_and_open(Path::new(":memory:")).await?;
+        let db = Db::migrate_and_open(Path::new(":memory:")).await?;
         let url = FeedUrl::parse("https://example.org/feed")?;
         let now = Utc::now();
         let request = CrawlRequestInput::builder()
@@ -207,12 +203,10 @@ mod tests {
             .requested_at(now)
             .build();
         let (id, event) = db
-            .db2
             .with_write_tx(async |tx| CrawlRequestAcceptor.accept(tx, request).await)
             .await?;
         assert_eq!(event.feed_url, url);
         let pending = db
-            .db2
             .with_read_tx(async |tx| tx.pending_crawl_requests().await)
             .await?;
         assert_eq!(pending.len(), 1);

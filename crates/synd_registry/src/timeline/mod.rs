@@ -25,14 +25,13 @@ pub use projection::{TimelineProj, TimelineProjInput};
 pub use selection::{EntryMemberships, FilterContexts, MembershipChange, SelectionEntries};
 
 /// A subscriber's named timeline and the filter that determines its entries.
-#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timeline {
     pub id: TimelineId,
     pub subscriber_id: SubscriberId,
     pub name: TimelineName,
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,
-    #[sqlx(flatten)]
     pub filter: Filter,
     pub(crate) deleted_at: Option<DateTime<Utc>>,
 }
@@ -48,10 +47,7 @@ impl Timeline {
 }
 
 /// Stable identity of a timeline, independent of its name.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, derive_more::From,
-)]
-#[sqlx(transparent)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, derive_more::From)]
 pub struct TimelineId(Uuid);
 
 impl TimelineId {

@@ -6,10 +6,12 @@ use tracing::warn;
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, AsDb, Entry, Feed, FeedEntry, FeedSubscription, Timeline, TimelineEntry},
+    model::{
+        self, AsDb, Entry, Feed, FeedEntry, FeedSubscription, Timeline, TimelineEntry, db_timestamp,
+    },
 };
 use crate::{
-    RegistryDbError, RegistryDbResult,
+    FeedRegistryError, RegistryDbError, RegistryDbResult,
     query::TimelinesQuery,
     sqlite::codec::decode_stored_entry,
     subscription::{SubscriberId, SubscriptionKey},
@@ -20,6 +22,43 @@ use crate::{
 };
 
 impl Transaction<'_> {
+    pub(crate) async fn find_timeline(
+        &mut self,
+        id: TimelineId,
+    ) -> RegistryDbResult<Option<timeline::Timeline>> {
+        Timeline::find(&mut self.inner, id).await
+    }
+
+    pub(crate) async fn insert_timeline(
+        &mut self,
+        timeline: &timeline::Timeline,
+    ) -> Result<(), FeedRegistryError> {
+        Timeline::create()
+            .id(timeline.id.as_db())
+            .subscriber_id(timeline.subscriber_id.as_db())
+            .name(timeline.name.as_db())
+            .filter_expression(timeline.filter.expression.as_str())
+            .last_seq(timeline.last_seq)
+            .deleted_at(timeline.deleted_at.map(db_timestamp).transpose()?)
+            .exec(&mut self.inner)
+            .await
+            .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))?;
+        Ok(())
+    }
+
+    pub(crate) async fn save_timeline(
+        &mut self,
+        timeline: &timeline::Timeline,
+    ) -> Result<(), FeedRegistryError> {
+        Timeline::update_by_id(timeline.id.as_db())
+            .name(timeline.name.as_db())
+            .filter_expression(timeline.filter.expression.as_str())
+            .deleted_at(timeline.deleted_at.map(db_timestamp).transpose()?)
+            .exec(&mut self.inner)
+            .await
+            .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))
+    }
+
     pub(crate) async fn list_timelines(
         &mut self,
         query: TimelinesQuery,

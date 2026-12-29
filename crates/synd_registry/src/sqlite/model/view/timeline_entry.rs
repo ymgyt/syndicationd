@@ -11,13 +11,10 @@ use toasty::{
 use super::super::{FeedUrl, timeline::TimelineId};
 use crate::{
     RegistryDbError,
-    db::document::verify_document_key,
     entry::SubscribedEntry,
     query::{TimelineChange, TimelineEntry},
-    sqlite::{
-        codec::{decode_stored_entry, decode_stored_feed_meta},
-        error::{DecodeResultExt, SqliteError, SqliteResult},
-    },
+    sqlite::codec::{decode_stored_entry, decode_stored_feed_meta},
+    sqlite::document::verify_document_key,
     timeline::query::TimelineEntryCursor,
 };
 
@@ -102,24 +99,28 @@ impl TryFrom<TimelineEntryView> for TimelineEntry {
 }
 
 impl TryFrom<TimelineEntryChangeView> for TimelineChange {
-    type Error = SqliteError;
+    type Error = RegistryDbError;
 
-    fn try_from(row: TimelineEntryChangeView) -> SqliteResult<Self> {
+    fn try_from(row: TimelineEntryChangeView) -> Result<Self, Self::Error> {
         if row.removed {
             return Ok(Self::Remove {
-                entry_id: EntryId::parse(row.entry_id).decode()?,
+                entry_id: EntryId::parse(row.entry_id).map_err(RegistryDbError::permanent)?,
             });
         }
         let meta_json = row.meta_json.ok_or_else(|| {
-            SqliteError::decode_message("timeline change row without feed snapshot")
+            RegistryDbError::invariant("timeline change row without feed snapshot")
         })?;
         let entry = decode_stored_entry(&row.entry_id, &row.entry_json)?;
         Ok(Self::Upsert(Box::new(TimelineEntry {
-            cursor: TimelineEntryCursor::new(row.order_time.parse().decode()?, entry.id().clone()),
+            cursor: TimelineEntryCursor::new(
+                row.order_time.parse().map_err(RegistryDbError::permanent)?,
+                entry.id().clone(),
+            ),
             subscribed_entry: SubscribedEntry {
                 entry,
                 feed_meta: decode_stored_feed_meta(&row.feed_url, &meta_json)?,
-                subscription_labels: serde_json::from_str(&row.labels_json)?,
+                subscription_labels: serde_json::from_str(&row.labels_json)
+                    .map_err(RegistryDbError::permanent)?,
             },
         })))
     }
