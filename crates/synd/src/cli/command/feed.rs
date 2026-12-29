@@ -1,7 +1,7 @@
 use std::io::{self, Write as _};
 
 use clap::{Args, Subcommand};
-use synd_client::payload::{SubscribeDisposition, SubscribeFeedInput, UnsubscribeDisposition};
+use synd_client::payload::{SubscribeFeedInput, SubscribeOutcome, UnsubscribeDisposition};
 use synd_feed::types::{Category, FeedUrl, Requirement, SubscriptionLabels};
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
@@ -56,11 +56,11 @@ impl SubscribeCommand {
             .with_session(async |client| client.subscribe_feed(input).await)
             .await?;
         let mut stdout = io::stdout().lock();
-        match response.disposition {
-            SubscribeDisposition::Subscribed => writeln!(stdout, "{url} subscription recorded."),
-            SubscribeDisposition::Changed => writeln!(stdout, "{url} subscription updated."),
-            SubscribeDisposition::Unchanged => writeln!(stdout, "{url} subscription unchanged."),
-            SubscribeDisposition::Other(disposition) => {
+        match response.outcome {
+            SubscribeOutcome::Requested { .. } => writeln!(stdout, "{url} subscription requested."),
+            SubscribeOutcome::Changed => writeln!(stdout, "{url} subscription updated."),
+            SubscribeOutcome::Unchanged => writeln!(stdout, "{url} subscription unchanged."),
+            SubscribeOutcome::Other(disposition) => {
                 writeln!(stdout, "{url} subscription updated ({disposition}).")
             }
         }?;

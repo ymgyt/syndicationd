@@ -1,13 +1,13 @@
 use async_graphql::{Context, Enum, Error, ID, InputObject, Json, Object, SimpleObject};
 use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
 use synd_registry::{
-    CreateTimelineCommand, SubscribeFeedCommand, SubscribeOutcome, UnsubscribeFeedCommand,
-    UnsubscribeOutcome,
+    CreateTimelineCommand, SubscribeFeedCommand, SubscribeFeedOutput, SubscribeOutcome,
+    UnsubscribeFeedCommand, UnsubscribeOutcome,
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
     timeline::CelText,
 };
 
-use crate::gql::{registry, subscriber_id};
+use crate::gql::{registry, scalar::Rfc3339Time, subscriber_id};
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ResponseCode {
@@ -97,6 +97,26 @@ struct SubscribeFeedPayload {
     status: ResponseStatus,
     url: FeedUrl,
     disposition: SubscribeDisposition,
+    /// Original acceptance time for a pending request. Present only for REQUESTED.
+    requested_at: Option<Rfc3339Time>,
+}
+
+impl From<SubscribeFeedOutput> for SubscribeFeedPayload {
+    fn from(output: SubscribeFeedOutput) -> Self {
+        let (disposition, requested_at) = match output.outcome {
+            SubscribeOutcome::Requested { requested_at } => {
+                (SubscribeDisposition::Requested, Some(requested_at.into()))
+            }
+            SubscribeOutcome::Changed => (SubscribeDisposition::Changed, None),
+            SubscribeOutcome::Unchanged => (SubscribeDisposition::Unchanged, None),
+        };
+        Self {
+            status: ResponseStatus::ok(),
+            url: output.subscription.feed_url,
+            disposition,
+            requested_at,
+        }
+    }
 }
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
@@ -174,23 +194,7 @@ impl Mutation {
             })
             .await?;
 
-        let (url, disposition) = match out.outcome {
-            SubscribeOutcome::Requested(subscription) => {
-                (subscription.feed_url, SubscribeDisposition::Requested)
-            }
-            SubscribeOutcome::Unchanged(subscription) => {
-                (subscription.feed_url, SubscribeDisposition::Unchanged)
-            }
-            SubscribeOutcome::Changed(subscription) => {
-                (subscription.feed_url, SubscribeDisposition::Changed)
-            }
-        };
-
-        Ok(SubscribeFeedPayload {
-            status: ResponseStatus::ok(),
-            url,
-            disposition,
-        })
+        Ok(out.into())
     }
 
     async fn unsubscribe_feed(

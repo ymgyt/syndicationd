@@ -231,14 +231,18 @@ mod tests {
                         code: synd_client::payload::ResponseCode::Ok,
                     },
                     url: url_ok1.clone(),
-                    disposition: synd_client::payload::SubscribeDisposition::Subscribed,
+                    outcome: synd_client::payload::SubscribeOutcome::Requested {
+                        requested_at: synd_feed::types::Time::UNIX_EPOCH,
+                    },
                 }),
                 "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
                     status: synd_client::payload::ResponseStatus {
                         code: synd_client::payload::ResponseCode::Ok,
                     },
                     url: url_ok2.clone(),
-                    disposition: synd_client::payload::SubscribeDisposition::Subscribed,
+                    outcome: synd_client::payload::SubscribeOutcome::Requested {
+                        requested_at: synd_feed::types::Time::UNIX_EPOCH,
+                    },
                 }),
                 "https://err_unavailable.ymgyt.io/feed.xml" => {
                     Err(SyndApiError::UnexpectedResponse {

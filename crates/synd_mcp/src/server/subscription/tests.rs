@@ -1,7 +1,7 @@
 use synd_client::{
     FeedUrl,
     payload::{
-        ResponseCode, ResponseStatus, SubscribeDisposition, SubscribeFeedPayload,
+        ResponseCode, ResponseStatus, SubscribeFeedPayload, SubscribeOutcome,
         UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
@@ -16,7 +16,7 @@ fn preserves_an_unrecognized_subscribe_disposition() {
             code: ResponseCode::Ok,
         },
         url: FeedUrl::parse("https://example.com/feed").unwrap(),
-        disposition: SubscribeDisposition::Other("FUTURE_VALUE".into()),
+        outcome: SubscribeOutcome::Other("FUTURE_VALUE".into()),
     };
     let change = SubscriptionChange::try_from(response).unwrap();
     assert_eq!(change.disposition, "FUTURE_VALUE");

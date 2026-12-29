@@ -3,5 +3,6 @@ mutation SubscribeFeed($input: SubscribeFeedInput!) {
     status { code }
     url
     disposition
+    requestedAt
   }
 }

@@ -253,32 +253,48 @@ enum PollingPolicyInputKind {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(try_from = "SubscribeFeedResponse")]
 pub struct SubscribeFeedPayload {
     pub status: ResponseStatus,
     pub url: FeedUrl,
-    pub disposition: SubscribeDisposition,
+    pub outcome: SubscribeOutcome,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SubscribeDisposition {
-    Subscribed,
+pub enum SubscribeOutcome {
+    Requested { requested_at: Time },
     Changed,
     Unchanged,
     Other(String),
 }
 
-impl<'de> Deserialize<'de> for SubscribeDisposition {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = String::deserialize(deserializer)?;
-        Ok(match value.as_str() {
-            "SUBSCRIBED" => Self::Subscribed,
-            "CHANGED" => Self::Changed,
-            "UNCHANGED" => Self::Unchanged,
-            _ => Self::Other(value),
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SubscribeFeedResponse {
+    status: ResponseStatus,
+    url: FeedUrl,
+    disposition: String,
+    requested_at: Option<Time>,
+}
+
+impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {
+    type Error = &'static str;
+
+    fn try_from(response: SubscribeFeedResponse) -> Result<Self, Self::Error> {
+        let outcome = match response.disposition.as_str() {
+            "REQUESTED" => SubscribeOutcome::Requested {
+                requested_at: response
+                    .requested_at
+                    .ok_or("missing requestedAt for REQUESTED")?,
+            },
+            "CHANGED" => SubscribeOutcome::Changed,
+            "UNCHANGED" => SubscribeOutcome::Unchanged,
+            _ => SubscribeOutcome::Other(response.disposition),
+        };
+        Ok(Self {
+            status: response.status,
+            url: response.url,
+            outcome,
         })
     }
 }

@@ -9,7 +9,7 @@ pub use subscription::{
     AuthorsConnection, CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection,
     FeedConnection, FeedDetails, GraphqlFeedType, InvalidPollingInterval, Link, LinkConnection,
     PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, ResponseCode, ResponseStatus,
-    SubscribeDisposition, SubscribeFeedInput, SubscribeFeedPayload, SubscribedFeed,
+    SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed,
     SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use timeline::{

@@ -38,17 +38,8 @@ pub struct SubscribeFeedCommand {
 /// Result returned after handling a subscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscribeFeedOutput {
+    pub subscription: SubscriptionKey,
     pub outcome: SubscribeOutcome,
-}
-
-impl SubscribeFeedOutput {
-    pub fn subscription(&self) -> &SubscriptionKey {
-        match &self.outcome {
-            SubscribeOutcome::Requested(subscription)
-            | SubscribeOutcome::Changed(subscription)
-            | SubscribeOutcome::Unchanged(subscription) => subscription,
-        }
-    }
 }
 
 /// Request to end one subscriber/feed relation.

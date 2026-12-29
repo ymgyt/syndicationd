@@ -72,9 +72,9 @@ pub struct FeedSubscriptionAttrs {
 /// Result of applying a subscribe operation to current subscription state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
-    Requested(SubscriptionKey),
-    Changed(SubscriptionKey),
-    Unchanged(SubscriptionKey),
+    Requested { requested_at: DateTime<Utc> },
+    Changed,
+    Unchanged,
 }
 
 /// Result of applying an unsubscribe operation to current subscription state.

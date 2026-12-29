@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use chrono::SubsecRound as _;
 use synd_support::time::Clock;
 
 use super::{
@@ -56,35 +57,45 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let current = tx.find_subscription(&key).await?;
-                let now = self.clock.now();
                 match current {
                     None => {
                         if let Some(mut request) = tx.pending_subscription_request(&key).await? {
                             if let SubscriptionRequestUpdate::Changed = request.update(attrs) {
                                 tx.update_subscription_request(&request).await?;
                             }
-                            return Ok((SubscribeOutcome::Requested(key), RecordedEvents::empty()));
+                            return Ok((
+                                SubscribeOutcome::Requested {
+                                    requested_at: request.requested_at,
+                                },
+                                RecordedEvents::empty(),
+                            ));
                         }
-                        let (request, event) = SubscriptionRequest::create(key.clone(), attrs, now);
+                        // Match subscription_request.requested_at on subsequent submissions.
+                        let requested_at = self.clock.now().trunc_subsecs(6);
+                        let (request, event) =
+                            SubscriptionRequest::create(key.clone(), attrs, requested_at);
                         tx.insert_subscription_request(&request).await?;
-                        let recorded = tx.record_event(event, now).await?;
-                        Ok((SubscribeOutcome::Requested(key), recorded))
+                        let recorded = tx.record_event(event, requested_at).await?;
+                        Ok((SubscribeOutcome::Requested { requested_at }, recorded))
                     }
                     Some(mut subscription) => match subscription.update(attrs) {
                         SubscriptionUpdate::Unchanged => {
-                            Ok((SubscribeOutcome::Unchanged(key), RecordedEvents::empty()))
+                            Ok((SubscribeOutcome::Unchanged, RecordedEvents::empty()))
                         }
                         SubscriptionUpdate::Changed(event) => {
                             tx.save_subscription(&subscription).await?;
-                            let recorded = tx.record_event(event, now).await?;
-                            Ok((SubscribeOutcome::Changed(key), recorded))
+                            let recorded = tx.record_event(event, self.clock.now()).await?;
+                            Ok((SubscribeOutcome::Changed, recorded))
                         }
                     },
                 }
             })
             .await?;
         Ok(HandledCommand {
-            output: SubscribeFeedOutput { outcome },
+            output: SubscribeFeedOutput {
+                subscription: key,
+                outcome,
+            },
             recorded_events,
         })
     }

@@ -4,9 +4,8 @@ use serde::{Deserialize, Serialize};
 use synd_client::{
     FeedUrl, SubscriptionLabels,
     payload::{
-        ResponseCode, ResponseStatus, SubscribeDisposition, SubscribeFeedInput,
-        SubscribeFeedPayload, SubscribedFeed, SubscriptionPayload, UnsubscribeDisposition,
-        UnsubscribeFeedPayload,
+        ResponseCode, ResponseStatus, SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome,
+        SubscribedFeed, SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
 
@@ -136,11 +135,11 @@ impl TryFrom<SubscribeFeedPayload> for SubscriptionChange {
     type Error = ToolError;
 
     fn try_from(response: SubscribeFeedPayload) -> Result<Self, Self::Error> {
-        let disposition = match response.disposition {
-            SubscribeDisposition::Subscribed => "subscribed".into(),
-            SubscribeDisposition::Changed => "changed".into(),
-            SubscribeDisposition::Unchanged => "unchanged".into(),
-            SubscribeDisposition::Other(value) => value,
+        let disposition = match response.outcome {
+            SubscribeOutcome::Requested { .. } => "requested".into(),
+            SubscribeOutcome::Changed => "changed".into(),
+            SubscribeOutcome::Unchanged => "unchanged".into(),
+            SubscribeOutcome::Other(value) => value,
         };
         Self::new(response.status, response.url, disposition)
     }
