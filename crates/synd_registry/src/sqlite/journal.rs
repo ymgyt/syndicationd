@@ -67,13 +67,13 @@ impl EventJournal for Transaction<'_> {
         cursor: &EventCursor,
         interests: EventInterests,
     ) -> RegistryDbResult<EventReadBatch> {
-        type J = model::EventJournal;
+        let fields = model::EventJournal::fields();
         let after = cursor.position().as_i64();
-        let unread = J::filter(J::fields().position().gt(after));
+        let unread = model::EventJournal::filter(fields.position().gt(after));
         let end = unread
             .clone()
-            .order_by(J::fields().position().desc())
-            .select(J::fields().position())
+            .order_by(fields.position().desc())
+            .select(fields.position())
             .first()
             .exec(&mut self.inner)
             .await?
@@ -91,14 +91,14 @@ impl EventJournal for Transaction<'_> {
             .map(<EventType as Into<&'static str>>::into)
             .collect::<Vec<_>>();
         let rows = unread
-            .filter(J::fields().position().le(end))
-            .filter(in_list(J::fields().event_type(), types))
-            .order_by(J::fields().position().asc())
+            .filter(fields.position().le(end))
+            .filter(in_list(fields.event_type(), types))
+            .order_by(fields.position().asc())
             .select((
-                J::fields().position(),
-                J::fields().event_type(),
-                J::fields().occurred_at(),
-                J::fields().payload().into_expr().cast::<String>(),
+                fields.position(),
+                fields.event_type(),
+                fields.occurred_at(),
+                fields.payload().into_expr().cast::<String>(),
             ))
             .exec(&mut self.inner)
             .await?;

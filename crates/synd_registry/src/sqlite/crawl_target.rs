@@ -6,12 +6,14 @@ use crate::{
     RegistryDbError, RegistryDbResult,
     crawl::{
         policy::CrawlPolicy,
-        target_list::{CrawlTarget, CrawlTargetState},
+        target_list::{self, CrawlTargetState},
     },
 };
 
 impl Transaction<'_> {
-    pub(crate) async fn active_crawl_targets(&mut self) -> RegistryDbResult<Vec<CrawlTarget>> {
+    pub(crate) async fn active_crawl_targets(
+        &mut self,
+    ) -> RegistryDbResult<Vec<target_list::CrawlTarget>> {
         // Toasty's cursor misses rows when ordered by the related feed URL.
         // Page by the target key, then restore URL order for equal due times.
         let fields = model::CrawlTarget::fields();
@@ -25,7 +27,7 @@ impl Transaction<'_> {
         let mut targets = Vec::new();
         loop {
             for row in page.items.drain(..) {
-                targets.push(CrawlTarget::try_from(row)?);
+                targets.push(target_list::CrawlTarget::try_from(row)?);
             }
             let Some(next) = page.next(&mut self.inner).await? else {
                 break;
@@ -39,14 +41,14 @@ impl Transaction<'_> {
     pub(crate) async fn find_crawl_target(
         &mut self,
         url: &FeedUrl,
-    ) -> RegistryDbResult<Option<CrawlTarget>> {
+    ) -> RegistryDbResult<Option<target_list::CrawlTarget>> {
         let fields = model::CrawlTarget::fields();
         model::CrawlTarget::filter(fields.feed().url().eq(model::FeedUrl::from(url)))
             .include(fields.feed())
             .first()
             .exec(&mut self.inner)
             .await?
-            .map(CrawlTarget::try_from)
+            .map(target_list::CrawlTarget::try_from)
             .transpose()
     }
 
@@ -76,7 +78,7 @@ impl Transaction<'_> {
     }
 }
 
-impl TryFrom<model::CrawlTarget> for CrawlTarget {
+impl TryFrom<model::CrawlTarget> for target_list::CrawlTarget {
     type Error = RegistryDbError;
 
     fn try_from(target: model::CrawlTarget) -> RegistryDbResult<Self> {
