@@ -15,11 +15,12 @@ use synd_registry::{
         TimelineEntriesQuery, TimelineEntry as RegistryTimelineEntry, TimelineEntryCursor,
         TimelinesQuery,
     },
-    timeline::{CelText, Timeline as RegistryTimeline},
+    timeline::{self, CelText},
 };
 
 use crate::gql::{
     FeedLoader,
+    adaptor::Gql,
     feed_entries::SubscriptionFeedEntries,
     object::{self, Entry},
     registry,
@@ -195,25 +196,27 @@ impl FeedRegistry {
         Ok(SubscribedFeed::connection(page))
     }
 
-    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Timeline>> {
+    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Gql<timeline::Timeline>>> {
         let timelines = registry(cx)
             .list_timelines(TimelinesQuery {
                 subscriber_id: subscriber_id(cx),
             })
             .await?;
-        Ok(timelines.into_iter().map(Timeline).collect())
+        Ok(timelines.into_iter().map(Gql).collect())
     }
 
-    async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Option<Timeline>> {
+    async fn timeline(
+        &self,
+        cx: &Context<'_>,
+        timeline_id: ID,
+    ) -> Result<Option<Gql<timeline::Timeline>>> {
         let timeline = registry(cx).find_timeline(timeline_id.parse()?).await?;
-        Ok(timeline.map(Timeline))
+        Ok(timeline.map(Gql))
     }
 }
 
-struct Timeline(RegistryTimeline);
-
-#[Object]
-impl Timeline {
+#[Object(name = "Timeline")]
+impl Gql<timeline::Timeline> {
     async fn id(&self) -> ID {
         ID(self.0.id.to_string())
     }
