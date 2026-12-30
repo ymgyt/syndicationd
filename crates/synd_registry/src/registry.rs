@@ -30,7 +30,7 @@ use crate::{
         EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
         ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
-    feed::{FeedProj, FeedResolver},
+    feed::{FeedId, FeedProj, FeedResolver},
     handler::CommandHandler,
     query::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
@@ -191,12 +191,12 @@ impl FeedRegistry {
         Ok(self.db.list_last_crawl_results(feed_urls).await?)
     }
 
-    /// Lists the latest observed metadata for the requested feed URLs.
+    /// Lists the latest observed metadata for the requested feed IDs.
     pub async fn list_feed_metadata(
         &self,
-        feed_urls: &[FeedUrl],
-    ) -> Result<HashMap<FeedUrl, FeedMeta>, FeedRegistryError> {
-        Ok(self.db.list_feed_metadata(feed_urls).await?)
+        feed_ids: &[FeedId],
+    ) -> Result<HashMap<FeedId, FeedMeta>, FeedRegistryError> {
+        Ok(self.db.list_feed_metadata(feed_ids).await?)
     }
 
     /// Lists the first current entries for each URL, including empty pages.

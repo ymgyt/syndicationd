@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use synd_feed::types::{FeedMeta, FeedUrl};
 
 use crate::{
-    RegistryDbError, RegistryDbResult, Subscription, SubscriptionKey,
+    FeedId, RegistryDbError, RegistryDbResult, Subscription, SubscriptionKey,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
         FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
@@ -15,7 +15,7 @@ use crate::{
 };
 
 use super::{
-    Db,
+    CHUNK_SIZE, Db,
     model::{self, AsDb},
 };
 
@@ -75,21 +75,22 @@ impl Db {
     /// Lists metadata for requested feeds with a stored snapshot.
     pub(crate) async fn list_feed_metadata(
         &self,
-        feed_urls: &[FeedUrl],
-    ) -> RegistryDbResult<HashMap<FeedUrl, FeedMeta>> {
-        if feed_urls.is_empty() {
+        feed_ids: &[FeedId],
+    ) -> RegistryDbResult<HashMap<FeedId, FeedMeta>> {
+        if feed_ids.is_empty() {
             return Ok(HashMap::new());
         }
         self.with_read_tx(async |tx| {
             let mut metadata = HashMap::new();
-            for urls in feed_urls.chunks(1_000) {
-                let feeds = model::Feed::for_urls(urls)
+            for ids in feed_ids.chunks(CHUNK_SIZE) {
+                let feeds = model::Feed::for_ids(ids)
                     .include(model::Feed::fields().snapshot())
                     .exec(&mut tx.inner)
                     .await?;
                 for feed in feeds {
+                    let id = feed.id.into();
                     if let Some(meta) = feed.into_metadata()? {
-                        metadata.insert(meta.url().clone(), meta);
+                        metadata.insert(id, meta);
                     }
                 }
             }

@@ -37,6 +37,11 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
+    pub(crate) fn for_ids(ids: &[feed::FeedId]) -> QueryMany<Self> {
+        let ids = ids.iter().map(AsDb::as_db).collect::<Vec<_>>();
+        Self::filter(in_list(Self::fields().id(), ids))
+    }
+
     pub(crate) fn for_urls(urls: &[types::FeedUrl]) -> QueryMany<Self> {
         let urls = urls.iter().map(FeedUrl::from).collect::<Vec<_>>();
         Self::filter(in_list(Self::fields().url(), urls))

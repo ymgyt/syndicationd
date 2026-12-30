@@ -78,7 +78,7 @@ impl SubscribedFeed {
 
     async fn feed(&self, cx: &Context<'_>) -> Result<Option<object::Feed<'_>>> {
         let loader = cx.data::<DataLoader<FeedLoader>>()?;
-        let meta = loader.load_one(self.subscription.feed_url.clone()).await?;
+        let meta = loader.load_one(self.subscription.feed_id).await?;
         Ok(meta.map(|meta| object::Feed {
             meta,
             subscription_labels: &self.subscription.labels,
