@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_graphql::{
-    Context, Enum, ID, Json, Object, Result, SimpleObject, Union,
+    Context, Enum, ID, InputObject, Json, Object, Result, SimpleObject, Union,
     connection::{Connection, Edge},
     dataloader::DataLoader,
 };
@@ -10,9 +10,10 @@ use synd_registry::{
     Subscription as RegistrySubscription, SubscriptionKey,
     crawl::policy::{CrawlPolicy as RegistryCrawlPolicy, PollingPolicy as RegistryPollingPolicy},
     query::{
-        Subscriptions, SubscriptionsQuery, TimelineChange as RegistryTimelineChange,
-        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
-        TimelineEntry as RegistryTimelineEntry, TimelineEntryCursor, TimelinesQuery,
+        Pagination, Sort, SubscriptionCursor, Subscriptions, SubscriptionsQuery,
+        TimelineChange as RegistryTimelineChange, TimelineChangesQuery, TimelineEntriesPage,
+        TimelineEntriesQuery, TimelineEntry as RegistryTimelineEntry, TimelineEntryCursor,
+        TimelinesQuery,
     },
     timeline::{CelText, Timeline as RegistryTimeline},
 };
@@ -118,7 +119,7 @@ impl SubscribedFeed {
         let entries = Arc::new(SubscriptionFeedEntries::new(urls));
         let mut connection = Connection::new(false, page.has_next_page);
         for subscription in page.nodes {
-            let cursor = subscription.feed_url.to_string();
+            let cursor = SubscriptionCursor::from(&subscription).encode();
             let node = Self {
                 subscription,
                 entries: Arc::clone(&entries),
@@ -126,6 +127,34 @@ impl SubscribedFeed {
             connection.edges.push(Edge::new(cursor, node));
         }
         connection
+    }
+}
+
+#[derive(Enum, Clone, Copy, PartialEq, Eq)]
+#[graphql(remote = "synd_registry::query::SortDirection")]
+enum SortDirection {
+    Asc,
+    Desc,
+}
+
+#[derive(Enum, Clone, Copy, PartialEq, Eq)]
+#[graphql(remote = "synd_registry::query::SubscriptionSortKey")]
+enum SubscriptionSortKey {
+    SubscribedAt,
+}
+
+#[derive(InputObject)]
+struct SubscriptionSortInput {
+    key: SubscriptionSortKey,
+    direction: SortDirection,
+}
+
+impl From<SubscriptionSortInput> for Sort<synd_registry::query::SubscriptionSortKey> {
+    fn from(input: SubscriptionSortInput) -> Self {
+        Self {
+            key: input.key.into(),
+            direction: input.direction.into(),
+        }
     }
 }
 
@@ -144,16 +173,23 @@ impl FeedRegistry {
     async fn subscriptions(
         &self,
         cx: &Context<'_>,
+        sort: SubscriptionSortInput,
         after: Option<String>,
         #[graphql(default = 20)] first: Option<i32>,
     ) -> Result<Connection<String, SubscribedFeed>> {
-        let after = after.as_deref().map(FeedUrl::parse).transpose()?;
+        let after = after
+            .as_deref()
+            .map(SubscriptionCursor::decode)
+            .transpose()?;
         let registry = registry(cx);
         let page = registry
             .list_subscriptions(SubscriptionsQuery {
                 subscriber_id: subscriber_id(cx),
-                after,
-                first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
+                pagination: Pagination {
+                    sort: sort.into(),
+                    after,
+                    first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
+                },
             })
             .await?;
         Ok(SubscribedFeed::connection(page))

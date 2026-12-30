@@ -1,7 +1,16 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use synd_feed::types::{FeedType, FeedUrl, SubscriptionLabels, Time};
+use synd_registry::query::{Sort, SubscriptionSortKey};
 
 use super::{EntryExcerpt, PageInfo};
+
+/// Page through established subscriptions in the requested order.
+#[derive(Debug, Serialize)]
+pub struct SubscriptionsRequest {
+    pub sort: Sort<SubscriptionSortKey>,
+    pub after: Option<String>,
+    pub first: Option<i64>,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SubscriptionPayload {

@@ -1,8 +1,5 @@
-use synd_feed::types::{self, SubscriptionLabels};
-use toasty::{
-    Json, Model,
-    stmt::{Expr, IntoExpr},
-};
+use synd_feed::types::SubscriptionLabels;
+use toasty::{Json, Model};
 
 use super::super::{FeedId, FeedUrl};
 use crate::{RegistryDbError, SubscriberId, crawl::policy::CrawlPolicy};
@@ -23,15 +20,6 @@ pub(crate) struct FeedSubscriptionView {
     #[column(type = text)]
     crawl_policy: Json<CrawlPolicy>,
     subscribed_at: String,
-}
-
-impl FeedSubscriptionView {
-    pub(crate) fn after_url(cursor: Option<&types::FeedUrl>) -> Expr<bool> {
-        match cursor {
-            Some(url) => Self::fields().feed_url().gt(FeedUrl::from(url)),
-            None => true.into_expr(),
-        }
-    }
 }
 
 impl TryFrom<FeedSubscriptionView> for crate::Subscription {

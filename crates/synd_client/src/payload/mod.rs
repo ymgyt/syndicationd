@@ -10,8 +10,10 @@ pub use subscription::{
     FeedConnection, FeedDetails, GraphqlFeedType, InvalidPollingInterval, Link, LinkConnection,
     PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, ResponseCode, ResponseStatus,
     SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed,
-    SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
+    SubscriptionPayload, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
+    UnsupportedFeedType,
 };
+pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use timeline::{
     CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta, Timeline,
     TimelineChange, TimelineChangesPayload, TimelineEntriesRequest, TimelineEntry,

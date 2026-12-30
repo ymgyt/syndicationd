@@ -223,7 +223,7 @@ async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Res
     }
     server.abort();
     let page = peer.tool("list_subscriptions", json!({"first": 1})).await?;
-    assert_eq!(page["items"], json!([{"url": first, "title": "Empty"}]));
+    assert_eq!(page["items"], json!([{"url": second, "title": "Empty"}]));
     let next_cursor = page["next_cursor"]
         .as_str()
         .context("No continuation cursor")?;
@@ -235,7 +235,7 @@ async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Res
         .await?;
     assert_eq!(
         page,
-        json!({"items": [{"url": second, "title": "Empty"}], "next_cursor": null})
+        json!({"items": [{"url": first, "title": "Empty"}], "next_cursor": null})
     );
     Ok(first)
 }

@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 use synd_client::{
     FeedUrl, SubscriptionLabels,
     payload::{
-        ResponseCode, ResponseStatus, SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome,
-        SubscribedFeed, SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedPayload,
+        ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
+        SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed, SubscriptionPayload,
+        SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
 
@@ -21,7 +22,7 @@ mod tests;
 #[tool_router(router = subscription_tools, vis = "pub(super)")]
 impl McpServer {
     #[tool(
-        description = "List subscribed feeds, including feeds that have yet to be fetched.",
+        description = "List established feed subscriptions, newest first.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_subscriptions(
@@ -33,7 +34,14 @@ impl McpServer {
             .session
             .client()
             .await?
-            .list_subscriptions(page.into_after(), Some(first))
+            .list_subscriptions(SubscriptionsRequest {
+                sort: Sort {
+                    key: SubscriptionSortKey::SubscribedAt,
+                    direction: SortDirection::Desc,
+                },
+                after: page.into_after(),
+                first: Some(first),
+            })
             .await?;
         Ok(Json(subscriptions.into()))
     }

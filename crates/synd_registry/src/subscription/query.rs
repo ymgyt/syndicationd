@@ -1,23 +1,42 @@
 use chrono::{DateTime, Utc};
-use synd_feed::types::FeedUrl;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use crate::{
     FeedId,
-    query::Page,
+    query::{Page, Pagination},
     subscription::{SubscriberId, Subscription},
 };
 
 /// Key for ordering a subscriber's established subscriptions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SubscriptionSortKey {
     SubscribedAt,
 }
 
 /// Position in subscription order, using the feed ID to break timestamp ties.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SubscriptionCursor {
     pub subscribed_at: DateTime<Utc>,
     pub feed_id: FeedId,
+}
+
+impl SubscriptionCursor {
+    pub fn decode(value: &str) -> Result<Self, SubscriptionCursorError> {
+        serde_json::from_str(value).map_err(SubscriptionCursorError::Invalid)
+    }
+
+    pub fn encode(&self) -> String {
+        serde_json::to_string(self).expect("subscription cursor serialization should not fail")
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum SubscriptionCursorError {
+    #[error("invalid subscription cursor: {0}")]
+    Invalid(serde_json::Error),
 }
 
 impl From<&Subscription> for SubscriptionCursor {
@@ -33,23 +52,8 @@ impl From<&Subscription> for SubscriptionCursor {
 #[derive(Debug, Clone)]
 pub struct SubscriptionsQuery {
     pub subscriber_id: SubscriberId,
-    pub after: Option<FeedUrl>,
-    pub first: usize,
+    pub pagination: Pagination<SubscriptionSortKey, SubscriptionCursor>,
 }
 
 /// Page of current subscriptions returned by a subscription query.
-pub type Subscriptions = Page<Subscription, FeedUrl>;
-
-impl Subscriptions {
-    pub fn from_subscriptions(
-        subscriptions: Vec<Subscription>,
-        has_next_page: bool,
-        end_cursor: Option<FeedUrl>,
-    ) -> Self {
-        Self {
-            nodes: subscriptions,
-            has_next_page,
-            end_cursor,
-        }
-    }
-}
+pub type Subscriptions = Page<Subscription, SubscriptionCursor>;

@@ -3,7 +3,10 @@ use std::io;
 use clap::Args;
 use schemars::JsonSchema;
 use serde::Serialize;
-use synd_client::{Client, SyndApiError, payload::PageInfo};
+use synd_client::{
+    Client, SyndApiError,
+    payload::{PageInfo, Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
+};
 use synd_term::types::ExportedFeed;
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
@@ -46,7 +49,17 @@ impl Export {
         let mut feeds = Vec::new();
         let mut after = None;
         loop {
-            let page = client.list_subscriptions(after, Some(50)).await?.feeds;
+            let page = client
+                .list_subscriptions(SubscriptionsRequest {
+                    sort: Sort {
+                        key: SubscriptionSortKey::SubscribedAt,
+                        direction: SortDirection::Asc,
+                    },
+                    after,
+                    first: Some(50),
+                })
+                .await?
+                .feeds;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));
             match page.page_info {
                 PageInfo::Complete { .. } => break,

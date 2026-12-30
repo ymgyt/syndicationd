@@ -37,22 +37,13 @@ impl Db {
             .await
     }
 
-    /// Lists subscriptions in feed URL order for the given subscriber.
+    /// Read the page and its associated feeds from the same snapshot.
     pub(crate) async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
     ) -> RegistryDbResult<Subscriptions> {
-        type S = model::view::FeedSubscriptionView;
-
-        S::filter_by_subscriber_id(query.subscriber_id.as_str())
-            .filter(S::after_url(query.after.as_ref()))
-            .order_by(S::fields().feed_url().asc())
-            .limit(query.first.with_lookahead())
-            .exec(&mut self.inner.clone())
-            .await?
-            .into_iter()
-            .map(Subscription::try_from)
-            .collect_page(query.first, |sub| sub.feed_url.clone())
+        self.with_read_tx(async |tx| tx.list_subscriptions(query).await)
+            .await
     }
 
     /// Lists the last completed crawl for requested URLs with a stored result.

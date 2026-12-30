@@ -11,7 +11,8 @@ pub use crate::{
     entry::SubscribedEntry,
     feed::query::FeedEntriesPage,
     subscription::query::{
-        SubscriptionCursor, SubscriptionSortKey, Subscriptions, SubscriptionsQuery,
+        SubscriptionCursor, SubscriptionCursorError, SubscriptionSortKey, Subscriptions,
+        SubscriptionsQuery,
     },
     timeline::query::{
         TimelineChange, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
