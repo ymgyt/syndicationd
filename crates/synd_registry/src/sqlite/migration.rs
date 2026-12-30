@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 use sqlx::{
     ConnectOptions as _, Connection as _, QueryBuilder, Sqlite, SqliteConnection,
-    migrate::MigrateError,
+    migrate::{MigrateError, Migrator},
 };
 use thiserror::Error;
 use tokio::task;
@@ -50,10 +50,19 @@ impl From<MigrationError> for RegistryDbError {
     }
 }
 
+static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
+
+struct SqlxMigration {
+    version: i64,
+    success: bool,
+    checksum: Vec<u8>,
+}
+
 /// Migration history observed before opening the database for writes.
 enum MigrationState {
     Empty,
-    Sqlx,
+    V0_4_0,
+    OtherSqlx,
     Toasty,
 }
 
@@ -73,18 +82,46 @@ impl MigrationState {
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )?;
-            Self::classify(empty, sqlx, toasty)
+            let mut history = Vec::new();
+            if sqlx && !toasty {
+                let mut statement = db.prepare(
+                    "SELECT version, success, checksum FROM _sqlx_migrations ORDER BY version",
+                )?;
+                history = statement.query_map([], |row| {
+                    Ok(SqlxMigration {
+                        version: row.get(0)?,
+                        success: row.get::<_, i64>(1)? == 1,
+                        checksum: row.get(2)?,
+                    })
+                })?.collect::<Result<_, _>>()?;
+            }
+            Self::classify(empty, sqlx.then_some(&history), toasty)
         })
         .await?
     }
 
-    fn classify(empty: bool, sqlx: bool, toasty: bool) -> Result<Self, MigrationError> {
+    fn classify(
+        empty: bool,
+        sqlx: Option<&[SqlxMigration]>,
+        toasty: bool,
+    ) -> Result<Self, MigrationError> {
         match (sqlx, toasty) {
-            (false, false) if empty => Ok(Self::Empty),
-            (false, false) => Err(MigrationError::UnknownSchema),
-            (true, false) => Ok(Self::Sqlx),
-            (false, true) => Ok(Self::Toasty),
-            (true, true) => Err(MigrationError::ConflictingHistories),
+            (None, false) if empty => Ok(Self::Empty),
+            (None, false) => Err(MigrationError::UnknownSchema),
+            (None, true) => Ok(Self::Toasty),
+            (Some(_), true) => Err(MigrationError::ConflictingHistories),
+            (Some(history), false) => {
+                let expected = MIGRATOR.iter().take_while(|m| m.version <= 5);
+                if history
+                    .iter()
+                    .map(|m| (m.version, m.success, m.checksum.as_slice()))
+                    .eq(expected.map(|m| (m.version, true, m.checksum.as_ref())))
+                {
+                    Ok(Self::V0_4_0)
+                } else {
+                    Ok(Self::OtherSqlx)
+                }
+            }
         }
     }
 }
@@ -94,7 +131,7 @@ impl Db {
         // Keep SQLx startup until the initial Toasty schema and import are available.
         let options = match MigrationState::detect(path).await? {
             MigrationState::Empty => Self::file_options(path).create_if_missing(true),
-            MigrationState::Sqlx => Self::file_options(path),
+            MigrationState::V0_4_0 | MigrationState::OtherSqlx => Self::file_options(path),
             MigrationState::Toasty => return Err(MigrationError::ToastyUnsupported),
         };
         let mut connection = options.connect().await?;
@@ -104,8 +141,7 @@ impl Db {
     pub(super) async fn migrate_sqlx(
         connection: &mut SqliteConnection,
     ) -> Result<(), MigrationError> {
-        let migrator = sqlx::migrate!("./migrations");
-        let schema_version = migrator
+        let schema_version = MIGRATOR
             .migrations
             .last()
             .map_or(0, |migration| migration.version);
@@ -113,19 +149,19 @@ impl Db {
         debug!(schema_version, "Running SQLite migrations");
         // Until the Toasty migration, use run_direct to avoid the Acquire lifetime
         // bounds that prevent the daemon future from satisfying Send.
-        migrator.run_direct(Some(17), connection, false).await?;
+        MIGRATOR.run_direct(Some(17), connection, false).await?;
         // Prepare the temporary mappings under the same writer lock as their migrations.
         let mut tx = connection.begin_with("BEGIN IMMEDIATE").await?;
         if !Self::migration_applied(&mut tx, 18).await? {
             Self::prepare_pending_crawls(&mut tx).await?;
         }
-        migrator.run_direct(Some(20), &mut *tx, false).await?;
+        MIGRATOR.run_direct(Some(20), &mut *tx, false).await?;
         if !Self::migration_applied(&mut tx, 21).await? {
             Self::prepare_feed_ids(&mut tx).await?;
-            migrator.run_direct(Some(21), &mut *tx, false).await?;
+            MIGRATOR.run_direct(Some(21), &mut *tx, false).await?;
         }
         tx.commit().await?;
-        migrator.run_direct(None, connection, false).await?;
+        MIGRATOR.run_direct(None, connection, false).await?;
         info!(
             schema_version,
             duration_ms = started_at.elapsed().as_millis(),
@@ -190,7 +226,7 @@ mod tests {
     #[tokio::test]
     async fn migrates_pending_requests_once() -> anyhow::Result<()> {
         let mut db = SqliteConnection::connect(":memory:").await?;
-        sqlx::migrate!("./migrations").run_to(17, &mut db).await?;
+        MIGRATOR.run_to(17, &mut db).await?;
         sqlx::raw_sql(
             "INSERT INTO feed (pk, url) VALUES (1, 'https://example.org/a'), (2, 'https://example.org/b');
              INSERT INTO crawl_target (feed_pk, state, manual_requested_at) VALUES
