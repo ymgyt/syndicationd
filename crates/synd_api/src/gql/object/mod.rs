@@ -3,5 +3,3 @@ mod excerpt;
 mod feed;
 mod subscription;
 mod timeline;
-
-use entry::Entry;

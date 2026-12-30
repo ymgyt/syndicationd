@@ -1,17 +1,14 @@
-use std::sync::Arc;
-
 use async_graphql::{
-    Context, Enum, ID, Object, SimpleObject,
+    Context, Enum, ID, Object,
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
     dataloader::DataLoader,
 };
 use synd_domain::{
-    feed::{self, Feed},
+    feed::{self, Feed, entry::Entry},
     subscription::Subscription,
 };
 use synd_feed::types::{self, FeedUrl};
 
-use super::Entry;
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
@@ -24,8 +21,14 @@ enum FeedType {
     Rss2,
 }
 
-type FeedEntriesConnection =
-    Connection<usize, Entry, EmptyFields, EmptyFields, FeedEntryConnectionName, FeedEntryEdgeName>;
+type FeedEntriesConnection = Connection<
+    usize,
+    Gql<Entry>,
+    EmptyFields,
+    EmptyFields,
+    FeedEntryConnectionName,
+    FeedEntryEdgeName,
+>;
 
 #[Object(name = "Feed")]
 impl Gql<Feed> {
@@ -73,20 +76,18 @@ impl Gql<Feed> {
             .load_one((self.0.id, first))
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed entries page"))??;
-        let feed = Arc::new(self.clone());
         let mut connection = Connection::new(false, page.has_next_page);
-        for (index, entry) in page.entries.into_iter().enumerate() {
-            let node = Entry {
-                feed: Some(Arc::clone(&feed)),
-                entry,
-            };
-            connection.edges.push(Edge::new(index, node));
-        }
+        connection.edges.extend(
+            page.entries
+                .into_iter()
+                .enumerate()
+                .map(|(index, entry)| Edge::new(index, Gql(entry))),
+        );
         Ok(connection)
     }
 
-    async fn authors(&self) -> Vec<Person<'_>> {
-        self.0.authors.iter().map(Into::into).collect()
+    async fn authors(&self) -> Vec<Gql<&feed::Person>> {
+        self.0.authors.iter().map(Gql).collect()
     }
 
     /// Description of feed
@@ -94,8 +95,8 @@ impl Gql<Feed> {
         self.0.description.as_deref()
     }
 
-    async fn links(&self) -> Vec<Link<'_>> {
-        self.0.links.iter().map(Into::into).collect()
+    async fn links(&self) -> Vec<Gql<&feed::Link>> {
+        self.0.links.iter().map(Gql).collect()
     }
 
     async fn website_url(&self) -> Option<String> {
@@ -148,65 +149,44 @@ impl Gql<&feed::Generator> {
     }
 }
 
-#[derive(SimpleObject)]
-pub(super) struct Link<'a> {
-    href: &'a str,
-    rel: Option<&'a str>,
-    media_type: Option<&'a str>,
-    href_lang: Option<&'a str>,
-    title: Option<&'a str>,
-    length: Option<u64>,
-}
+#[Object(name = "Link")]
+impl Gql<&feed::Link> {
+    async fn href(&self) -> &str {
+        &self.0.href
+    }
 
-impl<'a> From<&'a feed::Link> for Link<'a> {
-    fn from(value: &'a feed::Link) -> Self {
-        Self {
-            href: &value.href,
-            rel: value.rel.as_deref(),
-            media_type: value.media_type.as_deref(),
-            href_lang: value.href_lang.as_deref(),
-            title: value.title.as_deref(),
-            length: value.length,
-        }
+    async fn rel(&self) -> Option<&str> {
+        self.0.rel.as_deref()
+    }
+
+    async fn media_type(&self) -> Option<&str> {
+        self.0.media_type.as_deref()
+    }
+
+    async fn href_lang(&self) -> Option<&str> {
+        self.0.href_lang.as_deref()
+    }
+
+    async fn title(&self) -> Option<&str> {
+        self.0.title.as_deref()
+    }
+
+    async fn length(&self) -> Option<u64> {
+        self.0.length
     }
 }
 
-impl<'a> From<&'a types::Link> for Link<'a> {
-    fn from(value: &'a types::Link) -> Self {
-        Self {
-            href: value.href(),
-            rel: value.rel(),
-            media_type: value.media_type(),
-            href_lang: value.href_lang(),
-            title: value.title(),
-            length: value.length(),
-        }
+#[Object(name = "Person")]
+impl Gql<&feed::Person> {
+    async fn name(&self) -> Option<&str> {
+        self.0.name.as_deref()
     }
-}
 
-#[derive(SimpleObject)]
-pub(super) struct Person<'a> {
-    name: Option<&'a str>,
-    uri: Option<&'a str>,
-    email: Option<&'a str>,
-}
-
-impl<'a> From<&'a feed::Person> for Person<'a> {
-    fn from(value: &'a feed::Person) -> Self {
-        Self {
-            name: value.name.as_deref(),
-            uri: value.uri.as_deref(),
-            email: value.email.as_deref(),
-        }
+    async fn uri(&self) -> Option<&str> {
+        self.0.uri.as_deref()
     }
-}
 
-impl<'a> From<&'a types::Person> for Person<'a> {
-    fn from(value: &'a types::Person) -> Self {
-        Self {
-            name: value.name(),
-            uri: value.uri(),
-            email: value.email(),
-        }
+    async fn email(&self) -> Option<&str> {
+        self.0.email.as_deref()
     }
 }

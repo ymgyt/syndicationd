@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_feed::entry::EntryId;
+use synd_domain::feed::entry::Entry as DomainEntry;
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
@@ -168,7 +168,7 @@ impl TimelineEntry {
                     fields.order_time().lt(time).or(fields
                         .order_time()
                         .eq(time)
-                        .and(fields.entry_id().lt(cursor.entry_id().as_str()))),
+                        .and(fields.entry_id().lt(cursor.entry_id().to_string()))),
                 )
             }
             None => true.into_expr(),
@@ -176,7 +176,7 @@ impl TimelineEntry {
     }
 }
 
-impl TryFrom<TimelineEntry> for timeline::TimelineEntry {
+impl TryFrom<TimelineEntry> for DomainEntry {
     type Error = RegistryDbError;
 
     fn try_from(row: TimelineEntry) -> Result<Self, Self::Error> {
@@ -185,11 +185,7 @@ impl TryFrom<TimelineEntry> for timeline::TimelineEntry {
                 "timeline entry loaded without its article",
             ));
         }
-        let entry = row.entry.into_inner();
-        Ok(Self {
-            feed_id: entry.feed_id.into(),
-            entry: entry.try_into()?,
-        })
+        row.entry.into_inner().try_into()
     }
 }
 
@@ -199,7 +195,7 @@ impl TryFrom<TimelineEntry> for TimelineChange {
     fn try_from(row: TimelineEntry) -> Result<Self, Self::Error> {
         if row.deleted {
             return Ok(Self::Remove {
-                entry_id: EntryId::parse(row.entry_id).map_err(RegistryDbError::permanent)?,
+                entry_id: row.entry_id.parse().map_err(RegistryDbError::permanent)?,
             });
         }
         Ok(Self::Upsert(Box::new(row.try_into()?)))

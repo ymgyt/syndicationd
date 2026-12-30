@@ -15,7 +15,6 @@ pub use crate::{
     },
     timeline::query::{
         TimelineChange, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
-        TimelineEntriesQuery, TimelineEntry, TimelineEntryCursor, TimelineEntryCursorError,
-        TimelinesQuery,
+        TimelineEntriesQuery, TimelineEntryCursor, TimelineEntryCursorError, TimelinesQuery,
     },
 };

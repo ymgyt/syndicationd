@@ -2,10 +2,10 @@ use std::fmt;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_feed::entry::{EntryId, SyndEntry};
+use synd_domain::feed::entry::{Entry, EntryId};
 use thiserror::Error;
 
-use crate::{FeedId, query::Page, subscription::SubscriberId, timeline::TimelineId};
+use crate::{query::Page, subscription::SubscriberId, timeline::TimelineId};
 
 #[derive(Debug, Clone)]
 pub struct TimelinesQuery {
@@ -73,24 +73,14 @@ pub enum TimelineEntryCursorError {
     Invalid(serde_json::Error),
 }
 
-/// An article on a timeline and the feed it belongs to.
-#[derive(Debug, Clone)]
-pub struct TimelineEntry {
-    pub entry: SyndEntry,
-    pub feed_id: FeedId,
-}
-
-impl From<&TimelineEntry> for TimelineEntryCursor {
-    fn from(node: &TimelineEntry) -> Self {
-        Self::new(
-            node.entry.order_key().as_datetime(),
-            node.entry.entry().id().clone(),
-        )
+impl From<&Entry> for TimelineEntryCursor {
+    fn from(entry: &Entry) -> Self {
+        Self::new(entry.order_time(), *entry.id())
     }
 }
 
 /// A page of entries in timeline display order.
-pub type TimelineEntriesPage = Page<TimelineEntry, TimelineEntryCursor>;
+pub type TimelineEntriesPage = Page<Entry, TimelineEntryCursor>;
 
 /// Query for timeline changes observed after a known seq.
 #[derive(Debug, Clone)]
@@ -135,7 +125,7 @@ impl<I, E> TimelineChangeIteratorExt<E> for I where
 #[derive(Debug, Clone)]
 pub enum TimelineChange {
     /// Insert or overwrite the entry at its `(order_time, entry_id)` position.
-    Upsert(Box<TimelineEntry>),
+    Upsert(Box<Entry>),
     /// Remove the entry identified by `entry_id`.
     Remove { entry_id: EntryId },
 }
@@ -152,20 +142,18 @@ pub struct TimelineChangesPage {
 
 #[cfg(test)]
 mod tests {
-    use synd_feed::entry::EntryId;
-
     use super::*;
 
     #[test]
     fn timeline_entry_cursor_roundtrips_as_opaque_string() {
         let cursor = TimelineEntryCursor::new(
             "2026-05-24T12:00:00Z".parse().unwrap(),
-            EntryId::parse(
-                "synd:entry:v1:0000000000000000000000000000000000000000000000000000000000000001",
-            )
-            .unwrap(),
+            EntryId::from_digest([0xab; 32]),
         );
-
+        assert_eq!(
+            serde_json::to_value(&cursor).unwrap()["entryId"],
+            "ab".repeat(32)
+        );
         assert_eq!(
             TimelineEntryCursor::decode(&cursor.encode()).unwrap(),
             cursor

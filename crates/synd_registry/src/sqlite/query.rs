@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use synd_domain::{
-    feed::Feed,
+    feed::{Feed, entry::Entry},
     subscription::{Subscription, SubscriptionId},
 };
 use synd_feed::types::FeedUrl;
@@ -12,7 +12,7 @@ use crate::{
     query::{
         FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
-        TimelineEntriesQuery, TimelineEntry, TimelinesQuery,
+        TimelineEntriesQuery, TimelinesQuery,
     },
     sqlite::pagination::PageSizeExt,
     timeline::{Timeline, TimelineId},
@@ -166,7 +166,7 @@ impl Db {
                 .exec(&mut tx.inner)
                 .await?
                 .into_iter()
-                .map(TimelineEntry::try_from)
+                .map(Entry::try_from)
                 .collect_page(query.first, |entry| entry.into())
         })
         .await

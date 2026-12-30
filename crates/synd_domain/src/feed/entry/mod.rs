@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use jiff::Timestamp;
 use thiserror::Error;
 
-use super::{FeedId, Link, Person, Title};
+use super::{FeedId, Link, LinkTarget, Person, Title};
 use crate::entity::Update;
 
 mod id;
@@ -118,6 +118,27 @@ impl Entry {
 
     pub fn links(&self) -> &[Link] {
         &self.inner.links
+    }
+
+    /// Prefer an alternate link, then an untyped article link from RSS or JSON Feed.
+    pub fn website_url(&self) -> Option<&str> {
+        let mut fallback = None;
+        for link in self.links() {
+            if matches!(
+                link.target,
+                Some(LinkTarget::Comments | LinkTarget::CommentsFeed)
+            ) {
+                continue;
+            }
+            match link.rel.as_deref() {
+                Some("alternate") => return Some(&link.href),
+                None if link.media_type.is_none() && fallback.is_none() => {
+                    fallback = Some(link.href.as_str());
+                }
+                _ => {}
+            }
+        }
+        fallback
     }
 
     pub fn summary(&self) -> Option<&str> {

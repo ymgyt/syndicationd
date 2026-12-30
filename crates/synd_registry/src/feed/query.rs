@@ -1,4 +1,4 @@
-use synd_feed::entry::Entry;
+use synd_domain::feed::entry::Entry;
 
 use crate::RegistryDbResult;
 

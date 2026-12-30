@@ -2,6 +2,7 @@ use async_graphql::{
     Context, ID, Object, Result, SimpleObject, Union,
     connection::{Connection, Edge},
 };
+use synd_domain::feed::entry::Entry;
 use synd_feed::types::{Time, TimelineName};
 use synd_registry::{
     query::{
@@ -10,7 +11,6 @@ use synd_registry::{
     timeline::{self, CelText},
 };
 
-use super::Entry;
 use crate::gql::{adaptor::Gql, registry};
 
 #[Object(name = "Timeline")]
@@ -82,15 +82,15 @@ impl Gql<timeline::Timeline> {
 struct TimelineEntry {
     /// Display position on the timeline
     order_time: Gql<Time>,
-    entry: Entry,
+    entry: Gql<Entry>,
 }
 
-impl From<timeline::TimelineEntry> for TimelineEntry {
-    fn from(node: timeline::TimelineEntry) -> Self {
-        let order_time = Gql(node.entry.order_key().as_datetime());
+impl From<Entry> for TimelineEntry {
+    fn from(node: Entry) -> Self {
+        let order_time = Gql(node.order_time());
         Self {
             order_time,
-            entry: node.entry.entry().clone().into(),
+            entry: Gql(node),
         }
     }
 }
@@ -138,7 +138,7 @@ impl From<query::TimelineChange> for TimelineChange {
                 timeline_entry: Box::new(TimelineEntry::from(*node)),
             }),
             query::TimelineChange::Remove { entry_id } => Self::Remove(TimelineChangeRemove {
-                entry_id: entry_id.as_str().to_owned(),
+                entry_id: entry_id.to_string(),
             }),
         }
     }

@@ -22,7 +22,6 @@ pub use filter::{
 };
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
-pub use query::TimelineEntry;
 pub use selection::{EntryMemberships, FilterContexts, MembershipChange, SelectionEntries};
 
 /// A subscriber's named timeline and the filter that determines its entries.

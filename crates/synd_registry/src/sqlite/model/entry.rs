@@ -30,6 +30,17 @@ impl Entry {
     }
 }
 
+impl TryFrom<Entry> for synd_domain::feed::entry::Entry {
+    type Error = RegistryDbError;
+
+    fn try_from(_row: Entry) -> Result<Self, Self::Error> {
+        // Legacy documents lack domain IDs. Entry::new would also recompute order_time.
+        Err(RegistryDbError::Permanent(
+            "restoring stored domain entries is not implemented".into(),
+        ))
+    }
+}
+
 impl TryFrom<Entry> for entry::Entry {
     type Error = RegistryDbError;
 
