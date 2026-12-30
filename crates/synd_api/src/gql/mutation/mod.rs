@@ -1,13 +1,13 @@
 use async_graphql::{Context, Enum, Error, ID, InputObject, Json, Object, SimpleObject};
-use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
+use synd_feed::types::{FeedUrl, SubscriptionLabels, Time, TimelineName};
 use synd_registry::{
-    CreateTimelineCommand, SubscribeFeedCommand, SubscribeFeedOutput, SubscribeOutcome,
-    UnsubscribeFeedCommand, UnsubscribeOutcome,
+    CreateTimelineCommand, CreateTimelineOutput, SubscribeFeedCommand, SubscribeFeedOutput,
+    SubscribeOutcome, UnsubscribeFeedCommand, UnsubscribeFeedOutput, UnsubscribeOutcome,
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
     timeline::CelText,
 };
 
-use crate::gql::{registry, scalar::Rfc3339Time, subscriber_id};
+use crate::gql::{adaptor::Gql, registry, subscriber_id};
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ResponseCode {
@@ -92,29 +92,29 @@ impl PollingPolicyInput {
     }
 }
 
-#[derive(SimpleObject)]
-struct SubscribeFeedPayload {
-    status: ResponseStatus,
-    url: FeedUrl,
-    disposition: SubscribeDisposition,
-    /// Original acceptance time for a pending request. Present only for REQUESTED.
-    requested_at: Option<Rfc3339Time>,
-}
+#[Object(name = "SubscribeFeedPayload")]
+impl Gql<SubscribeFeedOutput> {
+    async fn status(&self) -> ResponseStatus {
+        ResponseStatus::ok()
+    }
 
-impl From<SubscribeFeedOutput> for SubscribeFeedPayload {
-    fn from(output: SubscribeFeedOutput) -> Self {
-        let (disposition, requested_at) = match output.outcome {
-            SubscribeOutcome::Requested { requested_at } => {
-                (SubscribeDisposition::Requested, Some(requested_at.into()))
-            }
-            SubscribeOutcome::Changed => (SubscribeDisposition::Changed, None),
-            SubscribeOutcome::Unchanged => (SubscribeDisposition::Unchanged, None),
-        };
-        Self {
-            status: ResponseStatus::ok(),
-            url: output.subscription.feed_url,
-            disposition,
-            requested_at,
+    async fn url(&self) -> &FeedUrl {
+        &self.0.subscription.feed_url
+    }
+
+    async fn disposition(&self) -> SubscribeDisposition {
+        match self.0.outcome {
+            SubscribeOutcome::Requested { .. } => SubscribeDisposition::Requested,
+            SubscribeOutcome::Changed => SubscribeDisposition::Changed,
+            SubscribeOutcome::Unchanged => SubscribeDisposition::Unchanged,
+        }
+    }
+
+    /// Original acceptance time for a pending request. Present only for REQUESTED.
+    async fn requested_at(&self) -> Option<Gql<Time>> {
+        match self.0.outcome {
+            SubscribeOutcome::Requested { requested_at } => Some(Gql(requested_at)),
+            SubscribeOutcome::Changed | SubscribeOutcome::Unchanged => None,
         }
     }
 }
@@ -131,11 +131,21 @@ struct UnsubscribeFeedInput {
     url: FeedUrl,
 }
 
-#[derive(SimpleObject)]
-struct UnsubscribeFeedPayload {
-    status: ResponseStatus,
-    url: FeedUrl,
-    disposition: UnsubscribeDisposition,
+#[Object(name = "UnsubscribeFeedPayload")]
+impl Gql<UnsubscribeFeedOutput> {
+    async fn status(&self) -> ResponseStatus {
+        ResponseStatus::ok()
+    }
+
+    async fn url(&self) -> &FeedUrl {
+        &self.0.subscription().feed_url
+    }
+
+    async fn disposition(&self) -> UnsubscribeDisposition {
+        match self.0.outcome {
+            UnsubscribeOutcome::Unsubscribed(_) => UnsubscribeDisposition::Unsubscribed,
+        }
+    }
 }
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
@@ -149,9 +159,11 @@ struct CreateTimelineInput {
     filter_expression: CelText,
 }
 
-#[derive(SimpleObject)]
-struct CreateTimelinePayload {
-    timeline_id: ID,
+#[Object(name = "CreateTimelinePayload")]
+impl Gql<CreateTimelineOutput> {
+    async fn timeline_id(&self) -> ID {
+        ID(self.0.timeline_id.to_string())
+    }
 }
 
 pub(crate) struct Mutation;
@@ -162,7 +174,7 @@ impl Mutation {
         &self,
         cx: &Context<'_>,
         input: CreateTimelineInput,
-    ) -> async_graphql::Result<CreateTimelinePayload> {
+    ) -> async_graphql::Result<Gql<CreateTimelineOutput>> {
         let output = registry(cx)
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: subscriber_id(cx),
@@ -170,16 +182,14 @@ impl Mutation {
                 filter_expression: input.filter_expression,
             })
             .await?;
-        Ok(CreateTimelinePayload {
-            timeline_id: ID(output.timeline_id.to_string()),
-        })
+        Ok(Gql(output))
     }
 
     async fn subscribe_feed(
         &self,
         cx: &Context<'_>,
         input: SubscribeFeedInput,
-    ) -> async_graphql::Result<SubscribeFeedPayload> {
+    ) -> async_graphql::Result<Gql<SubscribeFeedOutput>> {
         let subscriber_id = subscriber_id(cx);
         let crawl_policy = input
             .crawl_policy
@@ -194,30 +204,20 @@ impl Mutation {
             })
             .await?;
 
-        Ok(out.into())
+        Ok(Gql(out))
     }
 
     async fn unsubscribe_feed(
         &self,
         cx: &Context<'_>,
         input: UnsubscribeFeedInput,
-    ) -> async_graphql::Result<UnsubscribeFeedPayload> {
+    ) -> async_graphql::Result<Gql<UnsubscribeFeedOutput>> {
         let out = registry(cx)
             .unsubscribe(UnsubscribeFeedCommand {
                 subscriber_id: subscriber_id(cx),
                 feed_url: input.url,
             })
             .await?;
-        let (url, disposition) = match out.outcome {
-            UnsubscribeOutcome::Unsubscribed(subscription) => {
-                (subscription.feed_url, UnsubscribeDisposition::Unsubscribed)
-            }
-        };
-
-        Ok(UnsubscribeFeedPayload {
-            status: ResponseStatus::ok(),
-            url,
-            disposition,
-        })
+        Ok(Gql(out))
     }
 }

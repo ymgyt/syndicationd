@@ -12,7 +12,7 @@ use synd_feed::{
 use synd_registry::query::SubscribedEntry;
 use synd_support::html::HtmlConverter;
 
-use crate::gql::{adaptor::Gql, feed_entries::SubscriptionFeedEntries, registry, scalar};
+use crate::gql::{adaptor::Gql, feed_entries::SubscriptionFeedEntries, registry};
 
 use self::{excerpt::EntryExcerpt, id::FeedIdV1};
 
@@ -166,13 +166,13 @@ impl Entry {
     }
 
     /// Time at which the entry was last modified
-    async fn updated(&self) -> Option<scalar::Rfc3339Time> {
-        self.entry.updated().map(Into::into)
+    async fn updated(&self) -> Option<Gql<types::Time>> {
+        self.entry.updated().map(Gql)
     }
 
     /// The time at which the entry published
-    async fn published(&self) -> Option<scalar::Rfc3339Time> {
-        self.entry.published().map(Into::into)
+    async fn published(&self) -> Option<Gql<types::Time>> {
+        self.entry.published().map(Gql)
     }
 
     /// Plain-text excerpt from the feed summary or, if absent, the inline content.
@@ -201,7 +201,7 @@ impl Entry {
 
     /// Link to websiteurl at which this entry is published
     async fn website_url(&self) -> Option<&str> {
-        self.entry.website_url(self.feed.meta.r#type())
+        self.entry.website_url()
     }
 }
 
@@ -249,8 +249,8 @@ impl Feed<'_> {
     }
 
     /// The time at which the feed was last modified
-    async fn updated(&self) -> Option<scalar::Rfc3339Time> {
-        self.meta.updated().map(Into::into)
+    async fn updated(&self) -> Option<Gql<types::Time>> {
+        self.meta.updated().map(Gql)
     }
 
     /// Feed entries

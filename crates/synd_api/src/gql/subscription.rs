@@ -1,41 +1,42 @@
-use async_graphql::{Context, ID, Result, SimpleObject, Subscription, Union};
+use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Union};
 use futures_util::{Stream, StreamExt as _, stream};
-use synd_feed::types::FeedUrl;
-use synd_registry::api::{self, ApiEvent, ApiEventRecvError, ApiTimelineChanged};
+use synd_feed::types::{FeedUrl, Time};
+use synd_registry::api::{
+    self, ApiCrawlJobQueued, ApiEvent, ApiEventRecvError, ApiSubscriptionStateChanged,
+    ApiTimelineChanged,
+};
 
-use crate::gql::{registry, scalar, subscriber_id};
+use crate::gql::{adaptor::Gql, registry, subscriber_id};
 
 pub(crate) struct RegistrySubscription;
 
 #[derive(Union)]
 enum FeedEvent {
     FeedEventsReady(FeedEventsReady),
-    TimelineChanged(TimelineChanged),
-    SubscriptionStateChanged(SubscriptionStateChanged),
-    CrawlJobQueued(CrawlJobQueued),
+    TimelineChanged(Gql<ApiTimelineChanged>),
+    SubscriptionStateChanged(Gql<ApiSubscriptionStateChanged>),
+    CrawlJobQueued(Gql<ApiCrawlJobQueued>),
 }
 
 impl From<ApiEvent> for FeedEvent {
     fn from(event: ApiEvent) -> Self {
         match event {
-            ApiEvent::TimelineChanged(event) => Self::TimelineChanged(event.into()),
-            ApiEvent::SubscriptionStateChanged(event) => {
-                Self::SubscriptionStateChanged(SubscriptionStateChanged {
-                    feed_url: event.feed_url,
-                    state: event.state.into(),
-                })
-            }
-            ApiEvent::CrawlJobQueued(event) => Self::CrawlJobQueued(CrawlJobQueued {
-                feed_url: event.feed_url,
-            }),
+            ApiEvent::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
+            ApiEvent::SubscriptionStateChanged(event) => Self::SubscriptionStateChanged(Gql(event)),
+            ApiEvent::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
         }
     }
 }
 
-#[derive(SimpleObject)]
-struct SubscriptionStateChanged {
-    feed_url: FeedUrl,
-    state: SubscriptionState,
+#[Object(name = "SubscriptionStateChanged")]
+impl Gql<ApiSubscriptionStateChanged> {
+    async fn feed_url(&self) -> &FeedUrl {
+        &self.0.feed_url
+    }
+
+    async fn state(&self) -> SubscriptionState {
+        (&self.0.state).into()
+    }
 }
 
 #[derive(Union)]
@@ -44,16 +45,16 @@ enum SubscriptionState {
     Subscribed(Subscribed),
 }
 
-impl From<api::SubscriptionState> for SubscriptionState {
-    fn from(state: api::SubscriptionState) -> Self {
+impl From<&api::SubscriptionState> for SubscriptionState {
+    fn from(state: &api::SubscriptionState) -> Self {
         match state {
             api::SubscriptionState::Requested { requested_at } => {
                 Self::SubscriptionRequested(SubscriptionRequested {
-                    requested_at: requested_at.into(),
+                    requested_at: Gql(*requested_at),
                 })
             }
             api::SubscriptionState::Subscribed { subscribed_at } => Self::Subscribed(Subscribed {
-                subscribed_at: subscribed_at.into(),
+                subscribed_at: Gql(*subscribed_at),
             }),
         }
     }
@@ -61,18 +62,20 @@ impl From<api::SubscriptionState> for SubscriptionState {
 
 #[derive(SimpleObject)]
 struct SubscriptionRequested {
-    requested_at: scalar::Rfc3339Time,
+    requested_at: Gql<Time>,
 }
 
 #[derive(SimpleObject)]
 struct Subscribed {
-    subscribed_at: scalar::Rfc3339Time,
+    subscribed_at: Gql<Time>,
 }
 
 /// A crawl was queued for this URL. All subscribers receive this event.
-#[derive(SimpleObject)]
-struct CrawlJobQueued {
-    feed_url: FeedUrl,
+#[Object(name = "CrawlJobQueued")]
+impl Gql<ApiCrawlJobQueued> {
+    async fn feed_url(&self) -> &FeedUrl {
+        &self.0.feed_url
+    }
 }
 
 /// The subscriber's event receiver is registered. Changes missed before this point can now be read.
@@ -81,28 +84,21 @@ struct FeedEventsReady {
     subscriber_id: ID,
 }
 
-#[derive(SimpleObject)]
-struct TimelineChanged {
-    changed_at: scalar::Rfc3339Time,
-    affected_feeds: Option<Vec<FeedUrl>>,
-    /// Timelines to sync. Older journal events did not record their IDs.
-    affected_timeline_ids: Option<Vec<ID>>,
-}
+#[Object(name = "TimelineChanged")]
+impl Gql<ApiTimelineChanged> {
+    async fn changed_at(&self) -> Gql<Time> {
+        Gql(self.0.changed_at)
+    }
 
-impl From<ApiTimelineChanged> for TimelineChanged {
-    fn from(value: ApiTimelineChanged) -> Self {
-        let affected_feeds = (!value.affected_feeds.is_empty()).then_some(value.affected_feeds);
-        Self {
-            changed_at: value.changed_at.into(),
-            affected_feeds,
-            affected_timeline_ids: (!value.affected_timeline_ids.is_empty()).then(|| {
-                value
-                    .affected_timeline_ids
-                    .into_iter()
-                    .map(|id| ID(id.to_string()))
-                    .collect()
-            }),
-        }
+    async fn affected_feeds(&self) -> Option<&[FeedUrl]> {
+        let feeds = &self.0.affected_feeds;
+        (!feeds.is_empty()).then_some(feeds.as_slice())
+    }
+
+    /// Timelines to sync. Older journal events did not record their IDs.
+    async fn affected_timeline_ids(&self) -> Option<Vec<ID>> {
+        let ids = &self.0.affected_timeline_ids;
+        (!ids.is_empty()).then(|| ids.iter().map(|id| ID(id.to_string())).collect())
     }
 }
 

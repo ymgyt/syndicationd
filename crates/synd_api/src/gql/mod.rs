@@ -18,7 +18,7 @@ use crate::{dependency::LiveFeedRegistry, principal::Principal};
 use synd_registry::SubscriberId;
 
 pub(crate) mod object;
-pub(crate) mod scalar;
+mod scalar;
 
 pub(crate) type SyndSchema = Schema<Query, Mutation, RegistrySubscription>;
 

@@ -5,14 +5,13 @@ use async_graphql::{
     connection::{Connection, Edge},
     dataloader::DataLoader,
 };
-use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
+use synd_feed::types::{FeedUrl, SubscriptionLabels, Time, TimelineName};
 use synd_registry::{
-    Subscription as RegistrySubscription, SubscriptionKey,
-    crawl::policy::{CrawlPolicy as RegistryCrawlPolicy, PollingPolicy as RegistryPollingPolicy},
+    Subscription, SubscriptionKey,
+    crawl::policy,
     query::{
-        Pagination, Sort, SubscriptionCursor, Subscriptions, SubscriptionsQuery,
-        TimelineChange as RegistryTimelineChange, TimelineChangesQuery, TimelineEntriesPage,
-        TimelineEntriesQuery, TimelineEntry as RegistryTimelineEntry, TimelineEntryCursor,
+        self, Pagination, Sort, SubscriptionCursor, Subscriptions, SubscriptionsQuery,
+        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelineEntryCursor,
         TimelinesQuery,
     },
     timeline::{self, CelText},
@@ -23,9 +22,7 @@ use crate::gql::{
     adaptor::Gql,
     feed_entries::SubscriptionFeedEntries,
     object::{self, Entry},
-    registry,
-    scalar::Rfc3339Time,
-    subscriber_id,
+    registry, subscriber_id,
 };
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
@@ -34,42 +31,34 @@ enum PollingPolicyKind {
     Interval,
 }
 
-#[derive(SimpleObject)]
-struct PollingPolicy {
-    kind: PollingPolicyKind,
-    interval_seconds: Option<i64>,
-}
+#[Object(name = "PollingPolicy")]
+impl Gql<policy::PollingPolicy> {
+    async fn kind(&self) -> PollingPolicyKind {
+        match self.0 {
+            policy::PollingPolicy::Manual => PollingPolicyKind::Manual,
+            policy::PollingPolicy::Interval { .. } => PollingPolicyKind::Interval,
+        }
+    }
 
-impl From<RegistryPollingPolicy> for PollingPolicy {
-    fn from(value: RegistryPollingPolicy) -> Self {
-        match value {
-            RegistryPollingPolicy::Manual => Self {
-                kind: PollingPolicyKind::Manual,
-                interval_seconds: None,
-            },
-            RegistryPollingPolicy::Interval { interval } => Self {
-                kind: PollingPolicyKind::Interval,
-                interval_seconds: Some(i64::try_from(interval.as_secs()).unwrap_or(i64::MAX)),
-            },
+    async fn interval_seconds(&self) -> Option<i64> {
+        match self.0 {
+            policy::PollingPolicy::Manual => None,
+            policy::PollingPolicy::Interval { interval } => {
+                Some(i64::try_from(interval.as_secs()).unwrap_or(i64::MAX))
+            }
         }
     }
 }
 
-#[derive(SimpleObject)]
-struct CrawlPolicy {
-    polling: PollingPolicy,
-}
-
-impl From<RegistryCrawlPolicy> for CrawlPolicy {
-    fn from(value: RegistryCrawlPolicy) -> Self {
-        Self {
-            polling: value.polling.into(),
-        }
+#[Object(name = "CrawlPolicy")]
+impl Gql<policy::CrawlPolicy> {
+    async fn polling(&self) -> Gql<policy::PollingPolicy> {
+        Gql(self.0.polling)
     }
 }
 
 struct SubscribedFeed {
-    subscription: RegistrySubscription,
+    subscription: Subscription,
     entries: Arc<SubscriptionFeedEntries>,
 }
 
@@ -83,8 +72,8 @@ impl SubscribedFeed {
         Json(&self.subscription.labels)
     }
 
-    async fn crawl_policy(&self) -> CrawlPolicy {
-        self.subscription.crawl_policy.into()
+    async fn crawl_policy(&self) -> Gql<policy::CrawlPolicy> {
+        Gql(self.subscription.crawl_policy)
     }
 
     async fn feed(&self, cx: &Context<'_>) -> Result<Option<object::Feed<'_>>> {
@@ -98,8 +87,8 @@ impl SubscribedFeed {
     }
 }
 
-impl From<RegistrySubscription> for SubscribedFeed {
-    fn from(subscription: RegistrySubscription) -> Self {
+impl From<Subscription> for SubscribedFeed {
+    fn from(subscription: Subscription) -> Self {
         let entries = Arc::new(SubscriptionFeedEntries::new(vec![
             subscription.feed_url.clone(),
         ]));
@@ -239,8 +228,8 @@ impl Gql<timeline::Timeline> {
         cx: &Context<'_>,
         after: Option<String>,
         #[graphql(default = 20)] first: Option<i32>,
-        #[graphql(desc = "Include entries at or after this orderTime.")] since: Option<Rfc3339Time>,
-        #[graphql(desc = "Include entries before this orderTime.")] until: Option<Rfc3339Time>,
+        #[graphql(desc = "Include entries at or after this orderTime.")] since: Option<Gql<Time>>,
+        #[graphql(desc = "Include entries before this orderTime.")] until: Option<Gql<Time>>,
     ) -> Result<Connection<String, TimelineEntry>> {
         let query = TimelineEntriesQuery {
             timeline_id: self.0.id,
@@ -249,11 +238,11 @@ impl Gql<timeline::Timeline> {
                 .map(TimelineEntryCursor::decode)
                 .transpose()?,
             first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
-            since: since.map(Into::into),
-            until: until.map(Into::into),
+            since: since.map(|time| time.0),
+            until: until.map(|time| time.0),
         };
         let page = registry(cx).list_timeline_entries(query).await?;
-        Ok(TimelineEntriesGraphqlPage(page).into())
+        Ok(Gql(page).into())
     }
 
     async fn changes(
@@ -283,13 +272,13 @@ impl Gql<timeline::Timeline> {
 #[derive(SimpleObject)]
 struct TimelineEntry {
     /// Display position on the timeline
-    order_time: Rfc3339Time,
+    order_time: Gql<Time>,
     entry: Entry,
 }
 
-impl From<RegistryTimelineEntry> for TimelineEntry {
-    fn from(node: RegistryTimelineEntry) -> Self {
-        let order_time = node.cursor.order_time().into();
+impl From<timeline::TimelineEntry> for TimelineEntry {
+    fn from(node: timeline::TimelineEntry) -> Self {
+        let order_time = Gql(node.entry.order_key().as_datetime());
         Self {
             order_time,
             entry: node.subscribed_entry.into(),
@@ -297,15 +286,11 @@ impl From<RegistryTimelineEntry> for TimelineEntry {
     }
 }
 
-/// Registry timeline page at the GraphQL connection boundary.
-struct TimelineEntriesGraphqlPage(TimelineEntriesPage);
-
-impl From<TimelineEntriesGraphqlPage> for Connection<String, TimelineEntry> {
-    fn from(page: TimelineEntriesGraphqlPage) -> Self {
-        let page = page.0;
+impl From<Gql<TimelineEntriesPage>> for Connection<String, TimelineEntry> {
+    fn from(Gql(page): Gql<TimelineEntriesPage>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
-            let cursor = node.cursor.encode();
+            let cursor = TimelineEntryCursor::from(&node).encode();
             Edge::new(cursor, TimelineEntry::from(node))
         }));
         connection
@@ -337,13 +322,13 @@ struct TimelineChangeRemove {
     entry_id: String,
 }
 
-impl From<RegistryTimelineChange> for TimelineChange {
-    fn from(change: RegistryTimelineChange) -> Self {
+impl From<query::TimelineChange> for TimelineChange {
+    fn from(change: query::TimelineChange) -> Self {
         match change {
-            RegistryTimelineChange::Upsert(node) => Self::Upsert(TimelineChangeUpsert {
+            query::TimelineChange::Upsert(node) => Self::Upsert(TimelineChangeUpsert {
                 timeline_entry: Box::new(TimelineEntry::from(*node)),
             }),
-            RegistryTimelineChange::Remove { entry_id } => Self::Remove(TimelineChangeRemove {
+            query::TimelineChange::Remove { entry_id } => Self::Remove(TimelineChangeRemove {
                 entry_id: entry_id.as_str().to_owned(),
             }),
         }
