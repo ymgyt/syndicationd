@@ -19,7 +19,6 @@ synd-registry = { workspace = true }
 synd-support  = { workspace = true, features = ["o11y"] }
 
 bon               = { workspace = true }
-fake              = { workspace = true, optional = true }
 futures-util      = { workspace = true, features = ["sink"] }
 graphql_client    = { workspace = true }
 reqwest           = { workspace = true }
@@ -36,12 +35,7 @@ uuid              = { workspace = true, features = ["serde"] }
 webpki-roots      = { workspace = true }
 
 [features]
-fake       = ["dep:fake", "synd-feed/fake"]
 jsonschema = ["dep:schemars", "synd-feed/jsonschema"]
-
-[dev-dependencies]
-fake = { workspace = true }
-synd-feed = { workspace = true, features = ["fake"] }
 
 [lints]
 workspace = true

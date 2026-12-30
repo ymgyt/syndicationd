@@ -16,11 +16,9 @@ version.workspace = true
 async-graphql = { workspace = true, optional = true }
 async-trait   = { workspace = true }
 bon           = { workspace = true }
-fake          = { workspace = true, optional = true, features = ["derive"] }
 feed-rs       = { workspace = true }
 futures-util  = { workspace = true }
 jiff          = { workspace = true, features = ["serde", "std"] }
-rand          = { workspace = true, optional = true }
 reqwest       = { workspace = true, features = ["stream"] }
 schemars      = { workspace = true, optional = true, features = ["derive", "url2"] }
 serde         = { workspace = true }
@@ -32,7 +30,6 @@ tracing       = { workspace = true }
 url           = { workspace = true, features = ["serde"] }
 
 [features]
-fake       = ["dep:fake", "dep:rand"]
 graphql    = ["dep:async-graphql"]
 jsonschema = ["dep:schemars"]
 sqlx       = ["dep:sqlx"]

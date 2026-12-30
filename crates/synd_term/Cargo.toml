@@ -16,7 +16,7 @@ version.workspace = true
 [dependencies]
 synd-auth    = { workspace = true }
 synd-client  = { workspace = true }
-synd-feed    = { workspace = true, features = ["fake", "jsonschema"] }
+synd-feed    = { workspace = true, features = ["jsonschema"] }
 synd-support = { workspace = true, features = ["html-fetch", "humantime", "conf", "o11y"] }
 
 anyhow               = { workspace = true }
@@ -51,11 +51,8 @@ url                  = { workspace = true }
 integration = ["dep:tokio-stream"]
 
 [dev-dependencies]
-synd-client = { workspace = true, features = ["fake"] }
-
 axum        = { workspace = true, features = ["http1", "tokio"] }
 criterion   = { workspace = true }
-fake        = { workspace = true }
 http        = { workspace = true }
 pprof       = { workspace = true }
 proptest    = { workspace = true }

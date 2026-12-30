@@ -43,7 +43,6 @@ impl PollingPolicyExt for payload::PollingPolicy {
 }
 
 #[derive(Debug, Clone)]
-#[cfg_attr(test, derive(fake::Dummy))]
 pub struct Feed {
     pub feed_type: Option<FeedType>,
     pub title: Option<String>,
@@ -56,7 +55,6 @@ pub struct Feed {
     pub entries: Vec<EntryMeta>,
     pub authors: Vec<String>,
     pub crawl_policy: payload::CrawlPolicy,
-    #[cfg_attr(test, dummy(default))]
     pub labels: SubscriptionLabels,
 }
 
@@ -76,11 +74,6 @@ impl Feed {
         self.labels
             .category()
             .unwrap_or_else(|| ui::default_category().clone())
-    }
-
-    #[must_use]
-    pub fn with_url(self, url: FeedUrl) -> Self {
-        Self { url, ..self }
     }
 }
 

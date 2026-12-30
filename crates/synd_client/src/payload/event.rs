@@ -54,7 +54,7 @@ mod tests {
         let FeedEvent::TimelineChanged(event) = event else {
             panic!("expected a timeline change")
         };
-        assert_eq!(event.changed_at.to_rfc3339(), "2026-06-13T00:00:00+00:00");
+        assert_eq!(event.changed_at.to_string(), "2026-06-13T00:00:00Z");
         assert_eq!(
             event.affected_timeline_ids.unwrap(),
             [super::super::TimelineId::from_u128(1)]

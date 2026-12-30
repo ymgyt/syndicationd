@@ -123,7 +123,6 @@ pub struct Entry {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct EntryExcerpt {
     pub text: String,
 }

@@ -76,14 +76,6 @@ impl async_graphql::ScalarType for Category<'_> {
     }
 }
 
-#[cfg(feature = "fake")]
-impl fake::Dummy<fake::Faker> for Category<'_> {
-    fn dummy_with_rng<R: rand::Rng + ?Sized>(_config: &fake::Faker, rng: &mut R) -> Self {
-        let category: String = fake::Fake::fake_with_rng(&(1..31), rng);
-        Self::new(category).unwrap()
-    }
-}
-
 #[cfg(feature = "sqlx")]
 impl sqlx::Type<sqlx::Sqlite> for Category<'static> {
     fn type_info() -> sqlx::sqlite::SqliteTypeInfo {
@@ -141,14 +133,5 @@ mod tests {
             ))
             .is_err()
         );
-    }
-
-    #[test]
-    #[cfg(feature = "fake")]
-    fn fake() {
-        use fake::Fake;
-
-        let c: Category = fake::Faker.fake();
-        assert_ne!(c.as_str(), "");
     }
 }

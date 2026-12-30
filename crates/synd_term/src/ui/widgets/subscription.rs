@@ -475,15 +475,26 @@ impl SubscriptionWidget {
 }
 
 #[cfg(test)]
-mod tests {
-    use fake::{Fake as _, Faker};
+pub(super) fn test_feed(url: &str) -> Feed {
+    let mut labels = SubscriptionLabels::default();
+    labels.set_requirement(Requirement::May);
+    payload::SubscribedFeed {
+        url: FeedUrl::parse(url).unwrap(),
+        labels,
+        crawl_policy: payload::CrawlPolicy {
+            polling: payload::PollingPolicy::Manual,
+        },
+        feed: None,
+    }
+    .into()
+}
 
+#[cfg(test)]
+mod tests {
     use super::*;
 
     fn feed(url: &str) -> Subscription {
-        let mut feed: Feed = Faker.fake();
-        feed.labels.set_requirement(Requirement::May);
-        Subscription::Subscribed(feed.with_url(url.try_into().unwrap()))
+        Subscription::Subscribed(test_feed(url))
     }
 
     #[test]

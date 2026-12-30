@@ -35,13 +35,11 @@ pub struct SubscribedFeed {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct CrawlPolicy {
     pub polling: PollingPolicy,
 }
 
 #[derive(Debug, Clone)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub enum PollingPolicy {
     Manual,
     Interval {
@@ -147,13 +145,11 @@ impl<'de> Deserialize<'de> for GraphqlFeedType {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct EntryMetaConnection {
     pub nodes: Vec<EntryMeta>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct LinkConnection {
     pub nodes: Vec<Link>,
 }
@@ -165,7 +161,6 @@ pub struct AuthorsConnection {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct Link {
     pub href: String,
     pub rel: Option<String>,
@@ -174,7 +169,6 @@ pub struct Link {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct EntryMeta {
     pub title: Option<String>,
     pub published: Option<Time>,
@@ -203,7 +197,6 @@ pub enum PollingPolicyInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub struct PollingIntervalSeconds(i64);
 
 impl PollingIntervalSeconds {

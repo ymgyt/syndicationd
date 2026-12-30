@@ -2,7 +2,6 @@ use serde::{Deserialize, Deserializer};
 
 /// Validated continuation state of a GraphQL connection page.
 #[derive(Debug, Clone)]
-#[cfg_attr(any(test, feature = "fake"), derive(fake::Dummy))]
 pub enum PageInfo {
     Complete { end_cursor: Option<String> },
     More { next_cursor: String },

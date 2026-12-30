@@ -1,5 +1,4 @@
 use async_graphql::{InputValueError, Scalar, ScalarType, Value};
-use chrono::Utc;
 use synd_feed::types::Time;
 
 use super::adaptor::Gql;
@@ -11,14 +10,11 @@ impl ScalarType for Gql<Time> {
             return Err(InputValueError::expected_type(value));
         };
 
-        chrono::DateTime::parse_from_rfc3339(&value)
-            .map(|t| t.with_timezone(&Utc))
-            .map(Gql)
-            .map_err(InputValueError::custom)
+        value.parse().map(Gql).map_err(InputValueError::custom)
     }
 
     fn to_value(&self) -> async_graphql::Value {
-        async_graphql::Value::String(self.0.to_rfc3339())
+        Value::String(self.0.to_string())
     }
 }
 

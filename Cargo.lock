@@ -1777,12 +1777,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "deunicode"
-version = "1.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
-
-[[package]]
 name = "difflib"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1923,18 +1917,6 @@ checksum = "915e80ae7aca23bef767ded8e4a763d0c912c2faaa8bfec1e66d505ebaceb254"
 dependencies = [
  "link-section",
  "linktime-proc-macro",
-]
-
-[[package]]
-name = "dummy"
-version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d2a69babd8861dbe09217678b4e8ee461869f9af8a57021e16479628dbd83bd"
-dependencies = [
- "darling 0.20.11",
- "proc-macro2",
- "quote",
- "syn 2.0.117",
 ]
 
 [[package]]
@@ -2141,19 +2123,6 @@ checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
 dependencies = [
  "event-listener",
  "pin-project-lite",
-]
-
-[[package]]
-name = "fake"
-version = "5.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea6be833b323a56361118a747470a45a1bcd5c52a2ec9b1e40c83dafe687e453"
-dependencies = [
- "chrono",
- "deunicode",
- "dummy",
- "either",
- "rand 0.10.5",
 ]
 
 [[package]]
@@ -6851,7 +6820,6 @@ dependencies = [
  "async-graphql-axum",
  "axum",
  "axum-server",
- "chrono",
  "futures-util",
  "graphql_client",
  "insta",
@@ -6898,7 +6866,6 @@ name = "synd-client"
 version = "0.4.0"
 dependencies = [
  "bon",
- "fake",
  "futures-util",
  "graphql_client",
  "reqwest",
@@ -6926,11 +6893,9 @@ dependencies = [
  "async-graphql",
  "async-trait",
  "bon",
- "fake",
  "feed-rs",
  "futures-util",
  "jiff",
- "rand 0.10.5",
  "reqwest",
  "schemars",
  "serde",
@@ -7069,7 +7034,6 @@ dependencies = [
  "chrono-humanize",
  "criterion",
  "edit",
- "fake",
  "futures-util",
  "graphql_client",
  "http",

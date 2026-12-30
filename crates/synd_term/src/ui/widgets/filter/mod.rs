@@ -500,9 +500,7 @@ impl FilterWidget {
 mod tests {
     use std::collections::HashMap;
 
-    use fake::{Fake, Faker};
-
-    use crate::{types::Feed, ui::widgets::subscription::Subscription};
+    use crate::ui::widgets::subscription::{Subscription, test_feed};
 
     use super::*;
 
@@ -514,7 +512,7 @@ mod tests {
             .and_then(CategoryFilterer::new(HashMap::new()))
             .and_then(MatcherFilterer::new(matcher));
 
-        let mut feed: Feed = Faker.fake();
+        let mut feed = test_feed("https://example.com/feed.xml");
         // title does not match needle
         feed.title = Some("ABC".into());
         feed.website_url = Some("https://blog.ymgyt.io".into());
