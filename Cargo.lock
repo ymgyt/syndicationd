@@ -6830,6 +6830,7 @@ dependencies = [
  "serde",
  "serde_json",
  "synd-auth",
+ "synd-domain",
  "synd-feed",
  "synd-protocol",
  "synd-registry",
@@ -6884,6 +6885,17 @@ dependencies = [
  "url",
  "uuid",
  "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "synd-domain"
+version = "0.4.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "uuid",
 ]
 
 [[package]]
@@ -6951,6 +6963,7 @@ dependencies = [
  "sha2 0.11.3",
  "sqlx",
  "strum 0.28.0",
+ "synd-domain",
  "synd-feed",
  "synd-support",
  "thiserror 2.0.24",

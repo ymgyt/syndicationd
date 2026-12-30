@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use async_graphql::{Error, Result, dataloader::Loader};
+use synd_domain::feed::FeedId;
 use synd_feed::types::FeedMeta;
-use synd_registry::FeedId;
 
 use crate::dependency::LiveFeedRegistry;
 

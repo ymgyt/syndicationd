@@ -1,0 +1,23 @@
+[package]
+authors.workspace    = true
+categories.workspace = true
+edition.workspace    = true
+homepage.workspace   = true
+keywords.workspace   = true
+license.workspace    = true
+repository.workspace = true
+
+description = "Shared domain model for syndicationd"
+name        = "synd-domain"
+readme      = "README.md"
+version.workspace = true
+
+[dependencies]
+jiff       = { workspace = true, features = ["std"] }
+serde      = { workspace = true }
+serde_json = { workspace = true }
+thiserror  = { workspace = true }
+uuid       = { workspace = true, features = ["serde", "v7"] }
+
+[lints]
+workspace = true

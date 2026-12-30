@@ -14,6 +14,7 @@ version.workspace = true
 
 [dependencies]
 synd-auth        = { workspace = true }
+synd-domain      = { workspace = true }
 synd-feed        = { workspace = true, features = ["graphql"] }
 synd-protocol    = { workspace = true }
 synd-registry    = { workspace = true, features = ["graphql"] }

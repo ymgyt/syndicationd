@@ -1,8 +1,5 @@
-use std::fmt;
-
-use serde::{Deserialize, Serialize};
+pub use synd_domain::feed::FeedId;
 use synd_feed::types::FeedMeta;
-use uuid::Uuid;
 
 use crate::event::{FeedChangedEvent, FeedDiscoveredEvent};
 
@@ -57,25 +54,5 @@ impl Feed {
 
     pub(crate) fn meta(&self) -> &FeedMeta {
         &self.meta
-    }
-}
-
-/// Stable identity of a registered feed, shared by all its subscribers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, derive_more::From)]
-pub struct FeedId(Uuid);
-
-impl FeedId {
-    pub(crate) fn generate() -> Self {
-        Self(Uuid::now_v7())
-    }
-
-    pub(crate) fn as_uuid(&self) -> Uuid {
-        self.0
-    }
-}
-
-impl fmt::Display for FeedId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
     }
 }
