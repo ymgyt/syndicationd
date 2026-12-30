@@ -1,6 +1,6 @@
 use std::{fmt, time::Duration};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::types::FeedUrl;
 
 use crate::crawl::{
@@ -65,7 +65,7 @@ pub struct CrawlDueInput {
 pub enum CrawlDueDecision {
     Due(CrawlDue),
     /// Not due yet; the instant it becomes due.
-    Wait(DateTime<Utc>),
+    Wait(Timestamp),
     /// Nothing schedules this feed (manual-only policy, no pending request).
     Dormant,
 }
@@ -74,7 +74,7 @@ pub enum CrawlDueDecision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlDue {
     pub feed_url: FeedUrl,
-    pub due_at: DateTime<Utc>,
+    pub due_at: Timestamp,
     pub reason: DueReason,
 }
 
@@ -92,7 +92,7 @@ impl CrawlDueInput {
 
     /// The next periodic fetch follows the last crawl, with failures retried
     /// on a capped exponential backoff that honors `Retry-After`.
-    pub fn evaluate(&self, now: DateTime<Utc>) -> CrawlDueDecision {
+    pub fn evaluate(&self, now: Timestamp) -> CrawlDueDecision {
         let PollingPolicy::Interval { interval } = self.polling else {
             return CrawlDueDecision::Dormant;
         };
@@ -105,15 +105,13 @@ impl CrawlDueInput {
             });
         };
 
+        let finished_at = state.last.finished_at;
         let (next, reason) = if state.last.is_normal() {
-            (
-                add_duration(state.last.finished_at, interval.duration()),
-                DueReason::Periodic,
-            )
+            (interval.next_after(finished_at), DueReason::Periodic)
         } else {
             // Retry never waits longer than the regular cadence.
             let delay = retry_backoff(state.health.failure_streak.value()).min(interval.duration());
-            let mut next = add_duration(state.last.finished_at, delay);
+            let mut next = finished_at.checked_add(delay).unwrap_or(finished_at);
             if let Some(retry_after) = state.last.retry_after {
                 next = next.max(retry_after);
             }
@@ -140,15 +138,10 @@ fn retry_backoff(failure_streak: u64) -> Duration {
     RETRY_BACKOFF_BASE * 2u32.pow(u32::try_from(exponent).expect("exponent is capped"))
 }
 
-fn add_duration(time: DateTime<Utc>, duration: Duration) -> DateTime<Utc> {
-    chrono::Duration::from_std(duration).map_or(time, |duration| time + duration)
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
-    use chrono::TimeZone;
     use synd_feed::feed::service::{FeedConditionalFetch, FeedParseErrorKind};
 
     use super::*;
@@ -157,8 +150,8 @@ mod tests {
         state::{CrawlHealth, CrawlStateError, FailureStreak, LastCrawlResult},
     };
 
-    fn now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 7, 4, 12, 0, 0).unwrap()
+    fn now() -> Timestamp {
+        "2026-07-04T12:00:00Z".parse().unwrap()
     }
 
     fn feed_url() -> FeedUrl {
@@ -177,7 +170,7 @@ mod tests {
         }
     }
 
-    fn normal_state(finished_at: DateTime<Utc>) -> CrawlState {
+    fn normal_state(finished_at: Timestamp) -> CrawlState {
         CrawlState {
             feed_url: feed_url(),
             last: LastCrawlResult::normal(finished_at, finished_at, None, None),
@@ -186,7 +179,7 @@ mod tests {
         }
     }
 
-    fn failed_state(failure_streak: u64, retry_after: Option<DateTime<Utc>>) -> CrawlState {
+    fn failed_state(failure_streak: u64, retry_after: Option<Timestamp>) -> CrawlState {
         CrawlState {
             feed_url: feed_url(),
             last: LastCrawlResult::abnormal(
@@ -226,7 +219,7 @@ mod tests {
 
     #[test]
     fn next_periodic_crawl_follows_last_finish() {
-        let finished_at = now() - chrono::Duration::minutes(30);
+        let finished_at = now() - Duration::from_mins(30);
         let decision = input(
             interval_policy(Duration::from_hours(1)),
             Some(normal_state(finished_at)),
@@ -235,13 +228,13 @@ mod tests {
 
         assert_eq!(
             decision,
-            CrawlDueDecision::Wait(finished_at + chrono::Duration::hours(1))
+            CrawlDueDecision::Wait(finished_at + Duration::from_hours(1))
         );
     }
 
     #[test]
     fn elapsed_interval_is_due_at_its_instant() {
-        let finished_at = now() - chrono::Duration::hours(2);
+        let finished_at = now() - Duration::from_hours(2);
         let decision = input(
             interval_policy(Duration::from_hours(1)),
             Some(normal_state(finished_at)),
@@ -252,7 +245,7 @@ mod tests {
             decision,
             CrawlDueDecision::Due(CrawlDue {
                 feed_url: feed_url(),
-                due_at: finished_at + chrono::Duration::hours(1),
+                due_at: finished_at + Duration::from_hours(1),
                 reason: DueReason::Periodic,
             })
         );
@@ -265,13 +258,13 @@ mod tests {
             interval_policy(Duration::from_hours(1)),
             Some(failed_state(3, None)),
         )
-        .evaluate(now() + chrono::Duration::seconds(300));
+        .evaluate(now() + Duration::from_secs(300));
 
         assert_eq!(
             decision,
             CrawlDueDecision::Due(CrawlDue {
                 feed_url: feed_url(),
-                due_at: now() + chrono::Duration::seconds(240),
+                due_at: now() + Duration::from_secs(240),
                 reason: DueReason::Retry,
             })
         );
@@ -283,13 +276,13 @@ mod tests {
             interval_policy(Duration::from_mins(2)),
             Some(failed_state(10, None)),
         )
-        .evaluate(now() + chrono::Duration::minutes(3));
+        .evaluate(now() + Duration::from_mins(3));
 
         assert_eq!(
             decision,
             CrawlDueDecision::Due(CrawlDue {
                 feed_url: feed_url(),
-                due_at: now() + chrono::Duration::minutes(2),
+                due_at: now() + Duration::from_mins(2),
                 reason: DueReason::Retry,
             })
         );
@@ -297,7 +290,7 @@ mod tests {
 
     #[test]
     fn retry_honors_retry_after() {
-        let retry_after = now() + chrono::Duration::hours(3);
+        let retry_after = now() + Duration::from_hours(3);
         let decision = input(
             interval_policy(Duration::from_hours(1)),
             Some(failed_state(1, Some(retry_after))),

@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use synd_feed::entry::{self, EntryId, EntryOrderKey, SyndEntry};
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
@@ -17,7 +18,7 @@ pub(crate) struct Entry {
     feed: Deferred<Feed>,
     #[column("entry_json", type = text)]
     document: Json<entry::Entry>,
-    order_time: String,
+    order_time: Timestamp,
 }
 
 impl Entry {
@@ -44,7 +45,7 @@ impl TryFrom<Entry> for SyndEntry {
     type Error = RegistryDbError;
 
     fn try_from(row: Entry) -> Result<Self, Self::Error> {
-        let order_time = row.order_time.parse().map_err(RegistryDbError::permanent)?;
+        let order_time = row.order_time;
         Ok(Self::builder()
             .entry(entry::Entry::try_from(row)?)
             .order_key(EntryOrderKey::from_datetime(order_time))

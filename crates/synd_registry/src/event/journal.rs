@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::{
@@ -70,11 +70,11 @@ impl EventReadBatch {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JournaledEvent {
     event: Event,
-    occurred_at: DateTime<Utc>,
+    occurred_at: Timestamp,
 }
 
 impl JournaledEvent {
-    pub fn new(event: Event, occurred_at: DateTime<Utc>) -> Self {
+    pub fn new(event: Event, occurred_at: Timestamp) -> Self {
         Self { event, occurred_at }
     }
 
@@ -82,7 +82,7 @@ impl JournaledEvent {
         &self.event
     }
 
-    pub fn occurred_at(&self) -> DateTime<Utc> {
+    pub fn occurred_at(&self) -> Timestamp {
         self.occurred_at
     }
 

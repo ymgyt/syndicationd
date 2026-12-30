@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::types::FeedUrl;
 
 use crate::{
@@ -12,7 +12,7 @@ pub(crate) struct FeedSource {
     pub(crate) feed_url: FeedUrl,
     pub(crate) crawl_job_id: CrawlJobId,
     pub(crate) body_blob: BlobRef,
-    pub(crate) seen_at: DateTime<Utc>,
+    pub(crate) seen_at: Timestamp,
 }
 
 impl From<FeedFetchedEvent> for FeedSource {

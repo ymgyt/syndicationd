@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use super::{completion::CrawlCompletion, inflight::InflightCrawls, result::CrawlOutcome};
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
 impl EventInput for CrawlJobFinishedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-    fn from_event(event: Event, _: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::CrawlJobFinished(finished) => Ok(finished),
             other => Err(ProcessorError::unexpected_input(

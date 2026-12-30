@@ -90,7 +90,7 @@ impl Transaction<'_> {
             let entry = change.entry();
             Entry::upsert_by_feed_id_and_id(feed_id, entry.entry().id().as_str())
                 .document(Json(entry.entry().clone()))
-                .on_create(|create| create.order_time(entry.order_key().as_datetime().to_rfc3339()))
+                .on_create(|create| create.order_time(entry.order_key().as_datetime()))
                 .exec(&mut self.inner)
                 .await?;
         }

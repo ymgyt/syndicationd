@@ -1,12 +1,9 @@
+use jiff::Timestamp;
 use synd_feed::{feed::service::FeedConditionalFetch, types};
-use toasty::{
-    Model,
-    schema::QueryMany,
-    stmt::{Timestamp, in_list},
-};
+use toasty::{Model, schema::QueryMany, stmt::in_list};
 
 use self::decode::{decode_error, decode_health, decode_http_status};
-use super::{FeedUrl, utc_datetime};
+use super::FeedUrl;
 use crate::{
     RegistryDbError,
     crawl::state::{self, LastCrawlResult},
@@ -58,11 +55,11 @@ impl TryFrom<&CrawlState> for LastCrawlResult {
 
     fn try_from(row: &CrawlState) -> Result<Self, Self::Error> {
         Ok(Self {
-            started_at: utc_datetime(row.last_started_at),
-            finished_at: utc_datetime(row.last_finished_at),
+            started_at: row.last_started_at,
+            finished_at: row.last_finished_at,
             http_status: decode_http_status(row.last_http_status)?,
             error: decode_error(row.last_error_kind.as_deref())?,
-            retry_after: row.retry_after.map(utc_datetime),
+            retry_after: row.retry_after,
         })
     }
 }

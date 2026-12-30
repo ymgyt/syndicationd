@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use synd_feed::types::{self, SubscriptionLabels};
 use toasty::{Deferred, Json, Model, schema::QueryMany};
 
@@ -27,8 +28,7 @@ pub(crate) struct FeedSubscription {
     // Review the CHECK on polling_seconds: NULL for manual, present and positive for interval.
     #[column("crawl_policy_json", type = text)]
     pub(crate) crawl_policy: Json<CrawlPolicy>,
-    /// The timestamp stored as text by the existing SQLite writer.
-    pub(crate) subscribed_at: String,
+    pub(crate) subscribed_at: Timestamp,
 }
 
 impl FeedSubscription {
@@ -39,15 +39,14 @@ impl FeedSubscription {
         let Pagination { sort, after, first } = pagination;
         let fields = Self::fields();
         let mut query = Self::filter(fields.subscriber_id().eq(subscriber.as_str()));
-        let boundary =
-            after.map(|cursor| (cursor.subscribed_at.to_rfc3339(), cursor.feed_id.as_db()));
+        let boundary = after.map(|cursor| (cursor.subscribed_at, cursor.feed_id.as_db()));
         let ordered = match (sort.key, sort.direction) {
             (SubscriptionSortKey::SubscribedAt, SortDirection::Asc) => {
                 if let Some((time, id)) = boundary {
                     query = query.filter(
                         fields
                             .subscribed_at()
-                            .gt(&time)
+                            .gt(time)
                             .or(fields.subscribed_at().eq(time).and(fields.feed_id().gt(id))),
                     );
                 }
@@ -60,7 +59,7 @@ impl FeedSubscription {
                     query = query.filter(
                         fields
                             .subscribed_at()
-                            .lt(&time)
+                            .lt(time)
                             .or(fields.subscribed_at().eq(time).and(fields.feed_id().lt(id))),
                     );
                 }
@@ -102,10 +101,7 @@ impl TryFrom<FeedSubscription> for Subscription {
                 .map_err(RegistryDbError::permanent)?,
             labels: row.labels.0,
             crawl_policy: row.crawl_policy.0,
-            subscribed_at: row
-                .subscribed_at
-                .parse()
-                .map_err(RegistryDbError::permanent)?,
+            subscribed_at: row.subscribed_at,
         })
     }
 }

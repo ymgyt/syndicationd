@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use super::{Subscription, SubscriptionRequest};
 use crate::{FeedId, event::FeedSubscribedEvent};
@@ -7,7 +7,7 @@ impl Subscription {
     pub(super) fn create(
         request: SubscriptionRequest,
         feed_id: FeedId,
-        subscribed_at: DateTime<Utc>,
+        subscribed_at: Timestamp,
     ) -> (Self, FeedSubscribedEvent) {
         let subscription = Self {
             subscriber_id: request.key.subscriber_id,

@@ -60,7 +60,7 @@ impl Transaction<'_> {
             .feed_id(subscription.feed_id.as_db())
             .labels(Json(subscription.labels.clone()))
             .crawl_policy(Json(subscription.crawl_policy))
-            .subscribed_at(subscription.subscribed_at.to_rfc3339())
+            .subscribed_at(subscription.subscribed_at)
             .exec(&mut self.inner)
             .await?;
         Ok(())
@@ -118,7 +118,7 @@ impl Transaction<'_> {
             .subscriber_id(request.key.subscriber_id.as_str())
             .url(model::FeedUrl::from(&request.key.feed_url))
             .attrs(Json(request.attrs.clone()))
-            .requested_at(request.requested_at.timestamp_micros())
+            .requested_at(request.requested_at)
             .state(model::RequestState::Pending)
             .exec(&mut self.inner)
             .await?;

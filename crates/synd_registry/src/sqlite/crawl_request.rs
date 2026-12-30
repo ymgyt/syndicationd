@@ -17,7 +17,7 @@ impl Transaction<'_> {
         model::CrawlRequest::create()
             .id(request.id.as_db())
             .url(FeedUrl::from(&request.url))
-            .requested_at(request.requested_at.timestamp_micros())
+            .requested_at(request.requested_at)
             .exec(&mut self.inner)
             .await?;
         Ok(())

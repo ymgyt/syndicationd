@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -21,7 +21,7 @@ pub(crate) struct SubscriptionRequest {
     pub id: SubscriptionRequestId,
     pub key: SubscriptionKey,
     pub attrs: FeedSubscriptionAttrs,
-    pub requested_at: DateTime<Utc>,
+    pub requested_at: Timestamp,
 }
 
 /// Result of applying new terms to a pending request.
@@ -34,7 +34,7 @@ impl SubscriptionRequest {
     pub(super) fn create(
         key: SubscriptionKey,
         attrs: FeedSubscriptionAttrs,
-        requested_at: DateTime<Utc>,
+        requested_at: Timestamp,
     ) -> (Self, SubscriptionRequestedEvent) {
         let id = SubscriptionRequestId(Uuid::now_v7());
         let request = Self {

@@ -62,7 +62,7 @@ mod tests {
         event::FeedSubscribedEvent,
         subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     };
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use std::time::Duration;
     use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
@@ -102,7 +102,7 @@ mod tests {
                     PollingInterval::try_from(Duration::from_hours(1)).unwrap(),
                 ),
             },
-            DateTime::UNIX_EPOCH,
+            Timestamp::UNIX_EPOCH,
         ));
 
         let encoded = event.encode().unwrap();

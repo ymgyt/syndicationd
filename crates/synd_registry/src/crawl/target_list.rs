@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::types::FeedUrl;
 use tracing::{debug, info};
 
@@ -113,11 +113,11 @@ pub enum CrawlTargetState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlTargetProjInput {
     event: SubEvent,
-    occurred_at: DateTime<Utc>,
+    occurred_at: Timestamp,
 }
 
 impl CrawlTargetProjInput {
-    pub fn new(event: SubEvent, occurred_at: DateTime<Utc>) -> Self {
+    pub fn new(event: SubEvent, occurred_at: Timestamp) -> Self {
         Self { event, occurred_at }
     }
 }
@@ -129,7 +129,7 @@ impl EventInput for CrawlTargetProjInput {
         FeedUnsubscribedEvent::TYPE,
     ];
 
-    fn from_event(event: Event, occurred_at: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::FeedSubscribed(event) => Ok(Self::new(SubEvent::Subscribed(event), occurred_at)),
             Event::SubscriptionChanged(event) => {

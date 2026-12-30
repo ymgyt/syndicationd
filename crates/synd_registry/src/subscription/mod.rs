@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
@@ -71,7 +71,7 @@ pub struct FeedSubscriptionAttrs {
 /// Result of applying a subscribe operation to current subscription state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
-    Requested { requested_at: DateTime<Utc> },
+    Requested { requested_at: Timestamp },
     Changed,
     Unchanged,
 }
@@ -91,7 +91,7 @@ pub struct Subscription {
     pub labels: SubscriptionLabels,
     pub crawl_policy: CrawlPolicy,
     /// When the relation was created. Editing attributes keeps this value.
-    pub subscribed_at: DateTime<Utc>,
+    pub subscribed_at: Timestamp,
 }
 
 impl Subscription {

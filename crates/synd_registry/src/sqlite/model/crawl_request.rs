@@ -1,4 +1,4 @@
-use chrono::DateTime;
+use jiff::Timestamp;
 use toasty::{Embed, Model};
 use uuid::Uuid;
 
@@ -29,7 +29,7 @@ pub(crate) struct CrawlRequest {
     #[key]
     id: CrawlRequestId,
     url: FeedUrl,
-    requested_at: i64,
+    requested_at: Timestamp,
 }
 
 impl TryFrom<CrawlRequest> for request::CrawlRequest {
@@ -39,8 +39,7 @@ impl TryFrom<CrawlRequest> for request::CrawlRequest {
         Ok(Self {
             id: row.id.into(),
             url: row.url.try_into().map_err(RegistryDbError::permanent)?,
-            requested_at: DateTime::from_timestamp_micros(row.requested_at)
-                .ok_or_else(|| RegistryDbError::invariant("invalid crawl request timestamp"))?,
+            requested_at: row.requested_at,
         })
     }
 }

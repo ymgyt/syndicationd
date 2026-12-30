@@ -1,13 +1,13 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::entry::EntryId;
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
-    stmt::{Expr, IntoExpr, Query, Timestamp},
+    stmt::{Expr, IntoExpr, Query},
 };
 use uuid::Uuid;
 
-use super::{AsDb, Entry, SubscriberId, utc_datetime};
+use super::{AsDb, Entry, SubscriberId};
 use crate::{
     RegistryDbError, RegistryDbResult,
     query::{TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineEntryCursor},
@@ -105,7 +105,7 @@ impl From<Timeline> for timeline::Timeline {
             subscriber_id: row.subscriber_id.into(),
             name: row.name.0.into(),
             last_seq: row.last_seq,
-            deleted_at: row.deleted_at.map(utc_datetime),
+            deleted_at: row.deleted_at,
             filter: Filter {
                 expression: row.filter_expression.into(),
             },
@@ -124,7 +124,7 @@ pub(crate) struct TimelineEntry {
     entry_id: String,
     #[belongs_to(key = entry_id, references = id)]
     entry: Deferred<Entry>,
-    order_time: String,
+    order_time: Timestamp,
     pub(crate) seq: i64,
     deleted: bool,
 }
@@ -152,17 +152,25 @@ impl TimelineEntry {
             .include(fields.entry())
     }
 
-    fn in_time_range(since: Option<DateTime<Utc>>, until: Option<DateTime<Utc>>) -> Expr<bool> {
-        let lower = since.map(|time| Self::fields().order_time().ge(time.to_rfc3339()));
-        let upper = until.map(|time| Self::fields().order_time().lt(time.to_rfc3339()));
+    fn in_time_range(since: Option<Timestamp>, until: Option<Timestamp>) -> Expr<bool> {
+        let lower = since.map(|time| Self::fields().order_time().ge(time));
+        let upper = until.map(|time| Self::fields().order_time().lt(time));
         Expr::and_all(lower.into_iter().chain(upper))
     }
 
     fn after_cursor(after: Option<&TimelineEntryCursor>) -> Expr<bool> {
         match after {
-            Some(cursor) => (Self::fields().order_time(), Self::fields().entry_id())
-                .into_expr()
-                .lt((cursor.order_time().to_rfc3339(), cursor.entry_id().as_str())),
+            Some(cursor) => {
+                let fields = Self::fields();
+                let time = cursor.order_time();
+                // Keep an index bound while avoiding Toasty's tuple comparison with a timestamp.
+                fields.order_time().le(time).and(
+                    fields.order_time().lt(time).or(fields
+                        .order_time()
+                        .eq(time)
+                        .and(fields.entry_id().lt(cursor.entry_id().as_str()))),
+                )
+            }
             None => true.into_expr(),
         }
     }

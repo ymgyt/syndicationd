@@ -1,4 +1,4 @@
-use chrono::DateTime;
+use jiff::Timestamp;
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
 
@@ -40,7 +40,7 @@ pub(crate) struct SubscriptionRequest {
     url: FeedUrl,
     #[column("attrs_json", type = text)]
     attrs: Json<FeedSubscriptionAttrs>,
-    requested_at: i64,
+    requested_at: Timestamp,
     state: RequestState,
     feed_id: Option<FeedId>,
 }
@@ -61,9 +61,7 @@ impl TryFrom<SubscriptionRequest> for subscription::SubscriptionRequest {
                 row.url.try_into().map_err(RegistryDbError::permanent)?,
             ),
             attrs: row.attrs.0,
-            requested_at: DateTime::from_timestamp_micros(row.requested_at).ok_or_else(|| {
-                RegistryDbError::invariant("invalid subscription request timestamp")
-            })?,
+            requested_at: row.requested_at,
         })
     }
 }

@@ -1,10 +1,7 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use sha2::{Digest, Sha256};
 
-use super::{
-    Transaction,
-    model::{Blob, db_timestamp},
-};
+use super::{Transaction, model::Blob};
 use crate::{
     RegistryDbError, RegistryDbResult,
     crawl::blob::BlobRef,
@@ -38,7 +35,7 @@ impl Transaction<'_> {
     pub(crate) async fn put_blob(
         &mut self,
         bytes: &[u8],
-        created_at: DateTime<Utc>,
+        created_at: Timestamp,
     ) -> RegistryDbResult<BlobRef> {
         let digest = Sha256::digest(bytes).to_vec();
         if let Some(pk) = Blob::filter_by_digest(&digest)
@@ -59,7 +56,7 @@ impl Transaction<'_> {
             .compression_algo(algo.as_str())
             .uncompressed_len(i64::try_from(bytes.len()).map_err(RegistryDbError::permanent)?)
             .bytes(compressed)
-            .created_at(db_timestamp(created_at)?)
+            .created_at(created_at)
             .exec(&mut self.inner)
             .await?;
         Ok(BlobRef::new(blob.pk))

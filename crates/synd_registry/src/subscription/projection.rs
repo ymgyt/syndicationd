@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_support::time::Clock;
 
 use super::{Subscription, SubscriptionRequest};
@@ -26,7 +26,7 @@ impl EventInput for SubscriptionProjInput {
     const INTERESTS: &'static [EventType] =
         &[SubscriptionRequestedEvent::TYPE, FeedDiscoveredEvent::TYPE];
 
-    fn from_event(event: Event, _: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::SubscriptionRequested(event) => Ok(Self::SubscriptionRequested(event)),
             Event::FeedDiscovered(event) => Ok(Self::FeedDiscovered(event)),

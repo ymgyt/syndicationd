@@ -1,4 +1,5 @@
-use toasty::{Model, stmt::Timestamp};
+use jiff::Timestamp;
+use toasty::Model;
 
 /// Compressed feed body identified by the SHA-256 digest of its original bytes.
 #[derive(Debug, Model)]

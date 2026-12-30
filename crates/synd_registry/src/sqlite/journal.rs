@@ -1,6 +1,6 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use toasty::Json;
-use toasty::stmt::{IntoExpr, Timestamp, in_list};
+use toasty::stmt::{IntoExpr, in_list};
 use tracing::error;
 
 use super::{Transaction, model};
@@ -23,10 +23,7 @@ struct StoredEvent {
 impl StoredEvent {
     fn decode(&self) -> EventEncodingResult<JournaledEvent> {
         let event = Event::decode(&self.event_type, &self.payload_json)?;
-        Ok(JournaledEvent::new(
-            event,
-            model::utc_datetime(self.occurred_at),
-        ))
+        Ok(JournaledEvent::new(event, self.occurred_at))
     }
 }
 
@@ -34,13 +31,13 @@ impl Transaction<'_> {
     pub(crate) async fn record_event(
         &mut self,
         event: impl Into<Event>,
-        occurred_at: DateTime<Utc>,
+        occurred_at: Timestamp,
     ) -> RegistryDbResult<RecordedEvents> {
         let event = event.into();
         let event_type = event.event_type();
         model::EventJournal::create()
             .event_type(Into::<&'static str>::into(event_type))
-            .occurred_at(model::db_timestamp(occurred_at)?)
+            .occurred_at(occurred_at)
             .payload(Json(event))
             .exec(&mut self.inner)
             .await?;

@@ -1,6 +1,6 @@
 use std::{fmt, str::FromStr};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_feed::types::TimelineName;
 use uuid::Uuid;
@@ -34,11 +34,11 @@ pub struct Timeline {
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,
     pub filter: Filter,
-    pub(crate) deleted_at: Option<DateTime<Utc>>,
+    pub(crate) deleted_at: Option<Timestamp>,
 }
 
 impl Timeline {
-    fn soft_delete(&mut self, deleted_at: DateTime<Utc>) -> TimelineDeletedEvent {
+    fn soft_delete(&mut self, deleted_at: Timestamp) -> TimelineDeletedEvent {
         self.deleted_at = Some(deleted_at);
         TimelineDeletedEvent {
             timeline_id: self.id,

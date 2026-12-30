@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::types::FeedUrl;
 use tracing::{info, warn};
 
@@ -43,7 +43,7 @@ impl EventInput for TimelineProjInput {
         EntryChangedEvent::TYPE,
     ];
 
-    fn from_event(event: Event, _occurred_at: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, _occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
             Event::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),

@@ -266,7 +266,7 @@ where
             feed_url = feed_url.as_str(),
             queue = lane.as_str(),
             trigger = trigger.as_str(),
-            duration_ms = (finished_at - started_at).num_milliseconds(),
+            duration_ms = (finished_at - started_at).as_millis(),
             "crawl result recorded"
         );
         inflight.hand_off_to_projection();

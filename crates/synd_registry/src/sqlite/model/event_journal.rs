@@ -1,4 +1,5 @@
-use toasty::{Json, Model, stmt::Timestamp};
+use jiff::Timestamp;
+use toasty::{Json, Model};
 
 use crate::event::Event;
 

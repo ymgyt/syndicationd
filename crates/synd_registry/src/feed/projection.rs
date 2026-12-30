@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::feed::service::FeedService;
 
 use crate::{
@@ -18,7 +18,7 @@ use super::{
 impl EventInput for FeedFetchedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-    fn from_event(event: Event, _: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::FeedFetched(fetched) => Ok(fetched),
             other => Err(ProcessorError::unexpected_input(

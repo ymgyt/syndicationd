@@ -6,9 +6,7 @@ use tracing::warn;
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{
-        self, AsDb, Entry, Feed, FeedEntry, FeedSubscription, Timeline, TimelineEntry, db_timestamp,
-    },
+    model::{self, AsDb, Entry, Feed, FeedEntry, FeedSubscription, Timeline, TimelineEntry},
 };
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
@@ -39,7 +37,7 @@ impl Transaction<'_> {
             .name(timeline.name.as_db())
             .filter_expression(timeline.filter.expression.as_str())
             .last_seq(timeline.last_seq)
-            .deleted_at(timeline.deleted_at.map(db_timestamp).transpose()?)
+            .deleted_at(timeline.deleted_at)
             .exec(&mut self.inner)
             .await
             .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))?;
@@ -53,7 +51,7 @@ impl Transaction<'_> {
         Timeline::update_by_id(timeline.id.as_db())
             .name(timeline.name.as_db())
             .filter_expression(timeline.filter.expression.as_str())
-            .deleted_at(timeline.deleted_at.map(db_timestamp).transpose()?)
+            .deleted_at(timeline.deleted_at)
             .exec(&mut self.inner)
             .await
             .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))
@@ -245,7 +243,7 @@ impl Transaction<'_> {
             TimelineEntry::upsert_by_timeline_id_and_entry_id(timeline.as_db(), entry_id.as_str())
                 .seq(seq)
                 .deleted(deleted)
-                .on_create(|row| row.order_time(order_time.as_str()))
+                .on_create(|row| row.order_time(order_time))
                 .exec(&mut tx.inner)
                 .await?;
         }

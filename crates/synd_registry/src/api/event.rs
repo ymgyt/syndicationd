@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_feed::types::FeedUrl;
 
@@ -37,7 +37,7 @@ impl EventInput for ApiEvent {
         CrawlJobQueuedEvent::TYPE,
     ];
 
-    fn from_event(event: Event, occurred_at: DateTime<Utc>) -> ProcessorResult<Self> {
+    fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::TimelineChanged(event) => Ok(Self::TimelineChanged(ApiTimelineChanged::new(
                 event.subscriber_id,
@@ -81,8 +81,8 @@ pub struct ApiSubscriptionStateChanged {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionState {
-    Requested { requested_at: DateTime<Utc> },
-    Subscribed { subscribed_at: DateTime<Utc> },
+    Requested { requested_at: Timestamp },
+    Subscribed { subscribed_at: Timestamp },
 }
 
 /// Queue progress is visible to all subscribers.
@@ -95,7 +95,7 @@ pub struct ApiCrawlJobQueued {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiTimelineChanged {
     pub subscriber_id: SubscriberId,
-    pub changed_at: DateTime<Utc>,
+    pub changed_at: Timestamp,
     pub affected_feeds: Vec<FeedUrl>,
     #[serde(default)]
     pub affected_timeline_ids: Vec<TimelineId>,
@@ -104,7 +104,7 @@ pub struct ApiTimelineChanged {
 impl ApiTimelineChanged {
     pub fn new(
         subscriber_id: SubscriberId,
-        changed_at: DateTime<Utc>,
+        changed_at: Timestamp,
         affected_feeds: Vec<FeedUrl>,
         affected_timeline_ids: Vec<TimelineId>,
     ) -> Self {

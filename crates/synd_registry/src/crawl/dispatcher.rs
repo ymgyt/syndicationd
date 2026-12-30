@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_support::time::Clock;
 use tracing::{debug, warn};
 
@@ -70,7 +70,7 @@ impl CrawlDispatcher {
             })
     }
 
-    fn enqueue(&self, jobs: Vec<CrawlJob>) -> Vec<(CrawlJobQueuedEvent, DateTime<Utc>)> {
+    fn enqueue(&self, jobs: Vec<CrawlJob>) -> Vec<(CrawlJobQueuedEvent, Timestamp)> {
         let mut queued = Vec::with_capacity(jobs.len());
         for job in jobs {
             let Some(inflight) = self.inflight.try_claim(&job.feed_url, &job.job_id) else {
@@ -93,11 +93,12 @@ impl CrawlDispatcher {
     fn wake_after(
         config: CrawlDispatchConfig,
         status: ScheduleStatus,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> WakeRequest {
         match status {
-            ScheduleStatus::Pending => chrono::Duration::from_std(config.saturated_retry_delay)
-                .map_or(WakeRequest::None, |delay| WakeRequest::at(now + delay)),
+            ScheduleStatus::Pending => now
+                .checked_add(config.saturated_retry_delay)
+                .map_or(WakeRequest::None, WakeRequest::at),
             ScheduleStatus::WaitUntil(at) => WakeRequest::at(at),
             ScheduleStatus::Idle => WakeRequest::None,
         }
@@ -113,7 +114,7 @@ impl Reconciler for CrawlDispatcher {
         CrawlScheduler::interests()
     }
 
-    async fn reconcile(&mut self, now: DateTime<Utc>) -> WorkerResult<Reaction> {
+    async fn reconcile(&mut self, now: Timestamp) -> WorkerResult<Reaction> {
         let context = ScheduleContext {
             now,
             capacity: self.queue.remaining_capacity(),
@@ -138,10 +139,10 @@ mod tests {
         let config = CrawlDispatchConfig {
             saturated_retry_delay: Duration::from_secs(3),
         };
-        let now = DateTime::UNIX_EPOCH;
+        let now = Timestamp::UNIX_EPOCH;
         assert_eq!(
             CrawlDispatcher::wake_after(config, ScheduleStatus::Pending, now),
-            WakeRequest::at(now + chrono::Duration::seconds(3))
+            WakeRequest::at(now + Duration::from_secs(3))
         );
     }
 }

@@ -1,6 +1,6 @@
 use std::{future::Future, sync::Arc};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_support::time::Clock;
 
 use crate::event::{EventInterests, EventWorker, Reaction, Trigger, WorkerId, WorkerResult};
@@ -26,10 +26,7 @@ pub(crate) trait Reconciler: Send + 'static {
     /// The reconciler owns its transactions, so side effects that must happen
     /// strictly after commit (e.g. handing work to an in-process queue) can be
     /// sequenced correctly.
-    fn reconcile(
-        &mut self,
-        now: DateTime<Utc>,
-    ) -> impl Future<Output = WorkerResult<Reaction>> + Send;
+    fn reconcile(&mut self, now: Timestamp) -> impl Future<Output = WorkerResult<Reaction>> + Send;
 }
 
 /// Runs one reconciler on the shared wake-driven loop.

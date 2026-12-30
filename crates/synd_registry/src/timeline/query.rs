@@ -1,6 +1,6 @@
 use std::fmt;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_feed::entry::{EntryId, SyndEntry};
 use thiserror::Error;
@@ -19,9 +19,9 @@ pub struct TimelineEntriesQuery {
     pub after: Option<TimelineEntryCursor>,
     pub first: usize,
     /// Inclusive lower bound on the entry's timeline order time.
-    pub since: Option<DateTime<Utc>>,
+    pub since: Option<Timestamp>,
     /// Exclusive upper bound on the entry's timeline order time.
-    pub until: Option<DateTime<Utc>>,
+    pub until: Option<Timestamp>,
 }
 
 /// Opaque pagination cursor for timeline entry ordering.
@@ -31,12 +31,12 @@ pub struct TimelineEntriesQuery {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimelineEntryCursor {
-    order_time: DateTime<Utc>,
+    order_time: Timestamp,
     entry_id: EntryId,
 }
 
 impl TimelineEntryCursor {
-    pub fn new(order_time: DateTime<Utc>, entry_id: EntryId) -> Self {
+    pub fn new(order_time: Timestamp, entry_id: EntryId) -> Self {
         Self {
             order_time,
             entry_id,
@@ -51,7 +51,7 @@ impl TimelineEntryCursor {
         serde_json::to_string(self).expect("timeline entry cursor serialization should not fail")
     }
 
-    pub fn order_time(&self) -> DateTime<Utc> {
+    pub fn order_time(&self) -> Timestamp {
         self.order_time
     }
 
@@ -152,7 +152,6 @@ pub struct TimelineChangesPage {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
     use synd_feed::entry::EntryId;
 
     use super::*;
@@ -160,7 +159,7 @@ mod tests {
     #[test]
     fn timeline_entry_cursor_roundtrips_as_opaque_string() {
         let cursor = TimelineEntryCursor::new(
-            Utc.with_ymd_and_hms(2026, 5, 24, 12, 0, 0).unwrap(),
+            "2026-05-24T12:00:00Z".parse().unwrap(),
             EntryId::parse(
                 "synd:entry:v1:0000000000000000000000000000000000000000000000000000000000000001",
             )

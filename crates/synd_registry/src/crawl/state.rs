@@ -1,6 +1,6 @@
 use std::fmt;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::{
     feed::service::{
         FeedConditionalFetch, FeedFetchFailureKind, FeedHttpStatus, FeedParseErrorKind,
@@ -21,19 +21,19 @@ pub struct CrawlState {
 /// Last crawl-result facts projected into current state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LastCrawlResult {
-    pub started_at: DateTime<Utc>,
-    pub finished_at: DateTime<Utc>,
+    pub started_at: Timestamp,
+    pub finished_at: Timestamp,
     pub http_status: Option<FeedHttpStatus>,
     pub error: Option<CrawlStateError>,
-    pub retry_after: Option<DateTime<Utc>>,
+    pub retry_after: Option<Timestamp>,
 }
 
 impl LastCrawlResult {
     pub fn normal(
-        started_at: DateTime<Utc>,
-        finished_at: DateTime<Utc>,
+        started_at: Timestamp,
+        finished_at: Timestamp,
         http_status: Option<FeedHttpStatus>,
-        retry_after: Option<DateTime<Utc>>,
+        retry_after: Option<Timestamp>,
     ) -> Self {
         Self {
             started_at,
@@ -45,11 +45,11 @@ impl LastCrawlResult {
     }
 
     pub fn abnormal(
-        started_at: DateTime<Utc>,
-        finished_at: DateTime<Utc>,
+        started_at: Timestamp,
+        finished_at: Timestamp,
         http_status: Option<FeedHttpStatus>,
         error: CrawlStateError,
-        retry_after: Option<DateTime<Utc>>,
+        retry_after: Option<Timestamp>,
     ) -> Self {
         Self {
             started_at,

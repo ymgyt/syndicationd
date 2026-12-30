@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use chrono::SubsecRound as _;
 use synd_support::time::Clock;
 
 use super::{
@@ -66,8 +65,7 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
                                 RecordedEvents::empty(),
                             ));
                         }
-                        // Match subscription_request.requested_at on subsequent submissions.
-                        let requested_at = self.clock.now().trunc_subsecs(6);
+                        let requested_at = self.clock.now();
                         let (request, event) =
                             SubscriptionRequest::create(key.clone(), attrs, requested_at);
                         tx.insert_subscription_request(&request).await?;

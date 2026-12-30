@@ -1,6 +1,6 @@
 use std::{path::Path, time::Instant};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 use sqlx::{
     ConnectOptions as _, Connection as _, QueryBuilder, Sqlite, SqliteConnection,
@@ -183,7 +183,7 @@ impl Db {
     async fn prepare_pending_crawls(connection: &mut SqliteConnection) -> Result<(), sqlx::Error> {
         sqlx::query("CREATE TEMP TABLE pending_crawls (feed_pk INTEGER PRIMARY KEY, id BLOB NOT NULL, requested_at INTEGER NOT NULL)")
             .execute(&mut *connection).await?;
-        let pending = sqlx::query_as::<_, (i64, DateTime<Utc>)>(
+        let pending = sqlx::query_as::<_, (i64, String)>(
             "SELECT feed_pk, manual_requested_at FROM crawl_target WHERE manual_requested_at IS NOT NULL",
         ).fetch_all(&mut *connection).await?;
         for (feed_pk, requested_at) in pending {
@@ -192,7 +192,12 @@ impl Db {
             )
             .bind(feed_pk)
             .bind(CrawlRequestId::generate().as_uuid())
-            .bind(requested_at.timestamp_micros())
+            .bind(
+                requested_at
+                    .parse::<Timestamp>()
+                    .map_err(|err| sqlx::Error::Decode(err.into()))?
+                    .as_microsecond(),
+            )
             .execute(&mut *connection)
             .await?;
         }
@@ -243,8 +248,8 @@ mod tests {
         let (id, url, requested_at) = &pending[0];
         assert_eq!(id.get_version_num(), 7);
         assert_eq!(url, "https://example.org/a");
-        let original: DateTime<Utc> = "2026-12-29T01:02:03.456789Z".parse()?;
-        assert_eq!(*requested_at, original.timestamp_micros());
+        let original: Timestamp = "2026-12-29T01:02:03.456789Z".parse()?;
+        assert_eq!(*requested_at, original.as_microsecond());
 
         Db::migrate_sqlx(&mut db).await?;
         let ids = sqlx::query_scalar::<_, Uuid>("SELECT id FROM crawl_request")

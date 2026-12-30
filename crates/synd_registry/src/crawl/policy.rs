@@ -1,6 +1,6 @@
 use std::{fmt, num::NonZeroU64, time::Duration};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Error returned when a polling interval cannot be represented.
@@ -22,6 +22,10 @@ pub struct PollingInterval(NonZeroU64);
 impl PollingInterval {
     pub fn duration(self) -> Duration {
         Duration::from_secs(self.as_secs())
+    }
+
+    pub(super) fn next_after(self, time: Timestamp) -> Timestamp {
+        time.checked_add(self.duration()).unwrap_or(time)
     }
 
     pub fn as_secs(self) -> u64 {
@@ -80,10 +84,10 @@ impl PollingPolicy {
         Self::Interval { interval }
     }
 
-    pub fn next_after(self, polled_at: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    pub fn next_after(self, polled_at: Timestamp) -> Option<Timestamp> {
         match self {
             Self::Manual => None,
-            Self::Interval { interval } => Some(add_duration(polled_at, interval)),
+            Self::Interval { interval } => Some(interval.next_after(polled_at)),
         }
     }
 }
@@ -117,10 +121,6 @@ impl CrawlPolicy {
     }
 }
 
-fn add_duration(time: DateTime<Utc>, interval: PollingInterval) -> DateTime<Utc> {
-    chrono::Duration::from_std(interval.duration()).map_or(time, |duration| time + duration)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,12 +149,12 @@ mod tests {
 
     #[test]
     fn interval_policy_computes_next_poll_time() {
-        let polled_at = Utc::now();
+        let polled_at = Timestamp::now();
         let policy = PollingPolicy::interval(interval(Duration::from_mins(1)));
 
         assert_eq!(
             policy.next_after(polled_at),
-            Some(polled_at + chrono::Duration::seconds(60))
+            Some(polled_at + Duration::from_secs(60))
         );
     }
 
@@ -162,7 +162,7 @@ mod tests {
     fn manual_policy_has_no_next_poll_time() {
         let policy = PollingPolicy::manual();
 
-        assert_eq!(policy.next_after(Utc::now()), None);
+        assert_eq!(policy.next_after(Timestamp::now()), None);
     }
 
     #[test]

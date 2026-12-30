@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_feed::{
     feed::service::{FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus},
@@ -12,8 +12,8 @@ use super::{blob::BlobRef, job::CrawlJobId};
 pub(crate) struct CrawlResult {
     pub job_id: CrawlJobId,
     pub feed_url: FeedUrl,
-    pub started_at: DateTime<Utc>,
-    pub finished_at: DateTime<Utc>,
+    pub started_at: Timestamp,
+    pub finished_at: Timestamp,
     pub conditional: FeedConditionalFetch,
     pub outcome: CrawlOutcome,
 }
@@ -59,7 +59,7 @@ pub(crate) struct InvalidCrawlOutcome;
 pub(crate) struct CrawlResponse {
     pub response_url: FeedUrl,
     pub status: FeedHttpStatus,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: Timestamp,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub retry_after: Option<String>,

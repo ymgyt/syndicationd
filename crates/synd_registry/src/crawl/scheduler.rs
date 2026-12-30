@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::{
     crawl::{
@@ -23,7 +23,7 @@ pub(crate) struct CrawlScheduler {
 
 /// Runtime observations supplied by the dispatcher for one pass.
 pub(super) struct ScheduleContext<'a> {
-    pub now: DateTime<Utc>,
+    pub now: Timestamp,
     pub capacity: usize,
     pub inflight: &'a InflightCrawls,
 }
@@ -33,7 +33,7 @@ pub(super) struct ScheduleContext<'a> {
 pub(super) enum ScheduleStatus {
     /// More jobs are due than the queue can accept.
     Pending,
-    WaitUntil(DateTime<Utc>),
+    WaitUntil(Timestamp),
     Idle,
 }
 
@@ -106,7 +106,7 @@ impl CrawlScheduler {
         capacity: usize,
     ) -> (Vec<CrawlJob>, ScheduleStatus) {
         let mut dues = Vec::new();
-        let mut next_due_at: Option<DateTime<Utc>> = None;
+        let mut next_due_at: Option<Timestamp> = None;
         for decision in decisions {
             match decision {
                 CrawlDueDecision::Due(due) => dues.push(due),
@@ -133,17 +133,17 @@ impl CrawlScheduler {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
+    use std::time::Duration;
     use synd_feed::types::FeedUrl;
 
     use super::*;
     use crate::CrawlRequestId;
 
-    fn now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 7, 4, 12, 0, 0).unwrap()
+    fn now() -> Timestamp {
+        "2026-07-04T12:00:00Z".parse().unwrap()
     }
 
-    fn due(name: &str, reason: DueReason, due_at: DateTime<Utc>) -> CrawlDueDecision {
+    fn due(name: &str, reason: DueReason, due_at: Timestamp) -> CrawlDueDecision {
         CrawlDueDecision::Due(CrawlDue {
             feed_url: FeedUrl::parse(&format!("https://example.com/{name}.xml")).unwrap(),
             due_at,
@@ -164,12 +164,12 @@ mod tests {
                 due(
                     "retry-late",
                     DueReason::Retry,
-                    now() - chrono::Duration::seconds(1),
+                    now() - Duration::from_secs(1),
                 ),
                 due(
                     "retry-early",
                     DueReason::Retry,
-                    now() - chrono::Duration::seconds(10),
+                    now() - Duration::from_secs(10),
                 ),
             ],
             4,
@@ -208,8 +208,8 @@ mod tests {
 
     #[test]
     fn tracks_earliest_wait_instant() {
-        let early = now() + chrono::Duration::minutes(10);
-        let late = now() + chrono::Duration::hours(1);
+        let early = now() + Duration::from_mins(10);
+        let late = now() + Duration::from_hours(1);
         let (jobs, status) = CrawlScheduler::select_jobs(
             vec![
                 CrawlDueDecision::Wait(late),
@@ -228,7 +228,7 @@ mod tests {
         let (jobs, status) = CrawlScheduler::select_jobs(
             vec![
                 due("a", DueReason::Periodic, now()),
-                CrawlDueDecision::Wait(now() + chrono::Duration::hours(1)),
+                CrawlDueDecision::Wait(now() + Duration::from_hours(1)),
             ],
             0,
         );

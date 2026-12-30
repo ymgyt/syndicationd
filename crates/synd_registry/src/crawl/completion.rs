@@ -1,4 +1,6 @@
-use chrono::{DateTime, Duration, Utc};
+use std::time::Duration;
+
+use jiff::{Timestamp, fmt::rfc2822};
 use synd_feed::feed::service::{FeedConditionalFetch, FeedService};
 
 use super::{
@@ -109,20 +111,18 @@ impl CrawlResponse {
         CrawlStateError::http(CrawlHttpErrorKind::from_status(self.status))
     }
 
-    fn retry_after_at(&self) -> Option<DateTime<Utc>> {
+    fn retry_after_at(&self) -> Option<Timestamp> {
         self.retry_after
             .as_deref()
             .and_then(|value| parse_retry_after(value, self.fetched_at))
     }
 }
 
-fn parse_retry_after(value: &str, base: DateTime<Utc>) -> Option<DateTime<Utc>> {
+fn parse_retry_after(value: &str, base: Timestamp) -> Option<Timestamp> {
     let value = value.trim();
     if let Ok(seconds) = value.parse::<u64>() {
-        return base.checked_add_signed(Duration::try_seconds(i64::try_from(seconds).ok()?)?);
+        return base.checked_add(Duration::from_secs(seconds)).ok();
     }
 
-    DateTime::parse_from_rfc2822(value)
-        .ok()
-        .map(|value| value.with_timezone(&Utc))
+    rfc2822::DateTimeParser::new().parse_timestamp(value).ok()
 }

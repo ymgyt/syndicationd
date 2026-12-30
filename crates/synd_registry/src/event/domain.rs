@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use derive_more::From;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
 use synd_feed::{
@@ -159,7 +159,7 @@ pub struct FeedSubscribedEvent {
     /// The subscription relation that was created.
     pub subscription: SubscriptionKey,
     pub attrs: FeedSubscriptionAttrs,
-    pub subscribed_at: DateTime<Utc>,
+    pub subscribed_at: Timestamp,
 }
 
 impl FeedSubscribedEvent {
@@ -167,7 +167,7 @@ impl FeedSubscribedEvent {
         feed_id: FeedId,
         subscription: SubscriptionKey,
         attrs: FeedSubscriptionAttrs,
-        subscribed_at: DateTime<Utc>,
+        subscribed_at: Timestamp,
     ) -> Self {
         Self {
             feed_id,
@@ -286,7 +286,7 @@ pub struct CrawlJobFinishedEvent {
 pub struct FeedFetchedEvent {
     pub job_id: CrawlJobId,
     pub feed_url: FeedUrl,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: Timestamp,
     pub body_blob: BlobRef,
 }
 

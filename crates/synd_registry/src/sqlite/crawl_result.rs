@@ -2,7 +2,7 @@ use toasty::Json;
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, AsDb, CrawlJobCrawlRequest, db_timestamp},
+    model::{self, AsDb, CrawlJobCrawlRequest},
 };
 use crate::{
     RegistryDbError, RegistryDbResult,
@@ -32,8 +32,8 @@ impl Transaction<'_> {
         model::CrawlResult::create()
             .job_id(result.job_id.as_str())
             .url(model::FeedUrl::from(&result.feed_url))
-            .started_at(db_timestamp(result.started_at)?)
-            .finished_at(db_timestamp(result.finished_at)?)
+            .started_at(result.started_at)
+            .finished_at(result.finished_at)
             .if_none_match(result.conditional.etag)
             .if_modified_since(result.conditional.last_modified)
             .response(response.map(Json))

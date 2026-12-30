@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use synd_feed::feed::service::FeedParseError;
 use thiserror::Error;
 use tracing::warn;
@@ -43,11 +43,11 @@ impl Reaction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WakeRequest {
     None,
-    At(DateTime<Utc>),
+    At(Timestamp),
 }
 
 impl WakeRequest {
-    pub fn at(wake_at: DateTime<Utc>) -> Self {
+    pub fn at(wake_at: Timestamp) -> Self {
         Self::At(wake_at)
     }
 }
@@ -170,7 +170,7 @@ impl ProcessorError {
 pub trait EventInput: Sized + Send {
     const INTERESTS: &'static [EventType];
 
-    fn from_event(event: Event, occurred_at: DateTime<Utc>) -> ProcessorResult<Self>;
+    fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self>;
 }
 
 /// Common declaration for components that react to registry events.
