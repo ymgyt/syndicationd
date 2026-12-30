@@ -3,7 +3,7 @@ use synd_feed::types::Time;
 
 use super::adaptor::Gql;
 
-#[Scalar(name = "Rfc3339Time")]
+#[Scalar(name = "Time")]
 impl ScalarType for Gql<Time> {
     fn parse(value: async_graphql::Value) -> async_graphql::InputValueResult<Self> {
         let Value::String(value) = value else {

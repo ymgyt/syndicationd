@@ -5,15 +5,15 @@ use async_graphql::{
     connection::{Connection, Edge},
     dataloader::DataLoader,
 };
-use synd_feed::types::{FeedUrl, SubscriptionLabels, Time, TimelineName};
+use synd_feed::types::{SubscriptionLabels, Time, TimelineName};
 use synd_registry::{
-    Subscription, SubscriptionKey,
     crawl::policy,
     query::{
         self, Pagination, Sort, SubscriptionCursor, Subscriptions, SubscriptionsQuery,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelineEntryCursor,
         TimelinesQuery,
     },
+    subscription,
     timeline::{self, CelText},
 };
 
@@ -25,23 +25,11 @@ use crate::gql::{
     registry, subscriber_id,
 };
 
-#[derive(Enum, Clone, Copy, PartialEq, Eq)]
-enum PollingPolicyKind {
-    Manual,
-    Interval,
-}
-
-#[Object(name = "PollingPolicy")]
-impl Gql<policy::PollingPolicy> {
-    async fn kind(&self) -> PollingPolicyKind {
-        match self.0 {
-            policy::PollingPolicy::Manual => PollingPolicyKind::Manual,
-            policy::PollingPolicy::Interval { .. } => PollingPolicyKind::Interval,
-        }
-    }
-
+#[Object(name = "CrawlPolicy")]
+impl Gql<policy::CrawlPolicy> {
+    /// Seconds between scheduled crawls, or null for manual crawling only.
     async fn interval_seconds(&self) -> Option<i64> {
-        match self.0 {
+        match self.0.polling {
             policy::PollingPolicy::Manual => None,
             policy::PollingPolicy::Interval { interval } => {
                 Some(i64::try_from(interval.as_secs()).unwrap_or(i64::MAX))
@@ -50,22 +38,26 @@ impl Gql<policy::PollingPolicy> {
     }
 }
 
-#[Object(name = "CrawlPolicy")]
-impl Gql<policy::CrawlPolicy> {
-    async fn polling(&self) -> Gql<policy::PollingPolicy> {
-        Gql(self.0.polling)
-    }
-}
-
-struct SubscribedFeed {
-    subscription: Subscription,
+#[derive(Clone)]
+pub(super) struct Subscription {
+    subscription: Arc<subscription::Subscription>,
     entries: Arc<SubscriptionFeedEntries>,
 }
 
 #[Object]
-impl SubscribedFeed {
-    async fn url(&self) -> &FeedUrl {
-        &self.subscription.feed_url
+impl Subscription {
+    #[expect(
+        clippy::unused_async,
+        reason = "async-graphql requires an async resolver"
+    )]
+    async fn id(&self) -> Result<ID> {
+        Err(async_graphql::Error::new(
+            "Subscription IDs are not implemented yet",
+        ))
+    }
+
+    async fn subscribed_at(&self) -> Gql<Time> {
+        Gql(self.subscription.subscribed_at)
     }
 
     async fn labels(&self) -> Json<&SubscriptionLabels> {
@@ -76,30 +68,22 @@ impl SubscribedFeed {
         Gql(self.subscription.crawl_policy)
     }
 
-    async fn feed(&self, cx: &Context<'_>) -> Result<Option<object::Feed<'_>>> {
+    async fn feed(&self, cx: &Context<'_>) -> Result<object::Feed> {
         let loader = cx.data::<DataLoader<FeedLoader>>()?;
-        let meta = loader.load_one(self.subscription.feed_id).await?;
-        Ok(meta.map(|meta| object::Feed {
+        let meta = loader
+            .load_one(self.subscription.feed_id)
+            .await?
+            .ok_or_else(|| async_graphql::Error::new("Missing feed for subscription"))?;
+        Ok(object::Feed {
             meta,
-            subscription_labels: &self.subscription.labels,
-            entries: &self.entries,
-        }))
+            id: self.subscription.feed_id,
+            subscription: Some(self.clone()),
+            entries: Arc::clone(&self.entries),
+        })
     }
 }
 
-impl From<Subscription> for SubscribedFeed {
-    fn from(subscription: Subscription) -> Self {
-        let entries = Arc::new(SubscriptionFeedEntries::new(vec![
-            subscription.feed_url.clone(),
-        ]));
-        Self {
-            subscription,
-            entries,
-        }
-    }
-}
-
-impl SubscribedFeed {
+impl Subscription {
     fn connection(page: Subscriptions) -> Connection<String, Self> {
         let urls = page
             .nodes
@@ -111,7 +95,7 @@ impl SubscribedFeed {
         for subscription in page.nodes {
             let cursor = SubscriptionCursor::from(&subscription).encode();
             let node = Self {
-                subscription,
+                subscription: Arc::new(subscription),
                 entries: Arc::clone(&entries),
             };
             connection.edges.push(Edge::new(cursor, node));
@@ -152,12 +136,15 @@ struct FeedRegistry;
 
 #[Object]
 impl FeedRegistry {
-    async fn subscription(&self, cx: &Context<'_>, url: FeedUrl) -> Result<Option<SubscribedFeed>> {
-        let key = SubscriptionKey::new(subscriber_id(cx), url);
-        Ok(registry(cx)
-            .get_subscription(&key)
-            .await?
-            .map(SubscribedFeed::from))
+    #[expect(
+        clippy::unused_async,
+        reason = "async-graphql requires an async resolver"
+    )]
+    async fn subscription(&self, subscription_id: ID) -> Result<Option<Subscription>> {
+        let _ = subscription_id;
+        Err(async_graphql::Error::new(
+            "Subscription lookup by ID is not implemented yet",
+        ))
     }
 
     async fn subscriptions(
@@ -166,7 +153,7 @@ impl FeedRegistry {
         sort: SubscriptionSortInput,
         after: Option<String>,
         #[graphql(default = 20)] first: Option<i32>,
-    ) -> Result<Connection<String, SubscribedFeed>> {
+    ) -> Result<Connection<String, Subscription>> {
         let after = after
             .as_deref()
             .map(SubscriptionCursor::decode)
@@ -182,7 +169,7 @@ impl FeedRegistry {
                 },
             })
             .await?;
-        Ok(SubscribedFeed::connection(page))
+        Ok(Subscription::connection(page))
     }
 
     async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Gql<timeline::Timeline>>> {
@@ -281,7 +268,7 @@ impl From<timeline::TimelineEntry> for TimelineEntry {
         let order_time = Gql(node.entry.order_key().as_datetime());
         Self {
             order_time,
-            entry: node.subscribed_entry.into(),
+            entry: node.entry.entry().clone().into(),
         }
     }
 }
@@ -335,10 +322,10 @@ impl From<query::TimelineChange> for TimelineChange {
     }
 }
 
-pub(crate) struct Query;
+pub(crate) struct QueryRoot;
 
 #[Object]
-impl Query {
+impl QueryRoot {
     async fn feed_registry(&self) -> FeedRegistry {
         FeedRegistry
     }

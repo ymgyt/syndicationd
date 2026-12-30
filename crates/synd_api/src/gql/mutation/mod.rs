@@ -32,7 +32,7 @@ impl ResponseStatus {
 }
 
 #[derive(InputObject)]
-struct SubscribeFeedInput {
+struct SubscribeInput {
     url: FeedUrl,
     /// Subscription labels as a JSON object. Defaults to an empty object.
     labels: Option<Json<SubscriptionLabels>>,
@@ -92,7 +92,7 @@ impl PollingPolicyInput {
     }
 }
 
-#[Object(name = "SubscribeFeedPayload")]
+#[Object(name = "SubscribeOutput")]
 impl Gql<SubscribeFeedOutput> {
     async fn status(&self) -> ResponseStatus {
         ResponseStatus::ok()
@@ -127,11 +127,11 @@ enum SubscribeDisposition {
 }
 
 #[derive(InputObject)]
-struct UnsubscribeFeedInput {
+struct UnsubscribeInput {
     url: FeedUrl,
 }
 
-#[Object(name = "UnsubscribeFeedPayload")]
+#[Object(name = "UnsubscribeOutput")]
 impl Gql<UnsubscribeFeedOutput> {
     async fn status(&self) -> ResponseStatus {
         ResponseStatus::ok()
@@ -166,10 +166,10 @@ impl Gql<CreateTimelineOutput> {
     }
 }
 
-pub(crate) struct Mutation;
+pub(crate) struct MutationRoot;
 
 #[Object]
-impl Mutation {
+impl MutationRoot {
     async fn create_timeline(
         &self,
         cx: &Context<'_>,
@@ -185,10 +185,10 @@ impl Mutation {
         Ok(Gql(output))
     }
 
-    async fn subscribe_feed(
+    async fn subscribe(
         &self,
         cx: &Context<'_>,
-        input: SubscribeFeedInput,
+        input: SubscribeInput,
     ) -> async_graphql::Result<Gql<SubscribeFeedOutput>> {
         let subscriber_id = subscriber_id(cx);
         let crawl_policy = input
@@ -207,10 +207,10 @@ impl Mutation {
         Ok(Gql(out))
     }
 
-    async fn unsubscribe_feed(
+    async fn unsubscribe(
         &self,
         cx: &Context<'_>,
-        input: UnsubscribeFeedInput,
+        input: UnsubscribeInput,
     ) -> async_graphql::Result<Gql<UnsubscribeFeedOutput>> {
         let out = registry(cx)
             .unsubscribe(UnsubscribeFeedCommand {

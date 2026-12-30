@@ -5,14 +5,14 @@ mod feed_entries;
 mod loader;
 pub(crate) use loader::FeedLoader;
 mod query;
-pub(crate) use query::Query;
+pub(crate) use query::QueryRoot;
 
 mod mutation;
 use async_graphql::{Schema, SchemaBuilder};
-pub(crate) use mutation::Mutation;
+pub(crate) use mutation::MutationRoot;
 
 mod subscription;
-pub(crate) use subscription::RegistrySubscription;
+pub(crate) use subscription::SubscriptionRoot;
 
 use crate::{dependency::LiveFeedRegistry, principal::Principal};
 use synd_registry::SubscriberId;
@@ -20,7 +20,7 @@ use synd_registry::SubscriberId;
 pub(crate) mod object;
 mod scalar;
 
-pub(crate) type SyndSchema = Schema<Query, Mutation, RegistrySubscription>;
+pub(crate) type SyndSchema = Schema<QueryRoot, MutationRoot, SubscriptionRoot>;
 
 pub(crate) mod handler {
     use async_graphql::{Data, http::GraphiQLSource};
@@ -91,8 +91,8 @@ pub(crate) mod handler {
 }
 
 #[must_use]
-pub(crate) fn schema_builder() -> SchemaBuilder<Query, Mutation, RegistrySubscription> {
-    let schema = Schema::build(Query, Mutation, RegistrySubscription);
+pub(crate) fn schema_builder() -> SchemaBuilder<QueryRoot, MutationRoot, SubscriptionRoot> {
+    let schema = Schema::build(QueryRoot, MutationRoot, SubscriptionRoot);
 
     if cfg!(not(feature = "introspection")) {
         schema

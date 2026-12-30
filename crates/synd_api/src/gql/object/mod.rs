@@ -5,19 +5,20 @@ use async_graphql::{
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
 };
 use serde_json::Value;
+use synd_domain::feed::FeedId;
 use synd_feed::{
     entry::{self, Entry as SyndFeedEntry},
-    types::{self, FeedType, FeedUrl, SubscriptionLabels},
+    types::{self, FeedType, FeedUrl},
 };
-use synd_registry::query::SubscribedEntry;
 use synd_support::html::HtmlConverter;
 
-use crate::gql::{adaptor::Gql, feed_entries::SubscriptionFeedEntries, registry};
+use crate::gql::{
+    adaptor::Gql, feed_entries::SubscriptionFeedEntries, query::Subscription, registry,
+};
 
-use self::{excerpt::EntryExcerpt, id::FeedIdV1};
+use self::excerpt::EntryExcerpt;
 
 mod excerpt;
-pub mod id;
 
 #[Object(name = "EntryCategory")]
 impl Gql<&entry::EntryCategory> {
@@ -58,6 +59,21 @@ impl Gql<&types::Link> {
 
     async fn length(&self) -> Option<u64> {
         self.0.length()
+    }
+}
+
+#[Object(name = "Generator")]
+impl Gql<&types::Generator> {
+    async fn content(&self) -> &str {
+        self.0.content()
+    }
+
+    async fn uri(&self) -> Option<&str> {
+        self.0.uri()
+    }
+
+    async fn version(&self) -> Option<&str> {
+        self.0.version()
     }
 }
 
@@ -113,7 +129,7 @@ impl Gql<&entry::Content> {
 }
 
 pub(crate) struct Entry {
-    feed: Arc<FeedMeta>,
+    feed: Option<Arc<Feed>>,
     entry: SyndFeedEntry,
 }
 
@@ -127,8 +143,15 @@ impl Entry {
     }
 
     /// Feed of this entry
-    async fn feed(&self) -> &FeedMeta {
-        &self.feed
+    #[expect(
+        clippy::unused_async,
+        reason = "async-graphql requires an async resolver"
+    )]
+    async fn feed(&self) -> async_graphql::Result<&Feed> {
+        // TODO: Resolve the timeline entry feed by FeedId.
+        self.feed.as_deref().ok_or_else(|| {
+            async_graphql::Error::new("Timeline entry feed lookup is not implemented")
+        })
     }
     /// Entry title
     async fn title(&self) -> Option<&str> {
@@ -205,35 +228,31 @@ impl Entry {
     }
 }
 
-impl From<SubscribedEntry> for Entry {
-    fn from(node: SubscribedEntry) -> Self {
-        Self {
-            feed: Arc::new(FeedMeta {
-                meta: node.feed_meta,
-                subscription_labels: node.subscription_labels,
-            }),
-            entry: node.entry,
-        }
+impl From<SyndFeedEntry> for Entry {
+    fn from(entry: SyndFeedEntry) -> Self {
+        Self { feed: None, entry }
     }
 }
 
-pub(super) struct Feed<'a> {
+#[derive(Clone)]
+pub(super) struct Feed {
+    pub(super) id: FeedId,
     pub(super) meta: types::FeedMeta,
-    pub(super) entries: &'a SubscriptionFeedEntries,
-    pub(super) subscription_labels: &'a SubscriptionLabels,
+    pub(super) entries: Arc<SubscriptionFeedEntries>,
+    pub(super) subscription: Option<Subscription>,
 }
 
 type FeedEntriesConnection =
     Connection<usize, Entry, EmptyFields, EmptyFields, FeedEntryConnectionName, FeedEntryEdgeName>;
 
 #[Object]
-impl Feed<'_> {
+impl Feed {
     /// Feed Id
     async fn id(&self) -> ID {
-        FeedIdV1::new(self.meta.url()).into()
+        ID(self.id.to_string())
     }
 
-    /// Undering feed specification
+    /// Feed format
     async fn r#type(&self) -> FeedType {
         self.meta.r#type()
     }
@@ -249,7 +268,7 @@ impl Feed<'_> {
     }
 
     /// The time at which the feed was last modified
-    async fn updated(&self) -> Option<Gql<types::Time>> {
+    async fn updated_at(&self) -> Option<Gql<types::Time>> {
         self.meta.updated().map(Gql)
     }
 
@@ -264,14 +283,11 @@ impl Feed<'_> {
             .entries
             .page(registry(cx), self.meta.url(), first)
             .await?;
-        let feed = Arc::new(FeedMeta {
-            meta: self.meta.clone(),
-            subscription_labels: self.subscription_labels.clone(),
-        });
+        let feed = Arc::new(self.clone());
         let mut connection = Connection::new(false, page.has_next_page);
         for (index, entry) in page.entries.into_iter().enumerate() {
             let node = Entry {
-                feed: Arc::clone(&feed),
+                feed: Some(Arc::clone(&feed)),
                 entry,
             };
             connection.edges.push(Edge::new(index, node));
@@ -279,20 +295,8 @@ impl Feed<'_> {
         Ok(connection)
     }
 
-    /// Feed author names
-    async fn authors(&self) -> Connection<usize, String> {
-        let mut c = Connection::new(false, false);
-        c.edges.extend(
-            self.meta
-                .authors()
-                .iter()
-                .enumerate()
-                .filter_map(|(idx, author)| {
-                    author.name().map(|name| Edge::new(idx, name.to_owned()))
-                }),
-        );
-
-        c
+    async fn authors(&self) -> Vec<Gql<&types::Person>> {
+        self.meta.authors().iter().map(Gql).collect()
     }
 
     /// Description of feed
@@ -300,33 +304,20 @@ impl Feed<'_> {
         self.meta.description().map(synd_feed::types::Text::content)
     }
 
-    async fn links(&self) -> Connection<usize, Gql<&types::Link>> {
-        let mut c = Connection::new(false, false);
-        c.edges.extend(
-            self.meta
-                .links()
-                .iter()
-                .map(Gql)
-                .enumerate()
-                .map(|(idx, link)| Edge::new(idx, link)),
-        );
-
-        c
+    async fn links(&self) -> Vec<Gql<&types::Link>> {
+        self.meta.links().iter().map(Gql).collect()
     }
 
     async fn website_url(&self) -> Option<&str> {
         self.meta.website_url()
     }
 
-    async fn generator(&self) -> Option<&str> {
-        self.meta
-            .generator()
-            .map(synd_feed::types::Generator::content)
+    async fn generator(&self) -> Option<Gql<&types::Generator>> {
+        self.meta.generator().map(Gql)
     }
 
-    /// Labels this subscriber assigned to the feed.
-    async fn labels(&self) -> Json<&SubscriptionLabels> {
-        Json(self.subscription_labels)
+    async fn subscription(&self) -> Option<&Subscription> {
+        self.subscription.as_ref()
     }
 }
 
@@ -346,37 +337,10 @@ impl EdgeNameType for FeedEntryEdgeName {
     }
 }
 
-struct FeedMeta {
-    meta: types::FeedMeta,
-    subscription_labels: SubscriptionLabels,
-}
-
-#[Object]
-impl FeedMeta {
-    /// Title of the feed
-    async fn title(&self) -> Option<&str> {
-        self.meta.title().map(types::Text::content)
-    }
-
-    /// Url of the feed
-    async fn url(&self) -> &FeedUrl {
-        self.meta.url()
-    }
-
-    /// Labels this subscriber assigned to the feed.
-    async fn labels(&self) -> Json<&SubscriptionLabels> {
-        Json(&self.subscription_labels)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use async_graphql::{EmptyMutation, EmptySubscription, Schema, value};
-    use synd_feed::{
-        feed::service::FeedService,
-        types::{FeedUrl, SubscriptionLabels},
-    };
-    use synd_registry::query::SubscribedEntry;
+    use synd_feed::{feed::service::FeedService, types::FeedUrl};
 
     use super::Entry;
 
@@ -388,11 +352,7 @@ mod tests {
             </entry></feed>"#;
         let url = FeedUrl::parse("https://example.com/feed").unwrap();
         let feed = FeedService::parse_feed(url, xml.as_bytes()).unwrap();
-        let entry = Entry::from(SubscribedEntry {
-            entry: feed.entries().next().unwrap().clone(),
-            feed_meta: feed.meta().clone(),
-            subscription_labels: SubscriptionLabels::default(),
-        });
+        let entry = Entry::from(feed.entries().next().unwrap().clone());
         let response = Schema::build(entry, EmptyMutation, EmptySubscription)
             .finish()
             .execute(

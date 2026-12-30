@@ -61,9 +61,8 @@ mod tests {
     use async_graphql::{EmptyMutation, EmptySubscription, Schema, value};
     use synd_feed::{
         entry::{Content, EntryId},
-        types::{FeedMeta, FeedType, FeedUrl, SubscriptionLabels, Text},
+        types::Text,
     };
-    use synd_registry::query::SubscribedEntry;
     use synd_support::html::{Article, ArticleRequest, DefaultHtmlConverter, Excerpt};
 
     use super::{Entry, ExcerptRequest, HtmlConvError, HtmlConverter};
@@ -89,21 +88,9 @@ mod tests {
                     .build()
             }))
             .build();
-        let meta = FeedMeta::builder()
-            .url(FeedUrl::parse("https://example.com/feed").unwrap())
-            .feed_type(FeedType::Atom)
-            .build();
-        Schema::build(
-            object::Entry::from(SubscribedEntry {
-                entry,
-                feed_meta: meta,
-                subscription_labels: SubscriptionLabels::default(),
-            }),
-            EmptyMutation,
-            EmptySubscription,
-        )
-        .data(converter)
-        .finish()
+        Schema::build(object::Entry::from(entry), EmptyMutation, EmptySubscription)
+            .data(converter)
+            .finish()
     }
 
     #[tokio::test]

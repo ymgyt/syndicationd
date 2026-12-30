@@ -8,7 +8,7 @@ use synd_registry::api::{
 
 use crate::gql::{adaptor::Gql, registry, subscriber_id};
 
-pub(crate) struct RegistrySubscription;
+pub(crate) struct SubscriptionRoot;
 
 #[derive(Union)]
 enum FeedEvent {
@@ -103,7 +103,7 @@ impl Gql<ApiTimelineChanged> {
 }
 
 #[Subscription]
-impl RegistrySubscription {
+impl SubscriptionRoot {
     // async-graphql requires subscription stream resolvers to be async.
     #[allow(clippy::unused_async)]
     async fn feed_events(
