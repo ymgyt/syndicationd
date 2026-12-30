@@ -20,7 +20,7 @@ mod labels;
 pub use labels::{Labels, SubscriptionLabels};
 
 mod url;
-pub use url::FeedUrl;
+pub use url::{FeedUrl, FeedUrlError};
 
 mod feed_type;
 pub use feed_type::FeedType;

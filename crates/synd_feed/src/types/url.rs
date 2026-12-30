@@ -1,4 +1,4 @@
-use std::{borrow::Borrow, fmt};
+use std::{borrow::Borrow, fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -23,11 +23,19 @@ impl Borrow<Url> for FeedUrl {
     }
 }
 
+impl FromStr for FeedUrl {
+    type Err = FeedUrlError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
+    }
+}
+
 impl TryFrom<&str> for FeedUrl {
     type Error = FeedUrlError;
 
     fn try_from(s: &str) -> Result<Self, Self::Error> {
-        Url::parse(s).map(FeedUrl).map_err(FeedUrlError::InvalidUrl)
+        Self::parse(s)
     }
 }
 
@@ -64,8 +72,10 @@ impl FeedUrl {
         self.0.as_str()
     }
 
-    pub fn parse(input: &str) -> Result<Self, url::ParseError> {
-        Url::parse(input).map(FeedUrl)
+    pub fn parse(input: &str) -> Result<Self, FeedUrlError> {
+        Url::parse(input)
+            .map(Self)
+            .map_err(FeedUrlError::InvalidUrl)
     }
 }
 

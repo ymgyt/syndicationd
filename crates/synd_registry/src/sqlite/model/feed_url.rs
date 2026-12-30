@@ -12,7 +12,7 @@ impl From<&types::FeedUrl> for FeedUrl {
 }
 
 impl TryFrom<FeedUrl> for types::FeedUrl {
-    type Error = url::ParseError;
+    type Error = types::FeedUrlError;
 
     fn try_from(url: FeedUrl) -> Result<Self, Self::Error> {
         Self::parse(&url.0)
