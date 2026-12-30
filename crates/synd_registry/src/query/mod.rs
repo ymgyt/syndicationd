@@ -8,7 +8,6 @@ pub use sort::{Sort, SortDirection};
 pub(crate) use crate::timeline::query::TimelineChangeIteratorExt;
 
 pub use crate::{
-    entry::SubscribedEntry,
     feed::query::FeedEntriesPage,
     subscription::query::{
         SubscriptionCursor, SubscriptionCursorError, SubscriptionSortKey, Subscriptions,

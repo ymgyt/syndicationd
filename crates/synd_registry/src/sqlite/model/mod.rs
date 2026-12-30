@@ -13,7 +13,6 @@ mod subscriber_id;
 mod subscription;
 mod subscription_request;
 mod timeline;
-pub(crate) mod view;
 
 use crate::{RegistryDbError, RegistryDbResult};
 use chrono::{DateTime, TimeDelta, Utc};

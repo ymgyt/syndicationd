@@ -145,19 +145,15 @@ impl Db {
         &self,
         query: TimelineEntriesQuery,
     ) -> RegistryDbResult<TimelineEntriesPage> {
-        type E = model::view::TimelineEntryView;
-
-        E::filter(E::fields().timeline_id().eq(query.timeline_id.as_db()))
-            .filter(E::in_time_range(query.since, query.until))
-            .filter(E::after_cursor(query.after.as_ref()))
-            .order_by(E::fields().order_time().desc())
-            .order_by(E::fields().entry_id().desc())
-            .limit(query.first.with_lookahead())
-            .exec(&mut self.inner.clone())
-            .await?
-            .into_iter()
-            .map(TimelineEntry::try_from)
-            .collect_page(query.first, |entry| entry.cursor.clone())
+        self.with_read_tx(async |tx| {
+            model::TimelineEntry::for_timeline(&query)
+                .exec(&mut tx.inner)
+                .await?
+                .into_iter()
+                .map(TimelineEntry::try_from)
+                .collect_page(query.first, |entry| entry.into())
+        })
+        .await
     }
 
     /// Lists changes after a known position in this timeline.
@@ -165,19 +161,16 @@ impl Db {
         &self,
         query: TimelineChangesQuery,
     ) -> RegistryDbResult<TimelineChangesPage> {
-        type T = model::Timeline;
-        type E = model::view::TimelineEntryChangeView;
-
         self.with_read_tx(async |tx| {
             let timeline_id = query.timeline_id.as_db();
-            let Some(last_seq) = T::last_seq_for(timeline_id).exec(&mut tx.inner).await? else {
+            let Some(last_seq) = model::Timeline::last_seq_for(timeline_id)
+                .exec(&mut tx.inner)
+                .await?
+            else {
                 return Ok(TimelineChangesPage::default());
             };
 
-            E::filter(E::fields().timeline_id().eq(timeline_id))
-                .filter(E::fields().seq().gt(query.since))
-                .order_by(E::fields().seq().asc())
-                .limit(query.limit.with_lookahead())
+            model::TimelineEntry::changes_since(&query)
                 .exec(&mut tx.inner)
                 .await?
                 .into_iter()

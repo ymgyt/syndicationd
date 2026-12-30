@@ -12,7 +12,7 @@ pub(crate) struct Entry {
     #[key]
     #[column("entry_id")]
     id: String,
-    feed_id: FeedId,
+    pub(super) feed_id: FeedId,
     #[belongs_to(key = feed_id, references = id)]
     feed: Deferred<Feed>,
     #[column("entry_json", type = text)]

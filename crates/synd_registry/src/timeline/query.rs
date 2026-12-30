@@ -2,12 +2,10 @@ use std::fmt;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use synd_feed::entry::EntryId;
+use synd_feed::entry::{EntryId, SyndEntry};
 use thiserror::Error;
 
-use crate::{
-    entry::SubscribedEntry, query::Page, subscription::SubscriberId, timeline::TimelineId,
-};
+use crate::{FeedId, query::Page, subscription::SubscriberId, timeline::TimelineId};
 
 #[derive(Debug, Clone)]
 pub struct TimelinesQuery {
@@ -75,11 +73,20 @@ pub enum TimelineEntryCursorError {
     Invalid(serde_json::Error),
 }
 
-/// A subscriber's entry and its position on the timeline.
+/// An article on a timeline and the feed it belongs to.
 #[derive(Debug, Clone)]
 pub struct TimelineEntry {
-    pub subscribed_entry: SubscribedEntry,
-    pub cursor: TimelineEntryCursor,
+    pub entry: SyndEntry,
+    pub feed_id: FeedId,
+}
+
+impl From<&TimelineEntry> for TimelineEntryCursor {
+    fn from(node: &TimelineEntry) -> Self {
+        Self::new(
+            node.entry.order_key().as_datetime(),
+            node.entry.entry().id().clone(),
+        )
+    }
 }
 
 /// A page of entries in timeline display order.

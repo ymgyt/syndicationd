@@ -62,7 +62,6 @@ impl Db {
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
             EventCursor, EventJournal, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
             SubscriptionRequest, SubscriptionRequestCrawl, Timeline, TimelineEntry,
-            view::{TimelineEntryChangeView, TimelineEntryView},
         };
         debug!(database = %path.display(), "Connecting to SQLite");
         let inner = toasty::Db::builder()
@@ -83,9 +82,7 @@ impl Db {
                 SubscriptionRequest,
                 SubscriptionRequestCrawl,
                 Timeline,
-                TimelineEntry,
-                TimelineEntryView,
-                TimelineEntryChangeView
+                TimelineEntry
             ))
             .max_pool_size(SQLITE_MAX_CONNECTIONS)
             .build(

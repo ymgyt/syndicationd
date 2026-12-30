@@ -1,13 +1,17 @@
+use chrono::{DateTime, Utc};
+use synd_feed::entry::EntryId;
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
-    stmt::{Query, Timestamp},
+    stmt::{Expr, IntoExpr, Query, Timestamp},
 };
 use uuid::Uuid;
 
 use super::{AsDb, Entry, SubscriberId, utc_datetime};
 use crate::{
-    RegistryDbResult,
+    RegistryDbError, RegistryDbResult,
+    query::{TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineEntryCursor},
+    sqlite::pagination::PageSizeExt,
     timeline::{self, Filter},
 };
 
@@ -121,6 +125,75 @@ pub(crate) struct TimelineEntry {
     #[belongs_to(key = entry_id, references = id)]
     entry: Deferred<Entry>,
     order_time: String,
-    seq: i64,
+    pub(crate) seq: i64,
     deleted: bool,
+}
+
+impl TimelineEntry {
+    pub(crate) fn for_timeline(query: &TimelineEntriesQuery) -> QueryMany<Self> {
+        let active = Timeline::by_id(query.timeline_id.as_db()).select(Timeline::fields().id());
+        let fields = Self::fields();
+        Self::filter(fields.timeline_id().in_query(active))
+            .filter(fields.deleted().eq(false))
+            .filter(Self::in_time_range(query.since, query.until))
+            .filter(Self::after_cursor(query.after.as_ref()))
+            .order_by(fields.order_time().desc())
+            .order_by(fields.entry_id().desc())
+            .limit(query.first.with_lookahead())
+            .include(fields.entry())
+    }
+
+    pub(crate) fn changes_since(query: &TimelineChangesQuery) -> QueryMany<Self> {
+        let fields = Self::fields();
+        Self::filter(fields.timeline_id().eq(query.timeline_id.as_db()))
+            .filter(fields.seq().gt(query.since))
+            .order_by(fields.seq().asc())
+            .limit(query.limit.with_lookahead())
+            .include(fields.entry())
+    }
+
+    fn in_time_range(since: Option<DateTime<Utc>>, until: Option<DateTime<Utc>>) -> Expr<bool> {
+        let lower = since.map(|time| Self::fields().order_time().ge(time.to_rfc3339()));
+        let upper = until.map(|time| Self::fields().order_time().lt(time.to_rfc3339()));
+        Expr::and_all(lower.into_iter().chain(upper))
+    }
+
+    fn after_cursor(after: Option<&TimelineEntryCursor>) -> Expr<bool> {
+        match after {
+            Some(cursor) => (Self::fields().order_time(), Self::fields().entry_id())
+                .into_expr()
+                .lt((cursor.order_time().to_rfc3339(), cursor.entry_id().as_str())),
+            None => true.into_expr(),
+        }
+    }
+}
+
+impl TryFrom<TimelineEntry> for timeline::TimelineEntry {
+    type Error = RegistryDbError;
+
+    fn try_from(row: TimelineEntry) -> Result<Self, Self::Error> {
+        if row.entry.is_unloaded() {
+            return Err(RegistryDbError::invariant(
+                "timeline entry loaded without its article",
+            ));
+        }
+        let entry = row.entry.into_inner();
+        Ok(Self {
+            feed_id: entry.feed_id.into(),
+            entry: entry.try_into()?,
+        })
+    }
+}
+
+impl TryFrom<TimelineEntry> for TimelineChange {
+    type Error = RegistryDbError;
+
+    fn try_from(row: TimelineEntry) -> Result<Self, Self::Error> {
+        if row.deleted {
+            return Ok(Self::Remove {
+                entry_id: EntryId::parse(row.entry_id).map_err(RegistryDbError::permanent)?,
+            });
+        }
+        Ok(Self::Upsert(Box::new(row.try_into()?)))
+    }
 }
