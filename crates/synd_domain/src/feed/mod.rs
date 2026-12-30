@@ -5,6 +5,7 @@ use jiff::Timestamp;
 
 use crate::macros::define_uuid_id;
 
+pub mod entry;
 mod generator;
 mod link;
 mod person;
