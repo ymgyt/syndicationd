@@ -27,3 +27,6 @@ default:
 changelog target:
     nu "{{justfile_directory() / 'etc/scripts/changelog.nu'}}" "{{target}}"
 
+# Browse the API schema without starting the daemon
+graphiql:
+    cargo run -p synd-api --features introspection --example graphiql

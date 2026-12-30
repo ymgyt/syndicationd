@@ -14,3 +14,9 @@ pub mod session;
 pub mod shutdown;
 
 pub use error::{Error, Result};
+
+/// Exposes the API schema for local documentation without running application resolvers.
+#[cfg(feature = "introspection")]
+pub fn introspection_schema() -> impl async_graphql::Executor {
+    gql::schema_builder().introspection_only().finish()
+}
