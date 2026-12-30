@@ -54,6 +54,11 @@ impl Gql<Entry> {
         self.0.content()
     }
 
+    /// Stable timestamp used to order entries on a timeline.
+    async fn order_time(&self) -> Gql<Time> {
+        Gql(self.0.order_time())
+    }
+
     async fn updated_at(&self) -> Option<Gql<Time>> {
         self.0.updated_at().map(Gql)
     }

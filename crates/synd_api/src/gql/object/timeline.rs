@@ -37,7 +37,7 @@ impl Gql<Timeline> {
         #[graphql(default = 20)] first: Option<i32>,
         #[graphql(desc = "Include entries at or after this orderTime.")] since: Option<Gql<Time>>,
         #[graphql(desc = "Include entries before this orderTime.")] until: Option<Gql<Time>>,
-    ) -> Result<Connection<String, TimelineEntry>> {
+    ) -> Result<Connection<String, Gql<Entry>>> {
         let query = TimelineEntriesQuery {
             timeline_id: self.0.id,
             after: after
@@ -75,30 +75,12 @@ impl Gql<Timeline> {
     }
 }
 
-/// Entry as it appears on one timeline: display position and content.
-#[derive(SimpleObject)]
-struct TimelineEntry {
-    /// Display position on the timeline
-    order_time: Gql<Time>,
-    entry: Gql<Entry>,
-}
-
-impl From<Entry> for TimelineEntry {
-    fn from(node: Entry) -> Self {
-        let order_time = Gql(node.order_time());
-        Self {
-            order_time,
-            entry: Gql(node),
-        }
-    }
-}
-
-impl From<Gql<TimelineEntriesPage>> for Connection<String, TimelineEntry> {
+impl From<Gql<TimelineEntriesPage>> for Connection<String, Gql<Entry>> {
     fn from(Gql(page): Gql<TimelineEntriesPage>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = TimelineEntryCursor::from(&node).encode();
-            Edge::new(cursor, TimelineEntry::from(node))
+            Edge::new(cursor, Gql(node))
         }));
         connection
     }
@@ -121,7 +103,7 @@ enum TimelineChange {
 
 #[derive(SimpleObject)]
 struct TimelineChangeUpsert {
-    timeline_entry: Box<TimelineEntry>,
+    entry: Box<Gql<Entry>>,
 }
 
 #[derive(SimpleObject)]
@@ -133,7 +115,7 @@ impl From<query::TimelineChange> for TimelineChange {
     fn from(change: query::TimelineChange) -> Self {
         match change {
             query::TimelineChange::Upsert(node) => Self::Upsert(TimelineChangeUpsert {
-                timeline_entry: Box::new(TimelineEntry::from(*node)),
+                entry: Box::new(Gql(*node)),
             }),
             query::TimelineChange::Remove { entry_id } => Self::Remove(TimelineChangeRemove {
                 entry_id: entry_id.to_string(),
