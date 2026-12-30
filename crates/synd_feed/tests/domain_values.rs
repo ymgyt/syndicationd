@@ -55,7 +55,7 @@ fn domain_values_are_publicly_constructible() {
     assert_eq!(author.name(), Some("Author"));
     assert_eq!(link.href(), "https://example.com/entry");
 
-    assert_eq!(entry.website_url(FeedType::Atom), Some(link.href()));
+    assert_eq!(entry.website_url(), Some(link.href()));
     assert_eq!(feed.meta().title().map(Text::content), Some("Entry title"));
     assert_eq!(feed.entries().next(), Some(&entry));
 

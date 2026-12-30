@@ -110,11 +110,30 @@ where
     Ok(name.filter(|name| !name.trim().is_empty()))
 }
 
+/// The resource identified by a comment link in a feed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkTarget {
+    Comments,
+    CommentsFeed,
+}
+
+impl From<feedrs::LinkTarget> for LinkTarget {
+    fn from(target: feedrs::LinkTarget) -> Self {
+        match target {
+            feedrs::LinkTarget::Comments => Self::Comments,
+            feedrs::LinkTarget::CommentsFeed => Self::CommentsFeed,
+        }
+    }
+}
+
 /// Link relation declared by a feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Builder)]
 #[serde(rename_all = "snake_case")]
 pub struct Link {
     href: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<LinkTarget>,
     rel: Option<String>,
     media_type: Option<String>,
     href_lang: Option<String>,
@@ -131,6 +150,13 @@ impl Link {
     /// Returns the target URI for editing.
     pub fn href_mut(&mut self) -> &mut String {
         &mut self.href
+    }
+
+    pub(crate) fn is_comment_link(&self) -> bool {
+        matches!(
+            self.target,
+            Some(LinkTarget::Comments | LinkTarget::CommentsFeed)
+        )
     }
 
     /// Returns the link relation, such as `self` or `alternate`.
@@ -163,6 +189,7 @@ impl From<feedrs::Link> for Link {
     fn from(value: feedrs::Link) -> Self {
         Self {
             href: value.href,
+            target: value.target.map(Into::into),
             rel: value.rel,
             media_type: value.media_type,
             href_lang: value.href_lang,
@@ -357,7 +384,7 @@ impl Feed {
     }
 }
 
-pub(crate) mod link {
+mod link {
     use tracing::warn;
 
     use crate::types::{FeedType, Link};

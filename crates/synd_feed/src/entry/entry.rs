@@ -5,7 +5,7 @@ use feed_rs::model as feedrs;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::types::{FeedType, FeedUrl, Link, Person, Text, Time, link};
+use crate::types::{FeedType, FeedUrl, Link, Person, Text, Time};
 
 use super::{Content, EntryId, EntryIdError};
 
@@ -116,8 +116,22 @@ impl Entry {
         self.categories = normalize_categories(categories.into_iter().collect());
     }
 
-    pub fn website_url(&self, feed_type: FeedType) -> Option<&str> {
-        link::find_website_url(feed_type, &self.links)
+    /// Prefer an alternate link, then an untyped article link from RSS or JSON Feed.
+    pub fn website_url(&self) -> Option<&str> {
+        let mut fallback = None;
+        for link in &self.links {
+            if link.is_comment_link() {
+                continue;
+            }
+            match link.rel() {
+                Some("alternate") => return Some(link.href()),
+                None if link.media_type().is_none() && fallback.is_none() => {
+                    fallback = Some(link.href());
+                }
+                _ => {}
+            }
+        }
+        fallback
     }
 }
 
