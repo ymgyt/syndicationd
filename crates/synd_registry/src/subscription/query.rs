@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::{feed::FeedId, subscription::Subscription};
+use synd_domain::subscription::{Subscription, SubscriptionId};
 use thiserror::Error;
 
 use crate::query::{Page, Pagination};
@@ -12,12 +12,12 @@ pub enum SubscriptionSortKey {
     SubscribedAt,
 }
 
-/// Position in subscription order, using the feed ID to break timestamp ties.
+/// Position in subscription order, using the subscription ID to break timestamp ties.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscriptionCursor {
     pub subscribed_at: Timestamp,
-    pub feed_id: FeedId,
+    pub subscription_id: SubscriptionId,
 }
 
 impl SubscriptionCursor {
@@ -40,7 +40,7 @@ impl From<&Subscription> for SubscriptionCursor {
     fn from(subscription: &Subscription) -> Self {
         Self {
             subscribed_at: subscription.subscribed_at,
-            feed_id: subscription.feed_id,
+            subscription_id: subscription.id,
         }
     }
 }
