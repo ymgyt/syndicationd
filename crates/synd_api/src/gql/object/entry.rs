@@ -2,17 +2,21 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use async_graphql::{ID, Json, Object};
 use serde_json::Value;
+use synd_domain::feed::Feed;
 use synd_feed::{
     entry::{self, Entry as SyndFeedEntry},
     types,
 };
 use synd_support::html::HtmlConverter;
 
-use super::{Feed, excerpt::EntryExcerpt};
+use super::{
+    excerpt::EntryExcerpt,
+    feed::{Link, Person},
+};
 use crate::gql::adaptor::Gql;
 
 pub(super) struct Entry {
-    pub(super) feed: Option<Arc<Feed>>,
+    pub(super) feed: Option<Arc<Gql<Feed>>>,
     pub(super) entry: SyndFeedEntry,
 }
 
@@ -30,7 +34,7 @@ impl Entry {
         clippy::unused_async,
         reason = "async-graphql requires an async resolver"
     )]
-    async fn feed(&self) -> async_graphql::Result<&Feed> {
+    async fn feed(&self) -> async_graphql::Result<&Gql<Feed>> {
         // TODO: Resolve the timeline entry feed by FeedId.
         self.feed.as_deref().ok_or_else(|| {
             async_graphql::Error::new("Timeline entry feed lookup is not implemented")
@@ -46,12 +50,12 @@ impl Entry {
         self.entry.title().map(Gql)
     }
 
-    async fn authors(&self) -> Vec<Gql<&types::Person>> {
-        self.entry.authors().iter().map(Gql).collect()
+    async fn authors(&self) -> Vec<Person<'_>> {
+        self.entry.authors().iter().map(Into::into).collect()
     }
 
-    async fn links(&self) -> Vec<Gql<&types::Link>> {
-        self.entry.links().iter().map(Gql).collect()
+    async fn links(&self) -> Vec<Link<'_>> {
+        self.entry.links().iter().map(Into::into).collect()
     }
 
     async fn categories(&self) -> Vec<Gql<&entry::EntryCategory>> {
@@ -163,8 +167,8 @@ impl Gql<&entry::Content> {
         self.0.length()
     }
 
-    async fn src(&self) -> Option<Gql<&types::Link>> {
-        self.0.src().map(Gql)
+    async fn src(&self) -> Option<Link<'_>> {
+        self.0.src().map(Into::into)
     }
 }
 

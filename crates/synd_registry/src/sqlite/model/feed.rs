@@ -57,8 +57,8 @@ impl Feed {
         Ok(Some(meta))
     }
 
-    pub(crate) fn entries_for_url(url: &types::FeedUrl, limit: usize) -> QueryMany<Entry> {
-        Self::filter_by_url(FeedUrl::from(url))
+    pub(crate) fn entries_for_id(id: feed::FeedId, limit: usize) -> QueryMany<Entry> {
+        Self::filter_by_id(id.as_db())
             .current_entries()
             .order_by(Entry::fields().order_time().desc())
             .order_by(Entry::fields().id().desc())

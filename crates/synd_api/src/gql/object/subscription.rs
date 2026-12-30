@@ -4,13 +4,13 @@ use async_graphql::{
     dataloader::DataLoader,
 };
 use synd_domain::{
+    feed::Feed,
     labels::Labels,
     subscription::{CrawlPolicy, PollingPolicy, Subscription},
 };
 use synd_feed::types::Time;
 use synd_registry::query::{SubscriptionCursor, Subscriptions};
 
-use super::Feed;
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
 #[Object(name = "CrawlPolicy")]
@@ -54,18 +54,13 @@ impl Gql<Subscription> {
         Gql(self.0.crawl_policy)
     }
 
-    async fn feed(&self, cx: &Context<'_>) -> Result<Feed> {
+    async fn feed(&self, cx: &Context<'_>) -> Result<Gql<Feed>> {
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
-        let (meta, entries) = loader
+        let feed = loader
             .load_one(self.0.feed_id)
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed for subscription"))?;
-        Ok(Feed {
-            meta,
-            id: self.0.feed_id,
-            subscription: Some(self.clone()),
-            entries,
-        })
+        Ok(Gql(feed))
     }
 }
 

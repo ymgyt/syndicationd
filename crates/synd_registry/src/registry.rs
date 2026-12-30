@@ -1,10 +1,10 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use synd_domain::subscription::{Subscription, SubscriptionId};
-use synd_feed::{
-    feed::service::FeedService,
-    types::{FeedMeta, FeedUrl},
+use synd_domain::{
+    feed::Feed,
+    subscription::{Subscription, SubscriptionId},
 };
+use synd_feed::{feed::service::FeedService, types::FeedUrl};
 use synd_support::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
 
@@ -195,21 +195,21 @@ impl FeedRegistry {
         Ok(self.db.list_last_crawl_results(feed_urls).await?)
     }
 
-    /// Lists the latest observed metadata for the requested feed IDs.
-    pub async fn list_feed_metadata(
+    /// Returns requested feeds with their latest stored snapshot.
+    pub async fn batch_get_feeds(
         &self,
         feed_ids: &[FeedId],
-    ) -> Result<HashMap<FeedId, FeedMeta>, FeedRegistryError> {
-        Ok(self.db.list_feed_metadata(feed_ids).await?)
+    ) -> Result<HashMap<FeedId, Feed>, FeedRegistryError> {
+        Ok(self.db.batch_get_feeds(feed_ids).await?)
     }
 
-    /// Lists the first current entries for each URL, including empty pages.
+    /// Lists current entries for one feed, newest first.
     pub async fn list_feed_entries(
         &self,
-        feed_urls: &[FeedUrl],
-        limit_per_feed: usize,
-    ) -> Result<HashMap<FeedUrl, FeedEntriesPage>, FeedRegistryError> {
-        Ok(self.db.list_feed_entries(feed_urls, limit_per_feed).await?)
+        feed_id: FeedId,
+        first: usize,
+    ) -> Result<FeedEntriesPage, FeedRegistryError> {
+        Ok(self.db.list_feed_entries(feed_id, first).await?)
     }
 
     /// Lists the subscriber's timelines in name order.

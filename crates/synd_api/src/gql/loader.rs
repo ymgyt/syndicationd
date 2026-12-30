@@ -1,13 +1,12 @@
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use async_graphql::{Error, Result, dataloader::Loader};
 use synd_domain::{
-    feed::FeedId,
+    feed::{Feed, FeedId},
     subscription::{Subscription, SubscriptionId},
 };
-use synd_feed::types::FeedMeta;
+use synd_registry::query::FeedEntriesPage;
 
-use super::feed_entries::SubscriptionFeedEntries;
 use crate::dependency::LiveFeedRegistry;
 
 /// Batches registry lookups shared by the GraphQL schema.
@@ -26,21 +25,35 @@ impl Loader<SubscriptionId> for RegistryLoader {
 }
 
 impl Loader<FeedId> for RegistryLoader {
-    type Value = (FeedMeta, Arc<SubscriptionFeedEntries>);
+    type Value = Feed;
     type Error = Error;
 
-    async fn load(&self, ids: &[FeedId]) -> Result<HashMap<FeedId, Self::Value>> {
-        // A batch can span subscribers, and registry errors can contain feed URLs.
-        let feeds = self
-            .0
-            .list_feed_metadata(ids)
+    async fn load(&self, ids: &[FeedId]) -> Result<HashMap<FeedId, Feed>> {
+        self.0
+            .batch_get_feeds(ids)
             .await
-            .map_err(|_| Error::new("Failed to load feed metadata"))?;
-        let urls = feeds.values().map(|meta| meta.url().clone()).collect();
-        let entries = Arc::new(SubscriptionFeedEntries::new(urls));
-        Ok(feeds
-            .into_iter()
-            .map(|(id, meta)| (id, (meta, Arc::clone(&entries))))
-            .collect())
+            .map_err(|_| Error::new("Failed to load feeds"))
+    }
+}
+
+impl Loader<(FeedId, usize)> for RegistryLoader {
+    // A failed read must not fail unrelated feeds in the same batch.
+    type Value = Result<FeedEntriesPage>;
+    type Error = Error;
+
+    async fn load(
+        &self,
+        keys: &[(FeedId, usize)],
+    ) -> Result<HashMap<(FeedId, usize), Self::Value>> {
+        let mut pages = HashMap::with_capacity(keys.len());
+        for &(feed_id, first) in keys {
+            let page = self
+                .0
+                .list_feed_entries(feed_id, first)
+                .await
+                .map_err(|_| Error::new("Failed to load feed entries"));
+            pages.insert((feed_id, first), page);
+        }
+        Ok(pages)
     }
 }

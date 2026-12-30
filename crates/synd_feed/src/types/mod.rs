@@ -9,6 +9,8 @@ use crate::entry::{Entry, IdentifiedEntry, SourceEntry};
 
 pub type Time = jiff::Timestamp;
 
+mod domain;
+
 mod requirement;
 pub use requirement::Requirement;
 

@@ -1,7 +1,10 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
-use synd_domain::subscription::{Subscription, SubscriptionId};
-use synd_feed::types::{FeedMeta, FeedUrl};
+use synd_domain::{
+    feed::Feed,
+    subscription::{Subscription, SubscriptionId},
+};
+use synd_feed::types::FeedUrl;
 
 use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
@@ -86,55 +89,53 @@ impl Db {
         .await
     }
 
-    /// Lists metadata for requested feeds with a stored snapshot.
-    pub(crate) async fn list_feed_metadata(
+    /// Returns requested feeds with their latest stored snapshot.
+    pub(crate) async fn batch_get_feeds(
         &self,
         feed_ids: &[FeedId],
-    ) -> RegistryDbResult<HashMap<FeedId, FeedMeta>> {
+    ) -> RegistryDbResult<HashMap<FeedId, Feed>> {
         if feed_ids.is_empty() {
             return Ok(HashMap::new());
         }
-        self.with_read_tx(async |tx| {
-            let mut metadata = HashMap::new();
-            for ids in feed_ids.chunks(CHUNK_SIZE) {
-                let feeds = model::Feed::for_ids(ids)
-                    .include(model::Feed::fields().snapshot())
-                    .exec(&mut tx.inner)
-                    .await?;
-                for feed in feeds {
-                    let id = feed.id.into();
-                    if let Some(meta) = feed.into_metadata()? {
-                        metadata.insert(id, meta);
+        let snapshots = self
+            .with_read_tx(async |tx| {
+                let mut snapshots = Vec::with_capacity(feed_ids.len());
+                for ids in feed_ids.chunks(CHUNK_SIZE) {
+                    let feeds = model::Feed::for_ids(ids)
+                        .include(model::Feed::fields().snapshot())
+                        .exec(&mut tx.inner)
+                        .await?;
+                    for feed in feeds {
+                        let id = feed.id.into();
+                        if let Some(meta) = feed.into_metadata()? {
+                            snapshots.push((id, meta));
+                        }
                     }
                 }
-            }
-            Ok(metadata)
-        })
-        .await
+                Ok::<_, RegistryDbError>(snapshots)
+            })
+            .await?;
+
+        snapshots
+            .into_iter()
+            .map(|(id, meta)| {
+                let feed = meta.into_feed(id).map_err(RegistryDbError::permanent)?;
+                Ok((id, feed))
+            })
+            .collect()
     }
 
-    /// Returns a page of current entries per requested URL, newest first.
+    /// Lists current entries for one feed, newest first.
     pub(crate) async fn list_feed_entries(
         &self,
-        feed_urls: &[FeedUrl],
-        limit_per_feed: usize,
-    ) -> RegistryDbResult<HashMap<FeedUrl, FeedEntriesPage>> {
-        if feed_urls.is_empty() {
-            return Ok(HashMap::new());
-        }
+        feed_id: FeedId,
+        first: usize,
+    ) -> RegistryDbResult<FeedEntriesPage> {
         self.with_read_tx(async |tx| {
-            let mut pages = HashMap::new();
-            for url in BTreeSet::from_iter(feed_urls) {
-                let rows = model::Feed::entries_for_url(url, limit_per_feed.with_lookahead())
-                    .exec(&mut tx.inner)
-                    .await?;
-                let page = FeedEntriesPage::from_rows(
-                    rows.into_iter().map(TryInto::try_into),
-                    limit_per_feed,
-                )?;
-                pages.insert(url.clone(), page);
-            }
-            Ok(pages)
+            let rows = model::Feed::entries_for_id(feed_id, first.with_lookahead())
+                .exec(&mut tx.inner)
+                .await?;
+            FeedEntriesPage::from_rows(rows.into_iter().map(TryInto::try_into), first)
         })
         .await
     }

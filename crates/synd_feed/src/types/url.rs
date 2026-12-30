@@ -51,6 +51,12 @@ impl From<Url> for FeedUrl {
     }
 }
 
+impl From<synd_domain::feed::FeedUrl> for FeedUrl {
+    fn from(url: synd_domain::feed::FeedUrl) -> Self {
+        Self(url.into())
+    }
+}
+
 impl From<FeedUrl> for Url {
     fn from(url: FeedUrl) -> Self {
         url.0

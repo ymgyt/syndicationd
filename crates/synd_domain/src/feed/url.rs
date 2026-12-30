@@ -31,6 +31,12 @@ impl TryFrom<Url> for FeedUrl {
     }
 }
 
+impl From<FeedUrl> for Url {
+    fn from(url: FeedUrl) -> Self {
+        url.0
+    }
+}
+
 impl FromStr for FeedUrl {
     type Err = FeedUrlError;
 
