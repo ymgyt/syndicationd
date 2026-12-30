@@ -1,11 +1,9 @@
 use std::{
-    ops::Sub,
     pin::Pin,
     task::{Context, Poll},
     time::Duration,
 };
 
-use chrono::{DateTime, Utc};
 use futures_util::{FutureExt as _, Stream};
 use synd_auth::device_flow::DeviceAuthorizationResponse;
 use synd_client::{ApiCredential, SyndApiError};
@@ -17,6 +15,7 @@ use crate::{
     auth::{AuthenticationProvider, Credential, Verified},
     config,
     event::{AuthEvent, Event},
+    types::Time,
 };
 
 use super::request::{RequestContext, RequestFuture};
@@ -41,7 +40,7 @@ impl AuthDriver {
 
     pub(super) fn set_credential(
         &mut self,
-        now: DateTime<Utc>,
+        now: Time,
         credential: &Verified<Credential>,
     ) -> Result<(), SyndApiError> {
         self.api.set_credential(credential.clone().into())?;
@@ -81,7 +80,7 @@ impl AuthDriver {
     pub(super) fn poll_device_flow_access_token(
         &self,
         context: RequestContext,
-        now: DateTime<Utc>,
+        now: Time,
         provider: AuthenticationProvider,
         device_authorization: DeviceAuthorizationResponse,
     ) -> (RequestKind, RequestFuture) {
@@ -116,12 +115,7 @@ enum CredentialRefresh {
 }
 
 impl CredentialRefresh {
-    fn replace(
-        &mut self,
-        jwt_service: &JwtService,
-        now: DateTime<Utc>,
-        credential: &Verified<Credential>,
-    ) {
+    fn replace(&mut self, jwt_service: &JwtService, now: Time, credential: &Verified<Credential>) {
         *self = match &**credential {
             Credential::Gh { .. } => Self::Inactive,
             Credential::Google {
@@ -153,16 +147,10 @@ struct CredentialRefreshPlan {
 }
 
 impl CredentialRefreshPlan {
-    fn new(
-        jwt_service: JwtService,
-        refresh_token: String,
-        now: DateTime<Utc>,
-        expired_at: DateTime<Utc>,
-    ) -> Self {
-        let delay = expired_at
-            .sub(config::credential::EXPIRE_MARGIN)
-            .sub(now)
-            .to_std()
+    fn new(jwt_service: JwtService, refresh_token: String, now: Time, expired_at: Time) -> Self {
+        let delay = Duration::try_from(expired_at - now)
+            .ok()
+            .and_then(|remaining| remaining.checked_sub(config::credential::EXPIRE_MARGIN))
             .unwrap_or(config::credential::FALLBACK_EXPIRE);
 
         Self {

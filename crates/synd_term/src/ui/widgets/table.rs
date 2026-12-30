@@ -1,4 +1,3 @@
-use chrono_humanize::{Accuracy, HumanTime, Tense};
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Rect},
@@ -8,7 +7,7 @@ use ratatui::{
 };
 
 use crate::{
-    types::{Time, format_local},
+    types::{Time, TimeExt, format_local},
     ui::{self, Context},
 };
 
@@ -32,37 +31,9 @@ pub(super) fn title_cell<'a>(
 pub(super) fn relative_time_cell(time: Option<&Time>, now: Time) -> Cell<'static> {
     let text = time.map_or_else(
         || ui::UNKNOWN_SYMBOL.to_owned(),
-        |time| short_relative_time(time, now),
+        |time| time.relative_short(now),
     );
     Cell::from(Line::from(text).right_aligned())
-}
-
-fn short_relative_time(time: &Time, now: Time) -> String {
-    let duration = time.signed_duration_since(now);
-    let text = HumanTime::from(duration).to_text_en(Accuracy::Rough, Tense::Present);
-    let Some((n, u)) = text.split_once(' ') else {
-        return text;
-    };
-    let u = match u {
-        "seconds" | "second" => "s",
-        "minutes" | "minute" => "m",
-        "hours" | "hour" => "h",
-        "days" | "day" => "d",
-        "weeks" | "week" => "w",
-        "months" | "month" => "mo",
-        "years" | "year" => "y",
-        _ => return text,
-    };
-
-    let n = match n {
-        "an" | "a" => "1",
-        n => n,
-    };
-    if *time > now {
-        format!("in {n}{u}")
-    } else {
-        format!("{n}{u} ago")
-    }
 }
 
 pub(super) fn date_cell(time: Option<&Time>) -> Cell<'static> {

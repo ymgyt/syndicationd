@@ -1,6 +1,5 @@
 use std::{borrow::Cow, fmt::Debug, ops::ControlFlow};
 
-use chrono_humanize::{Accuracy, HumanTime, Tense};
 use itertools::Itertools;
 use ratatui::{
     buffer::Buffer,
@@ -476,12 +475,7 @@ impl GhNotificationsWidget {
             Span::from(notification.updated_at.local_ymd_hm()),
             {
                 if let Some(last_read) = notification.last_read_at {
-                    Span::from(format!(
-                        " last read {}",
-                        HumanTime::from(last_read.signed_duration_since(cx.now))
-                            .to_text_en(Accuracy::Rough, Tense::Past)
-                    ))
-                    .dim()
+                    Span::from(format!(" last read {}", last_read.relative(cx.now))).dim()
                 } else {
                     Span::from("")
                 }

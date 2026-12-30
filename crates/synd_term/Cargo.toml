@@ -20,13 +20,13 @@ synd-feed    = { workspace = true, features = ["jsonschema"] }
 synd-support = { workspace = true, features = ["html-fetch", "humantime", "conf", "o11y"] }
 
 anyhow               = { workspace = true }
-chrono               = { workspace = true, features = ["std", "now", "serde", "clock"] }
-chrono-humanize      = "0.2.3"
 edit                 = "0.1.5"
 futures-util         = { workspace = true }
 graphql_client       = { workspace = true, features = ["graphql_query_derive"] }
 indexmap             = { workspace = true }
 itertools            = { workspace = true }
+jiff                 = { workspace = true, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo", "tzdb-concatenated"] }
+jiff-humanize        = "0.1.0"
 limner               = "0.10.0"
 nucleo               = "0.5.0"
 octocrab             = { workspace = true, features = ["timeout", "tracing"] }

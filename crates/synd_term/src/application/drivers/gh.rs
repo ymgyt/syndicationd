@@ -16,14 +16,18 @@ use super::request::{RequestContext, RequestFuture};
 
 /// Executes GitHub notification API requests.
 pub(super) struct GhDriver {
-    client: GhClientState,
+    client: Option<GhClient>,
 }
 
 impl GhDriver {
     pub(super) fn new(client: Option<GhClient>) -> Self {
-        Self {
-            client: GhClientState::from(client),
-        }
+        Self { client }
+    }
+
+    fn client(&self) -> Result<GhClient, RequestError> {
+        self.client
+            .clone()
+            .ok_or(RequestError::Gh(GhError::NotConfigured))
     }
 
     pub(super) fn fetch_notifications(
@@ -33,7 +37,7 @@ impl GhDriver {
         populate: Populate,
         params: FetchNotificationsParams,
     ) -> (RequestKind, RequestFuture) {
-        let client = self.client.clone();
+        let client = self.client();
 
         (
             RequestKind::FetchGhNotifications {
@@ -41,9 +45,7 @@ impl GhDriver {
                 page: params.page,
             },
             async move {
-                let notifications = client
-                    .resolve()
-                    .map_err(RequestError::Gh)?
+                let notifications = client?
                     .fetch_notifications(params)
                     .await
                     .map_err(RequestError::Gh)?;
@@ -79,7 +81,7 @@ impl GhDriver {
         generation: Generation,
         issue: NotificationContext<IssueId>,
     ) -> (RequestKind, RequestFuture) {
-        let client = self.client.clone();
+        let client = self.client();
 
         (
             RequestKind::FetchGhIssue {
@@ -88,12 +90,7 @@ impl GhDriver {
             },
             async move {
                 let notification_id = issue.notification_id;
-                let issue = client
-                    .resolve()
-                    .map_err(RequestError::Gh)?
-                    .fetch_issue(issue)
-                    .await
-                    .map_err(RequestError::Gh)?;
+                let issue = client?.fetch_issue(issue).await.map_err(RequestError::Gh)?;
                 let _ = context.emit(|request_id| Event::Gh {
                     request_id,
                     event: GhEvent::IssueFetched {
@@ -114,7 +111,7 @@ impl GhDriver {
         generation: Generation,
         pull_request: NotificationContext<PullRequestId>,
     ) -> (RequestKind, RequestFuture) {
-        let client = self.client.clone();
+        let client = self.client();
 
         (
             RequestKind::FetchGhPullRequest {
@@ -123,9 +120,7 @@ impl GhDriver {
             },
             async move {
                 let notification_id = pull_request.notification_id;
-                let pull_request = client
-                    .resolve()
-                    .map_err(RequestError::Gh)?
+                let pull_request = client?
                     .fetch_pull_request(pull_request)
                     .await
                     .map_err(RequestError::Gh)?;
@@ -148,14 +143,12 @@ impl GhDriver {
         context: RequestContext,
         id: NotificationId,
     ) -> (RequestKind, RequestFuture) {
-        let client = self.client.clone();
+        let client = self.client();
 
         (
             RequestKind::MarkGhNotificationAsDone { id },
             async move {
-                client
-                    .resolve()
-                    .map_err(RequestError::Gh)?
+                client?
                     .mark_thread_as_done(id)
                     .await
                     .map_err(RequestError::Gh)?;
@@ -176,44 +169,17 @@ impl GhDriver {
         _context: RequestContext,
         id: ThreadId,
     ) -> (RequestKind, RequestFuture) {
-        let client = self.client.clone();
+        let client = self.client();
 
         (
             RequestKind::UnsubscribeGhThread { id },
             async move {
-                client
-                    .resolve()
-                    .map_err(RequestError::Gh)?
+                client?
                     .unsubscribe_thread(id)
                     .await
                     .map_err(RequestError::Gh)
             }
             .boxed(),
         )
-    }
-}
-
-/// GitHub API configuration cloned into each request.
-#[derive(Clone)]
-enum GhClientState {
-    Configured(GhClient),
-    NotConfigured,
-}
-
-impl GhClientState {
-    fn resolve(self) -> Result<GhClient, GhError> {
-        match self {
-            Self::Configured(client) => Ok(client),
-            Self::NotConfigured => Err(GhError::NotConfigured),
-        }
-    }
-}
-
-impl From<Option<GhClient>> for GhClientState {
-    fn from(client: Option<GhClient>) -> Self {
-        match client {
-            Some(client) => Self::Configured(client),
-            None => Self::NotConfigured,
-        }
     }
 }

@@ -1,20 +1,16 @@
 use std::{borrow::Borrow, fmt, ops::Deref};
-#[cfg(feature = "integration")]
-use std::{cmp::Ordering, ops::Sub};
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use synd_auth::jwt::google::JwtError;
 use thiserror::Error;
 #[cfg(feature = "integration")]
 use tracing::debug;
 
-use crate::application::PersistCacheError;
+use crate::{application::PersistCacheError, types::Time};
 #[cfg(feature = "integration")]
 use crate::{
     application::{Cache, JwtService, LoadCacheError},
     config,
-    types::Time,
 };
 
 pub mod authenticator;
@@ -47,7 +43,7 @@ pub enum Credential {
     Google {
         id_token: String,
         refresh_token: String,
-        expired_at: DateTime<Utc>,
+        expired_at: Time,
     },
 }
 
@@ -110,7 +106,7 @@ impl Unverified<Credential> {
     pub(super) fn verify(
         self,
         jwt_service: &JwtService,
-        now: DateTime<Utc>,
+        now: Time,
     ) -> Result<VerifyResult, CredentialError> {
         let credential = self.0;
         match &credential {
@@ -123,19 +119,11 @@ impl Unverified<Credential> {
                 if !claims.email_verified {
                     return Err(CredentialError::GoogleJwtEmailNotVerified);
                 }
-                match claims
-                    .expired_at()
-                    .sub(config::credential::EXPIRE_MARGIN)
-                    .cmp(&now)
-                {
-                    // expired
-                    Ordering::Less | Ordering::Equal => {
-                        debug!("Google jwt expired, trying to refresh");
-
-                        Ok(VerifyResult::Expired(Expired(credential)))
-                    }
-                    // not expired
-                    Ordering::Greater => Ok(VerifyResult::Verified(Verified(credential))),
+                if claims.expired_at() > now + config::credential::EXPIRE_MARGIN {
+                    Ok(VerifyResult::Verified(Verified(credential)))
+                } else {
+                    debug!("Google jwt expired, trying to refresh");
+                    Ok(VerifyResult::Expired(Expired(credential)))
                 }
             }
         }

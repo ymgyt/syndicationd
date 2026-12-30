@@ -1,8 +1,13 @@
+use jiff::tz::TimeZone;
+use jiff_humanize::Humanizer;
+
 pub type Time = synd_feed::types::Time;
 
 pub trait TimeExt {
     fn local_ymd(&self) -> String;
     fn local_ymd_hm(&self) -> String;
+    fn relative(&self, now: Time) -> String;
+    fn relative_short(&self, now: Time) -> String;
 }
 
 impl TimeExt for Time {
@@ -13,10 +18,27 @@ impl TimeExt for Time {
     fn local_ymd_hm(&self) -> String {
         format_local(self, "%Y-%m-%d %H:%M (%:z)")
     }
+
+    fn relative(&self, now: Time) -> String {
+        format_relative(*self, now, &Humanizer::new())
+    }
+
+    fn relative_short(&self, now: Time) -> String {
+        format_relative(*self, now, &Humanizer::new().narrow())
+    }
 }
 
 pub(crate) fn format_local(time: &Time, format: &str) -> String {
     #[cfg(not(feature = "integration"))]
-    let time = time.with_timezone(&chrono::Local);
-    time.format(format).to_string()
+    let zone = TimeZone::system();
+    #[cfg(feature = "integration")]
+    let zone = TimeZone::UTC;
+    time.to_zoned_datetime(zone).strftime(format).to_string()
+}
+
+fn format_relative(time: Time, now: Time, humanizer: &Humanizer<'_>) -> String {
+    humanizer
+        .timestamps(time, now)
+        .unwrap_or_else(|_| humanizer.signed_duration(time - now))
+        .to_string()
 }

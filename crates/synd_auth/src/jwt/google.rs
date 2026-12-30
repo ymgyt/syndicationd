@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use jsonwebtoken::{
     Algorithm, DecodingKey, Validation,
     errors::{ErrorKind, new_error},
@@ -49,11 +49,9 @@ pub struct Claims {
 }
 
 impl Claims {
-    /// Return `DateTime` at when `Claims` expire
-    pub fn expired_at(&self) -> DateTime<Utc> {
-        Utc.timestamp_opt(self.exp, 0)
-            .single()
-            .unwrap_or_else(Utc::now)
+    /// Returns the expiration time of these claims.
+    pub fn expired_at(&self) -> Timestamp {
+        Timestamp::from_second(self.exp).unwrap_or_else(|_| Timestamp::now())
     }
 }
 
@@ -154,7 +152,7 @@ impl JwtService {
         if !Self::ISSUERS.contains(&claims.iss.as_str()) {
             return Err(JwtError::Decode(new_error(ErrorKind::InvalidIssuer)));
         }
-        if validate_exp && claims.exp <= Utc::now().timestamp() {
+        if validate_exp && claims.exp <= Timestamp::now().as_second() {
             return Err(JwtError::Decode(new_error(ErrorKind::ExpiredSignature)));
         }
 

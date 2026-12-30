@@ -2,17 +2,17 @@ use super::component::Components;
 use crate::{
     application::{Clock, Config},
     config::Categories,
+    types::Time,
     ui::theme::Theme,
 };
-use chrono::{DateTime, Utc};
 use std::sync::Arc;
 
 type Compositor = tuiframework::testing::TestScreen<Components>;
 fn make(config: Config, theme: Theme, categories: Categories, auth: bool) -> Compositor {
     struct Epoch;
     impl Clock for Epoch {
-        fn now(&self) -> DateTime<Utc> {
-            DateTime::UNIX_EPOCH
+        fn now(&self) -> Time {
+            Time::UNIX_EPOCH
         }
     }
     let ui = Components::new(&config, theme, categories, auth, Arc::new(Epoch));
@@ -173,7 +173,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Push {
             event: FeedEvent::TimelineChanged(TimelineChangeEvent {
-                changed_at: DateTime::UNIX_EPOCH,
+                changed_at: Time::UNIX_EPOCH,
                 affected_feeds: None,
                 affected_timeline_ids: ids,
             }),
