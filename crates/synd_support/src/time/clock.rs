@@ -1,8 +1,8 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 /// Source of wall-clock time for components that must observe real time.
 pub trait Clock: Send + Sync + 'static {
-    fn now(&self) -> DateTime<Utc>;
+    fn now(&self) -> Timestamp;
 }
 
 /// Clock backed by the system wall clock.
@@ -10,8 +10,8 @@ pub trait Clock: Send + Sync + 'static {
 pub struct SystemClock;
 
 impl Clock for SystemClock {
-    fn now(&self) -> DateTime<Utc> {
-        Utc::now()
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }
 
@@ -19,30 +19,30 @@ impl Clock for SystemClock {
 mod fake {
     use std::sync::{Arc, Mutex};
 
-    use chrono::{DateTime, Utc};
+    use jiff::Timestamp;
 
     use super::Clock;
 
     /// Test clock whose current time is controlled by the caller.
     #[derive(Debug, Clone)]
     pub struct FakeClock {
-        now: Arc<Mutex<DateTime<Utc>>>,
+        now: Arc<Mutex<Timestamp>>,
     }
 
     impl FakeClock {
-        pub fn new(now: DateTime<Utc>) -> Self {
+        pub fn new(now: Timestamp) -> Self {
             Self {
                 now: Arc::new(Mutex::new(now)),
             }
         }
 
-        pub fn set(&self, now: DateTime<Utc>) {
+        pub fn set(&self, now: Timestamp) {
             *self.now.lock().expect("fake clock mutex poisoned") = now;
         }
     }
 
     impl Clock for FakeClock {
-        fn now(&self) -> DateTime<Utc> {
+        fn now(&self) -> Timestamp {
             *self.now.lock().expect("fake clock mutex poisoned")
         }
     }

@@ -15,12 +15,12 @@ version.workspace = true
 [dependencies]
 axum                               = { workspace = true, optional = true }
 bon                                = { workspace = true, optional = true }
-chrono                             = { workspace = true, features = ["now"] }
 directories                        = "6.0.0"
 dom_query                          = { workspace = true, optional = true }
 dom_smoothie                       = { workspace = true, optional = true }
 encoding_rs                        = { version = "0.8.44", optional = true }
 humantime                          = { version = "2.4.0", optional = true }
+jiff                               = { workspace = true, features = ["std"] }
 mime                               = { version = "0.3.18", optional = true }
 mockall                            = { workspace = true, optional = true }
 opentelemetry                      = { version = "0.33.1", optional = true }
@@ -38,7 +38,7 @@ thiserror                          = { workspace = true, optional = true }
 tokio                              = { workspace = true, features = ["rt"], optional = true }
 tracing                            = { workspace = true }
 tracing-opentelemetry              = { version = "0.34.0", optional = true }
-tracing-subscriber                 = { workspace = true, optional = true, features = ["registry", "fmt", "std", "chrono"] }
+tracing-subscriber                 = { workspace = true, optional = true, features = ["registry", "fmt", "std"] }
 unicode-segmentation               = { workspace = true, optional = true }
 unicode-width                      = { workspace = true, optional = true }
 url                                = { workspace = true, optional = true }
@@ -51,6 +51,10 @@ html-fetch = ["html", "dep:encoding_rs", "dep:mime", "dep:reqwest", "dep:tokio"]
 humantime = ["dep:humantime"]
 mock = ["dep:mockall"]
 o11y = [
+  "jiff/tz-system",
+  "jiff/tzdb-bundle-platform",
+  "jiff/tzdb-zoneinfo",
+  "jiff/tzdb-concatenated",
   "dep:axum",
   "dep:opentelemetry",
   "dep:opentelemetry-appender-tracing",

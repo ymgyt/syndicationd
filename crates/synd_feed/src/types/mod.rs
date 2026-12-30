@@ -1,14 +1,13 @@
 use std::borrow::Cow;
 
 use bon::Builder;
-use chrono::{DateTime, Utc};
 use feed_rs::model as feedrs;
 use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use crate::entry::{Entry, IdentifiedEntry, SourceEntry};
 
-pub type Time = DateTime<Utc>;
+pub type Time = jiff::Timestamp;
 
 mod requirement;
 pub use requirement::Requirement;
@@ -271,12 +270,12 @@ impl FeedMeta {
             url,
             feed_type,
             title: title.map(Into::into),
-            updated,
+            updated: updated.map(|time| time.timestamp()),
             authors: authors.into_iter().map(Into::into).collect(),
             description: description.map(Into::into),
             links: links.into_iter().map(Into::into).collect(),
             generator: generator.map(Into::into),
-            published,
+            published: published.map(|time| time.timestamp()),
         };
         (meta, entries)
     }

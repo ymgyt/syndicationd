@@ -1,3 +1,6 @@
+use jiff::ZonedDateTime;
+use tracing_subscriber::fmt::{format::Writer, time::FormatTime};
+
 use crate::o11y::{
     OpenTelemetryGuard,
     opentelemetry::init_propagation,
@@ -7,6 +10,18 @@ use crate::o11y::{
 
 const LOG_DIRECTIVE_ENV: &str = "SYND_LOG";
 const DEFAULT_LOG_DIRECTIVE: &str = "info";
+
+struct LocalTime;
+
+impl FormatTime for LocalTime {
+    fn format_time(&self, writer: &mut Writer<'_>) -> std::fmt::Result {
+        write!(
+            writer,
+            "{}",
+            ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S%.f%:z")
+        )
+    }
+}
 
 pub struct TracingInitializer {
     app_name: Option<&'static str>,
@@ -71,7 +86,7 @@ impl TracingInitializer {
             .with(
                 fmt::Layer::new()
                     .with_ansi(enable_ansi)
-                    .with_timer(fmt::time::ChronoLocal::rfc_3339())
+                    .with_timer(LocalTime)
                     .with_file(show_code_location)
                     .with_line_number(show_code_location)
                     .with_target(show_target)

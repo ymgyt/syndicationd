@@ -1,13 +1,12 @@
 use std::{fmt, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use feed_rs::parser::{ParseFeedError, Parser};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     entry::SourceEntry,
-    types::{Feed, FeedMeta, FeedUrl},
+    types::{Feed, FeedMeta, FeedUrl, Time},
 };
 
 pub type FetchFeedResult<T> = std::result::Result<T, FetchFeedError>;
@@ -99,7 +98,7 @@ pub struct FeedHttpResponse {
     pub response_url: FeedUrl,
     pub status: FeedHttpStatus,
     pub headers: FeedResponseHeaders,
-    pub fetched_at: DateTime<Utc>,
+    pub fetched_at: Time,
 }
 
 impl FeedHttpResponse {
@@ -108,7 +107,7 @@ impl FeedHttpResponse {
         response_url: FeedUrl,
         status: FeedHttpStatus,
         headers: FeedResponseHeaders,
-        fetched_at: DateTime<Utc>,
+        fetched_at: Time,
     ) -> Self {
         Self {
             requested_url,
@@ -489,7 +488,7 @@ impl FeedService {
             FeedUrl::from(response.url().clone()),
             FeedHttpStatus::new(response.status().as_u16()),
             FeedResponseHeaders::from_header_map(response.headers()),
-            Utc::now(),
+            Time::now(),
         );
 
         if response_meta.is_not_modified() {

@@ -167,12 +167,12 @@ impl IdentifiedEntry {
         let mut entry = Entry {
             id: self.id,
             title: title.map(Into::into),
-            updated,
+            updated: updated.map(|time| time.timestamp()),
             authors: authors.into_iter().map(Into::into).collect(),
             content: content.map(Into::into),
             links: links.into_iter().map(Into::into).collect(),
             summary: summary.map(Into::into),
-            published,
+            published: published.map(|time| time.timestamp()),
             categories: Vec::new(),
             labels: BTreeMap::new(),
         };
@@ -196,12 +196,14 @@ impl fmt::Debug for Entry {
 
 #[cfg(test)]
 mod tests {
+    use jiff::tz::TimeZone;
+
     use super::*;
 
     #[test]
     fn converts_owned_fields_from_feed_rs_entry() {
-        let updated = "2026-07-19T12:00:00Z".parse().unwrap();
-        let published = "2026-07-18T12:00:00Z".parse().unwrap();
+        let updated: Time = "2026-07-19T12:00:00Z".parse().unwrap();
+        let published: Time = "2026-07-18T12:00:00Z".parse().unwrap();
         let source = feedrs::Entry {
             id: "source-entry-id".into(),
             title: Some(feedrs::Text {
@@ -209,7 +211,7 @@ mod tests {
                 content_type: "text/plain".parse().unwrap(),
                 src: None,
             }),
-            updated: Some(updated),
+            updated: Some(updated.to_zoned_datetime(TimeZone::UTC)),
             authors: vec![feedrs::Person {
                 name: Some("Author".into()),
                 uri: Some("https://example.com/author".into()),
@@ -236,7 +238,7 @@ mod tests {
                 content_type: "text/plain".parse().unwrap(),
                 src: None,
             }),
-            published: Some(published),
+            published: Some(published.to_zoned_datetime(TimeZone::UTC)),
             ..Default::default()
         };
 

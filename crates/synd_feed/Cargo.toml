@@ -16,10 +16,10 @@ version.workspace = true
 async-graphql = { workspace = true, optional = true }
 async-trait   = { workspace = true }
 bon           = { workspace = true }
-chrono        = { workspace = true, features = ["clock", "std"] }
 fake          = { workspace = true, optional = true, features = ["derive"] }
 feed-rs       = { workspace = true }
 futures-util  = { workspace = true }
+jiff          = { workspace = true, features = ["serde", "std"] }
 rand          = { workspace = true, optional = true }
 reqwest       = { workspace = true, features = ["stream"] }
 schemars      = { workspace = true, optional = true, features = ["derive", "url2"] }
