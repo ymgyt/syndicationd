@@ -62,7 +62,7 @@ impl Db {
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
             EventCursor, EventJournal, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
             SubscriptionRequest, SubscriptionRequestCrawl, Timeline, TimelineEntry,
-            view::{FeedSubscriptionView, TimelineEntryChangeView, TimelineEntryView},
+            view::{TimelineEntryChangeView, TimelineEntryView},
         };
         debug!(database = %path.display(), "Connecting to SQLite");
         let inner = toasty::Db::builder()
@@ -82,7 +82,6 @@ impl Db {
                 FeedSubscription,
                 SubscriptionRequest,
                 SubscriptionRequestCrawl,
-                FeedSubscriptionView,
                 Timeline,
                 TimelineEntry,
                 TimelineEntryView,
