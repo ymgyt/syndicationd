@@ -3,6 +3,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use synd_domain::{
     feed::Feed,
     subscription::{Subscription, SubscriptionId},
+    timeline::{Timeline, TimelineId},
 };
 use synd_feed::{feed::service::FeedService, types::FeedUrl};
 use synd_support::time::{Clock, SystemClock};
@@ -35,11 +36,11 @@ use crate::{
     handler::CommandHandler,
     query::{
         FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
+        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
     },
     sqlite::Db,
     subscription::{SubHandler, SubscriberId, SubscriptionProj},
-    timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
+    timeline::{FilterCompiler, TimelineHandler, TimelineProj},
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
@@ -212,20 +213,20 @@ impl FeedRegistry {
         Ok(self.db.list_feed_entries(feed_id, first).await?)
     }
 
-    /// Lists the subscriber's timelines in name order.
-    pub async fn list_timelines(
-        &self,
-        query: TimelinesQuery,
-    ) -> Result<Vec<Timeline>, FeedRegistryError> {
-        Ok(self.db.list_timelines(query).await?)
+    /// Lists active timelines in name order.
+    pub async fn list_timelines(&self) -> Result<Vec<Timeline>, FeedRegistryError> {
+        Ok(self.db.list_timelines().await?)
     }
 
-    /// Gets the timeline by ID, or `None` if it is missing or logically deleted.
-    pub async fn find_timeline(
+    /// Returns requested timelines, omitting missing and logically deleted IDs.
+    pub async fn batch_get_timelines(
         &self,
-        timeline_id: TimelineId,
-    ) -> Result<Option<Timeline>, FeedRegistryError> {
-        Ok(self.db.find_timeline(timeline_id).await?)
+        ids: &[TimelineId],
+    ) -> Result<HashMap<TimelineId, Timeline>, FeedRegistryError> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        Ok(self.db.batch_get_timelines(ids).await?)
     }
 
     pub async fn list_timeline_entries(

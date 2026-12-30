@@ -3,28 +3,26 @@ use async_graphql::{
     connection::{Connection, Edge},
 };
 use synd_domain::feed::entry::Entry;
-use synd_feed::types::{Time, TimelineName};
-use synd_registry::{
-    query::{
-        self, TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelineEntryCursor,
-    },
-    timeline::{self, CelText},
+use synd_domain::timeline::{Timeline, TimelineName};
+use synd_feed::types::Time;
+use synd_registry::query::{
+    self, TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelineEntryCursor,
 };
 
 use crate::gql::{adaptor::Gql, registry};
 
 #[Object(name = "Timeline")]
-impl Gql<timeline::Timeline> {
+impl Gql<Timeline> {
     async fn id(&self) -> ID {
         ID(self.0.id.to_string())
     }
 
-    async fn name(&self) -> &TimelineName {
-        &self.0.name
+    async fn name(&self) -> Gql<TimelineName> {
+        Gql(self.0.name.clone())
     }
 
-    async fn filter_expression(&self) -> &CelText {
-        &self.0.filter.expression
+    async fn filter_expression(&self) -> &str {
+        self.0.filter_expression.as_str()
     }
 
     /// Latest committed change when this timeline was read.

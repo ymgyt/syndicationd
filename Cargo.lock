@@ -6874,6 +6874,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "synd-domain",
  "synd-feed",
  "synd-protocol",
  "synd-registry",
@@ -6953,7 +6954,6 @@ name = "synd-registry"
 version = "0.4.0"
 dependencies = [
  "anyhow",
- "async-graphql",
  "bon",
  "cel",
  "derive_more",

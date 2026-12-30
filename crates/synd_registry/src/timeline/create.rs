@@ -1,6 +1,6 @@
-use synd_feed::types::TimelineName;
+use synd_domain::timeline::{CelText, TimelineName};
 
-use super::{CelText, Filter, FilterCompileError, FilterCompiler, Timeline, TimelineId};
+use super::{Filter, FilterCompileError, FilterCompiler, Timeline, TimelineId};
 use crate::{SubscriberId, event::TimelineCreatedEvent};
 
 /// Subscriber, name, and membership rule for a new timeline.

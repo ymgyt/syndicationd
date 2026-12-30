@@ -1,7 +1,7 @@
 use super::Sort;
 
 /// Ordering, exclusive cursor, and maximum number of nodes to return.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Pagination<K, C> {
     pub sort: Sort<K>,
     pub after: Option<C>,

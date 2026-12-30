@@ -2,7 +2,7 @@ use std::{collections::VecDeque, future, sync::Mutex};
 
 use futures_util::{FutureExt as _, future::BoxFuture};
 use synd_client::{ApiCredential, SyndApiError, payload};
-use synd_feed::types::{FeedUrl, TimelineName};
+use synd_feed::types::FeedUrl;
 
 use super::{FeedApi, FeedEventWatch};
 
@@ -16,7 +16,7 @@ pub enum MockFeedApiResponse {
     UnsubscribeFeed(Result<(), SyndApiError>),
     Timelines(Result<Vec<payload::Timeline>, SyndApiError>),
     CreateTimeline(
-        TimelineName,
+        payload::TimelineName,
         Result<payload::CreateTimelinePayload, SyndApiError>,
     ),
     TimelineEntries(

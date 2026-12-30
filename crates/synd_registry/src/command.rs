@@ -1,9 +1,10 @@
-use synd_feed::types::{FeedUrl, SubscriptionLabels, TimelineName};
+use synd_domain::timeline::{CelText, TimelineName};
+use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
 use crate::{
     crawl::{policy::CrawlPolicy, request::CrawlRequestId},
     subscription::{SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome},
-    timeline::{CelText, TimelineId},
+    timeline::TimelineId,
 };
 
 pub use crate::timeline::CreateParams as CreateTimelineCommand;

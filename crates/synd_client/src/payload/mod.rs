@@ -13,6 +13,7 @@ pub use subscription::{
     SubscriptionPayload, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     UnsupportedFeedType,
 };
+pub use synd_domain::timeline::TimelineName;
 pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use timeline::{
     CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta, Timeline,

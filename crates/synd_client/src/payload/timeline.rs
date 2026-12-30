@@ -1,10 +1,10 @@
 use bon::Builder;
 use serde::{Deserialize, Serialize};
+use synd_domain::timeline::{CelText, TimelineName};
 use synd_feed::{
     entry::{EntryCategory, EntryId},
-    types::{FeedUrl, SubscriptionLabels, Time, TimelineName},
+    types::{FeedUrl, SubscriptionLabels, Time},
 };
-use synd_registry::timeline::CelText;
 
 use super::PageInfo;
 

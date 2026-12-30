@@ -1,4 +1,5 @@
 use async_graphql::{InputValueError, Scalar, ScalarType, Value};
+use synd_domain::timeline::TimelineName;
 use synd_feed::types::Time;
 
 use super::adaptor::Gql;
@@ -15,6 +16,20 @@ impl ScalarType for Gql<Time> {
 
     fn to_value(&self) -> async_graphql::Value {
         Value::String(self.0.to_string())
+    }
+}
+
+#[Scalar(name = "TimelineName")]
+impl ScalarType for Gql<TimelineName> {
+    fn parse(value: Value) -> async_graphql::InputValueResult<Self> {
+        match value {
+            Value::String(name) => Ok(Gql(name.into())),
+            other => Err(InputValueError::expected_type(other)),
+        }
+    }
+
+    fn to_value(&self) -> Value {
+        Value::String(self.0.as_str().to_owned())
     }
 }
 

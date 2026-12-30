@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_domain::feed::entry::Entry as DomainEntry;
+use synd_domain::feed::entry;
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
@@ -35,7 +35,7 @@ impl AsDb for timeline::TimelineId {
 #[derive(Debug, Clone, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineName(String);
 
-impl AsDb for synd_feed::types::TimelineName {
+impl AsDb for synd_domain::timeline::TimelineName {
     type Db = TimelineName;
 
     fn as_db(&self) -> TimelineName {
@@ -176,7 +176,7 @@ impl TimelineEntry {
     }
 }
 
-impl TryFrom<TimelineEntry> for DomainEntry {
+impl TryFrom<TimelineEntry> for entry::Entry {
     type Error = RegistryDbError;
 
     fn try_from(row: TimelineEntry) -> Result<Self, Self::Error> {

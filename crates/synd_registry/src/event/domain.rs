@@ -2,10 +2,8 @@ use derive_more::From;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
-use synd_feed::{
-    entry::EntryId,
-    types::{FeedUrl, TimelineName},
-};
+use synd_domain::timeline::TimelineName;
+use synd_feed::{entry::EntryId, types::FeedUrl};
 
 use crate::{
     crawl::{

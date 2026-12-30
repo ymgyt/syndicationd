@@ -1,6 +1,6 @@
 use std::error::Error as StdError;
 
-use synd_feed::types::TimelineName;
+use synd_domain::timeline::TimelineName;
 use thiserror::Error;
 
 use crate::crawl::request::CrawlRequestError;

@@ -17,7 +17,6 @@ synd-domain  = { workspace = true }
 synd-feed    = { workspace = true }
 synd-support = { workspace = true }
 
-async-graphql = { workspace = true, optional = true }
 bon         = { workspace = true }
 cel         = { workspace = true }
 derive_more = { workspace = true }
@@ -40,10 +39,6 @@ tracing     = { workspace = true }
 url         = { workspace = true }
 uuid        = { workspace = true, features = ["v4", "v7", "serde"] }
 zstd        = { workspace = true }
-
-[features]
-default = []
-graphql = ["dep:async-graphql"]
 
 [dev-dependencies]
 anyhow = { workspace = true }

@@ -1,11 +1,9 @@
 use async_graphql::{Context, ID, Object, Result, connection::Connection, dataloader::DataLoader};
 use synd_domain::subscription::{Subscription, SubscriptionId};
-use synd_registry::{
-    query::{Pagination, SubscriptionCursor, SubscriptionsQuery, TimelinesQuery},
-    timeline,
-};
+use synd_domain::timeline::{Timeline, TimelineId};
+use synd_registry::query::{Pagination, SubscriptionCursor, SubscriptionsQuery};
 
-use crate::gql::{RegistryLoader, adaptor::Gql, registry, subscriber_id};
+use crate::gql::{RegistryLoader, adaptor::Gql, loader::ListTimelines};
 
 mod subscription;
 use subscription::SubscriptionSortInput;
@@ -44,34 +42,32 @@ impl FeedRegistry {
             .as_deref()
             .map(SubscriptionCursor::decode)
             .transpose()?;
-        let registry = registry(cx);
-        let page = registry
-            .list_subscriptions(SubscriptionsQuery {
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let page = loader
+            .load_one(SubscriptionsQuery {
                 pagination: Pagination {
                     sort: sort.into(),
                     after,
                     first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
                 },
             })
-            .await?;
+            .await?
+            .ok_or_else(|| async_graphql::Error::new("Missing subscriptions page"))??;
         Ok(Gql(page).into())
     }
 
-    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Gql<timeline::Timeline>>> {
-        let timelines = registry(cx)
-            .list_timelines(TimelinesQuery {
-                subscriber_id: subscriber_id(cx),
-            })
-            .await?;
+    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Gql<Timeline>>> {
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let timelines = loader
+            .load_one(ListTimelines)
+            .await?
+            .ok_or_else(|| async_graphql::Error::new("Missing timelines list"))?;
         Ok(timelines.into_iter().map(Gql).collect())
     }
 
-    async fn timeline(
-        &self,
-        cx: &Context<'_>,
-        timeline_id: ID,
-    ) -> Result<Option<Gql<timeline::Timeline>>> {
-        let timeline = registry(cx).find_timeline(timeline_id.parse()?).await?;
-        Ok(timeline.map(Gql))
+    async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Option<Gql<Timeline>>> {
+        let id = timeline_id.parse::<TimelineId>()?;
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        Ok(loader.load_one(id).await?.map(Gql))
     }
 }

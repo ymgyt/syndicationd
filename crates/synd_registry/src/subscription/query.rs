@@ -6,14 +6,14 @@ use thiserror::Error;
 use crate::query::{Page, Pagination};
 
 /// Key for ordering established subscriptions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SubscriptionSortKey {
     SubscribedAt,
 }
 
 /// Position in subscription order, using the subscription ID to break timestamp ties.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscriptionCursor {
     pub subscribed_at: Timestamp,
@@ -46,7 +46,7 @@ impl From<&Subscription> for SubscriptionCursor {
 }
 
 /// Query for current subscriptions.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SubscriptionsQuery {
     pub pagination: Pagination<SubscriptionSortKey, SubscriptionCursor>,
 }

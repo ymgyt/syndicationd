@@ -1,14 +1,17 @@
 macro_rules! define_uuid_id {
     ($(#[$attr:meta])* $vis:vis struct $name:ident;) => {
+        define_uuid_id! { $(#[$attr])* $vis struct $name; generate = now_v7; }
+    };
+    ($(#[$attr:meta])* $vis:vis struct $name:ident; generate = $generate:ident;) => {
         $(#[$attr])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
         #[serde(transparent)]
         $vis struct $name(uuid::Uuid);
 
         impl $name {
-            /// Generates a new version 7 UUID.
+            /// Generates a new UUID.
             pub fn generate() -> Self {
-                Self(uuid::Uuid::now_v7())
+                Self(uuid::Uuid::$generate())
             }
 
             pub fn as_uuid(&self) -> uuid::Uuid {

@@ -1,5 +1,5 @@
 use crate::{FeedRegistryError, RegistryDbError};
-use synd_feed::types::TimelineName;
+use synd_domain::timeline::TimelineName;
 
 fn sqlite_extended_error_code(err: &toasty::Error) -> Option<i32> {
     use std::error::Error;

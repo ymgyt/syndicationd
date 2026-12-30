@@ -5,3 +5,4 @@ pub mod feed;
 pub mod labels;
 mod macros;
 pub mod subscription;
+pub mod timeline;

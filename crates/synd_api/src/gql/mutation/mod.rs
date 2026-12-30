@@ -1,10 +1,10 @@
 use async_graphql::{Context, Enum, Error, ID, InputObject, Json, Object, SimpleObject};
-use synd_feed::types::{FeedUrl, SubscriptionLabels, Time, TimelineName};
+use synd_domain::timeline::TimelineName;
+use synd_feed::types::{FeedUrl, SubscriptionLabels, Time};
 use synd_registry::{
     CreateTimelineCommand, CreateTimelineOutput, SubscribeFeedCommand, SubscribeFeedOutput,
     SubscribeOutcome, UnsubscribeFeedCommand, UnsubscribeFeedOutput, UnsubscribeOutcome,
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
-    timeline::CelText,
 };
 
 use crate::gql::{adaptor::Gql, registry, subscriber_id};
@@ -155,8 +155,8 @@ enum UnsubscribeDisposition {
 
 #[derive(InputObject)]
 struct CreateTimelineInput {
-    name: TimelineName,
-    filter_expression: CelText,
+    name: Gql<TimelineName>,
+    filter_expression: String,
 }
 
 #[Object(name = "CreateTimelinePayload")]
@@ -178,8 +178,8 @@ impl MutationRoot {
         let output = registry(cx)
             .create_timeline(CreateTimelineCommand {
                 subscriber_id: subscriber_id(cx),
-                name: input.name,
-                filter_expression: input.filter_expression,
+                name: input.name.0,
+                filter_expression: input.filter_expression.into(),
             })
             .await?;
         Ok(Gql(output))

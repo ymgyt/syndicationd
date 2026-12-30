@@ -1,9 +1,6 @@
-use std::{fmt, str::FromStr};
-
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
-use synd_feed::types::TimelineName;
-use uuid::Uuid;
+pub use synd_domain::timeline::TimelineId;
+use synd_domain::timeline::TimelineName;
 
 mod create;
 mod filter;
@@ -17,8 +14,7 @@ pub use crate::command::UpdateTimelineCommand;
 use crate::{SubscriberId, event::TimelineDeletedEvent};
 pub use create::CreateParams;
 pub use filter::{
-    CelText, EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext,
-    FilterExpression,
+    EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext, FilterExpression,
 };
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
@@ -43,33 +39,5 @@ impl Timeline {
             timeline_id: self.id,
             subscriber_id: self.subscriber_id.clone(),
         }
-    }
-}
-
-/// Stable identity of a timeline, independent of its name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, derive_more::From)]
-pub struct TimelineId(Uuid);
-
-impl TimelineId {
-    fn generate() -> Self {
-        Self(Uuid::new_v4())
-    }
-
-    pub(crate) fn as_uuid(&self) -> Uuid {
-        self.0
-    }
-}
-
-impl fmt::Display for TimelineId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-impl FromStr for TimelineId {
-    type Err = uuid::Error;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        value.parse().map(Self)
     }
 }

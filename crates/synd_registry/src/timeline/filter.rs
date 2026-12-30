@@ -3,30 +3,12 @@ use std::sync::{Arc, LazyLock};
 use cel::{Env, ParseErrors, Program};
 use moka::future::Cache;
 use serde::{Deserialize, Serialize};
+use synd_domain::timeline::CelText;
 use thiserror::Error;
 
 mod evaluation;
 
 pub use evaluation::{EvaluationError, FilterContext};
-
-/// The original CEL source text of a timeline filter expression.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "graphql", derive(async_graphql::NewType))]
-#[cfg_attr(not(feature = "graphql"), derive(derive_more::From))]
-#[serde(transparent)]
-pub struct CelText(String);
-
-impl CelText {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl From<&str> for CelText {
-    fn from(text: &str) -> Self {
-        Self(text.to_owned())
-    }
-}
 
 /// A timeline membership expression compiled in its CEL environment.
 pub struct FilterExpression {

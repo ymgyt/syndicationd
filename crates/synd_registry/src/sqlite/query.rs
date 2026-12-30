@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use synd_domain::{
     feed::{Feed, entry::Entry},
     subscription::{Subscription, SubscriptionId},
+    timeline::{Timeline, TimelineId},
 };
 use synd_feed::types::FeedUrl;
 
@@ -12,10 +13,9 @@ use crate::{
     query::{
         FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
         TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
-        TimelineEntriesQuery, TimelinesQuery,
+        TimelineEntriesQuery,
     },
     sqlite::pagination::PageSizeExt,
-    timeline::{Timeline, TimelineId},
 };
 
 use super::{
@@ -140,20 +140,29 @@ impl Db {
         .await
     }
 
-    /// Lists the subscriber's timelines in name order.
-    pub(crate) async fn list_timelines(
-        &self,
-        query: TimelinesQuery,
-    ) -> RegistryDbResult<Vec<Timeline>> {
-        model::Timeline::list(&mut self.inner.clone(), query.subscriber_id.as_db()).await
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "pending SQLite timeline reads"
+    )]
+    pub(crate) async fn list_timelines(&self) -> RegistryDbResult<Vec<Timeline>> {
+        Err(RegistryDbError::Permanent(
+            "listing timelines is not yet implemented".into(),
+        ))
     }
 
-    /// Loads the timeline by ID, returning None after logical deletion.
-    pub(crate) async fn find_timeline(
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "pending SQLite timeline reads"
+    )]
+    pub(crate) async fn batch_get_timelines(
         &self,
-        timeline_id: TimelineId,
-    ) -> RegistryDbResult<Option<Timeline>> {
-        model::Timeline::find(&mut self.inner.clone(), timeline_id).await
+        _ids: &[TimelineId],
+    ) -> RegistryDbResult<HashMap<TimelineId, Timeline>> {
+        Err(RegistryDbError::Permanent(
+            "loading timelines by ID is not yet implemented".into(),
+        ))
     }
 
     /// Lists the current entries in timeline order.
