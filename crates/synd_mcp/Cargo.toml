@@ -20,7 +20,7 @@ synd-support = { workspace = true, features = ["html-fetch"] }
 
 anyhow    = { workspace = true }
 rmcp      = { workspace = true }
-schemars  = { workspace = true, features = ["chrono04", "url2", "uuid1"] }
+schemars  = { workspace = true, features = ["url2", "uuid1"] }
 serde     = { workspace = true }
 thiserror = { workspace = true }
 tokio     = { workspace = true, features = ["sync"] }

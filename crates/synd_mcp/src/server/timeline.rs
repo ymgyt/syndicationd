@@ -76,8 +76,10 @@ struct TimelineEntriesParams {
     /// ID returned by `list_timelines`.
     timeline_id: TimelineId,
     /// Include entries with `orderTime` at or after this RFC 3339 timestamp.
+    #[schemars(with = "Option<String>", extend("format" = "date-time"))]
     since: Option<Rfc3339Time>,
     /// Include entries with `orderTime` before this RFC 3339 timestamp.
+    #[schemars(with = "Option<String>", extend("format" = "date-time"))]
     until: Option<Rfc3339Time>,
     /// Maximum Unicode display width per excerpt. Defaults to 200.
     #[serde(rename = "maxUnicodeWidth")]
@@ -114,10 +116,12 @@ struct TimelineEntry {
     url: Option<String>,
     feed: Feed,
     /// Publication time supplied by the feed, if available.
+    #[schemars(with = "Option<String>", extend("format" = "date-time"))]
     published: Option<Rfc3339Time>,
     /// Sort time fixed when synd first sees the entry. Uses its publication time,
     /// update time, or first observation time, in that order.
     #[serde(rename = "orderTime")]
+    #[schemars(with = "String", extend("format" = "date-time"))]
     order_time: Rfc3339Time,
 }
 
