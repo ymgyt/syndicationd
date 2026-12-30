@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use async_graphql::{
-    Context, ID, Json, Object, SimpleObject,
+    Context, ID, Json, Object,
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
 };
 use serde_json::Value;
@@ -12,75 +12,73 @@ use synd_feed::{
 use synd_registry::query::SubscribedEntry;
 use synd_support::html::HtmlConverter;
 
-use crate::gql::{feed_entries::SubscriptionFeedEntries, registry, scalar};
+use crate::gql::{adaptor::Gql, feed_entries::SubscriptionFeedEntries, registry, scalar};
 
 use self::{excerpt::EntryExcerpt, id::FeedIdV1};
 
 mod excerpt;
 pub mod id;
 
-#[derive(SimpleObject)]
-struct EntryCategory<'a> {
-    term: &'a str,
-    scheme: Option<&'a str>,
-    label: Option<&'a str>,
-}
+#[Object(name = "EntryCategory")]
+impl Gql<&entry::EntryCategory> {
+    async fn term(&self) -> &str {
+        &self.0.term
+    }
 
-impl<'a> From<&'a entry::EntryCategory> for EntryCategory<'a> {
-    fn from(category: &'a entry::EntryCategory) -> Self {
-        Self {
-            term: &category.term,
-            scheme: category.scheme.as_deref(),
-            label: category.label.as_deref(),
-        }
+    async fn scheme(&self) -> Option<&str> {
+        self.0.scheme.as_deref()
+    }
+
+    async fn label(&self) -> Option<&str> {
+        self.0.label.as_deref()
     }
 }
 
-#[derive(SimpleObject)]
-pub(crate) struct Link {
-    pub href: String,
-    pub rel: Option<String>,
-    pub media_type: Option<String>,
-    pub href_lang: Option<String>,
-    pub title: Option<String>,
-    pub length: Option<u64>,
-}
+#[Object(name = "Link")]
+impl Gql<&types::Link> {
+    async fn href(&self) -> &str {
+        self.0.href()
+    }
 
-impl From<&types::Link> for Link {
-    fn from(value: &types::Link) -> Self {
-        Self {
-            href: value.href().to_owned(),
-            rel: value.rel().map(ToOwned::to_owned),
-            media_type: value.media_type().map(ToOwned::to_owned),
-            href_lang: value.href_lang().map(ToOwned::to_owned),
-            title: value.title().map(ToOwned::to_owned),
-            length: value.length(),
-        }
+    async fn rel(&self) -> Option<&str> {
+        self.0.rel()
+    }
+
+    async fn media_type(&self) -> Option<&str> {
+        self.0.media_type()
+    }
+
+    async fn href_lang(&self) -> Option<&str> {
+        self.0.href_lang()
+    }
+
+    async fn title(&self) -> Option<&str> {
+        self.0.title()
+    }
+
+    async fn length(&self) -> Option<u64> {
+        self.0.length()
     }
 }
 
-#[derive(SimpleObject)]
-struct Person<'a> {
-    name: Option<&'a str>,
-    uri: Option<&'a str>,
-    email: Option<&'a str>,
-}
+#[Object(name = "Person")]
+impl Gql<&types::Person> {
+    async fn name(&self) -> Option<&str> {
+        self.0.name()
+    }
 
-impl<'a> From<&'a types::Person> for Person<'a> {
-    fn from(person: &'a types::Person) -> Self {
-        Self {
-            name: person.name(),
-            uri: person.uri(),
-            email: person.email(),
-        }
+    async fn uri(&self) -> Option<&str> {
+        self.0.uri()
+    }
+
+    async fn email(&self) -> Option<&str> {
+        self.0.email()
     }
 }
 
-/// Text and metadata supplied by the feed for a title or summary.
-struct Text<'a>(&'a types::Text);
-
-#[Object]
-impl Text<'_> {
+// Text and metadata supplied by the feed for a title or summary.
+#[Object(name = "Text")]
+impl Gql<&types::Text> {
     async fn content(&self) -> &str {
         self.0.content()
     }
@@ -94,11 +92,9 @@ impl Text<'_> {
     }
 }
 
-/// Inline or externally referenced entry content declared by the feed.
-struct Content<'a>(&'a entry::Content);
-
-#[Object]
-impl Content<'_> {
+// Inline or externally referenced entry content declared by the feed.
+#[Object(name = "Content")]
+impl Gql<&entry::Content> {
     async fn body(&self) -> Option<&str> {
         self.0.body()
     }
@@ -111,8 +107,8 @@ impl Content<'_> {
         self.0.length()
     }
 
-    async fn src(&self) -> Option<Link> {
-        self.0.src().map(Link::from)
+    async fn src(&self) -> Option<Gql<&types::Link>> {
+        self.0.src().map(Gql)
     }
 }
 
@@ -140,24 +136,20 @@ impl Entry {
     }
 
     /// Entry title with its declared media type and source.
-    async fn title_text(&self) -> Option<Text<'_>> {
-        self.entry.title().map(Text)
+    async fn title_text(&self) -> Option<Gql<&types::Text>> {
+        self.entry.title().map(Gql)
     }
 
-    async fn authors(&self) -> Vec<Person<'_>> {
-        self.entry.authors().iter().map(Person::from).collect()
+    async fn authors(&self) -> Vec<Gql<&types::Person>> {
+        self.entry.authors().iter().map(Gql).collect()
     }
 
-    async fn links(&self) -> Vec<Link> {
-        self.entry.links().iter().map(Link::from).collect()
+    async fn links(&self) -> Vec<Gql<&types::Link>> {
+        self.entry.links().iter().map(Gql).collect()
     }
 
-    async fn categories(&self) -> Vec<EntryCategory<'_>> {
-        self.entry
-            .categories()
-            .iter()
-            .map(EntryCategory::from)
-            .collect()
+    async fn categories(&self) -> Vec<Gql<&entry::EntryCategory>> {
+        self.entry.categories().iter().map(Gql).collect()
     }
 
     async fn labels(&self) -> Json<&BTreeMap<String, Value>> {
@@ -165,12 +157,12 @@ impl Entry {
     }
 
     /// Summary supplied by the feed.
-    async fn feed_summary(&self) -> Option<Text<'_>> {
-        self.entry.summary().map(Text)
+    async fn feed_summary(&self) -> Option<Gql<&types::Text>> {
+        self.entry.summary().map(Gql)
     }
 
-    async fn content(&self) -> Option<Content<'_>> {
-        self.entry.content().map(Content)
+    async fn content(&self) -> Option<Gql<&entry::Content>> {
+        self.entry.content().map(Gql)
     }
 
     /// Time at which the entry was last modified
@@ -308,13 +300,13 @@ impl Feed<'_> {
         self.meta.description().map(synd_feed::types::Text::content)
     }
 
-    async fn links(&self) -> Connection<usize, Link> {
+    async fn links(&self) -> Connection<usize, Gql<&types::Link>> {
         let mut c = Connection::new(false, false);
         c.edges.extend(
             self.meta
                 .links()
                 .iter()
-                .map(Link::from)
+                .map(Gql)
                 .enumerate()
                 .map(|(idx, link)| Edge::new(idx, link)),
         );
