@@ -1,25 +1,18 @@
 use synd_feed::types;
-use toasty::{Deferred, Embed, Model, schema::QueryMany, stmt::in_list};
+use toasty::{Deferred, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
 use crate::{RegistryDbError, RegistryDbResult, feed, sqlite::document::verify_document_key};
 
-/// Feed identity stored as a SQLite UUID blob.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
-pub(crate) struct FeedId(Uuid);
-
-impl From<FeedId> for feed::FeedId {
-    fn from(id: FeedId) -> Self {
-        id.0.into()
-    }
-}
+/// Toasty panics on range comparisons of embedded UUIDs in SQLite.
+pub(crate) type FeedId = Uuid;
 
 impl AsDb for feed::FeedId {
     type Db = FeedId;
 
     fn as_db(&self) -> FeedId {
-        FeedId(self.as_uuid())
+        self.as_uuid()
     }
 }
 
