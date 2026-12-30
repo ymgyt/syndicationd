@@ -15,20 +15,6 @@ use crate::{
 };
 
 impl Transaction<'_> {
-    #[cfg(test)]
-    pub(crate) async fn seed_feed(
-        &mut self,
-        id: feed::FeedId,
-        url: &FeedUrl,
-    ) -> RegistryDbResult<()> {
-        Feed::create()
-            .id(id.as_db())
-            .url(model::FeedUrl::from(url))
-            .exec(&mut self.inner)
-            .await?;
-        Ok(())
-    }
-
     pub(crate) async fn find_feed_id(
         &mut self,
         url: &FeedUrl,

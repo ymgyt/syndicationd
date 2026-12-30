@@ -7,7 +7,6 @@ use sqlx::{
 use toasty::models;
 use toasty_driver_sqlite::{JournalMode, Sqlite};
 use tracing::debug;
-use uuid::Uuid;
 
 use super::Db;
 use crate::{RegistryDbError, RegistryDbResult};
@@ -33,18 +32,6 @@ impl Db {
 
     /// Applies migrations before opening the registry for normal use.
     pub async fn migrate_and_open(path: &Path) -> Result<Self, RegistryDbError> {
-        if path == Path::new(":memory:") {
-            // Keep the named database alive until Toasty has opened its first connection.
-            let name = format!("file:synd-{}?mode=memory&cache=shared", Uuid::new_v4());
-            let path = Path::new(&name);
-            let mut connection = Self::file_options(path)
-                .connect()
-                .await
-                .map_err(RegistryDbError::retryable)?;
-            Self::migrate_sqlx(&mut connection).await?;
-            return Self::connect(path).await;
-        }
-
         Self::migrate(path).await?;
         Self::connect(path).await
     }
