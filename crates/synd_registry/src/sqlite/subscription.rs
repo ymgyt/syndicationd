@@ -3,7 +3,7 @@ use toasty::Json;
 
 use super::{
     Transaction,
-    model::{self, AsDb, FeedSubscription},
+    model::{self, AsDb},
 };
 use crate::{
     CrawlRequestId, FeedId, RegistryDbResult, Subscription, SubscriptionKey,
@@ -18,7 +18,7 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<Vec<CrawlPolicy>> {
         let policies = model::Feed::filter_by_url(model::FeedUrl::from(url))
             .subscriptions()
-            .select(FeedSubscription::fields().crawl_policy())
+            .select(model::Subscription::fields().crawl_policy())
             .exec(&mut self.inner)
             .await?;
 
@@ -29,8 +29,8 @@ impl Transaction<'_> {
         &mut self,
         key: &SubscriptionKey,
     ) -> RegistryDbResult<Option<Subscription>> {
-        FeedSubscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
-            .include(FeedSubscription::fields().feed())
+        model::Subscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
+            .include(model::Subscription::fields().feed())
             .first()
             .exec(&mut self.inner)
             .await?
@@ -42,7 +42,7 @@ impl Transaction<'_> {
         &mut self,
         subscription: &Subscription,
     ) -> RegistryDbResult<()> {
-        FeedSubscription::create()
+        model::Subscription::create()
             .subscriber_id(subscription.subscriber_id.as_str())
             .feed_id(subscription.feed_id.as_db())
             .labels(Json(subscription.labels.clone()))
@@ -57,7 +57,7 @@ impl Transaction<'_> {
         &mut self,
         subscription: &Subscription,
     ) -> RegistryDbResult<()> {
-        FeedSubscription::update_by_subscriber_id_and_feed_id(
+        model::Subscription::update_by_subscriber_id_and_feed_id(
             subscription.subscriber_id.as_str(),
             subscription.feed_id.as_db(),
         )
@@ -72,7 +72,7 @@ impl Transaction<'_> {
         &mut self,
         key: &SubscriptionKey,
     ) -> RegistryDbResult<()> {
-        FeedSubscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
+        model::Subscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
             .delete()
             .exec(&mut self.inner)
             .await?;

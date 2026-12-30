@@ -2,7 +2,7 @@ use synd_feed::types;
 use toasty::{Deferred, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
-use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedSubscription, FeedUrl};
+use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, FeedUrl, Subscription};
 use crate::{RegistryDbError, RegistryDbResult, feed, sqlite::document::verify_document_key};
 
 /// Toasty panics on range comparisons of embedded UUIDs in SQLite.
@@ -24,8 +24,8 @@ pub(crate) struct Feed {
     pub(crate) id: FeedId,
     #[unique]
     pub(crate) url: FeedUrl,
-    #[has_many]
-    pub(crate) subscriptions: Deferred<Vec<FeedSubscription>>,
+    #[has_one]
+    pub(crate) subscription: Deferred<Option<Subscription>>,
     #[has_one]
     pub(crate) snapshot: Deferred<Option<FeedSnapshot>>,
     #[has_one]

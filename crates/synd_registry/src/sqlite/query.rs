@@ -1,10 +1,6 @@
 use std::collections::HashMap;
 
-use synd_domain::{
-    feed::{Feed, entry::Entry},
-    subscription::{Subscription, SubscriptionId},
-    timeline::{Timeline, TimelineId},
-};
+use synd_domain::{Entry, Feed, Subscription, SubscriptionId, Timeline, TimelineId};
 use synd_feed::types::FeedUrl;
 
 use crate::{
@@ -33,19 +29,24 @@ impl Db {
             .await
     }
 
-    #[expect(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "pending SQLite subscription ID support"
-    )]
     pub(crate) async fn batch_get_subscriptions(
         &self,
-        _ids: &[SubscriptionId],
+        ids: &[SubscriptionId],
     ) -> RegistryDbResult<HashMap<SubscriptionId, Subscription>> {
-        // TODO: Load subscriptions by ID once SQLite stores subscription IDs.
-        Err(RegistryDbError::Permanent(
-            "subscription IDs are not yet persisted".into(),
-        ))
+        self.with_read_tx(async |tx| {
+            let mut subscriptions = HashMap::with_capacity(ids.len());
+            for ids in ids.chunks(CHUNK_SIZE) {
+                let rows = model::Subscription::for_ids(ids)
+                    .exec(&mut tx.inner)
+                    .await?;
+                for row in rows {
+                    let subscription = Subscription::try_from(row)?;
+                    subscriptions.insert(subscription.id, subscription);
+                }
+            }
+            Ok(subscriptions)
+        })
+        .await
     }
 
     #[expect(

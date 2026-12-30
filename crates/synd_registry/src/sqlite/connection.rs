@@ -47,7 +47,7 @@ impl Db {
     async fn connect(path: &Path) -> RegistryDbResult<Self> {
         use super::model::{
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
-            EventCursor, EventJournal, Feed, FeedEntry, FeedSnapshot, FeedSubscription,
+            EventCursor, EventJournal, Feed, FeedEntry, FeedSnapshot, Subscription,
             SubscriptionRequest, SubscriptionRequestCrawl, Timeline, TimelineEntry,
         };
         debug!(database = %path.display(), "Connecting to SQLite");
@@ -65,7 +65,7 @@ impl Db {
                 Entry,
                 EventJournal,
                 EventCursor,
-                FeedSubscription,
+                Subscription,
                 SubscriptionRequest,
                 SubscriptionRequestCrawl,
                 Timeline,

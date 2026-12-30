@@ -6,3 +6,10 @@ pub mod labels;
 mod macros;
 pub mod subscription;
 pub mod timeline;
+
+pub use feed::{
+    Feed, FeedId,
+    entry::{Entry, EntryId},
+};
+pub use subscription::{Subscription, SubscriptionId};
+pub use timeline::{Timeline, TimelineId};

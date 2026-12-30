@@ -30,7 +30,7 @@ impl Entry {
     }
 }
 
-impl TryFrom<Entry> for synd_domain::feed::entry::Entry {
+impl TryFrom<Entry> for synd_domain::Entry {
     type Error = RegistryDbError;
 
     fn try_from(_row: Entry) -> Result<Self, Self::Error> {

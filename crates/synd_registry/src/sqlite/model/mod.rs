@@ -26,7 +26,7 @@ pub(crate) use feed::{Feed, FeedId};
 pub(crate) use feed_snapshot::FeedSnapshot;
 pub(crate) use feed_url::FeedUrl;
 pub(crate) use subscriber_id::SubscriberId;
-pub(crate) use subscription::FeedSubscription;
+pub(crate) use subscription::Subscription;
 pub(crate) use subscription_request::{
     RequestState, SubscriptionRequest, SubscriptionRequestCrawl,
 };

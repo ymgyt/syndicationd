@@ -6,7 +6,7 @@ use tracing::warn;
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, AsDb, Entry, Feed, FeedEntry, FeedSubscription, Timeline, TimelineEntry},
+    model::{self, AsDb, Entry, Feed, FeedEntry, Subscription, Timeline, TimelineEntry},
 };
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
@@ -100,12 +100,12 @@ impl Transaction<'_> {
         &mut self,
         subscriber_id: &SubscriberId,
     ) -> RegistryDbResult<Vec<(FeedUrl, EntryId)>> {
-        let feeds = FeedSubscription::filter(
-            FeedSubscription::fields()
+        let feeds = Subscription::filter(
+            Subscription::fields()
                 .subscriber_id()
                 .eq(subscriber_id.as_str()),
         )
-        .select(FeedSubscription::fields().feed_id());
+        .select(Subscription::fields().feed_id());
         let rows = Entry::filter(Entry::fields().feed_id().in_query(feeds))
             .order_by(Entry::fields().feed().url().asc())
             .order_by(Entry::fields().id().asc())
