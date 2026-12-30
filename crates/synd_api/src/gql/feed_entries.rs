@@ -9,8 +9,8 @@ use crate::dependency::LiveFeedRegistry;
 
 type EntryPages = HashMap<FeedUrl, FeedEntriesPage>;
 
-/// Shares one registry read for feeds on the same subscription page and with the same `first`.
-pub(super) struct SubscriptionFeedEntries {
+/// Shares one registry read for feeds on the same feed batch and with the same `first`.
+pub(crate) struct SubscriptionFeedEntries {
     urls: Vec<FeedUrl>,
     by_first: Mutex<HashMap<usize, Result<EntryPages>>>,
 }
@@ -36,7 +36,7 @@ impl SubscriptionFeedEntries {
                 registry
                     .list_feed_entries(&self.urls, first)
                     .await
-                    .map_err(Into::into),
+                    .map_err(|_| async_graphql::Error::new("Failed to load feed entries")),
             ),
         };
         let pages = pages.as_ref().map_err(Clone::clone)?;

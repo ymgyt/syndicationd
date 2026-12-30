@@ -1,5 +1,6 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
+use synd_domain::subscription::{Subscription, SubscriptionId};
 use synd_feed::{
     feed::service::FeedService,
     types::{FeedMeta, FeedUrl},
@@ -37,7 +38,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelinesQuery,
     },
     sqlite::Db,
-    subscription::{SubHandler, SubscriberId, Subscription, SubscriptionKey, SubscriptionProj},
+    subscription::{SubHandler, SubscriberId, SubscriptionProj},
     timeline::{FilterCompiler, Timeline, TimelineHandler, TimelineId, TimelineProj},
 };
 
@@ -168,12 +169,15 @@ impl FeedRegistry {
         (registry, workers)
     }
 
-    /// Returns the established subscription, or `None` if absent or still pending.
-    pub async fn get_subscription(
+    /// Returns the requested subscriptions, omitting IDs that are no longer present.
+    pub async fn batch_get_subscriptions(
         &self,
-        key: &SubscriptionKey,
-    ) -> Result<Option<Subscription>, FeedRegistryError> {
-        Ok(self.db.get_subscription(key).await?)
+        ids: &[SubscriptionId],
+    ) -> Result<HashMap<SubscriptionId, Subscription>, FeedRegistryError> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        Ok(self.db.batch_get_subscriptions(ids).await?)
     }
 
     pub async fn list_subscriptions(

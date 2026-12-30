@@ -148,7 +148,7 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
         gql_monitor: monitors.graphql_task_monitor(),
         schema: gql::schema_builder()
             .data(DataLoader::new(
-                gql::FeedLoader(registry.clone()),
+                gql::RegistryLoader(registry.clone()),
                 tokio::spawn,
             ))
             .data(registry)

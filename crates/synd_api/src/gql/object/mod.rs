@@ -5,16 +5,14 @@ use async_graphql::{
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
 };
 use serde_json::Value;
-use synd_domain::feed::FeedId;
+use synd_domain::{feed::FeedId, subscription::Subscription};
 use synd_feed::{
     entry::{self, Entry as SyndFeedEntry},
     types::{self, FeedType, FeedUrl},
 };
 use synd_support::html::HtmlConverter;
 
-use crate::gql::{
-    adaptor::Gql, feed_entries::SubscriptionFeedEntries, query::Subscription, registry,
-};
+use crate::gql::{adaptor::Gql, feed_entries::SubscriptionFeedEntries, registry};
 
 use self::excerpt::EntryExcerpt;
 
@@ -239,7 +237,7 @@ pub(super) struct Feed {
     pub(super) id: FeedId,
     pub(super) meta: types::FeedMeta,
     pub(super) entries: Arc<SubscriptionFeedEntries>,
-    pub(super) subscription: Option<Subscription>,
+    pub(super) subscription: Option<Gql<Subscription>>,
 }
 
 type FeedEntriesConnection =
@@ -316,7 +314,7 @@ impl Feed {
         self.meta.generator().map(Gql)
     }
 
-    async fn subscription(&self) -> Option<&Subscription> {
+    async fn subscription(&self) -> Option<&Gql<Subscription>> {
         self.subscription.as_ref()
     }
 }

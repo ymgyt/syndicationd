@@ -1,104 +1,91 @@
-use std::sync::Arc;
-
 use async_graphql::{
     Context, Enum, ID, InputObject, Json, Object, Result, SimpleObject, Union,
     connection::{Connection, Edge},
     dataloader::DataLoader,
 };
-use synd_feed::types::{SubscriptionLabels, Time, TimelineName};
+use synd_domain::{
+    labels::Labels,
+    subscription::{CrawlPolicy, PollingPolicy, Subscription, SubscriptionId},
+};
+use synd_feed::types::{Time, TimelineName};
 use synd_registry::{
-    crawl::policy,
     query::{
         self, Pagination, Sort, SubscriptionCursor, Subscriptions, SubscriptionsQuery,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelineEntryCursor,
         TimelinesQuery,
     },
-    subscription,
     timeline::{self, CelText},
 };
 
 use crate::gql::{
-    FeedLoader,
+    RegistryLoader,
     adaptor::Gql,
-    feed_entries::SubscriptionFeedEntries,
     object::{self, Entry},
     registry, subscriber_id,
 };
 
 #[Object(name = "CrawlPolicy")]
-impl Gql<policy::CrawlPolicy> {
-    /// Seconds between scheduled crawls, or null for manual crawling only.
-    async fn interval_seconds(&self) -> Option<i64> {
+impl Gql<CrawlPolicy> {
+    /// Seconds between scheduled crawls, or null when polling is disabled.
+    #[expect(
+        clippy::unused_async,
+        reason = "async-graphql requires an async resolver"
+    )]
+    async fn interval_seconds(&self) -> Result<Option<i64>> {
         match self.0.polling {
-            policy::PollingPolicy::Manual => None,
-            policy::PollingPolicy::Interval { interval } => {
-                Some(i64::try_from(interval.as_secs()).unwrap_or(i64::MAX))
+            PollingPolicy::Never => Ok(None),
+            PollingPolicy::Every(interval) => {
+                let duration = interval.duration();
+                if duration.subsec_nanos() != 0 {
+                    return Err(async_graphql::Error::new(
+                        "Polling interval is not a whole number of seconds",
+                    ));
+                }
+                Ok(Some(i64::try_from(duration.as_secs())?))
             }
         }
     }
 }
 
-#[derive(Clone)]
-pub(super) struct Subscription {
-    subscription: Arc<subscription::Subscription>,
-    entries: Arc<SubscriptionFeedEntries>,
-}
-
-#[Object]
-impl Subscription {
-    #[expect(
-        clippy::unused_async,
-        reason = "async-graphql requires an async resolver"
-    )]
-    async fn id(&self) -> Result<ID> {
-        Err(async_graphql::Error::new(
-            "Subscription IDs are not implemented yet",
-        ))
+#[Object(name = "Subscription")]
+impl Gql<Subscription> {
+    async fn id(&self) -> ID {
+        ID(self.0.id.to_string())
     }
 
     async fn subscribed_at(&self) -> Gql<Time> {
-        Gql(self.subscription.subscribed_at)
+        Gql(self.0.subscribed_at)
     }
 
-    async fn labels(&self) -> Json<&SubscriptionLabels> {
-        Json(&self.subscription.labels)
+    async fn labels(&self) -> Json<&Labels> {
+        Json(&self.0.labels)
     }
 
-    async fn crawl_policy(&self) -> Gql<policy::CrawlPolicy> {
-        Gql(self.subscription.crawl_policy)
+    async fn crawl_policy(&self) -> Gql<CrawlPolicy> {
+        Gql(self.0.crawl_policy)
     }
 
     async fn feed(&self, cx: &Context<'_>) -> Result<object::Feed> {
-        let loader = cx.data::<DataLoader<FeedLoader>>()?;
-        let meta = loader
-            .load_one(self.subscription.feed_id)
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let (meta, entries) = loader
+            .load_one(self.0.feed_id)
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed for subscription"))?;
         Ok(object::Feed {
             meta,
-            id: self.subscription.feed_id,
+            id: self.0.feed_id,
             subscription: Some(self.clone()),
-            entries: Arc::clone(&self.entries),
+            entries,
         })
     }
 }
 
-impl Subscription {
+impl Gql<Subscription> {
     fn connection(page: Subscriptions) -> Connection<String, Self> {
-        let urls = page
-            .nodes
-            .iter()
-            .map(|node| node.feed_url.clone())
-            .collect::<Vec<_>>();
-        let entries = Arc::new(SubscriptionFeedEntries::new(urls));
         let mut connection = Connection::new(false, page.has_next_page);
         for subscription in page.nodes {
             let cursor = SubscriptionCursor::from(&subscription).encode();
-            let node = Self {
-                subscription: Arc::new(subscription),
-                entries: Arc::clone(&entries),
-            };
-            connection.edges.push(Edge::new(cursor, node));
+            connection.edges.push(Edge::new(cursor, Gql(subscription)));
         }
         connection
     }
@@ -136,15 +123,14 @@ struct FeedRegistry;
 
 #[Object]
 impl FeedRegistry {
-    #[expect(
-        clippy::unused_async,
-        reason = "async-graphql requires an async resolver"
-    )]
-    async fn subscription(&self, subscription_id: ID) -> Result<Option<Subscription>> {
-        let _ = subscription_id;
-        Err(async_graphql::Error::new(
-            "Subscription lookup by ID is not implemented yet",
-        ))
+    async fn subscription(
+        &self,
+        cx: &Context<'_>,
+        subscription_id: ID,
+    ) -> Result<Option<Gql<Subscription>>> {
+        let id = subscription_id.parse::<SubscriptionId>()?;
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        Ok(loader.load_one(id).await?.map(Gql))
     }
 
     async fn subscriptions(
@@ -153,7 +139,7 @@ impl FeedRegistry {
         sort: SubscriptionSortInput,
         after: Option<String>,
         #[graphql(default = 20)] first: Option<i32>,
-    ) -> Result<Connection<String, Subscription>> {
+    ) -> Result<Connection<String, Gql<Subscription>>> {
         let after = after
             .as_deref()
             .map(SubscriptionCursor::decode)
@@ -161,7 +147,6 @@ impl FeedRegistry {
         let registry = registry(cx);
         let page = registry
             .list_subscriptions(SubscriptionsQuery {
-                subscriber_id: subscriber_id(cx),
                 pagination: Pagination {
                     sort: sort.into(),
                     after,
@@ -169,7 +154,7 @@ impl FeedRegistry {
                 },
             })
             .await?;
-        Ok(Subscription::connection(page))
+        Ok(Gql::<Subscription>::connection(page))
     }
 
     async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Gql<timeline::Timeline>>> {

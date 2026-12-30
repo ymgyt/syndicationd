@@ -2,13 +2,8 @@ use jiff::Timestamp;
 use synd_feed::types::{self, SubscriptionLabels};
 use toasty::{Deferred, Json, Model, schema::QueryMany};
 
-use super::{AsDb, Feed, FeedId, FeedUrl};
-use crate::{
-    RegistryDbError, SubscriberId, Subscription,
-    crawl::policy::CrawlPolicy,
-    query::{Pagination, SortDirection, SubscriptionCursor, SubscriptionSortKey},
-    sqlite::pagination::PageSizeExt,
-};
+use super::{Feed, FeedId, FeedUrl};
+use crate::{RegistryDbError, SubscriberId, Subscription, crawl::policy::CrawlPolicy};
 
 /// One subscriber's terms for reading a registered feed.
 #[derive(Debug, Model)]
@@ -32,45 +27,6 @@ pub(crate) struct FeedSubscription {
 }
 
 impl FeedSubscription {
-    pub(crate) fn for_subscriber(
-        subscriber: &SubscriberId,
-        pagination: Pagination<SubscriptionSortKey, SubscriptionCursor>,
-    ) -> QueryMany<Self> {
-        let Pagination { sort, after, first } = pagination;
-        let fields = Self::fields();
-        let mut query = Self::filter(fields.subscriber_id().eq(subscriber.as_str()));
-        let boundary = after.map(|cursor| (cursor.subscribed_at, cursor.feed_id.as_db()));
-        let ordered = match (sort.key, sort.direction) {
-            (SubscriptionSortKey::SubscribedAt, SortDirection::Asc) => {
-                if let Some((time, id)) = boundary {
-                    query = query.filter(
-                        fields
-                            .subscribed_at()
-                            .gt(time)
-                            .or(fields.subscribed_at().eq(time).and(fields.feed_id().gt(id))),
-                    );
-                }
-                query
-                    .order_by(fields.subscribed_at().asc())
-                    .order_by(fields.feed_id().asc())
-            }
-            (SubscriptionSortKey::SubscribedAt, SortDirection::Desc) => {
-                if let Some((time, id)) = boundary {
-                    query = query.filter(
-                        fields
-                            .subscribed_at()
-                            .lt(time)
-                            .or(fields.subscribed_at().eq(time).and(fields.feed_id().lt(id))),
-                    );
-                }
-                query
-                    .order_by(fields.subscribed_at().desc())
-                    .order_by(fields.feed_id().desc())
-            }
-        };
-        ordered.include(fields.feed()).limit(first.with_lookahead())
-    }
-
     pub(crate) fn for_subscriber_and_url(
         subscriber: &SubscriberId,
         url: &types::FeedUrl,

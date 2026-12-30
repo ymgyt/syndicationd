@@ -8,7 +8,6 @@ use super::{
 use crate::{
     CrawlRequestId, FeedId, RegistryDbResult, Subscription, SubscriptionKey,
     crawl::policy::CrawlPolicy,
-    query::{PageIteratorExt, Subscriptions, SubscriptionsQuery},
     subscription::{SubscriptionRequest, SubscriptionRequestId},
 };
 
@@ -37,18 +36,6 @@ impl Transaction<'_> {
             .await?
             .map(Subscription::try_from)
             .transpose()
-    }
-
-    pub(crate) async fn list_subscriptions(
-        &mut self,
-        query: SubscriptionsQuery,
-    ) -> RegistryDbResult<Subscriptions> {
-        FeedSubscription::for_subscriber(&query.subscriber_id, query.pagination)
-            .exec(&mut self.inner)
-            .await?
-            .into_iter()
-            .map(Subscription::try_from)
-            .collect_page(query.pagination.first, |sub| sub.into())
     }
 
     pub(crate) async fn insert_subscription(

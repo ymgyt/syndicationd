@@ -3,7 +3,7 @@
 mod adaptor;
 mod feed_entries;
 mod loader;
-pub(crate) use loader::FeedLoader;
+pub(crate) use loader::RegistryLoader;
 mod query;
 pub(crate) use query::QueryRoot;
 

@@ -1,9 +1,10 @@
 use std::collections::{BTreeSet, HashMap};
 
+use synd_domain::subscription::{Subscription, SubscriptionId};
 use synd_feed::types::{FeedMeta, FeedUrl};
 
 use crate::{
-    FeedId, RegistryDbError, RegistryDbResult, Subscription, SubscriptionKey,
+    FeedId, RegistryDbError, RegistryDbResult,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
         FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
@@ -29,21 +30,34 @@ impl Db {
             .await
     }
 
-    pub(crate) async fn get_subscription(
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "pending SQLite subscription ID support"
+    )]
+    pub(crate) async fn batch_get_subscriptions(
         &self,
-        key: &SubscriptionKey,
-    ) -> RegistryDbResult<Option<Subscription>> {
-        self.with_read_tx(async |tx| tx.get_subscription(key).await)
-            .await
+        _ids: &[SubscriptionId],
+    ) -> RegistryDbResult<HashMap<SubscriptionId, Subscription>> {
+        // TODO: Load subscriptions by ID once SQLite stores subscription IDs.
+        Err(RegistryDbError::Permanent(
+            "subscription IDs are not yet persisted".into(),
+        ))
     }
 
-    /// Read the page and its associated feeds from the same snapshot.
+    #[expect(
+        clippy::unused_async,
+        clippy::unused_async_trait_impl,
+        reason = "pending SQLite subscription ID support"
+    )]
     pub(crate) async fn list_subscriptions(
         &self,
-        query: SubscriptionsQuery,
+        _query: SubscriptionsQuery,
     ) -> RegistryDbResult<Subscriptions> {
-        self.with_read_tx(async |tx| tx.list_subscriptions(query).await)
-            .await
+        // TODO: Page subscriptions once SQLite stores subscription IDs.
+        Err(RegistryDbError::Permanent(
+            "subscription IDs are not yet persisted".into(),
+        ))
     }
 
     /// Lists the last completed crawl for requested URLs with a stored result.

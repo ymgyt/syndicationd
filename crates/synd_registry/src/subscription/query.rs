@@ -1,14 +1,11 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use synd_domain::{feed::FeedId, subscription::Subscription};
 use thiserror::Error;
 
-use crate::{
-    FeedId,
-    query::{Page, Pagination},
-    subscription::{SubscriberId, Subscription},
-};
+use crate::query::{Page, Pagination};
 
-/// Key for ordering a subscriber's established subscriptions.
+/// Key for ordering established subscriptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SubscriptionSortKey {
@@ -48,10 +45,9 @@ impl From<&Subscription> for SubscriptionCursor {
     }
 }
 
-/// Query for one subscriber's current subscriptions.
+/// Query for current subscriptions.
 #[derive(Debug, Clone)]
 pub struct SubscriptionsQuery {
-    pub subscriber_id: SubscriberId,
     pub pagination: Pagination<SubscriptionSortKey, SubscriptionCursor>,
 }
 
