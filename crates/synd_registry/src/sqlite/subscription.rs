@@ -6,8 +6,9 @@ use super::{
     model::{self, AsDb, FeedSubscription},
 };
 use crate::{
-    CrawlRequestId, FeedId, RegistryDbResult, Subscription, SubscriptionKey,
+    CrawlRequestId, FeedId, RegistryDbResult, SubscriberId, Subscription, SubscriptionKey,
     crawl::policy::CrawlPolicy,
+    query::{Page, PageIteratorExt, Pagination, SubscriptionCursor, SubscriptionSortKey},
     subscription::{SubscriptionRequest, SubscriptionRequestId},
 };
 
@@ -36,6 +37,23 @@ impl Transaction<'_> {
             .await?
             .map(Subscription::try_from)
             .transpose()
+    }
+
+    #[expect(
+        dead_code,
+        reason = "The public subscription query still uses URL cursors"
+    )]
+    pub(crate) async fn list_subscriptions(
+        &mut self,
+        subscriber: &SubscriberId,
+        pagination: Pagination<SubscriptionSortKey, SubscriptionCursor>,
+    ) -> RegistryDbResult<Page<Subscription, SubscriptionCursor>> {
+        FeedSubscription::for_subscriber(subscriber, pagination)
+            .exec(&mut self.inner)
+            .await?
+            .into_iter()
+            .map(Subscription::try_from)
+            .collect_page(pagination.first, |sub| sub.into())
     }
 
     pub(crate) async fn insert_subscription(

@@ -1,3 +1,13 @@
+use super::Sort;
+
+/// Ordering, exclusive cursor, and maximum number of nodes to return.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pagination<K, C> {
+    pub sort: Sort<K>,
+    pub after: Option<C>,
+    pub first: usize,
+}
+
 /// A page of nodes in cursor order.
 #[derive(Debug, Clone)]
 pub struct Page<T, C> {

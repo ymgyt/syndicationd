@@ -1,8 +1,8 @@
 mod page;
 mod sort;
 
-pub use page::Page;
 pub(crate) use page::PageIteratorExt;
+pub use page::{Page, Pagination};
 pub use sort::{Sort, SortDirection};
 
 pub(crate) use crate::timeline::query::TimelineChangeIteratorExt;
