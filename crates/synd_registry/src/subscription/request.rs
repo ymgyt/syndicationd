@@ -1,9 +1,11 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::{feed::FeedUrl, subscription::SubscriptionAttrs};
+use synd_domain::{
+    FeedId, Subscription, SubscriptionId, feed::FeedUrl, subscription::SubscriptionAttrs,
+};
 use uuid::Uuid;
 
-use crate::event::SubscriptionRequestedEvent;
+use crate::event::{SubscribedEvent, SubscriptionRequestedEvent};
 
 /// Identifies one request independently of the eventual feed and subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, derive_more::From)]
@@ -39,5 +41,20 @@ impl SubscriptionRequest {
         };
         let event = SubscriptionRequestedEvent { request_id: id };
         (request, event)
+    }
+
+    pub(super) fn fulfill(
+        self,
+        feed_id: FeedId,
+        subscribed_at: Timestamp,
+    ) -> (Subscription, SubscribedEvent) {
+        let subscription = Subscription {
+            id: SubscriptionId::generate(),
+            feed_id,
+            attrs: self.attrs,
+            subscribed_at,
+        };
+        let event = SubscribedEvent::from(&subscription);
+        (subscription, event)
     }
 }

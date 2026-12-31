@@ -3,7 +3,7 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use synd_support::time::Clock;
 
-use super::{Subscription, SubscriptionRequest};
+use super::SubscriptionRequest;
 use crate::{
     FeedId, RegistryDbError,
     crawl::request::{
@@ -89,7 +89,7 @@ impl SubscriptionProj {
         feed_id: FeedId,
     ) -> ProcessorResult<Event> {
         let id = request.id;
-        let (subscription, event) = Subscription::create(request, feed_id, self.clock.now());
+        let (subscription, event) = request.fulfill(feed_id, self.clock.now());
         tx.insert_subscription(&subscription).await?;
         tx.fulfill_subscription_request(id, subscription.feed_id)
             .await?;

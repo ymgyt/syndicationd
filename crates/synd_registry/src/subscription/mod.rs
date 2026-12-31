@@ -8,7 +8,6 @@ use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
 use crate::{FeedId, crawl::policy::CrawlPolicy, event::UnsubscribedEvent};
 
-mod create;
 pub mod decider;
 mod handler;
 mod projection;
