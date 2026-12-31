@@ -23,12 +23,13 @@ derive_more = { workspace = true }
 jiff        = { workspace = true, features = ["std", "serde"] }
 moka        = { workspace = true }
 rand        = { workspace = true }
-rusqlite    = { workspace = true }
+rusqlite    = { workspace = true, features = ["backup"] }
 serde       = { workspace = true }
 serde_json  = { workspace = true }
 sha2        = { workspace = true }
 sqlx        = { workspace = true, features = ["runtime-tokio", "sqlite", "migrate", "macros", "uuid"] }
 strum       = { workspace = true }
+tempfile    = { workspace = true }
 thiserror   = { workspace = true }
 toasty      = { workspace = true, features = ["sqlite", "serde", "jiff", "migration"] }
 toasty-core  = { workspace = true }
@@ -41,8 +42,7 @@ uuid        = { workspace = true, features = ["v4", "v7", "serde"] }
 zstd        = { workspace = true }
 
 [dev-dependencies]
-anyhow   = { workspace = true }
-tempfile = { workspace = true }
+anyhow = { workspace = true }
 
 [lints]
 workspace = true

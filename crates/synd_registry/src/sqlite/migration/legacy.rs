@@ -41,9 +41,7 @@ impl MigrationState {
     }
 }
 
-// Enable when startup can safely switch database files.
-#[cfg(test)]
-mod import {
+pub(super) mod import {
     use std::{collections::HashMap, fmt::Write as _};
 
     use jiff::Timestamp;
@@ -56,13 +54,13 @@ mod import {
     use super::MigrationError;
 
     /// Imports v0.4.0 rows into a separate database at schema 0001.
-    pub(super) struct Import<'a> {
+    pub(in crate::sqlite::migration) struct Import<'a> {
         source: rusqlite::Transaction<'a>,
         target: rusqlite::Transaction<'a>,
     }
 
     impl<'a> Import<'a> {
-        pub(super) fn run(
+        pub(in crate::sqlite::migration) fn run(
             source: &'a mut Connection,
             target: &'a mut Connection,
         ) -> Result<(), MigrationError> {
@@ -720,20 +718,79 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn leaves_legacy_database_unchanged_until_import() -> anyhow::Result<()> {
+    async fn backs_up_legacy_wal_and_switches_once() -> anyhow::Result<()> {
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
         create_legacy_db(&path).await?;
-        let before = std::fs::read(&path)?;
+        let old = Connection::open(&path)?;
+        old.pragma_update(None, "journal_mode", "wal")?;
+        old.execute("INSERT INTO timeline VALUES ('a', 42)", [])?;
+        drop(Db::migrate_and_open(&path).await?);
+        drop(old);
+        drop(Db::migrate_and_open(&path).await?);
+        let db = Connection::open(&path)?;
+        db.query_one(
+            "SELECT 1 FROM timeline WHERE name = 'all' AND last_seq = 42",
+            [],
+            |_| Ok(()),
+        )?;
+        let backups = std::fs::read_dir(dir.path())?
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .filter(|f| f.file_name().to_string_lossy().starts_with("synd-v0.4.0-"))
+            .collect::<Vec<_>>();
+        assert_eq!(backups.len(), 1);
+        let backup = Connection::open(backups[0].path())?;
+        MigrationState::detect_legacy(&backup)?;
+        backup.query_one(
+            "SELECT 1 FROM timeline WHERE subscriber_id = 'a' AND last_seq = 42",
+            [],
+            |_| Ok(()),
+        )?;
+        Ok(())
+    }
 
+    #[tokio::test]
+    async fn refuses_to_install_if_the_source_changed() -> anyhow::Result<()> {
+        use crate::sqlite::migration::StagedImport;
+
+        let dir = tempdir()?;
+        let path = dir.path().join("synd.db");
+        create_legacy_db(&path).await?;
+        let staging = tempdir()?;
+        drop(Db::migrate_and_open(&staging.path().join("synd.db")).await?);
+        let staged = StagedImport::copy(path.clone(), staging)?;
+        let writer = Connection::open(&path)?;
+        writer.execute("INSERT INTO timeline VALUES ('a', 42)", [])?;
+        assert!(matches!(
+            staged.install(),
+            Err(MigrationError::SourceChanged)
+        ));
+        MigrationState::detect_legacy(&writer)?;
+        writer.query_one("SELECT 1 FROM timeline WHERE last_seq = 42", [], |_| Ok(()))?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn failed_startup_preserves_the_legacy_database() -> anyhow::Result<()> {
+        let dir = tempdir()?;
+        let path = dir.path().join("synd.db");
+        create_legacy_db(&path).await?;
+        Connection::open(&path)?.execute_batch(
+            "INSERT INTO feed VALUES (1, 'https://example.org/');
+             INSERT INTO blob VALUES (1, x'00', 'zstd', 1, x'00', '2026-12-01T00:00:00Z');
+             INSERT INTO feed_snapshot VALUES (1, '{}', 1);",
+        )?;
+        let before = std::fs::read(&path)?;
         let Err(RegistryDbError::Permanent(err)) = Db::migrate_and_open(&path).await else {
-            panic!("expected a legacy database to require import");
+            panic!("expected invalid feed metadata to abort startup");
         };
         assert!(matches!(
             err.downcast_ref::<MigrationError>(),
-            Some(MigrationError::ImportRequired)
+            Some(MigrationError::Json(_))
         ));
-        assert_eq!(std::fs::read(path)?, before);
+        assert_eq!(std::fs::read(&path)?, before);
+        MigrationState::detect_legacy(&Connection::open(path)?)?;
         Ok(())
     }
 

@@ -1,6 +1,10 @@
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    slice,
+};
 
-use rusqlite::{Connection, ErrorCode, OpenFlags};
+use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags, backup::NO_PROGRESS};
+use tempfile::{Builder, TempDir};
 use thiserror::Error;
 use toasty::{embed_migrations, migration::MigrationSet};
 use tokio::task;
@@ -27,8 +31,10 @@ enum MigrationError {
     UnknownSchema,
     #[error("database has both SQLx and Toasty migration histories")]
     ConflictingHistories,
-    #[error("importing a v0.4.0 SQLx database is not yet supported")]
-    ImportRequired,
+    #[error("legacy database changed during import")]
+    SourceChanged,
+    #[error("imported database has invalid foreign keys")]
+    ForeignKeys,
     #[error("unsupported SQLx migration history")]
     UnsupportedSqlx,
     #[error("cannot import a v0.4.0 database with multiple subscribers")]
@@ -51,7 +57,7 @@ impl From<MigrationError> for RegistryDbError {
     }
 }
 
-const MIGRATIONS: MigrationSet = embed_migrations!("db");
+static MIGRATIONS: MigrationSet = embed_migrations!("db");
 
 /// Migration history observed before opening the database for writes.
 enum MigrationState {
@@ -91,9 +97,8 @@ impl MigrationState {
 impl Db {
     /// Applies pending Toasty migrations before any registry worker starts.
     pub async fn migrate_and_open(path: &Path) -> Result<Self, RegistryDbError> {
-        match MigrationState::detect(path).await? {
-            MigrationState::Empty | MigrationState::Toasty => {}
-            MigrationState::V0_4_0 => return Err(MigrationError::ImportRequired.into()),
+        if matches!(MigrationState::detect(path).await?, MigrationState::V0_4_0) {
+            Self::import_legacy(path).await?;
         }
 
         let db = Self::connect(path).await?;
@@ -104,6 +109,84 @@ impl Db {
             "SQLite database ready"
         );
         Ok(db)
+    }
+
+    async fn import_legacy(path: &Path) -> Result<(), RegistryDbError> {
+        let dir = Builder::new()
+            .prefix(".synd-import-")
+            .tempdir_in(path.parent().unwrap_or(Path::new(".")))
+            .map_err(MigrationError::from)?;
+        let target = dir.path().join("synd.db");
+        let db = Self::connect(&target).await?;
+        // The importer always writes 0001, even after later migrations are added.
+        let initial = MigrationSet::new(slice::from_ref(&MIGRATIONS.migrations()[0]));
+        initial.apply(&db.inner).await?;
+
+        let path = path.to_owned();
+        let staged = task::spawn_blocking(move || StagedImport::copy(path, dir))
+            .await
+            .map_err(MigrationError::from)??;
+        MIGRATIONS.apply(&db.inner).await?;
+        drop(db);
+        task::spawn_blocking(move || staged.install())
+            .await
+            .map_err(MigrationError::from)??;
+        Ok(())
+    }
+}
+
+/// Keep the original connection open so `data_version` is comparable across the import.
+struct StagedImport {
+    path: PathBuf,
+    source: Connection,
+    version: i64,
+    dir: TempDir,
+}
+
+impl StagedImport {
+    fn copy(path: PathBuf, dir: TempDir) -> Result<Self, MigrationError> {
+        let mut source = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let version = source.pragma_query_value(None, "data_version", |row| row.get(0))?;
+        MigrationState::detect_legacy(&source)?;
+        let mut target = Connection::open_with_flags(
+            dir.path().join("synd.db"),
+            OpenFlags::SQLITE_OPEN_READ_WRITE,
+        )?;
+        target.pragma_update(None, "foreign_keys", true)?;
+        legacy::import::Import::run(&mut source, &mut target)?;
+        Ok(Self {
+            path,
+            source,
+            version,
+            dir,
+        })
+    }
+
+    fn install(self) -> Result<(), MigrationError> {
+        let target = Connection::open_with_flags(
+            self.dir.path().join("synd.db"),
+            OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?;
+        if target.prepare("PRAGMA foreign_key_check")?.exists([])? {
+            return Err(MigrationError::ForeignKeys);
+        }
+        let backup = Builder::new()
+            .prefix("synd-v0.4.0-")
+            .suffix(".db")
+            .tempfile_in(self.path.parent().unwrap_or(Path::new(".")))?
+            .into_temp_path();
+        self.source.backup(MAIN_DB, &backup, NO_PROGRESS)?;
+        let current: i64 = self
+            .source
+            .pragma_query_value(None, "data_version", |row| row.get(0))?;
+        if current != self.version {
+            return Err(MigrationError::SourceChanged);
+        }
+        let backup = backup.keep().map_err(|error| error.error)?;
+        info!(backup = %backup.display(), "Backed up v0.4.0 database");
+        // SQLite replaces the live contents transactionally, including any WAL pages.
+        target.backup(MAIN_DB, &self.path, NO_PROGRESS)?;
+        Ok(())
     }
 }
 
