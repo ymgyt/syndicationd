@@ -15,25 +15,20 @@ use crate::{
     RegistryDbError, RegistryDbResult,
     query::{
         EntrySortKey, SortDirection, TimelineChange, TimelineChangesQuery, TimelineEntriesQuery,
+        TimelineSortKey, TimelinesQuery,
     },
     sqlite::pagination::{PageSizeExt, after_entry},
     timeline,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
-pub(crate) struct TimelineId(Uuid);
-
-impl From<TimelineId> for timeline::TimelineId {
-    fn from(id: TimelineId) -> Self {
-        id.0.into()
-    }
-}
+// Toasty cannot serialize range comparisons on embedded UUIDs in SQLite.
+type TimelineId = Uuid;
 
 impl AsDb for timeline::TimelineId {
     type Db = TimelineId;
 
     fn as_db(&self) -> TimelineId {
-        TimelineId(self.as_uuid())
+        self.as_uuid()
     }
 }
 
@@ -66,6 +61,37 @@ pub(crate) struct Timeline {
 impl Timeline {
     pub(crate) fn active() -> QueryMany<Self> {
         Self::filter(Self::fields().deleted_at().is_none())
+    }
+
+    pub(crate) fn page(query: &TimelinesQuery) -> QueryMany<Self> {
+        let TimelineSortKey::Name = query.sort.key;
+        let fields = Self::fields();
+        let mut rows = Self::active();
+        if let Some(cursor) = &query.pagination.after {
+            let name = cursor.name.as_db();
+            let id = cursor.timeline_id.as_db();
+            // Keep the name range explicit so SQLite can seek into the index.
+            let different_name = fields.name().ne(name.clone());
+            rows = rows.filter(match query.sort.direction {
+                SortDirection::Asc => fields
+                    .name()
+                    .ge(name)
+                    .and(different_name.or(fields.id().gt(id))),
+                SortDirection::Desc => fields
+                    .name()
+                    .le(name)
+                    .and(different_name.or(fields.id().lt(id))),
+            });
+        }
+        match query.sort.direction {
+            SortDirection::Asc => rows
+                .order_by(fields.name().asc())
+                .order_by(fields.id().asc()),
+            SortDirection::Desc => rows
+                .order_by(fields.name().desc())
+                .order_by(fields.id().desc()),
+        }
+        .limit(query.pagination.first.get().with_lookahead())
     }
 
     pub(crate) fn by_id(id: TimelineId) -> QueryMany<Self> {

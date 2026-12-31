@@ -1,18 +1,31 @@
 use std::num::NonZeroUsize;
 
-use async_graphql::{Context, ID, Object, Result, connection::Connection, dataloader::DataLoader};
+use async_graphql::{
+    Context, ID, Object, Result,
+    connection::{Connection, CursorType, OpaqueCursor},
+    dataloader::DataLoader,
+};
+use serde::{Serialize, de::DeserializeOwned};
 use synd_domain::subscription::{Subscription, SubscriptionId};
 use synd_domain::timeline::{Timeline, TimelineId};
-use synd_registry::query::{Pagination, SubscriptionCursor, SubscriptionsQuery};
+use synd_registry::query::{
+    Pagination, SubscriptionCursor, SubscriptionsQuery, TimelineCursor, TimelinesQuery,
+};
 
-use crate::gql::{RegistryLoader, adaptor::Gql, loader::ListTimelines};
+use crate::gql::{RegistryLoader, adaptor::Gql};
 
 mod sort;
 pub(super) use sort::EntrySortInput;
-use sort::SubscriptionSortInput;
+use sort::{SubscriptionSortInput, TimelineSortInput};
 
 pub(super) const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(20).unwrap();
 pub(super) const MAX_FIRST: NonZeroUsize = NonZeroUsize::new(100).unwrap();
+
+pub(super) fn decode_cursor<C: Serialize + DeserializeOwned>(value: &str) -> Result<C> {
+    OpaqueCursor::<C>::decode_cursor(value)
+        .map(|cursor| cursor.0)
+        .map_err(async_graphql::Error::new_with_source)
+}
 
 pub(crate) struct QueryRoot;
 
@@ -63,13 +76,27 @@ impl FeedRegistry {
         Ok(Gql(page).into())
     }
 
-    async fn timelines(&self, cx: &Context<'_>) -> Result<Vec<Gql<Timeline>>> {
+    async fn timelines(
+        &self,
+        cx: &Context<'_>,
+        sort: TimelineSortInput,
+        after: Option<String>,
+        #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
+    ) -> Result<Connection<OpaqueCursor<TimelineCursor>, Gql<Timeline>>> {
+        let after = after.as_deref().map(decode_cursor).transpose()?;
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
-        let timelines = loader
-            .load_one(ListTimelines)
+        let page = loader
+            .load_one(TimelinesQuery {
+                sort: sort.into(),
+                pagination: Pagination {
+                    after,
+                    first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+                },
+                condition: (),
+            })
             .await?
-            .ok_or_else(|| async_graphql::Error::new("Missing timelines list"))?;
-        Ok(timelines.into_iter().map(Gql).collect())
+            .ok_or_else(|| async_graphql::Error::new("Missing timelines page"))??;
+        Ok(Gql(page).into())
     }
 
     async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Option<Gql<Timeline>>> {

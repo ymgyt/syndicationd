@@ -6,7 +6,9 @@ use synd_domain::{
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
-use synd_registry::query::{FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery};
+use synd_registry::query::{
+    FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, Timelines, TimelinesQuery,
+};
 
 use crate::dependency::LiveFeedRegistry;
 
@@ -46,21 +48,24 @@ impl Loader<SubscriptionsQuery> for RegistryLoader {
     }
 }
 
-/// All timelines share one key because the list has no arguments.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) struct ListTimelines;
-
-impl Loader<ListTimelines> for RegistryLoader {
-    type Value = Vec<Timeline>;
+impl Loader<TimelinesQuery> for RegistryLoader {
+    type Value = Result<Timelines>;
     type Error = Error;
 
-    async fn load(&self, _: &[ListTimelines]) -> Result<HashMap<ListTimelines, Self::Value>> {
-        let timelines = self
-            .0
-            .list_timelines()
-            .await
-            .map_err(|_| Error::new("Failed to load timelines"))?;
-        Ok(HashMap::from([(ListTimelines, timelines)]))
+    async fn load(
+        &self,
+        queries: &[TimelinesQuery],
+    ) -> Result<HashMap<TimelinesQuery, Self::Value>> {
+        let mut pages = HashMap::with_capacity(queries.len());
+        for query in queries {
+            let page = self
+                .0
+                .list_timelines(query.clone())
+                .await
+                .map_err(|_| Error::new("Failed to load timelines"));
+            pages.insert(query.clone(), page);
+        }
+        Ok(pages)
     }
 }
 

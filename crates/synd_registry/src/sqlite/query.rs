@@ -8,7 +8,7 @@ use crate::{
     query::{
         ConnectionIteratorExt, FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery,
         TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery,
-        TimelineEntries, TimelineEntriesQuery,
+        TimelineEntries, TimelineEntriesQuery, Timelines, TimelinesQuery,
     },
 };
 
@@ -126,14 +126,18 @@ impl Db {
         .await
     }
 
-    /// Lists active timelines in ascending name order.
-    pub(crate) async fn list_timelines(&self) -> RegistryDbResult<Vec<Timeline>> {
+    /// Lists active timelines in the requested order.
+    pub(crate) async fn list_timelines(
+        &self,
+        query: TimelinesQuery,
+    ) -> RegistryDbResult<Timelines> {
         self.with_read_tx(async |tx| {
-            let rows = model::Timeline::active()
-                .order_by(model::Timeline::fields().name().asc())
+            model::Timeline::page(&query)
                 .exec(&mut tx.inner)
-                .await?;
-            Ok(rows.into_iter().map(Timeline::from).collect())
+                .await?
+                .into_iter()
+                .map(|row| Ok(Timeline::from(row)))
+                .collect_connection(query.pagination.first)
         })
         .await
     }

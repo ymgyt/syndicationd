@@ -37,7 +37,7 @@ use crate::{
     handler::CommandHandler,
     query::{
         FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntries, TimelineEntriesQuery,
+        TimelineChangesQuery, TimelineEntries, TimelineEntriesQuery, Timelines, TimelinesQuery,
     },
     sqlite::Db,
     subscription::{SubscriptionHandler, SubscriptionProj},
@@ -213,9 +213,12 @@ impl FeedRegistry {
         Ok(self.db.list_feed_entries(query).await?)
     }
 
-    /// Lists active timelines in name order.
-    pub async fn list_timelines(&self) -> Result<Vec<Timeline>, FeedRegistryError> {
-        Ok(self.db.list_timelines().await?)
+    /// Lists active timelines in the requested order.
+    pub async fn list_timelines(
+        &self,
+        query: TimelinesQuery,
+    ) -> Result<Timelines, FeedRegistryError> {
+        Ok(self.db.list_timelines(query).await?)
     }
 
     /// Returns requested timelines, omitting missing and logically deleted IDs.

@@ -49,3 +49,24 @@ impl From<EntrySortInput> for Sort<synd_registry::query::EntrySortKey> {
         }
     }
 }
+
+#[derive(Enum, Clone, Copy, PartialEq, Eq)]
+#[graphql(remote = "synd_registry::query::TimelineSortKey")]
+enum TimelineSortKey {
+    Name,
+}
+
+#[derive(InputObject)]
+pub(super) struct TimelineSortInput {
+    key: TimelineSortKey,
+    direction: SortDirection,
+}
+
+impl From<TimelineSortInput> for Sort<synd_registry::query::TimelineSortKey> {
+    fn from(input: TimelineSortInput) -> Self {
+        Self {
+            key: input.key.into(),
+            direction: input.direction.into(),
+        }
+    }
+}

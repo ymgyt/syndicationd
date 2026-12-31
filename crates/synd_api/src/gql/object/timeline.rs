@@ -2,14 +2,14 @@ use std::num::NonZeroUsize;
 
 use async_graphql::{
     Context, ID, Object, Result, SimpleObject, Union,
-    connection::{Connection, Edge},
+    connection::{Connection, Edge, OpaqueCursor},
 };
 use synd_domain::feed::entry::Entry;
 use synd_domain::timeline::{Timeline, TimelineName};
 use synd_feed::types::Time;
 use synd_registry::query::{
-    self, EntryCursor, Pagination, TimelineChangesQuery, TimelineEntries, TimelineEntriesCondition,
-    TimelineEntriesQuery,
+    self, EntryCursor, Pagination, TimelineChangesQuery, TimelineCursor, TimelineEntries,
+    TimelineEntriesCondition, TimelineEntriesQuery, Timelines,
 };
 
 use crate::gql::{
@@ -82,6 +82,17 @@ impl Gql<Timeline> {
             seq: page.seq,
             has_more: page.has_more,
         })
+    }
+}
+
+impl From<Gql<Timelines>> for Connection<OpaqueCursor<TimelineCursor>, Gql<Timeline>> {
+    fn from(Gql(page): Gql<Timelines>) -> Self {
+        let mut connection = Self::new(false, page.has_next_page);
+        connection.edges.extend(page.nodes.into_iter().map(|node| {
+            let cursor = OpaqueCursor(TimelineCursor::from(&node));
+            Edge::new(cursor, Gql(node))
+        }));
+        connection
     }
 }
 
