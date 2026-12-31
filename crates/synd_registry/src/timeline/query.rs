@@ -5,12 +5,7 @@ use serde::{Deserialize, Serialize};
 use synd_domain::feed::entry::{Entry, EntryId};
 use thiserror::Error;
 
-use crate::{query::Page, subscription::SubscriberId, timeline::TimelineId};
-
-#[derive(Debug, Clone)]
-pub struct TimelinesQuery {
-    pub subscriber_id: SubscriberId,
-}
+use crate::{query::Page, timeline::TimelineId};
 
 /// Query for the current entries in a timeline.
 #[derive(Debug, Clone)]

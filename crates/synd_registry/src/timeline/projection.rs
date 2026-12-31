@@ -1,12 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
-use synd_domain::feed::FeedUrl;
+use synd_domain::{FeedId, feed::FeedUrl};
 use tracing::{info, warn};
 
 use super::{
     EntryMemberships, FilterCompiler, Timeline, TimelineId,
-    query::TimelinesQuery,
     selection::{EntrySelection, SelectionContext, SelectionTimeline},
 };
 use crate::{
@@ -17,7 +16,7 @@ use crate::{
         TimelineUpdatedEvent, UnsubscribedEvent,
     },
     sqlite::Transaction,
-    subscription::{SubscriberId, SubscriptionKey},
+    subscription::SubscriberId,
 };
 
 /// Event input used to project timeline state.
@@ -107,23 +106,19 @@ impl TimelineProj {
     async fn catchup_subscription(
         &self,
         tx: &mut Transaction<'_>,
-        sub: &SubscriptionKey,
+        feed_id: FeedId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let timelines = tx
-            .list_timelines(TimelinesQuery {
-                subscriber_id: sub.subscriber_id.clone(),
-            })
-            .await?;
-        let timelines = self.compile_timelines(timelines).await;
+        let timelines = self.compile_timelines(tx.all_timelines().await?).await;
         if timelines.is_empty() {
             return Ok(());
         }
 
-        let snapshot = tx.snapshot_entry_ids(&sub.feed_url).await?;
+        let feed_url = tx.get_feed_url(feed_id).await?;
+        let snapshot = tx.snapshot_entry_ids(feed_id).await?;
         let entries = snapshot
             .iter()
-            .map(|id| EntrySelection::existing(&sub.feed_url, id));
+            .map(|id| EntrySelection::existing(&feed_url, id));
         self.project_existing_entries(tx, entries, &timelines, invalidations)
             .await
     }
@@ -149,11 +144,12 @@ impl TimelineProj {
 
     async fn remove_unsubscribed_entries(
         tx: &mut Transaction<'_>,
-        sub: &SubscriptionKey,
+        feed_id: FeedId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        for timeline_id in tx.apply_feed_unsubscribed(sub).await? {
-            invalidations.mark(sub.subscriber_id.clone(), timeline_id, sub.feed_url.clone());
+        let feed_url = tx.get_feed_url(feed_id).await?;
+        for (subscriber_id, timeline_id) in tx.apply_feed_unsubscribed(feed_id).await? {
+            invalidations.mark(subscriber_id, timeline_id, feed_url.clone());
         }
         Ok(())
     }
@@ -316,8 +312,8 @@ enum MembershipUpdate<'a> {
     Entries(Vec<EntrySelection<'a>>),
     ReevaluateTimeline(TimelineId),
     HardDeleteTimeline(TimelineId),
-    Subscribed(&'a SubscriptionKey),
-    Unsubscribed(&'a SubscriptionKey),
+    Subscribed(FeedId),
+    Unsubscribed(FeedId),
 }
 
 impl<'a> MembershipUpdate<'a> {
@@ -342,11 +338,11 @@ impl<'a> MembershipUpdate<'a> {
                     continue;
                 }
                 TimelineProjInput::Subscribed(event) => {
-                    updates.push(Self::Subscribed(&event.subscription));
+                    updates.push(Self::Subscribed(event.feed_id));
                     continue;
                 }
                 TimelineProjInput::Unsubscribed(event) => {
-                    updates.push(Self::Unsubscribed(&event.subscription));
+                    updates.push(Self::Unsubscribed(event.feed_id));
                     continue;
                 }
             };

@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use synd_domain::{EntryId, feed::FeedUrl};
+use synd_domain::{EntryId, FeedId, feed::FeedUrl};
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::warn;
 
@@ -10,8 +10,7 @@ use super::{
 };
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
-    query::TimelinesQuery,
-    subscription::{SubscriberId, SubscriptionKey},
+    subscription::SubscriberId,
     timeline::{
         self, EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
         TimelineId,
@@ -54,13 +53,6 @@ impl Transaction<'_> {
             .exec(&mut self.inner)
             .await
             .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))
-    }
-
-    pub(crate) async fn list_timelines(
-        &mut self,
-        query: TimelinesQuery,
-    ) -> RegistryDbResult<Vec<timeline::Timeline>> {
-        Timeline::list(&mut self.inner, query.subscriber_id.as_db()).await
     }
 
     pub(crate) async fn all_timelines(&mut self) -> RegistryDbResult<Vec<timeline::Timeline>> {
@@ -123,9 +115,9 @@ impl Transaction<'_> {
 
     pub(crate) async fn snapshot_entry_ids(
         &mut self,
-        url: &FeedUrl,
+        feed_id: FeedId,
     ) -> RegistryDbResult<Vec<EntryId>> {
-        Feed::filter_by_url(url.as_str())
+        Feed::filter_by_id(feed_id.as_db())
             .memberships()
             .order_by(FeedEntry::fields().entry_id().asc())
             .select(FeedEntry::fields().entry_id())
@@ -281,30 +273,24 @@ impl Transaction<'_> {
 
     pub(crate) async fn apply_feed_unsubscribed(
         &mut self,
-        subscription: &SubscriptionKey,
-    ) -> RegistryDbResult<Vec<TimelineId>> {
+        feed_id: FeedId,
+    ) -> RegistryDbResult<Vec<(SubscriberId, TimelineId)>> {
         let timelines = Timeline::active()
-            .filter(
-                Timeline::fields()
-                    .subscriber_id()
-                    .eq(subscription.subscriber_id.as_db()),
-            )
-            .select(Timeline::fields().id())
+            .select((Timeline::fields().subscriber_id(), Timeline::fields().id()))
             .exec(&mut self.inner)
             .await?;
         let mut tx = Transaction {
             inner: self.inner.transaction().await?,
         };
         let mut changed = Vec::new();
-        for timeline in timelines {
+        for (subscriber_id, timeline) in timelines {
             let ids = TimelineEntry::filter_by_timeline_id(timeline)
                 .filter(TimelineEntry::fields().deleted().eq(false))
                 .filter(
                     TimelineEntry::fields()
                         .entry()
-                        .feed()
-                        .url()
-                        .eq(subscription.feed_url.as_str()),
+                        .feed_id()
+                        .eq(feed_id.as_db()),
                 )
                 .order_by(TimelineEntry::fields().entry_id().asc())
                 .select(TimelineEntry::fields().entry_id())
@@ -327,7 +313,7 @@ impl Transaction<'_> {
                     .collect::<Vec<_>>();
                 toasty::batch(updates).exec(&mut tx.inner).await?;
             }
-            changed.push(id);
+            changed.push((subscriber_id.into(), id));
         }
         tx.inner.commit().await?;
         Ok(changed)

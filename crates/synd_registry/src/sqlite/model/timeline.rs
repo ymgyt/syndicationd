@@ -64,20 +64,6 @@ impl Timeline {
         Self::filter(Self::fields().deleted_at().is_none())
     }
 
-    pub(crate) async fn list(
-        executor: &mut impl Executor,
-        subscriber_id: SubscriberId,
-    ) -> RegistryDbResult<Vec<timeline::Timeline>> {
-        Ok(Self::active()
-            .filter(Self::fields().subscriber_id().eq(subscriber_id))
-            .order_by(Self::fields().name().asc())
-            .exec(executor)
-            .await?
-            .into_iter()
-            .map(timeline::Timeline::from)
-            .collect())
-    }
-
     fn by_id(id: TimelineId) -> QueryMany<Self> {
         Self::active().filter(Self::fields().id().eq(id))
     }
