@@ -129,19 +129,10 @@ impl EventInterests {
 /// A subscription relation was created and became active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscribedEvent {
+    pub feed_url: FeedUrl,
     pub subscription_id: SubscriptionId,
     pub feed_id: FeedId,
     pub subscribed_at: Timestamp,
-}
-
-impl From<&Subscription> for SubscribedEvent {
-    fn from(subscription: &Subscription) -> Self {
-        Self {
-            subscription_id: subscription.id,
-            feed_id: subscription.feed_id,
-            subscribed_at: subscription.subscribed_at,
-        }
-    }
 }
 
 /// An active subscription was updated without ending the subscription.

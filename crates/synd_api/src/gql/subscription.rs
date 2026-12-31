@@ -15,7 +15,7 @@ pub(crate) struct SubscriptionRoot;
 enum FeedEvent {
     FeedEventsReady(FeedEventsReady),
     TimelineChanged(Gql<ApiTimelineChanged>),
-    SubscriptionStateChanged(Gql<ApiSubscriptionStateChanged>),
+    SubscriptionStateChanged(SubscriptionStateChanged),
     CrawlJobQueued(Gql<ApiCrawlJobQueued>),
 }
 
@@ -23,20 +23,26 @@ impl From<ApiEvent> for FeedEvent {
     fn from(event: ApiEvent) -> Self {
         match event {
             ApiEvent::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
-            ApiEvent::SubscriptionStateChanged(event) => Self::SubscriptionStateChanged(Gql(event)),
+            ApiEvent::SubscriptionStateChanged(event) => {
+                Self::SubscriptionStateChanged(event.into())
+            }
             ApiEvent::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
         }
     }
 }
 
-#[Object(name = "SubscriptionStateChanged")]
-impl Gql<ApiSubscriptionStateChanged> {
-    async fn feed_url(&self) -> Gql<FeedUrl> {
-        Gql(self.0.feed_url.clone())
-    }
+#[derive(SimpleObject)]
+struct SubscriptionStateChanged {
+    feed_url: Gql<FeedUrl>,
+    state: SubscriptionState,
+}
 
-    async fn state(&self) -> SubscriptionState {
-        (&self.0.state).into()
+impl From<ApiSubscriptionStateChanged> for SubscriptionStateChanged {
+    fn from(event: ApiSubscriptionStateChanged) -> Self {
+        Self {
+            feed_url: Gql(event.feed_url),
+            state: event.state.into(),
+        }
     }
 }
 
@@ -45,11 +51,17 @@ enum SubscriptionState {
     Subscribed(Subscribed),
 }
 
-impl From<&api::SubscriptionState> for SubscriptionState {
-    fn from(state: &api::SubscriptionState) -> Self {
+impl From<api::SubscriptionState> for SubscriptionState {
+    fn from(state: api::SubscriptionState) -> Self {
         match state {
-            api::SubscriptionState::Subscribed { subscribed_at } => Self::Subscribed(Subscribed {
-                subscribed_at: Gql(*subscribed_at),
+            api::SubscriptionState::Subscribed {
+                subscription_id,
+                feed_id,
+                subscribed_at,
+            } => Self::Subscribed(Subscribed {
+                subscription_id: ID(subscription_id.to_string()),
+                feed_id: ID(feed_id.to_string()),
+                subscribed_at: Gql(subscribed_at),
             }),
         }
     }
@@ -57,6 +69,8 @@ impl From<&api::SubscriptionState> for SubscriptionState {
 
 #[derive(SimpleObject)]
 struct Subscribed {
+    subscription_id: ID,
+    feed_id: ID,
     subscribed_at: Gql<Time>,
 }
 

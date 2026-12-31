@@ -54,7 +54,12 @@ impl SubscriptionRequest {
             attrs: self.attrs,
             subscribed_at,
         };
-        let event = SubscribedEvent::from(&subscription);
+        let event = SubscribedEvent {
+            feed_url: self.feed_url,
+            subscription_id: subscription.id,
+            feed_id,
+            subscribed_at,
+        };
         (subscription, event)
     }
 }

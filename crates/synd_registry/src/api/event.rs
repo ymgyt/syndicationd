@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::feed::FeedUrl;
+use synd_domain::{FeedId, SubscriptionId, feed::FeedUrl};
 
 use crate::{
     event::{
@@ -23,7 +23,7 @@ impl ApiEvent {
     pub(super) fn is_for(&self, subscriber: &SubscriberId) -> bool {
         match self {
             Self::TimelineChanged(event) => &event.subscriber_id == subscriber,
-            Self::SubscriptionStateChanged(event) => &event.subscriber_id == subscriber,
+            Self::SubscriptionStateChanged(_) => true,
             Self::CrawlJobQueued(_) => true,
         }
     }
@@ -46,9 +46,10 @@ impl EventInput for ApiEvent {
             ))),
             Event::Subscribed(event) => Ok(Self::SubscriptionStateChanged(
                 ApiSubscriptionStateChanged {
-                    subscriber_id: event.subscription.subscriber_id,
-                    feed_url: event.subscription.feed_url,
+                    feed_url: event.feed_url,
                     state: SubscriptionState::Subscribed {
+                        subscription_id: event.subscription_id,
+                        feed_id: event.feed_id,
                         subscribed_at: event.subscribed_at,
                     },
                 },
@@ -61,17 +62,20 @@ impl EventInput for ApiEvent {
     }
 }
 
-/// A change to one subscriber's relationship with a feed.
+/// A change to the subscription for a feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiSubscriptionStateChanged {
-    pub subscriber_id: SubscriberId,
     pub feed_url: FeedUrl,
     pub state: SubscriptionState,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionState {
-    Subscribed { subscribed_at: Timestamp },
+    Subscribed {
+        subscription_id: SubscriptionId,
+        feed_id: FeedId,
+        subscribed_at: Timestamp,
+    },
 }
 
 /// Queue progress is visible to all subscribers.
