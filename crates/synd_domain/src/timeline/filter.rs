@@ -1,12 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-/// Checks that source compiles in the timeline CEL environment.
-pub trait CelCompiler {
-    type Error;
-
-    fn validate(&self, src: &CelSrc) -> impl Future<Output = Result<(), Self::Error>> + Send;
-}
-
 /// A timeline membership rule. Deserialization trusts previously validated event data.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Filter {
@@ -14,14 +7,6 @@ pub struct Filter {
 }
 
 impl Filter {
-    pub async fn compile<C: CelCompiler>(
-        expression: CelSrc,
-        compiler: &C,
-    ) -> Result<Self, C::Error> {
-        compiler.validate(&expression).await?;
-        Ok(Self { expression })
-    }
-
     /// The caller must ensure the expression has already been validated.
     pub fn new_unchecked(expression: CelSrc) -> Self {
         Self { expression }

@@ -54,7 +54,7 @@ pub(super) enum EvaluationError {
 mod tests {
     use super::*;
     use crate::{
-        cel::FilterCompiler,
+        cel::CelCompiler,
         timeline::{Timeline, TimelineId},
     };
     use synd_domain::{
@@ -71,7 +71,7 @@ mod tests {
             filter: Filter::new_unchecked("entry.categories.exists(c, c.term == 'rust')".into()),
             last_seq: 0,
         };
-        let selection = TimelineSelection::prepare(&timeline, &FilterCompiler::default())
+        let selection = TimelineSelection::prepare(&timeline, &CelCompiler::default())
             .await
             .unwrap();
         let feed = FilterContext {

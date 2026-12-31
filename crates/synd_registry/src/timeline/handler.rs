@@ -5,7 +5,7 @@ use synd_stdx::time::Clock;
 use super::{Timeline, update::TimelineUpdate};
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
-    cel::FilterCompiler,
+    cel::CelCompiler,
     command::DeleteTimelineCommand,
     event::{RecordedEvents, TimelineDeletedEvent},
     handler::{CommandHandler, HandledCommand},
@@ -15,12 +15,12 @@ use crate::{
 #[derive(Clone)]
 pub(crate) struct TimelineHandler {
     db: Db,
-    compiler: FilterCompiler,
+    compiler: CelCompiler,
     clock: Arc<dyn Clock>,
 }
 
 impl TimelineHandler {
-    pub(crate) fn new(db: Db, clock: Arc<dyn Clock>, compiler: FilterCompiler) -> Self {
+    pub(crate) fn new(db: Db, clock: Arc<dyn Clock>, compiler: CelCompiler) -> Self {
         Self {
             db,
             compiler,

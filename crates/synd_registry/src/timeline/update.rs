@@ -3,7 +3,7 @@ use synd_domain::timeline::Filter;
 use super::Timeline;
 use crate::{
     UpdateTimelineCommand,
-    cel::{FilterCompileError, FilterCompiler},
+    cel::{CelCompiler, FilterCompileError},
     event::TimelineUpdatedEvent,
 };
 
@@ -17,7 +17,7 @@ impl Timeline {
     pub(super) async fn update(
         &mut self,
         command: UpdateTimelineCommand,
-        compiler: &FilterCompiler,
+        compiler: &CelCompiler,
     ) -> Result<TimelineUpdate, FilterCompileError> {
         let name = command.name.filter(|name| name != &self.name);
         let src = command
@@ -27,7 +27,10 @@ impl Timeline {
             return Ok(TimelineUpdate::Unchanged);
         }
         let filter = match src {
-            Some(text) => Some(Filter::compile(text, compiler).await?),
+            Some(src) => {
+                compiler.compile(&src).await?;
+                Some(Filter::new_unchecked(src))
+            }
             None => None,
         };
 

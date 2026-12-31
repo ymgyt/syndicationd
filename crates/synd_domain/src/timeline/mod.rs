@@ -6,7 +6,7 @@ use crate::macros::define_uuid_id;
 
 mod filter;
 
-pub use filter::{CelCompiler, CelSrc, Filter};
+pub use filter::{CelSrc, Filter};
 
 /// A named timeline and its membership rule at the time of the read.
 #[derive(Debug, Clone, PartialEq, Eq)]

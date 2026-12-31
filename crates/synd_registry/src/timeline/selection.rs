@@ -8,7 +8,7 @@ use tracing::warn;
 
 use super::{Timeline, TimelineId};
 use crate::{
-    cel::{CelProgram, FilterCompileError, FilterCompiler},
+    cel::{CelCompiler, CelProgram, FilterCompileError},
     event::{EntryChangedEvent, EntryDiscoveredEvent},
 };
 
@@ -100,7 +100,7 @@ pub(super) struct TimelineSelection {
 impl TimelineSelection {
     pub(super) async fn prepare(
         timeline: &Timeline,
-        compiler: &FilterCompiler,
+        compiler: &CelCompiler,
     ) -> Result<Self, FilterCompileError> {
         let program = compiler.compile(timeline.filter.expression()).await?;
         Ok(Self {

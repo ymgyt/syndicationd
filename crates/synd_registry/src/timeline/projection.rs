@@ -9,7 +9,7 @@ use super::{
     selection::{EntrySelection, SelectionContext, TimelineSelection},
 };
 use crate::{
-    cel::FilterCompiler,
+    cel::CelCompiler,
     event::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, InputBatch,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
@@ -62,7 +62,7 @@ impl EventInput for TimelineProjInput {
 /// Updates timeline membership from timeline, subscription, and entry events.
 #[derive(Clone, Default)]
 pub struct TimelineProj {
-    compiler: FilterCompiler,
+    compiler: CelCompiler,
 }
 
 impl std::fmt::Debug for TimelineProj {
@@ -76,7 +76,7 @@ impl TimelineProj {
         Self::default()
     }
 
-    pub(crate) fn with_compiler(compiler: FilterCompiler) -> Self {
+    pub(crate) fn with_compiler(compiler: CelCompiler) -> Self {
         Self { compiler }
     }
 

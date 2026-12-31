@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     api::{ApiEventPublisher, ApiEventSubscriber},
-    cel::FilterCompiler,
+    cel::CelCompiler,
     command::{
         CreateTimelineCommand, CreateTimelineOutput, DeleteTimelineCommand, RequestCrawlCommand,
         RequestCrawlOutput, SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand,
@@ -50,7 +50,7 @@ struct FeedRegistryBuilder {
     config: FeedRegistryConfig,
     event_dispatch: EventDispatch,
     clock: Arc<dyn Clock>,
-    compiler: FilterCompiler,
+    compiler: CelCompiler,
     resolver: FeedResolver,
 }
 
@@ -61,7 +61,7 @@ impl FeedRegistryBuilder {
             config,
             event_dispatch: EventDispatch::new(config),
             clock: Arc::new(SystemClock),
-            compiler: FilterCompiler::default(),
+            compiler: CelCompiler::default(),
             resolver: FeedResolver::new(),
         }
     }
