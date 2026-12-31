@@ -11,4 +11,4 @@ pub struct FeedEntriesCondition {
 }
 
 /// A page of current feed entries in the requested order.
-pub type FeedEntriesPage = Connection<Entry>;
+pub type FeedEntries = Connection<Entry>;

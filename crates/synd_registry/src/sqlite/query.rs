@@ -6,9 +6,9 @@ use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
-        ConnectionIteratorExt, FeedEntriesPage, FeedEntriesQuery, Subscriptions,
-        SubscriptionsQuery, TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
+        ConnectionIteratorExt, FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery,
+        TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery,
+        TimelineEntries, TimelineEntriesQuery,
     },
 };
 
@@ -114,7 +114,7 @@ impl Db {
     pub(crate) async fn list_feed_entries(
         &self,
         query: FeedEntriesQuery,
-    ) -> RegistryDbResult<FeedEntriesPage> {
+    ) -> RegistryDbResult<FeedEntries> {
         self.with_read_tx(async |tx| {
             model::Feed::entries_for(&query)
                 .exec(&mut tx.inner)
@@ -160,7 +160,7 @@ impl Db {
     pub(crate) async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
-    ) -> RegistryDbResult<TimelineEntriesPage> {
+    ) -> RegistryDbResult<TimelineEntries> {
         self.with_read_tx(async |tx| {
             model::TimelineEntry::for_timeline(&query)
                 .exec(&mut tx.inner)

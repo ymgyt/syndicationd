@@ -36,8 +36,8 @@ use crate::{
     feed::{FeedId, FeedProj, FeedResolver},
     handler::CommandHandler,
     query::{
-        FeedEntriesPage, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
+        FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
+        TimelineChangesQuery, TimelineEntries, TimelineEntriesQuery,
     },
     sqlite::Db,
     subscription::{SubscriptionHandler, SubscriptionProj},
@@ -209,7 +209,7 @@ impl FeedRegistry {
     pub async fn list_feed_entries(
         &self,
         query: FeedEntriesQuery,
-    ) -> Result<FeedEntriesPage, FeedRegistryError> {
+    ) -> Result<FeedEntries, FeedRegistryError> {
         Ok(self.db.list_feed_entries(query).await?)
     }
 
@@ -232,7 +232,7 @@ impl FeedRegistry {
     pub async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
-    ) -> Result<TimelineEntriesPage, FeedRegistryError> {
+    ) -> Result<TimelineEntries, FeedRegistryError> {
         Ok(self.db.list_timeline_entries(query).await?)
     }
 

@@ -6,7 +6,7 @@ use synd_domain::{
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
-use synd_registry::query::{FeedEntriesPage, FeedEntriesQuery, Subscriptions, SubscriptionsQuery};
+use synd_registry::query::{FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery};
 
 use crate::dependency::LiveFeedRegistry;
 
@@ -90,7 +90,7 @@ impl Loader<FeedId> for RegistryLoader {
 
 impl Loader<FeedEntriesQuery> for RegistryLoader {
     // A failed read must not fail unrelated feeds in the same batch.
-    type Value = Result<FeedEntriesPage>;
+    type Value = Result<FeedEntries>;
     type Error = Error;
 
     async fn load(

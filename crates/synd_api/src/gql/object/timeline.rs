@@ -8,8 +8,8 @@ use synd_domain::feed::entry::Entry;
 use synd_domain::timeline::{Timeline, TimelineName};
 use synd_feed::types::Time;
 use synd_registry::query::{
-    self, EntryCursor, Pagination, TimelineChangesQuery, TimelineEntriesCondition,
-    TimelineEntriesPage, TimelineEntriesQuery,
+    self, EntryCursor, Pagination, TimelineChangesQuery, TimelineEntries, TimelineEntriesCondition,
+    TimelineEntriesQuery,
 };
 
 use crate::gql::{
@@ -85,8 +85,8 @@ impl Gql<Timeline> {
     }
 }
 
-impl From<Gql<TimelineEntriesPage>> for Connection<String, Gql<Entry>> {
-    fn from(Gql(page): Gql<TimelineEntriesPage>) -> Self {
+impl From<Gql<TimelineEntries>> for Connection<String, Gql<Entry>> {
+    fn from(Gql(page): Gql<TimelineEntries>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = EntryCursor::from(&node).encode();

@@ -86,7 +86,7 @@ impl From<&Entry> for EntryCursor {
 }
 
 /// A page of entries in timeline display order.
-pub type TimelineEntriesPage = Connection<Entry>;
+pub type TimelineEntries = Connection<Entry>;
 
 /// Query for timeline changes observed after a known seq.
 #[derive(Debug, Clone)]

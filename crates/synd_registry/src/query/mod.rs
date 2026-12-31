@@ -1,21 +1,21 @@
-mod page;
+mod pagination;
 mod sort;
 
-pub(crate) use page::ConnectionIteratorExt;
-pub use page::{Connection, Pagination};
+pub(crate) use pagination::ConnectionIteratorExt;
+pub use pagination::{Connection, Pagination};
 pub use sort::{Sort, SortDirection};
 
 pub(crate) use crate::timeline::query::TimelineChangeIteratorExt;
 
 pub use crate::{
-    feed::query::{FeedEntriesCondition, FeedEntriesPage, FeedEntriesQuery},
+    feed::query::{FeedEntries, FeedEntriesCondition, FeedEntriesQuery},
     subscription::query::{
         SubscriptionCursor, SubscriptionCursorError, SubscriptionSortKey, Subscriptions,
         SubscriptionsQuery,
     },
     timeline::query::{
         EntryCursor, EntryCursorError, EntrySortKey, TimelineChange, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntriesCondition, TimelineEntriesPage, TimelineEntriesQuery,
+        TimelineChangesQuery, TimelineEntries, TimelineEntriesCondition, TimelineEntriesQuery,
     },
 };
 
