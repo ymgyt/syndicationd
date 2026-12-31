@@ -87,7 +87,7 @@ define_uuid_id! {
 }
 
 /// Name given to a timeline by the subscriber.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(from = "String")]
 pub struct TimelineName(String);
 

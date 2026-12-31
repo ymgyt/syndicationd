@@ -2,13 +2,44 @@ use std::fmt;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::feed::entry::{Entry, EntryId};
+use synd_domain::{
+    Timeline,
+    feed::entry::{Entry, EntryId},
+    timeline::TimelineName,
+};
 use thiserror::Error;
 
 use crate::{
     query::{Connection, Query},
     timeline::TimelineId,
 };
+
+/// Key for ordering active timelines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum TimelineSortKey {
+    Name,
+}
+
+/// Position in name order, with timeline ID breaking ties.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineCursor {
+    pub name: TimelineName,
+    pub timeline_id: TimelineId,
+}
+
+impl From<&Timeline> for TimelineCursor {
+    fn from(timeline: &Timeline) -> Self {
+        Self {
+            name: timeline.attrs().name.clone(),
+            timeline_id: timeline.id(),
+        }
+    }
+}
+
+pub type TimelinesQuery = Query<TimelineSortKey, TimelineCursor>;
+pub type Timelines = Connection<Timeline>;
 
 /// Key for ordering entries, with entry ID breaking ties.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
