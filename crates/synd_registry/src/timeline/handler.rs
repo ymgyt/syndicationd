@@ -2,9 +2,10 @@ use std::sync::Arc;
 
 use synd_support::time::Clock;
 
-use super::{FilterCompiler, Timeline, update::TimelineUpdate};
+use super::{Timeline, update::TimelineUpdate};
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
+    cel::FilterCompiler,
     command::DeleteTimelineCommand,
     event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
@@ -70,7 +71,7 @@ impl CommandHandler<UpdateTimelineCommand> for TimelineHandler {
                     .find_timeline(timeline_id)
                     .await?
                     .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
-                match timeline.update(command).await? {
+                match timeline.update(command, &self.compiler).await? {
                     TimelineUpdate::Unchanged => Ok(RecordedEvents::empty()),
                     TimelineUpdate::Changed(event) => {
                         tx.save_timeline(&timeline).await?;

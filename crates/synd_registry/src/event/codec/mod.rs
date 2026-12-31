@@ -68,7 +68,7 @@ mod tests {
         else {
             panic!("expected a created timeline");
         };
-        assert_eq!(event.filter.expression.as_str(), "true");
+        assert_eq!(event.filter.expression().as_str(), "true");
     }
 
     #[test]

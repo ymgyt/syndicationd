@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     api::{ApiEventPublisher, ApiEventSubscriber},
+    cel::FilterCompiler,
     command::{
         CreateTimelineCommand, CreateTimelineOutput, DeleteTimelineCommand, RequestCrawlCommand,
         RequestCrawlOutput, SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand,
@@ -40,7 +41,7 @@ use crate::{
     },
     sqlite::Db,
     subscription::{SubscriberId, SubscriptionHandler, SubscriptionProj},
-    timeline::{FilterCompiler, TimelineHandler, TimelineProj},
+    timeline::{TimelineHandler, TimelineProj},
 };
 
 /// Builds a registry facade with shared dispatch channels and clock wiring.
@@ -60,7 +61,7 @@ impl FeedRegistryBuilder {
             config,
             event_dispatch: EventDispatch::new(config),
             clock: Arc::new(SystemClock),
-            compiler: FilterCompiler::shared().clone(),
+            compiler: FilterCompiler::default(),
             resolver: FeedResolver::new(),
         }
     }

@@ -5,10 +5,11 @@ use synd_domain::{FeedId, feed::FeedUrl};
 use tracing::{info, warn};
 
 use super::{
-    EntryMemberships, FilterCompiler, Timeline, TimelineId,
+    EntryMemberships, Timeline, TimelineId,
     selection::{EntrySelection, SelectionContext, SelectionTimeline},
 };
 use crate::{
+    cel::FilterCompiler,
     event::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, InputBatch,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
@@ -217,7 +218,7 @@ impl TimelineProj {
         let mut compiled = Vec::new();
         for timeline in timelines {
             let id = timeline.id;
-            match self.compiler.compile(&timeline.filter.expression).await {
+            match self.compiler.compile(timeline.filter.expression()).await {
                 Ok(filter) => {
                     compiled.push(SelectionTimeline {
                         id,

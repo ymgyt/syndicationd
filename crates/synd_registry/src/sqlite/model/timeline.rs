@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_domain::feed::entry;
+use synd_domain::{feed::entry, timeline::Filter};
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
@@ -12,7 +12,7 @@ use crate::{
     RegistryDbError, RegistryDbResult,
     query::{TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineEntryCursor},
     sqlite::pagination::PageSizeExt,
-    timeline::{self, Filter},
+    timeline,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
@@ -92,9 +92,7 @@ impl From<Timeline> for timeline::Timeline {
             name: row.name.0.into(),
             last_seq: row.last_seq,
             deleted_at: row.deleted_at,
-            filter: Filter {
-                expression: row.filter_expression.into(),
-            },
+            filter: Filter::new_unchecked(row.filter_expression.into()),
         }
     }
 }

@@ -6,8 +6,9 @@ use std::{
 use synd_domain::{Entry, EntryId, feed::FeedUrl};
 use tracing::warn;
 
-use super::{FilterContext, FilterExpression, TimelineId};
+use super::TimelineId;
 use crate::{
+    cel::{CompiledFilter, FilterContext},
     event::{EntryChangedEvent, EntryDiscoveredEvent},
     subscription::SubscriberId,
 };
@@ -96,7 +97,7 @@ pub(super) struct SelectionContext<'a> {
 pub(super) struct SelectionTimeline {
     pub id: TimelineId,
     pub subscriber_id: SubscriberId,
-    pub filter: Arc<FilterExpression>,
+    pub filter: Arc<CompiledFilter>,
 }
 
 impl<'a> SelectionContext<'a> {

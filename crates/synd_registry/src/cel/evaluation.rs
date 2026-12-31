@@ -6,7 +6,7 @@ use synd_domain::labels::Labels;
 use synd_domain::{Entry, feed::entry::Category};
 use thiserror::Error;
 
-use super::FilterExpression;
+use super::CompiledFilter;
 
 /// Feed variables available through the subscription.
 #[derive(Clone, Debug, Serialize)]
@@ -14,7 +14,7 @@ pub struct FilterContext {
     pub labels: Labels,
 }
 
-impl FilterExpression {
+impl CompiledFilter {
     pub fn matches(&self, feed: &FilterContext, entry: &Entry) -> Result<bool, EvaluationError> {
         let mut context = Context::with_env(Arc::clone(&self.env));
         context.add_variable("feed", feed)?;
@@ -49,7 +49,7 @@ pub enum EvaluationError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::timeline::FilterCompiler;
+    use crate::cel::FilterCompiler;
     use synd_domain::{
         EntryId, FeedId,
         feed::entry::{EntryContext, EntryInner, OrderTime},

@@ -43,7 +43,7 @@ impl RegistryDbError {
 #[derive(Debug, Error)]
 pub enum FeedRegistryError {
     #[error(transparent)]
-    InvalidTimelineFilter(#[from] crate::timeline::FilterCompileError),
+    InvalidTimelineFilter(#[from] crate::cel::FilterCompileError),
     #[error("timeline name already exists for this subscriber: {name}")]
     TimelineNameAlreadyExists { name: TimelineName },
     #[error("timeline not found: {timeline_id}")]

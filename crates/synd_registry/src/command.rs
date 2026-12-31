@@ -2,7 +2,7 @@ use synd_domain::{
     feed::FeedUrl,
     labels::Labels,
     subscription::CrawlPolicy,
-    timeline::{CelText, TimelineName},
+    timeline::{CelSrc, TimelineName},
 };
 
 use crate::{
@@ -24,7 +24,7 @@ pub struct CreateTimelineOutput {
 pub struct UpdateTimelineCommand {
     pub timeline_id: TimelineId,
     pub name: Option<TimelineName>,
-    pub filter_expression: Option<CelText>,
+    pub filter_expression: Option<CelSrc>,
 }
 
 pub(crate) struct DeleteTimelineCommand {

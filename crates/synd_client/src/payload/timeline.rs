@@ -2,7 +2,7 @@ use bon::Builder;
 use serde::{Deserialize, Serialize};
 use synd_domain::{
     feed::FeedUrl,
-    timeline::{CelText, TimelineName},
+    timeline::{CelSrc, TimelineName},
 };
 use synd_feed::{
     entry::{EntryCategory, EntryId},
@@ -25,7 +25,7 @@ pub struct Timeline {
 #[serde(rename_all = "camelCase")]
 pub struct CreateTimelineInput {
     pub name: TimelineName,
-    pub filter_expression: CelText,
+    pub filter_expression: CelSrc,
 }
 
 #[derive(Debug, Deserialize)]

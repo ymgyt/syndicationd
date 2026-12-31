@@ -4,12 +4,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::macros::define_uuid_id;
 
+mod filter;
+
+pub use filter::{CelCompiler, CelSrc, Filter};
+
 /// A named timeline and its membership rule at the time of the read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timeline {
     pub id: TimelineId,
     pub name: TimelineName,
-    pub filter_expression: CelText,
+    pub filter: Filter,
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,
 }
@@ -46,28 +50,5 @@ impl From<&str> for TimelineName {
 impl fmt::Display for TimelineName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
-    }
-}
-
-/// The original CEL source text of a timeline filter expression.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct CelText(String);
-
-impl CelText {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl From<&str> for CelText {
-    fn from(text: &str) -> Self {
-        Self(text.to_owned())
-    }
-}
-
-impl From<String> for CelText {
-    fn from(text: String) -> Self {
-        Self(text)
     }
 }

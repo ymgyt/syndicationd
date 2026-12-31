@@ -2,6 +2,7 @@
 #![allow(async_fn_in_trait)]
 
 pub mod api;
+pub mod cel;
 pub mod command;
 pub mod config;
 pub mod crawl;

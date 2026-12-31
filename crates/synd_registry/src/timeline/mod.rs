@@ -1,9 +1,8 @@
 use jiff::Timestamp;
 pub use synd_domain::timeline::TimelineId;
-use synd_domain::timeline::TimelineName;
+use synd_domain::timeline::{Filter, TimelineName};
 
 mod create;
-mod filter;
 mod handler;
 mod projection;
 pub mod query;
@@ -13,9 +12,6 @@ mod update;
 pub use crate::command::UpdateTimelineCommand;
 use crate::{SubscriberId, event::TimelineDeletedEvent};
 pub use create::CreateParams;
-pub use filter::{
-    EvaluationError, Filter, FilterCompileError, FilterCompiler, FilterContext, FilterExpression,
-};
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
 pub use selection::{EntryMemberships, FilterContexts, MembershipChange, SelectionEntries};

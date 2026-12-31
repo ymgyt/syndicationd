@@ -3,8 +3,10 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
 use synd_domain::{
-    EntryId, Subscription, SubscriptionId, feed::FeedUrl, subscription::CrawlPolicy,
-    timeline::TimelineName,
+    EntryId, Subscription, SubscriptionId,
+    feed::FeedUrl,
+    subscription::CrawlPolicy,
+    timeline::{Filter, TimelineId, TimelineName},
 };
 
 use crate::{
@@ -15,7 +17,6 @@ use crate::{
     },
     feed::{Feed, FeedId},
     subscription::SubscriberId,
-    timeline::{Filter, TimelineId},
 };
 
 /// A typed fact recorded in the registry event journal.

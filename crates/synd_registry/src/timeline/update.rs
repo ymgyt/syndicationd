@@ -1,5 +1,11 @@
-use super::{Filter, FilterCompileError, FilterCompiler, Timeline};
-use crate::{UpdateTimelineCommand, event::TimelineUpdatedEvent};
+use synd_domain::timeline::Filter;
+
+use super::Timeline;
+use crate::{
+    UpdateTimelineCommand,
+    cel::{FilterCompileError, FilterCompiler},
+    event::TimelineUpdatedEvent,
+};
 
 /// Outcome of applying an update to a timeline.
 pub(super) enum TimelineUpdate {
@@ -11,20 +17,17 @@ impl Timeline {
     pub(super) async fn update(
         &mut self,
         command: UpdateTimelineCommand,
+        compiler: &FilterCompiler,
     ) -> Result<TimelineUpdate, FilterCompileError> {
         let name = command.name.filter(|name| name != &self.name);
-        let cel_text = command
+        let src = command
             .filter_expression
-            .as_ref()
-            .filter(|&expr| expr != &self.filter.expression);
-        if name.is_none() && cel_text.is_none() {
+            .filter(|expr| expr != self.filter.expression());
+        if name.is_none() && src.is_none() {
             return Ok(TimelineUpdate::Unchanged);
         }
-        let filter = match cel_text {
-            Some(text) => {
-                let expression = FilterCompiler::shared().compile(text).await?;
-                Some(Filter::from(expression.as_ref()))
-            }
+        let filter = match src {
+            Some(text) => Some(Filter::compile(text, compiler).await?),
             None => None,
         };
 

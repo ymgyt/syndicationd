@@ -10,10 +10,10 @@ use super::{
 };
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
+    cel::FilterContext,
     subscription::SubscriberId,
     timeline::{
-        self, EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
-        TimelineId,
+        self, EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, TimelineId,
     },
 };
 
@@ -33,7 +33,7 @@ impl Transaction<'_> {
             .id(timeline.id.as_db())
             .subscriber_id(timeline.subscriber_id.as_db())
             .name(timeline.name.as_db())
-            .filter_expression(timeline.filter.expression.as_str())
+            .filter_expression(timeline.filter.expression().as_str())
             .last_seq(timeline.last_seq)
             .deleted_at(timeline.deleted_at)
             .exec(&mut self.inner)
@@ -48,7 +48,7 @@ impl Transaction<'_> {
     ) -> Result<(), FeedRegistryError> {
         Timeline::update_by_id(timeline.id.as_db())
             .name(timeline.name.as_db())
-            .filter_expression(timeline.filter.expression.as_str())
+            .filter_expression(timeline.filter.expression().as_str())
             .deleted_at(timeline.deleted_at)
             .exec(&mut self.inner)
             .await

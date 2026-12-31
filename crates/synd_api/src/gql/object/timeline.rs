@@ -22,7 +22,7 @@ impl Gql<Timeline> {
     }
 
     async fn filter_expression(&self) -> &str {
-        self.0.filter_expression.as_str()
+        self.0.filter.expression().as_str()
     }
 
     /// Latest committed change when this timeline was read.
