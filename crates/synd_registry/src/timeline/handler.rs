@@ -7,7 +7,7 @@ use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
     cel::FilterCompiler,
     command::DeleteTimelineCommand,
-    event::RecordedEvents,
+    event::{RecordedEvents, TimelineDeletedEvent},
     handler::{CommandHandler, HandledCommand},
     sqlite::Db,
 };
@@ -100,13 +100,9 @@ impl CommandHandler<DeleteTimelineCommand> for TimelineHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let timeline_id = command.timeline_id;
-                let mut timeline = tx
-                    .find_timeline(timeline_id)
-                    .await?
-                    .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
                 let deleted_at = self.clock.now();
-                let event = timeline.soft_delete(deleted_at);
-                tx.save_timeline(&timeline).await?;
+                tx.soft_delete_timeline(timeline_id, deleted_at).await?;
+                let event = TimelineDeletedEvent { timeline_id };
                 Ok(tx.record_event(event, deleted_at).await?)
             })
             .await?;

@@ -1,4 +1,3 @@
-use jiff::Timestamp;
 pub use synd_domain::timeline::TimelineId;
 use synd_domain::timeline::{Filter, TimelineName};
 
@@ -10,7 +9,6 @@ mod selection;
 mod update;
 
 pub use crate::command::UpdateTimelineCommand;
-use crate::event::TimelineDeletedEvent;
 pub use create::CreateParams;
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
@@ -24,14 +22,4 @@ pub struct Timeline {
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,
     pub filter: Filter,
-    pub(crate) deleted_at: Option<Timestamp>,
-}
-
-impl Timeline {
-    fn soft_delete(&mut self, deleted_at: Timestamp) -> TimelineDeletedEvent {
-        self.deleted_at = Some(deleted_at);
-        TimelineDeletedEvent {
-            timeline_id: self.id,
-        }
-    }
 }

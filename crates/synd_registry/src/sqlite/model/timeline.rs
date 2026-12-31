@@ -63,7 +63,7 @@ impl Timeline {
         Self::filter(Self::fields().deleted_at().is_none())
     }
 
-    fn by_id(id: TimelineId) -> QueryMany<Self> {
+    pub(crate) fn by_id(id: TimelineId) -> QueryMany<Self> {
         Self::active().filter(Self::fields().id().eq(id))
     }
 
@@ -89,7 +89,6 @@ impl From<Timeline> for timeline::Timeline {
             id: row.id.into(),
             name: row.name.0.into(),
             last_seq: row.last_seq,
-            deleted_at: row.deleted_at,
             filter: Filter::new_unchecked(row.filter_expression.into()),
         }
     }

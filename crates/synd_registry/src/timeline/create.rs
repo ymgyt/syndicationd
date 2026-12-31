@@ -24,7 +24,6 @@ impl Timeline {
             name: params.name,
             filter,
             last_seq: 0,
-            deleted_at: None,
         };
         let event = TimelineCreatedEvent {
             timeline_id: timeline.id,

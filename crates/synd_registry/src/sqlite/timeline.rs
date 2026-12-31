@@ -1,5 +1,6 @@
 use std::ops::RangeInclusive;
 
+use jiff::Timestamp;
 use synd_domain::{EntryId, FeedId, feed::FeedUrl};
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::warn;
@@ -33,7 +34,6 @@ impl Transaction<'_> {
             .name(timeline.name.as_db())
             .filter_expression(timeline.filter.expression().as_str())
             .last_seq(timeline.last_seq)
-            .deleted_at(timeline.deleted_at)
             .exec(&mut self.inner)
             .await
             .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))?;
@@ -47,7 +47,6 @@ impl Transaction<'_> {
         Timeline::update_by_id(timeline.id.as_db())
             .name(timeline.name.as_db())
             .filter_expression(timeline.filter.expression().as_str())
-            .deleted_at(timeline.deleted_at)
             .exec(&mut self.inner)
             .await
             .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))
@@ -288,6 +287,25 @@ impl Transaction<'_> {
             changed.push(id);
         }
         Ok(changed)
+    }
+
+    pub(crate) async fn soft_delete_timeline(
+        &mut self,
+        timeline_id: TimelineId,
+        deleted_at: Timestamp,
+    ) -> Result<(), FeedRegistryError> {
+        // Toasty updates return no row count. The write transaction keeps this check valid.
+        let id = Timeline::by_id(timeline_id.as_db())
+            .select(Timeline::fields().id())
+            .first()
+            .exec(&mut self.inner)
+            .await?
+            .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
+        Timeline::update_by_id(id)
+            .deleted_at(deleted_at)
+            .exec(&mut self.inner)
+            .await?;
+        Ok(())
     }
 
     pub(crate) async fn hard_delete_timeline(&mut self, id: TimelineId) -> RegistryDbResult<()> {
