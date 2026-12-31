@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use super::domain::{Event, EventType};
+use super::types::{Event, EventType};
 
 /// Result type returned while encoding or decoding registry events.
 pub type EventEncodingResult<T> = Result<T, EventEncodingError>;

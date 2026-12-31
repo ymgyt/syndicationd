@@ -1,22 +1,22 @@
 mod codec;
-mod domain;
 mod journal;
 mod processor;
 mod reconcile;
+mod types;
 mod worker;
 
 pub use codec::{EncodedEvent, EventEncoding, EventEncodingError, EventEncodingResult};
-pub use domain::{
+pub use journal::{
+    EventCursor, EventCursorPos, EventJournal, EventReadBatch, InvalidCursorPosition,
+    JournaledEvent,
+};
+pub use types::{
     CrawlJobFinishedEvent, CrawlJobQueuedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
     EntryDiscoveredEvent, Event, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
     FeedFetchedEvent, RegistryEvent, SubEvent, SubscribedEvent, SubscriptionChangedEvent,
     SubscriptionRequestedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
     TimelineUpdatedEvent, UnsubscribedEvent,
-};
-pub use journal::{
-    EventCursor, EventCursorPos, EventJournal, EventReadBatch, InvalidCursorPosition,
-    JournaledEvent,
 };
 
 pub use processor::{
