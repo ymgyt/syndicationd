@@ -1,10 +1,8 @@
-use synd_feed::{
-    entry::{Entry, IdentifiedEntry},
-    types::FeedMeta,
-};
+use synd_feed::entry::{Entry, IdentifiedEntry};
 
 use crate::{
     event::ProcessorResult,
+    feed::Feed,
     feed::pipeline::{Ctx, EntryStage},
 };
 
@@ -17,7 +15,7 @@ impl EntryStage for ConvertSourceFields {
     async fn run_entry(
         &self,
         input: IdentifiedEntry,
-        _: &FeedMeta,
+        _: &Feed,
         _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<Entry>> {
         Ok(Some(input.into_entry()))

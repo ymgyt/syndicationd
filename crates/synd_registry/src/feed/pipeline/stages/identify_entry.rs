@@ -1,10 +1,8 @@
-use synd_feed::{
-    entry::{IdentifiedEntry, SourceEntry},
-    types::FeedMeta,
-};
+use synd_feed::entry::{IdentifiedEntry, SourceEntry};
 
 use crate::{
     event::ProcessorResult,
+    feed::Feed,
     feed::pipeline::{Ctx, EntryStage},
 };
 
@@ -17,13 +15,13 @@ impl EntryStage for IdentifyEntry {
     async fn run_entry(
         &self,
         input: SourceEntry,
-        meta: &FeedMeta,
+        feed: &Feed,
         _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<IdentifiedEntry>> {
-        match IdentifiedEntry::identify(meta.url(), meta.r#type(), input) {
+        match IdentifiedEntry::identify(feed.url(), feed.feed_type(), input) {
             Ok(entry) => Ok(Some(entry)),
             Err(error) => {
-                tracing::warn!(%error, feed_url = %meta.url(), "skip feed entry because EntryId cannot be generated");
+                tracing::warn!(%error, feed_url = %feed.url(), "skip feed entry because EntryId cannot be generated");
                 Ok(None)
             }
         }

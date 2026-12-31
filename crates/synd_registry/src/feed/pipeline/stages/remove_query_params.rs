@@ -1,8 +1,9 @@
-use synd_feed::{entry::Entry, types::FeedMeta};
+use synd_feed::entry::Entry;
 use url::form_urlencoded;
 
 use crate::{
     event::ProcessorResult,
+    feed::Feed,
     feed::pipeline::{Ctx, EntryStage},
 };
 
@@ -50,7 +51,7 @@ impl EntryStage for RemoveQueryParams {
     async fn run_entry(
         &self,
         mut entry: Entry,
-        _: &FeedMeta,
+        _: &Feed,
         _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<Entry>> {
         for link in entry.links_mut() {

@@ -1,11 +1,9 @@
-use synd_feed::types::FeedMeta;
-
 use super::EntryWithPrevious;
 use crate::{
     entry::EntryChange,
     event::ProcessorResult,
-    feed::FeedUpdateError,
     feed::pipeline::{Ctx, EntryStage},
+    feed::{Feed, FeedUpdateError},
 };
 
 pub(in crate::feed::pipeline) struct DetermineEntryChange;
@@ -17,7 +15,7 @@ impl EntryStage for DetermineEntryChange {
     async fn run_entry(
         &self,
         input: EntryWithPrevious,
-        _: &FeedMeta,
+        _: &Feed,
         _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Option<EntryChange>> {
         let change = EntryChange::determine(input.previous, input.observed)

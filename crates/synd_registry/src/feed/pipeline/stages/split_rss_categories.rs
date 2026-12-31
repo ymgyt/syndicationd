@@ -1,7 +1,5 @@
-use synd_feed::{
-    entry::{Entry, EntryCategory},
-    types::FeedType,
-};
+use synd_domain::feed::FeedType;
+use synd_feed::entry::{Entry, EntryCategory};
 
 use crate::{
     event::ProcessorResult,
@@ -28,8 +26,8 @@ impl Stage for SplitRssCategories {
         _: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
         if !matches!(
-            batch.feed.meta.r#type(),
-            FeedType::RSS0 | FeedType::RSS1 | FeedType::RSS2
+            batch.feed.feed_type(),
+            FeedType::Rss0 | FeedType::Rss1 | FeedType::Rss2
         ) {
             return Ok(batch);
         }

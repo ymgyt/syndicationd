@@ -11,10 +11,7 @@ use stages::{
     DetermineEntryChange, IdentifyEntry, LoadStoredEntries, RemoveQueryParams, SplitRssCategories,
 };
 use std::collections::HashSet;
-use synd_feed::{
-    entry::{EntryId, SourceEntry},
-    types::FeedMeta,
-};
+use synd_feed::entry::{EntryId, SourceEntry};
 
 /// Per-run dependencies and decisions shared across stages.
 pub(super) struct Ctx<'a, 'db> {
@@ -80,7 +77,7 @@ trait EntryStage: Sync {
     fn run_entry(
         &self,
         input: Self::Input,
-        meta: &FeedMeta,
+        feed: &Feed,
         ctx: &mut Ctx<'_, '_>,
     ) -> impl Future<Output = ProcessorResult<Option<Self::Output>>> + Send;
 }
@@ -98,7 +95,7 @@ impl<S: EntryStage> Stage for ForEachEntry<S> {
     ) -> ProcessorResult<Self::Output> {
         let mut entries = Vec::with_capacity(batch.entries.len());
         for input in batch.entries {
-            if let Some(entry) = self.0.run_entry(input, &batch.feed.meta, ctx).await? {
+            if let Some(entry) = self.0.run_entry(input, &batch.feed, ctx).await? {
                 entries.push(entry);
             }
         }
