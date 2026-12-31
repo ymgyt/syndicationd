@@ -51,6 +51,10 @@ impl Feed {
         Self { id, inner }
     }
 
+    pub fn into_parts(self) -> (FeedId, FeedInner) {
+        (self.id, self.inner)
+    }
+
     /// Applies a later observation of the same feed while preserving its identity.
     pub fn update(mut self, inner: FeedInner) -> Update<Self> {
         if self.inner == inner {
