@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use jiff::Timestamp;
 use synd_domain::{FeedId, feed::FeedUrl};
-use tracing::{info, warn};
+use tracing::warn;
 
 use super::{
     EntryMemberships, Timeline, TimelineId,
@@ -151,8 +151,8 @@ impl TimelineProj {
         let changed = tx
             .with_savepoint(async |tx| tx.apply_feed_unsubscribed(feed_id).await)
             .await?;
-        for (subscriber_id, timeline_id) in changed {
-            invalidations.mark(subscriber_id, timeline_id, feed_url.clone());
+        for (_, timeline_id) in changed {
+            invalidations.mark(timeline_id, &feed_url);
         }
         Ok(())
     }
@@ -180,8 +180,8 @@ impl TimelineProj {
             let present = memberships.entry(*entry.entry_id).or_default();
             match Self::project_entry(tx, entry, &context, present).await {
                 Ok(affected_timelines) => {
-                    for (subscriber_id, timeline_id) in affected_timelines {
-                        invalidations.mark(subscriber_id, timeline_id, entry.feed_url.clone());
+                    for (_, timeline_id) in affected_timelines {
+                        invalidations.mark(timeline_id, entry.feed_url);
                     }
                 }
                 Err(error) => error.skip_permanent(self.id(), "entry")?,
@@ -275,7 +275,7 @@ impl Projector for TimelineProj {
         batch: InputBatch<Self::Input>,
     ) -> ProcessorResult<Vec<Event>> {
         let inputs = batch.into_inputs();
-        let mut invalidations = TimelineInvalidations::empty();
+        let mut invalidations = TimelineInvalidations::default();
         for update in MembershipUpdate::from_batch(&inputs) {
             let result = match update {
                 MembershipUpdate::Entries(entries) => {
@@ -302,7 +302,6 @@ impl Projector for TimelineProj {
                 error.skip_permanent(self.id(), "membership update")?;
             }
         }
-        invalidations.log_changes();
         Ok(invalidations.into_events())
     }
 }
@@ -356,102 +355,55 @@ impl<'a> MembershipUpdate<'a> {
 }
 
 /// Coalesced timeline changes produced by one projection batch.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 struct TimelineInvalidations {
-    changes: Vec<TimelineInvalidation>,
+    affected_feeds: Vec<FeedUrl>,
+    affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl TimelineInvalidations {
-    fn empty() -> Self {
-        Self {
-            changes: Vec::new(),
+    fn mark(&mut self, timeline_id: TimelineId, feed_url: &FeedUrl) {
+        if !self.affected_timeline_ids.contains(&timeline_id) {
+            self.affected_timeline_ids.push(timeline_id);
         }
-    }
-
-    fn mark(&mut self, subscriber_id: SubscriberId, timeline_id: TimelineId, feed_url: FeedUrl) {
-        if let Some(change) = self
-            .changes
-            .iter_mut()
-            .find(|change| change.subscriber_id == subscriber_id)
-        {
-            if !change.affected_timeline_ids.contains(&timeline_id) {
-                change.affected_timeline_ids.push(timeline_id);
-            }
-            if !change.affected_feeds.contains(&feed_url) {
-                change.affected_feeds.push(feed_url);
-            }
-            return;
+        if !self.affected_feeds.contains(feed_url) {
+            self.affected_feeds.push(feed_url.clone());
         }
-        self.changes.push(TimelineInvalidation {
-            subscriber_id,
-            affected_feeds: vec![feed_url],
-            affected_timeline_ids: vec![timeline_id],
-        });
     }
 
     fn into_events(self) -> Vec<Event> {
-        self.changes
-            .into_iter()
-            .map(|change| {
-                TimelineChangedEvent::new(change.affected_feeds, change.affected_timeline_ids)
-                    .into()
-            })
-            .collect()
-    }
-
-    fn log_changes(&self) {
-        for change in &self.changes {
-            info!(
-                subscriber_id = change.subscriber_id.as_str(),
-                affected_feeds = change.affected_feeds.len(),
-                "timeline changed"
-            );
+        if self.affected_timeline_ids.is_empty() {
+            return Vec::new();
         }
+        vec![TimelineChangedEvent::new(self.affected_feeds, self.affected_timeline_ids).into()]
     }
-}
-
-/// A timeline membership change grouped by affected feeds.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct TimelineInvalidation {
-    subscriber_id: SubscriberId,
-    affected_feeds: Vec<FeedUrl>,
-    affected_timeline_ids: Vec<TimelineId>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::subscription::SubscriberId;
 
     #[test]
-    fn timeline_invalidations_group_feeds_per_subscriber() {
-        let subscriber_a = SubscriberId::new("reader-a");
-        let subscriber_b = SubscriberId::new("reader-b");
+    fn no_timeline_changes_emit_no_events() {
+        assert!(TimelineInvalidations::default().into_events().is_empty());
+    }
+
+    #[test]
+    fn timeline_invalidations_coalesce_feeds_and_timelines_per_batch() {
         let feed_a = FeedUrl::parse("https://example.com/a.xml").unwrap();
         let feed_b = FeedUrl::parse("https://example.com/b.xml").unwrap();
-
-        let mut invalidations = TimelineInvalidations::empty();
-        let (a1, a2, b) = (
-            TimelineId::generate(),
-            TimelineId::generate(),
-            TimelineId::generate(),
-        );
-        invalidations.mark(subscriber_a.clone(), a1, feed_a.clone());
-        invalidations.mark(subscriber_a.clone(), a2, feed_a.clone());
-        invalidations.mark(subscriber_a, a1, feed_a.clone());
-        invalidations.mark(subscriber_b, b, feed_b.clone());
+        let a = TimelineId::generate();
+        let b = TimelineId::generate();
+        let mut invalidations = TimelineInvalidations::default();
+        invalidations.mark(a, &feed_a);
+        invalidations.mark(b, &feed_a);
+        invalidations.mark(a, &feed_b);
 
         let events = invalidations.into_events();
-        assert_eq!(events.len(), 2);
-        let Event::TimelineChanged(event_a) = &events[0] else {
-            panic!("expected timeline changed event");
+        let [Event::TimelineChanged(event)] = events.as_slice() else {
+            panic!("expected one timeline changed event");
         };
-        let Event::TimelineChanged(event_b) = &events[1] else {
-            panic!("expected timeline changed event");
-        };
-        assert_eq!(event_a.affected_feeds, vec![feed_a]);
-        assert_eq!(event_a.affected_timeline_ids, [a1, a2]);
-        assert_eq!(event_b.affected_timeline_ids, [b]);
-        assert_eq!(event_b.affected_feeds, vec![feed_b]);
+        assert_eq!(event.affected_feeds, [feed_a, feed_b]);
+        assert_eq!(event.affected_timeline_ids, [a, b]);
     }
 }
