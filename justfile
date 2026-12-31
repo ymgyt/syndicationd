@@ -23,6 +23,12 @@ mod license 'etc/just/license.just'
 default:
     just --list --list-submodules
 
+# Remove Cargo and Oranda build artifacts and the Nix result symlink
+clean:
+    cargo clean
+    rm --force --recursive public
+    if ("result" | path type) == "symlink" { rm result }
+
 # Generate product changelog
 changelog target:
     nu "{{justfile_directory() / 'etc/scripts/changelog.nu'}}" "{{target}}"
