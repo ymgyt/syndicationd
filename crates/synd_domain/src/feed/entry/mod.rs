@@ -125,12 +125,12 @@ impl Entry {
     }
 
     /// Applies a later observation of the same article, preserving its ID and ordering time.
-    pub fn update(mut self, inner: EntryInner) -> Update<Self> {
+    pub fn update(&mut self, inner: EntryInner) -> Update<()> {
         if self.inner == inner {
-            return Update::Unchanged(self);
+            return Update::Unchanged;
         }
         self.inner = inner;
-        Update::Changed(self)
+        Update::Changed(())
     }
 
     pub fn id(&self) -> &EntryId {

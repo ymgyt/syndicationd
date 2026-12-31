@@ -69,9 +69,9 @@ impl Projector for FeedProj {
                     let event = FeedDiscoveredEvent::from(&feed);
                     (feed, Some(Event::from(event)))
                 }
-                Some(feed) => match feed.update(inner) {
-                    Update::Unchanged(feed) => (feed, None),
-                    Update::Changed(feed) => {
+                Some(mut feed) => match feed.update(inner) {
+                    Update::Unchanged => (feed, None),
+                    Update::Changed(()) => {
                         let event = FeedChangedEvent::from(&feed);
                         (feed, Some(Event::from(event)))
                     }

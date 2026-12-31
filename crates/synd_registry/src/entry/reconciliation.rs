@@ -39,15 +39,15 @@ impl EntryChange {
         id: EntryId,
         inner: EntryInner,
     ) -> Result<Self, FeedUpdateError> {
-        let Some(previous) = current else {
+        let Some(mut entry) = current else {
             return Ok(Self::Discovered { id, inner });
         };
-        if *previous.id() != id {
+        if *entry.id() != id {
             return Err(FeedUpdateError::EntryIdMismatch);
         }
-        Ok(match previous.update(inner) {
-            Update::Unchanged(_) => Self::Unchanged(id),
-            Update::Changed(entry) => Self::Changed(entry),
+        Ok(match entry.update(inner) {
+            Update::Unchanged => Self::Unchanged(id),
+            Update::Changed(()) => Self::Changed(entry),
         })
     }
 

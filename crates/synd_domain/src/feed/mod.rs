@@ -56,12 +56,12 @@ impl Feed {
     }
 
     /// Applies a later observation of the same feed while preserving its identity.
-    pub fn update(mut self, inner: FeedInner) -> Update<Self> {
+    pub fn update(&mut self, inner: FeedInner) -> Update<()> {
         if self.inner == inner {
-            return Update::Unchanged(self);
+            return Update::Unchanged;
         }
         self.inner = inner;
-        Update::Changed(self)
+        Update::Changed(())
     }
 
     pub fn id(&self) -> FeedId {
