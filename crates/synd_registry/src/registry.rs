@@ -13,7 +13,7 @@ use crate::{
     api::{ApiEventPublisher, ApiEventSubscriber},
     command::{
         CreateTimelineCommand, CreateTimelineOutput, DeleteTimelineCommand, RequestCrawlCommand,
-        RequestCrawlOutput, SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand,
+        RequestCrawlOutput, SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand,
         UnsubscribeFeedOutput, UpdateTimelineCommand,
     },
     config::FeedRegistryConfig,
@@ -119,7 +119,7 @@ impl FeedRegistry {
 
     pub async fn subscribe(
         &self,
-        command: SubscribeFeedCommand,
+        command: SubscribeCommand,
     ) -> Result<SubscribeFeedOutput, FeedRegistryError> {
         let handled = self.handlers.subscriptions.handle(command).await?;
         self.event_dispatch

@@ -10,7 +10,7 @@ use super::{
 use crate::{
     FeedRegistryError,
     command::{
-        SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
+        SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
     event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
@@ -35,13 +35,13 @@ impl SubHandler {
     }
 }
 
-impl CommandHandler<SubscribeFeedCommand> for SubHandler {
+impl CommandHandler<SubscribeCommand> for SubHandler {
     type Output = SubscribeFeedOutput;
     type Error = FeedRegistryError;
 
     async fn handle(
         &self,
-        command: SubscribeFeedCommand,
+        command: SubscribeCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let feed_url = command.feed_url;
         let attrs = SubscriptionAttrs {

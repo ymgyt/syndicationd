@@ -1,7 +1,7 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, SimpleObject};
 use synd_domain::timeline::TimelineName;
 use synd_registry::{
-    CreateTimelineCommand, CreateTimelineOutput, SubscribeFeedCommand, SubscribeFeedOutput,
+    CreateTimelineCommand, CreateTimelineOutput, SubscribeCommand, SubscribeFeedOutput,
     UnsubscribeFeedCommand, UnsubscribeFeedOutput,
 };
 
@@ -74,7 +74,7 @@ impl MutationRoot {
             .map(CrawlPolicyInput::into_policy)
             .transpose()?;
         let out = registry(cx)
-            .subscribe(SubscribeFeedCommand {
+            .subscribe(SubscribeCommand {
                 feed_url: input.url.into_inner().try_into()?,
                 labels: input.labels.unwrap_or_default().0,
                 crawl_policy,

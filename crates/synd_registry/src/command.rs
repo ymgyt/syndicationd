@@ -34,7 +34,7 @@ pub(crate) struct DeleteTimelineCommand {
 
 /// Requests a subscription or updates its settings.
 #[derive(Debug, Clone)]
-pub struct SubscribeFeedCommand {
+pub struct SubscribeCommand {
     pub feed_url: feed::FeedUrl,
     pub labels: Labels,
     pub crawl_policy: Option<CrawlPolicy>,
