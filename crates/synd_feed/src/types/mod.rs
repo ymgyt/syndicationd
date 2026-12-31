@@ -105,11 +105,6 @@ impl Link {
         &self.href
     }
 
-    /// Returns the target URI for editing.
-    pub fn href_mut(&mut self) -> &mut String {
-        &mut self.href
-    }
-
     pub(crate) fn is_comment_link(&self) -> bool {
         matches!(
             self.target,

@@ -1,6 +1,6 @@
-use synd_feed::entry::Entry;
 use url::form_urlencoded;
 
+use super::IdentifiedEntry;
 use crate::{
     event::ProcessorResult,
     feed::Feed,
@@ -45,17 +45,17 @@ impl UrlPolicy {
 }
 
 impl EntryStage for RemoveQueryParams {
-    type Input = Entry;
-    type Output = Entry;
+    type Input = IdentifiedEntry;
+    type Output = IdentifiedEntry;
 
     async fn run_entry(
         &self,
-        mut entry: Entry,
+        mut entry: IdentifiedEntry,
         _: &Feed,
         _: &mut Ctx<'_, '_>,
-    ) -> ProcessorResult<Option<Entry>> {
-        for link in entry.links_mut() {
-            self.apply_to_href(link.href_mut());
+    ) -> ProcessorResult<Option<IdentifiedEntry>> {
+        for link in &mut entry.inner.links {
+            self.apply_to_href(&mut link.href);
         }
         Ok(Some(entry))
     }
