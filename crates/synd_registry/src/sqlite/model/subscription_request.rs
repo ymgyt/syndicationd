@@ -1,9 +1,10 @@
 use jiff::Timestamp;
+use synd_domain::subscription::SubscriptionAttrs;
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
 
 use super::{AsDb, FeedId, crawl_request::CrawlRequestId};
-use crate::{FeedSubscriptionAttrs, RegistryDbError, SubscriberId, SubscriptionKey, subscription};
+use crate::{RegistryDbError, subscription};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
 pub(crate) struct SubscriptionRequestId(Uuid);
@@ -36,10 +37,9 @@ pub(crate) enum RequestState {
 pub(crate) struct SubscriptionRequest {
     #[key]
     id: SubscriptionRequestId,
-    subscriber_id: String,
     url: String,
     #[column("attrs_json", type = text)]
-    attrs: Json<FeedSubscriptionAttrs>,
+    attrs: Json<SubscriptionAttrs>,
     requested_at: Timestamp,
     state: RequestState,
     feed_id: Option<FeedId>,
@@ -56,10 +56,7 @@ impl TryFrom<SubscriptionRequest> for subscription::SubscriptionRequest {
         }
         Ok(Self {
             id: row.id.into(),
-            key: SubscriptionKey::new(
-                SubscriberId::new(row.subscriber_id),
-                row.url.parse().map_err(RegistryDbError::permanent)?,
-            ),
+            feed_url: row.url.parse().map_err(RegistryDbError::permanent)?,
             attrs: row.attrs.0,
             requested_at: row.requested_at,
         })

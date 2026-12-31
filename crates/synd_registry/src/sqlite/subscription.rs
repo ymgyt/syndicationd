@@ -31,12 +31,13 @@ impl Transaction<'_> {
         url: &feed::FeedUrl,
     ) -> RegistryDbResult<Option<synd_domain::Subscription>> {
         let fields = model::Subscription::fields();
-        model::Subscription::filter(fields.feed().url().eq(url.as_str()))
-            .first()
-            .exec(&mut self.inner)
-            .await?
-            .map(synd_domain::Subscription::try_from)
-            .transpose()
+        Ok(
+            model::Subscription::filter(fields.feed().url().eq(url.as_str()))
+                .first()
+                .exec(&mut self.inner)
+                .await?
+                .map(synd_domain::Subscription::from),
+        )
     }
 
     pub(crate) async fn insert_subscription(
@@ -102,8 +103,7 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<()> {
         model::SubscriptionRequest::create()
             .id(request.id.as_db())
-            .subscriber_id(request.key.subscriber_id.as_str())
-            .url(request.key.feed_url.as_str())
+            .url(request.feed_url.as_str())
             .attrs(Json(request.attrs.clone()))
             .requested_at(request.requested_at)
             .state(model::RequestState::Pending)
@@ -143,7 +143,6 @@ impl Transaction<'_> {
         let fields = model::SubscriptionRequest::fields();
         model::SubscriptionRequest::filter(fields.state().is_pending())
             .filter(fields.url().eq(url.as_str()))
-            .order_by(fields.subscriber_id().asc())
             .exec(&mut self.inner)
             .await?
             .into_iter()

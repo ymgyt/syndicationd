@@ -40,7 +40,7 @@ impl Db {
                     .exec(&mut tx.inner)
                     .await?;
                 for row in rows {
-                    let subscription = Subscription::try_from(row)?;
+                    let subscription = Subscription::from(row);
                     subscriptions.insert(subscription.id, subscription);
                 }
             }
