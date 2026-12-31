@@ -1,6 +1,6 @@
-use synd_domain::feed::FeedUrl;
+use synd_domain::feed::{FeedInner, FeedUrl};
 use synd_feed::types;
-use toasty::{Deferred, Model, schema::QueryMany, stmt::in_list};
+use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, Subscription};
@@ -17,7 +17,7 @@ impl AsDb for feed::FeedId {
     }
 }
 
-/// A registered feed endpoint, including feeds that have never been crawled.
+/// A registered feed, its latest parsed fields and the body they came from.
 #[derive(Debug, Model)]
 #[table = "feed"]
 pub(crate) struct Feed {
@@ -25,6 +25,9 @@ pub(crate) struct Feed {
     pub(crate) id: FeedId,
     #[unique]
     pub(crate) url: String,
+    #[column("inner_json", type = text)]
+    inner: Json<FeedInner>,
+    body_blob_pk: i64,
     #[has_one]
     pub(crate) subscription: Deferred<Option<Subscription>>,
     #[has_one]

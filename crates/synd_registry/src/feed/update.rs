@@ -27,7 +27,7 @@ impl FeedUpdate {
         self.feed_id
     }
 
-    pub(crate) fn meta(&self) -> &FeedInner {
+    pub(crate) fn inner(&self) -> &FeedInner {
         &self.inner
     }
 

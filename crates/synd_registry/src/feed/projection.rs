@@ -64,7 +64,6 @@ impl Projector for FeedProj {
                 None => {
                     let feed = Feed::new(FeedId::generate(), inner);
                     let event = FeedDiscoveredEvent::from(&feed);
-                    tx.insert_feed(&feed).await?;
                     (feed, Some(Event::from(event)))
                 }
                 Some(id) => match tx.get_feed(id).await?.update(inner) {

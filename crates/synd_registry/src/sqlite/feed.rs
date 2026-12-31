@@ -6,7 +6,7 @@ use toasty::{Json, stmt::in_list};
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{AsDb, Entry, Feed, FeedEntry, FeedId, FeedSnapshot},
+    model::{AsDb, Entry, Feed, FeedEntry, FeedId},
 };
 use crate::{
     RegistryDbError, RegistryDbResult,
@@ -20,10 +20,11 @@ impl Transaction<'_> {
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<feed::FeedId>> {
         Ok(Feed::filter_by_url(url.as_str())
+            .select(Feed::fields().id())
             .first()
             .exec(&mut self.inner)
             .await?
-            .map(|row| row.id.into()))
+            .map(Into::into))
     }
 
     pub(crate) async fn get_feed(&mut self, id: feed::FeedId) -> RegistryDbResult<feed::Feed> {
@@ -39,15 +40,6 @@ impl Transaction<'_> {
         Ok(feed::Feed::restore(id, meta))
     }
 
-    pub(crate) async fn insert_feed(&mut self, feed: &feed::Feed) -> RegistryDbResult<()> {
-        Feed::create()
-            .id(feed.id().as_db())
-            .url(feed.meta().url().as_str())
-            .exec(&mut self.inner)
-            .await?;
-        Ok(())
-    }
-
     pub(crate) async fn find_entries(&mut self, ids: &[EntryId]) -> RegistryDbResult<Entries> {
         let mut entries = Vec::new();
         for ids in ids.chunks(CHUNK_SIZE) {
@@ -60,21 +52,18 @@ impl Transaction<'_> {
     }
 
     pub(crate) async fn apply_feed_update(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
-        let feed_id = update.feed_id().as_db();
-        self.upsert_feed_snapshot(feed_id, update).await?;
-        self.upsert_entry_changes(feed_id, update.entry_changes())
+        self.upsert_feed(update).await?;
+        self.upsert_entry_changes(update.feed_id().as_db(), update.entry_changes())
             .await?;
-        self.sync_feed_membership(feed_id, update).await?;
+        self.sync_feed_membership(update).await?;
         Ok(())
     }
 
-    async fn upsert_feed_snapshot(
-        &mut self,
-        feed_id: FeedId,
-        update: &FeedUpdate,
-    ) -> RegistryDbResult<()> {
-        FeedSnapshot::upsert_by_feed_id(feed_id)
-            .meta(Json(update.meta().clone()))
+    async fn upsert_feed(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
+        let inner = update.inner();
+        Feed::upsert_by_id(update.feed_id().as_db())
+            .url(inner.url.as_str())
+            .inner(Json(inner.clone()))
             .body_blob_pk(update.source().body_blob.pk())
             .exec(&mut self.inner)
             .await?;
@@ -97,11 +86,8 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    async fn sync_feed_membership(
-        &mut self,
-        feed_id: FeedId,
-        update: &FeedUpdate,
-    ) -> RegistryDbResult<()> {
+    async fn sync_feed_membership(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
+        let feed_id = update.feed_id().as_db();
         let members = FeedEntry::filter_by_feed_id(feed_id);
         let existing = members
             .clone()
