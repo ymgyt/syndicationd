@@ -70,7 +70,6 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
         Event::Feeds(FeedsEvent::Push {
             event: FeedEvent::TimelineChanged(TimelineChangeEvent {
                 changed_at: Time::UNIX_EPOCH,
-                affected_feeds: None,
                 affected_timeline_ids: ids,
             }),
         })

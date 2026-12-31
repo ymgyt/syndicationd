@@ -29,7 +29,6 @@ impl EventInput for ApiEvent {
         match event {
             Event::TimelineChanged(event) => Ok(Self::TimelineChanged(ApiTimelineChanged::new(
                 occurred_at,
-                event.affected_feeds,
                 event.affected_timeline_ids,
             ))),
             Event::Subscribed(event) => Ok(Self::SubscriptionStateChanged(
@@ -76,20 +75,14 @@ pub struct ApiCrawlJobQueued {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiTimelineChanged {
     pub changed_at: Timestamp,
-    pub affected_feeds: Vec<FeedUrl>,
     #[serde(default)]
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl ApiTimelineChanged {
-    pub fn new(
-        changed_at: Timestamp,
-        affected_feeds: Vec<FeedUrl>,
-        affected_timeline_ids: Vec<TimelineId>,
-    ) -> Self {
+    pub fn new(changed_at: Timestamp, affected_timeline_ids: Vec<TimelineId>) -> Self {
         Self {
             changed_at,
-            affected_feeds,
             affected_timeline_ids,
         }
     }

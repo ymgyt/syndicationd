@@ -94,11 +94,6 @@ impl Gql<ApiTimelineChanged> {
         Gql(self.0.changed_at)
     }
 
-    async fn affected_feeds(&self) -> Option<Vec<Gql<FeedUrl>>> {
-        let feeds = &self.0.affected_feeds;
-        (!feeds.is_empty()).then(|| feeds.iter().cloned().map(Gql).collect())
-    }
-
     /// Timelines to sync. Older journal events did not record their IDs.
     async fn affected_timeline_ids(&self) -> Option<Vec<ID>> {
         let ids = &self.0.affected_timeline_ids;

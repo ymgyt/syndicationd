@@ -3,7 +3,6 @@ subscription FeedEvents {
     __typename
     ... on TimelineChanged {
       changedAt
-      affectedFeeds
       affectedTimelineIds
     }
     ... on SubscriptionStateChanged {
