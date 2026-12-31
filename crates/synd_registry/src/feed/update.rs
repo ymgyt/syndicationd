@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
-use synd_domain::feed::FeedInner;
-use synd_feed::entry::{EntryId, EntryIdMismatch};
+use synd_domain::{EntryId, feed::FeedInner};
 use thiserror::Error;
 
 use super::{FeedId, FeedSource};
@@ -48,6 +47,8 @@ impl FeedUpdate {
 /// Deterministic failure while deciding an accepted feed observation.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum FeedUpdateError {
-    #[error(transparent)]
-    EntryIdMismatch(#[from] EntryIdMismatch),
+    #[error("stored entry ID differs from the observed entry ID")]
+    EntryIdMismatch,
+    #[error("stored entry belongs to a different feed")]
+    FeedIdMismatch,
 }

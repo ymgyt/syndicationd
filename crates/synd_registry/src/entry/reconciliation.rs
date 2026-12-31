@@ -1,79 +1,75 @@
 use std::{iter::FromIterator, slice};
 
-use synd_feed::{
-    entry::{Entry, EntryId, EntryIdMismatch, SyndEntry, SyndEntryDiff},
-    types::Time,
+use jiff::Timestamp;
+use synd_domain::{
+    Entry, EntryId, FeedId,
+    entity::Update,
+    feed::entry::{EntryContext, EntryInner, OrderTime},
 };
+
+use crate::feed::FeedUpdateError;
 
 /// A persisted entry transition decided from one feed observation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
-    Discovered(SyndEntry),
-    Changed(SyndEntry),
+    Discovered(Entry),
+    Changed(Entry),
 }
 
 impl Change {
     /// Returns the resulting entry state carried by this change.
-    pub fn entry(&self) -> &SyndEntry {
+    pub fn entry(&self) -> &Entry {
         match self {
             Self::Discovered(entry) | Self::Changed(entry) => entry,
         }
     }
 }
 
-/// Result of comparing an observed source entry with its stored state.
+/// Result of comparing an observation with the stored article.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum EntryChange {
-    Discovered(Entry),
-    Unchanged(SyndEntry),
-    Changed {
-        previous: Box<SyndEntry>,
-        observed: Entry,
-    },
+    Discovered { id: EntryId, inner: EntryInner },
+    Unchanged(EntryId),
+    Changed(Entry),
 }
 
 impl EntryChange {
     pub(crate) fn determine(
-        current: Option<SyndEntry>,
-        observed: Entry,
-    ) -> Result<Self, EntryIdMismatch> {
+        current: Option<Entry>,
+        id: EntryId,
+        inner: EntryInner,
+    ) -> Result<Self, FeedUpdateError> {
         let Some(previous) = current else {
-            return Ok(Self::Discovered(observed));
+            return Ok(Self::Discovered { id, inner });
         };
-        Ok(match previous.compute_diff(&observed)? {
-            SyndEntryDiff::Unchanged => Self::Unchanged(previous),
-            SyndEntryDiff::EntryChanged => Self::Changed {
-                previous: Box::new(previous),
-                observed,
-            },
+        if *previous.id() != id {
+            return Err(FeedUpdateError::EntryIdMismatch);
+        }
+        Ok(match previous.update(inner) {
+            Update::Unchanged(_) => Self::Unchanged(id),
+            Update::Changed(entry) => Self::Changed(entry),
         })
     }
 
-    pub(crate) fn entry_id(&self) -> &EntryId {
+    pub(crate) fn entry_id(&self) -> EntryId {
         match self {
-            Self::Discovered(observed) | Self::Changed { observed, .. } => observed.id(),
-            Self::Unchanged(current) => current.entry().id(),
+            Self::Discovered { id, .. } | Self::Unchanged(id) => *id,
+            Self::Changed(entry) => *entry.id(),
         }
     }
 
-    pub(crate) fn into_write(self, seen_at: Time) -> Option<Change> {
+    pub(crate) fn into_write(self, feed_id: FeedId, seen_at: Timestamp) -> Option<Change> {
         match self {
             Self::Unchanged(_) => None,
-            Self::Discovered(observed) => {
-                let order_key = observed.resolve_order_key(seen_at);
-                Some(Change::Discovered(
-                    SyndEntry::builder()
-                        .entry(observed)
-                        .order_key(order_key)
-                        .build(),
-                ))
+            Self::Discovered { id, inner } => {
+                let ctx = EntryContext {
+                    id,
+                    feed_id,
+                    order_time: OrderTime::resolve(&inner, seen_at),
+                };
+                Some(Change::Discovered(Entry::new(ctx, inner)))
             }
-            Self::Changed { previous, observed } => Some(Change::Changed(
-                SyndEntry::builder()
-                    .entry(observed)
-                    .order_key(previous.order_key())
-                    .build(),
-            )),
+            Self::Changed(entry) => Some(Change::Changed(entry)),
         }
     }
 }
@@ -112,74 +108,82 @@ impl<'a> IntoIterator for &'a Changes {
 
 #[cfg(test)]
 mod tests {
-    use synd_feed::entry::EntryOrderKey;
-
     use super::*;
 
-    #[test]
-    fn discovered_entry_resolves_its_order_key() {
-        let published = time("2026-07-18T12:00:00Z");
-        let observed_at = time("2026-07-20T12:00:00Z");
-        let observed = Entry::builder()
-            .id(entry_id('a'))
-            .published(published)
-            .build();
+    fn observation() -> EntryInner {
+        EntryInner {
+            original_id: None,
+            title: Some("Original".parse().unwrap()),
+            published_at: None,
+            updated_at: None,
+            authors: vec![],
+            links: vec![],
+            summary: None,
+            content: None,
+            categories: Default::default(),
+        }
+    }
 
-        let change = EntryChange::determine(None, observed.clone())
+    #[test]
+    fn discovered_entry_keeps_its_id_and_uses_publication_time() {
+        let feed_id = FeedId::generate();
+        let mut inner = observation();
+        let id = EntryId::generate(feed_id, &inner).unwrap();
+        inner.title = Some("Normalized".parse().unwrap());
+        inner.published_at = Some(time("2026-07-18T12:00:00Z"));
+
+        let change = EntryChange::determine(None, id, inner.clone())
             .unwrap()
-            .into_write(observed_at);
+            .into_write(feed_id, time("2026-07-20T12:00:00Z"));
 
         let Some(Change::Discovered(entry)) = change else {
             panic!("expected a discovered entry");
         };
-        assert_eq!(entry.entry(), &observed);
-        assert_eq!(entry.order_key().as_datetime(), published);
+        assert_eq!(*entry.id(), id);
+        assert_eq!(entry.feed_id(), feed_id);
+        assert_eq!(entry.order_time(), inner.published_at.unwrap());
+    }
+
+    fn stored_entry() -> Entry {
+        let feed_id = FeedId::generate();
+        let inner = observation();
+        let ctx = EntryContext {
+            id: EntryId::generate(feed_id, &inner).unwrap(),
+            feed_id,
+            order_time: OrderTime::resolve(&inner, time("2026-07-18T12:00:00Z")),
+        };
+        Entry::new(ctx, inner)
     }
 
     #[test]
-    fn changed_entry_preserves_its_current_order_key() {
-        let order_key = time("2026-07-18T12:00:00Z");
-        let current = SyndEntry::builder()
-            .entry(Entry::builder().id(entry_id('a')).build())
-            .order_key(EntryOrderKey::from_datetime(order_key))
-            .build();
-        let observed = Entry::builder()
-            .id(entry_id('a'))
-            .updated(time("2026-07-21T12:00:00Z"))
-            .build();
-
-        let change = EntryChange::determine(Some(current), observed.clone())
+    fn changed_entry_preserves_its_current_order_time() {
+        let current = stored_entry();
+        let mut inner = observation();
+        inner.updated_at = Some(time("2026-07-21T12:00:00Z"));
+        let change = EntryChange::determine(Some(current.clone()), *current.id(), inner.clone())
             .unwrap()
-            .into_write(time("2026-07-21T12:00:00Z"));
+            .into_write(current.feed_id(), time("2026-07-21T12:00:00Z"));
 
         let Some(Change::Changed(entry)) = change else {
             panic!("expected a changed entry");
         };
-        assert_eq!(entry.entry(), &observed);
-        assert_eq!(entry.order_key().as_datetime(), order_key);
+        assert_eq!(entry.updated_at(), inner.updated_at);
+        assert_eq!(entry.order_time(), current.order_time());
     }
 
     #[test]
     fn unchanged_entry_produces_no_change() {
-        let observed_at = time("2026-07-20T12:00:00Z");
-        let observed = Entry::builder().id(entry_id('a')).build();
-        let current = SyndEntry::builder()
-            .entry(observed.clone())
-            .order_key(observed.resolve_order_key(observed_at))
-            .build();
-
-        let change = EntryChange::determine(Some(current), observed)
-            .unwrap()
-            .into_write(observed_at);
-
-        assert_eq!(change, None);
+        let current = stored_entry();
+        let change =
+            EntryChange::determine(Some(current.clone()), *current.id(), observation()).unwrap();
+        assert_eq!(change.entry_id(), *current.id());
+        assert_eq!(
+            change.into_write(current.feed_id(), current.order_time()),
+            None
+        );
     }
 
-    fn entry_id(digit: char) -> EntryId {
-        EntryId::parse(format!("synd:entry:v1:{}", digit.to_string().repeat(64))).unwrap()
-    }
-
-    fn time(value: &str) -> Time {
+    fn time(value: &str) -> Timestamp {
         value.parse().unwrap()
     }
 }

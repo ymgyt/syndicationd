@@ -18,7 +18,7 @@ impl Stage for ApplyFeedUpdate {
         let mut discovered = 0;
         let mut changed = 0;
         for change in update.entry_changes() {
-            let id = change.entry().entry().id().clone();
+            let id = *change.entry().id();
             events.push(match change {
                 Change::Discovered(_) => {
                     discovered += 1;
