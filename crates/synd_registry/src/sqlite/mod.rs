@@ -3,14 +3,12 @@ use toasty_core::driver::operation::TransactionMode;
 use crate::RegistryDbError;
 
 mod blob;
-mod codec;
 mod compression;
 mod connection;
 mod crawl_request;
 mod crawl_result;
 mod crawl_state;
 mod crawl_target;
-mod document;
 mod error;
 mod feed;
 mod journal;

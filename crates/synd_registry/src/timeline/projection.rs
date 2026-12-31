@@ -178,7 +178,7 @@ impl TimelineProj {
     ) -> ProcessorResult<()> {
         let (context, mut memberships) = Self::prepare_selection(tx, entries, timelines).await?;
         for entry in entries {
-            let present = memberships.entry(entry.entry_id.clone()).or_default();
+            let present = memberships.entry(*entry.entry_id).or_default();
             match Self::project_entry(tx, entry, &context, present).await {
                 Ok(affected_timelines) => {
                     for (subscriber_id, timeline_id) in affected_timelines {
@@ -201,7 +201,7 @@ impl TimelineProj {
             .map(|entry| (entry.feed_url, entry.entry_id))
             .unzip();
         let feeds: Vec<_> = feeds.into_iter().cloned().collect();
-        let ids: Vec<_> = ids.into_iter().cloned().collect();
+        let ids: Vec<_> = ids.into_iter().copied().collect();
 
         let subscriptions = tx.find_filter_contexts(&feeds).await?;
         let articles = tx.find_selection_entries(&ids).await?;

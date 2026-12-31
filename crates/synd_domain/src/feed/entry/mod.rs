@@ -75,7 +75,9 @@ pub struct Content {
 pub struct Category {
     #[serde(deserialize_with = "Category::deserialize_term")]
     term: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scheme: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
 }
 

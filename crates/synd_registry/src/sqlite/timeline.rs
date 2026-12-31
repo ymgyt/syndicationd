@@ -1,7 +1,6 @@
 use std::ops::RangeInclusive;
 
-use synd_domain::feed::FeedUrl;
-use synd_feed::entry::EntryId;
+use synd_domain::{EntryId, feed::FeedUrl};
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::warn;
 
@@ -12,7 +11,6 @@ use super::{
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
     query::TimelinesQuery,
-    sqlite::codec::decode_stored_entry,
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{
         self, EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
@@ -117,7 +115,7 @@ impl Transaction<'_> {
             .map(|(url, id)| {
                 Ok((
                     FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?,
-                    EntryId::parse(id).map_err(RegistryDbError::permanent)?,
+                    id.parse::<EntryId>().map_err(RegistryDbError::permanent)?,
                 ))
             })
             .collect()
@@ -134,7 +132,7 @@ impl Transaction<'_> {
             .exec(&mut self.inner)
             .await?
             .into_iter()
-            .map(|id| EntryId::parse(id).map_err(RegistryDbError::permanent))
+            .map(|id| id.parse::<EntryId>().map_err(RegistryDbError::permanent))
             .collect()
     }
 
@@ -174,20 +172,26 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<SelectionEntries> {
         let mut entries = SelectionEntries::new();
         for ids in ids.chunks(CHUNK_SIZE) {
-            // Decode each document independently and check its ID against the catalog.
+            // Decode separately so one malformed document cannot discard the batch.
+            let fields = Entry::fields();
             let rows = Entry::for_ids(ids)
                 .select((
-                    Entry::fields().feed().url(),
-                    Entry::fields().id(),
-                    Entry::fields().document().into_expr().cast::<String>(),
+                    fields.feed().url(),
+                    fields.id(),
+                    fields.feed_id(),
+                    fields.order_time(),
+                    fields.document().into_expr().cast::<String>(),
                 ))
                 .exec(&mut self.inner)
                 .await?;
-            for (url, id, json) in rows {
+            for (url, id, feed_id, order_time, json) in rows {
                 let url = FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?;
-                match decode_stored_entry(&id, &json) {
+                let entry = serde_json::from_str(&json)
+                    .map_err(RegistryDbError::permanent)
+                    .and_then(|inner| Entry::restore(&id, feed_id, order_time, inner));
+                match entry {
                     Ok(entry) => {
-                        entries.insert(entry.id().clone(), (url, entry));
+                        entries.insert(*entry.id(), (url, entry));
                     }
                     Err(error) => warn!(%error, entry_id = id, "skipping invalid entry"),
                 }
@@ -202,7 +206,7 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<EntryMemberships> {
         let mut memberships = EntryMemberships::new();
         for ids in ids.chunks(CHUNK_SIZE) {
-            let ids = ids.iter().map(EntryId::as_str).collect::<Vec<_>>();
+            let ids = ids.iter().map(ToString::to_string).collect::<Vec<_>>();
             let rows = TimelineEntry::filter(in_list(TimelineEntry::fields().entry_id(), ids))
                 .filter(TimelineEntry::fields().deleted().eq(false))
                 .select((
@@ -213,7 +217,7 @@ impl Transaction<'_> {
                 .await?;
             for (id, timeline) in rows {
                 memberships
-                    .entry(EntryId::parse(id).map_err(RegistryDbError::permanent)?)
+                    .entry(id.parse::<EntryId>().map_err(RegistryDbError::permanent)?)
                     .or_default()
                     .insert(timeline.into());
             }
@@ -226,6 +230,7 @@ impl Transaction<'_> {
         entry_id: &EntryId,
         changes: &[MembershipChange],
     ) -> RegistryDbResult<()> {
+        let entry_id = entry_id.to_string();
         let order_time = Entry::filter_by_id(entry_id.as_str())
             .select(Entry::fields().order_time())
             .one()
