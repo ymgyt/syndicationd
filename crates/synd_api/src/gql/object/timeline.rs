@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use async_graphql::{
     Context, ID, Object, Result, SimpleObject, Union,
     connection::{Connection, Edge},
@@ -6,10 +8,15 @@ use synd_domain::feed::entry::Entry;
 use synd_domain::timeline::{Timeline, TimelineName};
 use synd_feed::types::Time;
 use synd_registry::query::{
-    self, TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery, TimelineEntryCursor,
+    self, EntryCursor, Pagination, TimelineChangesQuery, TimelineEntriesCondition,
+    TimelineEntriesPage, TimelineEntriesQuery,
 };
 
-use crate::gql::{adaptor::Gql, registry};
+use crate::gql::{
+    adaptor::Gql,
+    query::{DEFAULT_FIRST, EntrySortInput, MAX_FIRST},
+    registry,
+};
 
 #[Object(name = "Timeline")]
 impl Gql<Timeline> {
@@ -33,20 +40,23 @@ impl Gql<Timeline> {
     async fn entries(
         &self,
         cx: &Context<'_>,
+        sort: EntrySortInput,
         after: Option<String>,
-        #[graphql(default = 20)] first: Option<i32>,
+        #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
         #[graphql(desc = "Include entries at or after this orderTime.")] since: Option<Gql<Time>>,
         #[graphql(desc = "Include entries before this orderTime.")] until: Option<Gql<Time>>,
     ) -> Result<Connection<String, Gql<Entry>>> {
         let query = TimelineEntriesQuery {
-            timeline_id: self.0.id(),
-            after: after
-                .as_deref()
-                .map(TimelineEntryCursor::decode)
-                .transpose()?,
-            first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
-            since: since.map(|time| time.0),
-            until: until.map(|time| time.0),
+            sort: sort.into(),
+            pagination: Pagination {
+                after: after.as_deref().map(EntryCursor::decode).transpose()?,
+                first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+            },
+            condition: TimelineEntriesCondition {
+                timeline_id: self.0.id(),
+                since: since.map(|time| time.0),
+                until: until.map(|time| time.0),
+            },
         };
         let page = registry(cx).list_timeline_entries(query).await?;
         Ok(Gql(page).into())
@@ -79,7 +89,7 @@ impl From<Gql<TimelineEntriesPage>> for Connection<String, Gql<Entry>> {
     fn from(Gql(page): Gql<TimelineEntriesPage>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
-            let cursor = TimelineEntryCursor::from(&node).encode();
+            let cursor = EntryCursor::from(&node).encode();
             Edge::new(cursor, Gql(node))
         }));
         connection

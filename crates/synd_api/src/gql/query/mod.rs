@@ -7,11 +7,12 @@ use synd_registry::query::{Pagination, SubscriptionCursor, SubscriptionsQuery};
 
 use crate::gql::{RegistryLoader, adaptor::Gql, loader::ListTimelines};
 
-mod subscription;
-use subscription::SubscriptionSortInput;
+mod sort;
+pub(super) use sort::EntrySortInput;
+use sort::SubscriptionSortInput;
 
-const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(20).unwrap();
-const MAX_FIRST: NonZeroUsize = NonZeroUsize::new(100).unwrap();
+pub(super) const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(20).unwrap();
+pub(super) const MAX_FIRST: NonZeroUsize = NonZeroUsize::new(100).unwrap();
 
 pub(crate) struct QueryRoot;
 

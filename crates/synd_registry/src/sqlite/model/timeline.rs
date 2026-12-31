@@ -6,14 +6,17 @@ use synd_domain::{
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
-    stmt::{Expr, IntoExpr, Query, in_list},
+    stmt::{Expr, Query, in_list},
 };
 use uuid::Uuid;
 
 use super::{AsDb, Entry};
 use crate::{
     RegistryDbError, RegistryDbResult,
-    query::{TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineEntryCursor},
+    query::{
+        EntryCursor, EntrySortKey, SortDirection, TimelineChange, TimelineChangesQuery,
+        TimelineEntriesQuery,
+    },
     sqlite::pagination::PageSizeExt,
     timeline,
 };
@@ -122,16 +125,26 @@ pub(crate) struct TimelineEntry {
 
 impl TimelineEntry {
     pub(crate) fn for_timeline(query: &TimelineEntriesQuery) -> QueryMany<Self> {
-        let active = Timeline::by_id(query.timeline_id.as_db()).select(Timeline::fields().id());
+        let condition = query.condition;
+        let active = Timeline::by_id(condition.timeline_id.as_db()).select(Timeline::fields().id());
         let fields = Self::fields();
-        Self::filter(fields.timeline_id().in_query(active))
+        let mut rows = Self::filter(fields.timeline_id().in_query(active))
             .filter(fields.deleted().eq(false))
-            .filter(Self::in_time_range(query.since, query.until))
-            .filter(Self::after_cursor(query.after.as_ref()))
-            .order_by(fields.order_time().desc())
-            .order_by(fields.entry_id().desc())
-            .limit(query.first.with_lookahead())
-            .include(fields.entry())
+            .filter(Self::in_time_range(condition.since, condition.until));
+        let EntrySortKey::OrderTime = query.sort.key;
+        if let Some(cursor) = &query.pagination.after {
+            rows = rows.filter(Self::after_cursor(cursor, query.sort.direction));
+        }
+        match query.sort.direction {
+            SortDirection::Asc => rows
+                .order_by(fields.order_time().asc())
+                .order_by(fields.entry_id().asc()),
+            SortDirection::Desc => rows
+                .order_by(fields.order_time().desc())
+                .order_by(fields.entry_id().desc()),
+        }
+        .limit(query.pagination.first.get().with_lookahead())
+        .include(fields.entry())
     }
 
     pub(crate) fn changes_since(query: &TimelineChangesQuery) -> QueryMany<Self> {
@@ -149,20 +162,24 @@ impl TimelineEntry {
         Expr::and_all(lower.into_iter().chain(upper))
     }
 
-    fn after_cursor(after: Option<&TimelineEntryCursor>) -> Expr<bool> {
-        match after {
-            Some(cursor) => {
-                let fields = Self::fields();
-                let time = cursor.order_time();
-                // Keep an index bound while avoiding Toasty's tuple comparison with a timestamp.
-                fields.order_time().le(time).and(
-                    fields.order_time().lt(time).or(fields
-                        .order_time()
-                        .eq(time)
-                        .and(fields.entry_id().lt(cursor.entry_id().to_string()))),
-                )
-            }
-            None => true.into_expr(),
+    fn after_cursor(cursor: &EntryCursor, direction: SortDirection) -> Expr<bool> {
+        let fields = Self::fields();
+        let time = cursor.order_time();
+        let id = cursor.entry_id().to_string();
+        // Keep an index bound while avoiding Toasty's tuple comparison with a timestamp.
+        match direction {
+            SortDirection::Asc => fields.order_time().ge(time).and(
+                fields
+                    .order_time()
+                    .gt(time)
+                    .or(fields.order_time().eq(time).and(fields.entry_id().gt(id))),
+            ),
+            SortDirection::Desc => fields.order_time().le(time).and(
+                fields
+                    .order_time()
+                    .lt(time)
+                    .or(fields.order_time().eq(time).and(fields.entry_id().lt(id))),
+            ),
         }
     }
 }

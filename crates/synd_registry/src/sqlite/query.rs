@@ -167,7 +167,7 @@ impl Db {
                 .await?
                 .into_iter()
                 .map(Entry::try_from)
-                .collect_page(query.first, |entry| entry.into())
+                .collect_page(query.pagination.first.get(), |entry| entry.into())
         })
         .await
     }

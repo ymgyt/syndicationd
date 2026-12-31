@@ -28,3 +28,24 @@ impl From<SubscriptionSortInput> for Sort<synd_registry::query::SubscriptionSort
         }
     }
 }
+
+#[derive(Enum, Clone, Copy, PartialEq, Eq)]
+#[graphql(remote = "synd_registry::query::EntrySortKey")]
+enum EntrySortKey {
+    OrderTime,
+}
+
+#[derive(InputObject)]
+pub(in crate::gql) struct EntrySortInput {
+    key: EntrySortKey,
+    direction: SortDirection,
+}
+
+impl From<EntrySortInput> for Sort<synd_registry::query::EntrySortKey> {
+    fn from(input: EntrySortInput) -> Self {
+        Self {
+            key: input.key.into(),
+            direction: input.direction.into(),
+        }
+    }
+}

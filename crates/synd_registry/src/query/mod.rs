@@ -14,8 +14,8 @@ pub use crate::{
         SubscriptionsQuery,
     },
     timeline::query::{
-        TimelineChange, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
-        TimelineEntriesQuery, TimelineEntryCursor, TimelineEntryCursorError,
+        EntryCursor, EntryCursorError, EntrySortKey, TimelineChange, TimelineChangesPage,
+        TimelineChangesQuery, TimelineEntriesCondition, TimelineEntriesPage, TimelineEntriesQuery,
     },
 };
 

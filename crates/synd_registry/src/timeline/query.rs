@@ -5,32 +5,43 @@ use serde::{Deserialize, Serialize};
 use synd_domain::feed::entry::{Entry, EntryId};
 use thiserror::Error;
 
-use crate::{query::Page, timeline::TimelineId};
+use crate::{
+    query::{Page, Query},
+    timeline::TimelineId,
+};
+
+/// Key for ordering entries, with entry ID breaking ties.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum EntrySortKey {
+    OrderTime,
+}
 
 /// Query for the current entries in a timeline.
-#[derive(Debug, Clone)]
-pub struct TimelineEntriesQuery {
+pub type TimelineEntriesQuery = Query<EntrySortKey, EntryCursor, TimelineEntriesCondition>;
+
+/// Timeline and optional time range to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TimelineEntriesCondition {
     pub timeline_id: TimelineId,
-    pub after: Option<TimelineEntryCursor>,
-    pub first: usize,
     /// Inclusive lower bound on the entry's timeline order time.
     pub since: Option<Timestamp>,
     /// Exclusive upper bound on the entry's timeline order time.
     pub until: Option<Timestamp>,
 }
 
-/// Opaque pagination cursor for timeline entry ordering.
+/// Opaque pagination cursor for entry ordering.
 /// Carries the immutable order key of the last entry on a page:
 /// `(order_time, entry_id)` is a total order because `entry_id` is unique
 /// and `order_time` is frozen at entry discovery.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct TimelineEntryCursor {
+pub struct EntryCursor {
     order_time: Timestamp,
     entry_id: EntryId,
 }
 
-impl TimelineEntryCursor {
+impl EntryCursor {
     pub fn new(order_time: Timestamp, entry_id: EntryId) -> Self {
         Self {
             order_time,
@@ -38,12 +49,12 @@ impl TimelineEntryCursor {
         }
     }
 
-    pub fn decode(value: &str) -> Result<Self, TimelineEntryCursorError> {
-        serde_json::from_str(value).map_err(TimelineEntryCursorError::Invalid)
+    pub fn decode(value: &str) -> Result<Self, EntryCursorError> {
+        serde_json::from_str(value).map_err(EntryCursorError::Invalid)
     }
 
     pub fn encode(&self) -> String {
-        serde_json::to_string(self).expect("timeline entry cursor serialization should not fail")
+        serde_json::to_string(self).expect("entry cursor serialization should not fail")
     }
 
     pub fn order_time(&self) -> Timestamp {
@@ -55,27 +66,27 @@ impl TimelineEntryCursor {
     }
 }
 
-impl fmt::Display for TimelineEntryCursor {
+impl fmt::Display for EntryCursor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.encode())
     }
 }
 
-/// Error returned when decoding a timeline entry cursor.
+/// Error returned when decoding a entry cursor.
 #[derive(Debug, Error)]
-pub enum TimelineEntryCursorError {
-    #[error("invalid timeline entry cursor: {0}")]
+pub enum EntryCursorError {
+    #[error("invalid entry cursor: {0}")]
     Invalid(serde_json::Error),
 }
 
-impl From<&Entry> for TimelineEntryCursor {
+impl From<&Entry> for EntryCursor {
     fn from(entry: &Entry) -> Self {
         Self::new(entry.order_time(), *entry.id())
     }
 }
 
 /// A page of entries in timeline display order.
-pub type TimelineEntriesPage = Page<Entry, TimelineEntryCursor>;
+pub type TimelineEntriesPage = Page<Entry, EntryCursor>;
 
 /// Query for timeline changes observed after a known seq.
 #[derive(Debug, Clone)]
@@ -141,7 +152,7 @@ mod tests {
 
     #[test]
     fn timeline_entry_cursor_roundtrips_as_opaque_string() {
-        let cursor = TimelineEntryCursor::new(
+        let cursor = EntryCursor::new(
             "2026-05-24T12:00:00Z".parse().unwrap(),
             EntryId::from_digest([0xab; 32]),
         );
@@ -149,9 +160,6 @@ mod tests {
             serde_json::to_value(&cursor).unwrap()["entryId"],
             "ab".repeat(32)
         );
-        assert_eq!(
-            TimelineEntryCursor::decode(&cursor.encode()).unwrap(),
-            cursor
-        );
+        assert_eq!(EntryCursor::decode(&cursor.encode()).unwrap(), cursor);
     }
 }
