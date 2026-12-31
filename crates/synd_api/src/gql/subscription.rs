@@ -7,7 +7,7 @@ use synd_registry::api::{
     ApiTimelineChanged,
 };
 
-use crate::gql::{adaptor::Gql, registry, subscriber_id};
+use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
 
 pub(crate) struct SubscriptionRoot;
 
@@ -115,7 +115,7 @@ impl SubscriptionRoot {
         cx: &Context<'_>,
         #[graphql(default)] include_ready: bool,
     ) -> Result<impl Stream<Item = Result<FeedEvent>>> {
-        let id = subscriber_id(cx);
+        let id = local_subscriber_id();
         let ready = include_ready.then(|| {
             FeedEvent::FeedEventsReady(FeedEventsReady {
                 subscriber_id: ID(id.as_str().to_owned()),

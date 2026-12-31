@@ -60,7 +60,6 @@
             cargo-insta
             sqlx-cli
             typos
-            graphql-client
             opentelemetry-collector-contrib
             git-cliff
             cargo-release

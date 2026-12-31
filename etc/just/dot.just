@@ -3,16 +3,12 @@ import '.base.just'
 dot_dir := "etc/dot"
 format := "svg"
 
-default: overview authentication feeds registry
+default: overview feeds registry
 
 # Generate overview image
 [no-cd]
 overview:
 	@just dot generate overview
-
-[no-cd]
-authentication:
-	@just dot generate authentication
 
 [no-cd]
 feeds:

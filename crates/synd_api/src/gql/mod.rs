@@ -13,7 +13,7 @@ pub(crate) use mutation::MutationRoot;
 mod subscription;
 pub(crate) use subscription::SubscriptionRoot;
 
-use crate::{dependency::LiveFeedRegistry, principal::Principal};
+use crate::dependency::LiveFeedRegistry;
 use synd_registry::SubscriberId;
 
 pub(crate) mod object;
@@ -22,14 +22,14 @@ mod scalar;
 pub(crate) type SyndSchema = Schema<QueryRoot, MutationRoot, SubscriptionRoot>;
 
 pub(crate) mod handler {
-    use async_graphql::{Data, http::GraphiQLSource};
+    use async_graphql::http::GraphiQLSource;
     use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
     use axum::{Extension, extract::WebSocketUpgrade, response::IntoResponse};
     use synd_support::o11y::audit_span;
     use tokio_metrics::TaskMonitor;
     use tracing::{Instrument, warn};
 
-    use crate::{principal::Principal, serve::Context};
+    use crate::serve::Context;
 
     pub(crate) async fn graphiql() -> impl IntoResponse {
         axum::response::Html(
@@ -45,7 +45,6 @@ pub(crate) mod handler {
             schema,
             gql_monitor,
         }): Extension<Context>,
-        Extension(principal): Extension<Principal>,
         req: GraphQLRequest,
     ) -> GraphQLResponse {
         let req = req.into_inner();
@@ -54,7 +53,6 @@ pub(crate) mod handler {
             .as_deref()
             .unwrap_or("anonymous")
             .to_owned();
-        let req = req.data(principal);
         let response =
             TaskMonitor::instrument(&gql_monitor, schema.execute(req).instrument(audit_span!()))
                 .await;
@@ -72,17 +70,12 @@ pub(crate) mod handler {
 
     pub(crate) async fn graphql_ws(
         Extension(Context { schema, .. }): Extension<Context>,
-        Extension(principal): Extension<Principal>,
         protocol: GraphQLProtocol,
         ws: WebSocketUpgrade,
     ) -> impl IntoResponse {
-        let mut data = Data::default();
-        data.insert(principal);
-
         ws.protocols(async_graphql::http::ALL_WEBSOCKET_PROTOCOLS)
             .on_upgrade(move |stream| {
                 GraphQLWebSocket::new(stream, schema, protocol)
-                    .with_data(data)
                     .serve()
                     .instrument(audit_span!())
             })
@@ -103,15 +96,10 @@ pub(crate) fn schema_builder() -> SchemaBuilder<QueryRoot, MutationRoot, Subscri
     }
 }
 
-pub(crate) fn principal(cx: &async_graphql::Context<'_>) -> Principal {
-    cx.data_unchecked::<Principal>().clone()
-}
-
 pub(crate) fn registry<'a>(cx: &'a async_graphql::Context<'_>) -> &'a LiveFeedRegistry {
     cx.data_unchecked::<LiveFeedRegistry>()
 }
 
-pub(crate) fn subscriber_id(cx: &async_graphql::Context<'_>) -> SubscriberId {
-    let principal = principal(cx);
-    SubscriberId::new(principal.principal_id())
+pub(crate) fn local_subscriber_id() -> SubscriberId {
+    SubscriberId::new("local")
 }

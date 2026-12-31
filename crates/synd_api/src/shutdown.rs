@@ -1,12 +1,9 @@
 use std::{
     future::Future,
     io,
-    net::SocketAddr,
     sync::{Arc, OnceLock},
-    time::Duration,
 };
 
-use axum_server::Handle;
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info};
 
@@ -14,7 +11,6 @@ use tracing::{error, info};
 #[derive(Clone)]
 pub struct Shutdown {
     root: CancellationToken,
-    handle: Handle<SocketAddr>,
     reason: Arc<OnceLock<ShutdownReason>>,
 }
 
@@ -52,8 +48,6 @@ impl Shutdown {
 
         let ct = root.clone();
         let shutdown_reason = Arc::clone(&reason);
-        let handle = axum_server::Handle::new();
-        let notify = handle.clone();
         tokio::spawn(async move {
             ct.cancelled().await;
             let reason = shutdown_reason
@@ -62,14 +56,9 @@ impl Shutdown {
                 .unwrap_or(ShutdownReason::Unknown);
             info!(reason = reason.as_str(), "Graceful shutdown requested");
             on_graceful_shutdown();
-            notify.graceful_shutdown(Some(Duration::from_secs(3)));
         });
 
-        Self {
-            root,
-            handle,
-            reason,
-        }
+        Self { root, reason }
     }
 
     /// When the given signal Future is resolved, call the `cancel` method of the held `CancellationToken`.
@@ -113,10 +102,6 @@ impl Shutdown {
         self.root.is_cancelled()
     }
 
-    pub fn into_handle(self) -> Handle<SocketAddr> {
-        self.handle
-    }
-
     /// Return `CancellationToken which is cancelled at shutdown`
     pub fn cancellation_token(&self) -> CancellationToken {
         self.root.clone()
@@ -134,6 +119,7 @@ mod tests {
     };
 
     use futures_util::future;
+    use std::time::Duration;
 
     use super::*;
 
@@ -158,7 +144,7 @@ mod tests {
             // Mock signal triggered
             tx.send(Ok(())).unwrap();
 
-            // Check cancellation token is cancelled and axum handler called
+            // Check cancellation token is cancelled and callback called
             let mut ok = false;
             let mut count = 0;
             loop {
@@ -189,7 +175,7 @@ mod tests {
         s.shutdown();
         assert_eq!(s.reason(), Some(ShutdownReason::Manual));
 
-        // Check cancellation token is cancelled and axum handler called
+        // Check cancellation token is cancelled and callback called
         let mut ok = false;
         let mut count = 0;
         loop {

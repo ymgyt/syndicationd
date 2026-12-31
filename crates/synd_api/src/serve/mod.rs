@@ -1,4 +1,4 @@
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use async_graphql::dataloader::DataLoader;
 use axum::{
@@ -8,7 +8,6 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use tokio::net::TcpListener;
 #[cfg(unix)]
 use tokio::net::UnixListener;
 use tokio_metrics::TaskMonitor;
@@ -16,7 +15,7 @@ use tower::{ServiceBuilder, limit::ConcurrencyLimitLayer, timeout::TimeoutLayer}
 use tower_http::{
     cors::CorsLayer, limit::RequestBodyLimitLayer, sensitive_headers::SetSensitiveHeadersLayer,
 };
-use tracing::{debug, info};
+use tracing::debug;
 
 #[cfg(unix)]
 use crate::session::{DaemonSessionSweeper, DaemonSessions};
@@ -24,24 +23,14 @@ use crate::{
     Result, config,
     dependency::Dependency,
     gql::{self, SyndSchema},
-    serve::layer::{authenticate, request_metrics::RequestMetricsLayer, trace},
+    serve::layer::{request_metrics::RequestMetricsLayer, trace},
     shutdown::Shutdown,
 };
 
-pub mod auth;
 mod probe;
 mod session;
 
 pub mod layer;
-
-pub async fn rustls_config_from_pem_files(
-    certificate: impl AsRef<Path>,
-    private_key: impl AsRef<Path>,
-) -> Result<axum_server::tls_rustls::RustlsConfig> {
-    axum_server::tls_rustls::RustlsConfig::from_pem_file(certificate, private_key)
-        .await
-        .map_err(|source| crate::Error::TlsConfig { source })
-}
 
 pub struct ServeOptions {
     pub timeout: Duration,
@@ -65,32 +54,6 @@ pub(crate) struct Context {
     pub schema: SyndSchema,
 }
 
-/// Start api server
-pub async fn serve(listener: TcpListener, dep: Dependency, shutdown: Shutdown) -> Result<()> {
-    let ApiService { router, tls_config } = build_service(dep, &shutdown);
-
-    info!("Serving...");
-
-    let listener = listener.into_std()?;
-    let handle = shutdown.into_handle();
-
-    if let Some(tls_config) = tls_config {
-        axum_server::from_tcp_rustls(listener, tls_config)?
-            .handle(handle)
-            .serve(router.into_make_service())
-            .await?;
-    } else {
-        axum_server::from_tcp(listener)?
-            .handle(handle)
-            .serve(router.into_make_service())
-            .await?;
-    }
-
-    info!("Shutdown complete");
-
-    Ok(())
-}
-
 #[cfg(unix)]
 pub async fn serve_unix(
     listener: UnixListener,
@@ -98,7 +61,7 @@ pub async fn serve_unix(
     sessions: DaemonSessions,
     shutdown: Shutdown,
 ) -> Result<()> {
-    let ApiService { router, .. } = build_service(dep, &shutdown);
+    let router = build_service(dep, &shutdown);
     let shutdown_requested = shutdown.cancellation_token();
     let _session_sweeper =
         DaemonSessionSweeper::new(sessions.clone(), shutdown_requested.clone()).spawn();
@@ -124,16 +87,9 @@ pub async fn serve_unix(
     Ok(())
 }
 
-struct ApiService {
-    router: Router,
-    tls_config: Option<axum_server::tls_rustls::RustlsConfig>,
-}
-
-fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
+fn build_service(dep: Dependency, shutdown: &Shutdown) -> Router {
     let Dependency {
-        authenticator,
         registry,
-        tls_config,
         serve_options:
             ServeOptions {
                 timeout: request_timeout,
@@ -159,11 +115,10 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
         shutdown.cancellation_token(),
     ));
 
-    let router = Router::new()
+    Router::new()
         .route("/graphql", post(gql::handler::graphql))
         .route("/graphql/ws", get(gql::handler::graphql_ws))
         .layer(Extension(cx))
-        .layer(authenticate::AuthenticateLayer::new(authenticator))
         .route("/graphql", get(gql::handler::graphiql))
         .layer(
             ServiceBuilder::new()
@@ -179,9 +134,7 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
         )
         .route(config::serve::HEALTH_CHECK_PATH, get(probe::healthcheck))
         .layer(RequestMetricsLayer::new())
-        .fallback(not_found);
-
-    ApiService { router, tls_config }
+        .fallback(not_found)
 }
 
 mod control {

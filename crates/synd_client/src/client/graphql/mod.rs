@@ -87,8 +87,6 @@ impl Client {
             .json(request)
             .build()
             .map_err(SyndApiError::BuildRequest)?;
-        self.authentication
-            .apply_authorization_header(request.headers_mut())?;
 
         synd_support::o11y::opentelemetry::http::inject_with_baggage(
             &Span::current().context(),

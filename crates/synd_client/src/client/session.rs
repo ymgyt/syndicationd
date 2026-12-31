@@ -117,14 +117,12 @@ impl Client {
     where
         R: SessionRequest,
     {
-        let mut request = self
+        let request = self
             .client
             .post(self.endpoint.join(R::PATH)?)
             .json(request)
             .build()
             .map_err(SyndApiError::BuildRequest)?;
-        self.authentication
-            .apply_authorization_header(request.headers_mut())?;
         self.client
             .execute(request)
             .await

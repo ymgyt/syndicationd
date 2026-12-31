@@ -1,10 +1,6 @@
 use std::path::Path;
 
-use synd_api::{
-    dependency::Dependency,
-    serve::{ServeOptions, auth::Authenticator},
-    shutdown::Shutdown,
-};
+use synd_api::{dependency::Dependency, serve::ServeOptions, shutdown::Shutdown};
 use synd_registry::{FeedRegistry, FeedRegistryConfig, event::WorkerSet, sqlite::Db};
 
 use crate::{Result, RuntimeDatabase};
@@ -18,22 +14,14 @@ pub(crate) struct ApiService {
 impl ApiService {
     pub(crate) async fn from_database(
         database: &RuntimeDatabase,
-        authenticator: Authenticator,
         serve_options: ServeOptions,
         shutdown: &Shutdown,
     ) -> Result<Self> {
-        Self::from_database_path(
-            database.sqlite_path(),
-            authenticator,
-            serve_options,
-            shutdown,
-        )
-        .await
+        Self::from_database_path(database.sqlite_path(), serve_options, shutdown).await
     }
 
     pub(crate) async fn from_database_path(
         database_path: &Path,
-        authenticator: Authenticator,
         serve_options: ServeOptions,
         shutdown: &Shutdown,
     ) -> Result<Self> {
@@ -42,7 +30,7 @@ impl ApiService {
         let (registry, event_workers) =
             FeedRegistry::start(db, config, shutdown.cancellation_token());
 
-        let dependency = Dependency::new(authenticator, registry, None, serve_options);
+        let dependency = Dependency::new(registry, serve_options);
 
         Ok(Self {
             dependency,

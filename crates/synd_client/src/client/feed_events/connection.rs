@@ -79,8 +79,6 @@ impl Client {
             header::SEC_WEBSOCKET_PROTOCOL,
             HeaderValue::from_static("graphql-transport-ws"),
         );
-        self.authentication
-            .apply_authorization_header(request.headers_mut())?;
         Ok(request)
     }
 

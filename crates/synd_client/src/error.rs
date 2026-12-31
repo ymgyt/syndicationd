@@ -41,10 +41,6 @@ pub enum SyndApiError {
     RenewSession(RenewSessionErrorResponse),
     #[error("session close rejected: {0}")]
     CloseSession(CloseSessionErrorResponse),
-    #[error("credential is not configured")]
-    MissingCredential,
-    #[error("invalid authorization header")]
-    InvalidHeader(#[from] reqwest::header::InvalidHeaderValue),
     #[error("invalid url")]
     InvalidUrl(#[from] url::ParseError),
     #[error("invalid root certificate: {message}")]
@@ -98,8 +94,6 @@ impl SyndApiError {
             | Self::OpenSession(_)
             | Self::RenewSession(_)
             | Self::CloseSession(_)
-            | Self::MissingCredential
-            | Self::InvalidHeader(_)
             | Self::InvalidUrl(_)
             | Self::InvalidRootCertificate { .. }
             | Self::TlsConfiguration { .. }

@@ -49,7 +49,6 @@ negotiation, and other cross-process protocol contracts here instead of in
 | `synd`             | Binary composition root for CLI, configuration, and runtime setup |
 | `synd_support`     | Shared support helpers and observability utilities                |
 | `synd_feed`        | Feed model, retrieval, and parsing                                |
-| `synd_auth`        | Authentication helpers and auth-domain types                      |
 | `synd_protocol`    | Shared wire contracts for client/server session negotiation       |
 | `synd_registry`    | Feed registry, subscription commands, event processing, and SQLite storage |
 | `synd_api`         | GraphQL/local API server and daemon session endpoints             |
@@ -77,16 +76,9 @@ just
 
 ### Updating GraphQL Schema
 
-If you update the `synd-api` GraphQL schema, update the schema used by
-`synd-client` and regenerate the client code:
-
-```sh
-just graphql schema
-just graphql generate
-```
-
-`just graphql schema` reads `GH_PAT` when the introspection request needs an
-authorization header.
+Run `just graphiql` to inspect the schema locally. When changing the API,
+update the affected queries in `crates/synd_client/src/client/graphql/query`
+and their response types in `crates/synd_client/src/payload`.
 
 ## Testing
 

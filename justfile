@@ -16,7 +16,6 @@ mod bench 'etc/just/bench.just'
 mod check 'etc/just/check.just'
 mod format 'etc/just/format.just'
 mod oranda 'etc/just/oranda.just'
-mod graphql 'etc/just/graphql.just'
 mod license 'etc/just/license.just'
 
 # List recipe

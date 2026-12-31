@@ -6,15 +6,12 @@ use url::Url;
 
 use crate::SyndApiError;
 
-mod authentication;
 mod daemon;
 mod feed_events;
 mod graphql;
 mod session;
 mod tls;
 
-pub use authentication::ApiCredential;
-use authentication::ClientAuthentication;
 pub use feed_events::FeedEventWatch;
 use tls::ClientTls;
 
@@ -51,7 +48,6 @@ impl ClientOptions {
 pub struct Client {
     #[expect(clippy::struct_field_names)]
     client: reqwest::Client,
-    authentication: ClientAuthentication,
     endpoint: Url,
     feed_event_transport: FeedEventTransport,
 }
@@ -76,7 +72,6 @@ impl Client {
         Ok(Self {
             client,
             endpoint,
-            authentication: ClientAuthentication::Required,
             feed_event_transport: FeedEventTransport::Tcp { connector },
         })
     }
@@ -95,7 +90,6 @@ impl Client {
         Ok(Self {
             client,
             endpoint: Url::parse("http://localhost")?,
-            authentication: ClientAuthentication::TransportTrusted,
             feed_event_transport: FeedEventTransport::Unix { socket_path },
         })
     }
@@ -111,78 +105,5 @@ impl Client {
             .timeout(timeout)
             .connect_timeout(Duration::from_secs(10));
         tls.configure_http(builder)
-    }
-
-    pub fn set_credential(&mut self, credential: ApiCredential) -> Result<(), SyndApiError> {
-        self.authentication.configure(credential)
-    }
-
-    pub fn set_local_token(&mut self, token: &str) -> Result<(), SyndApiError> {
-        self.set_credential(ApiCredential::LocalBearer {
-            token: token.to_owned(),
-        })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use core::assert_matches;
-    use std::time::Duration;
-
-    use reqwest::header;
-
-    use super::{ApiCredential, Client, ClientOptions};
-    use crate::SyndApiError;
-
-    #[test]
-    fn tcp_client_requires_credential_before_authorized_request() {
-        let client =
-            Client::new(url::Url::parse("http://127.0.0.1:8080").unwrap(), options()).unwrap();
-        let mut headers = header::HeaderMap::new();
-
-        let error = client
-            .authentication
-            .apply_authorization_header(&mut headers)
-            .unwrap_err();
-
-        assert_matches!(error, SyndApiError::MissingCredential);
-        assert!(!headers.contains_key(header::AUTHORIZATION));
-    }
-
-    #[test]
-    fn configured_credential_is_written_to_authorization_header() {
-        let mut client =
-            Client::new(url::Url::parse("http://127.0.0.1:8080").unwrap(), options()).unwrap();
-        client
-            .set_credential(ApiCredential::LocalBearer {
-                token: "secret".to_owned(),
-            })
-            .unwrap();
-        let mut headers = header::HeaderMap::new();
-
-        client
-            .authentication
-            .apply_authorization_header(&mut headers)
-            .unwrap();
-
-        assert_eq!(headers.get(header::AUTHORIZATION).unwrap(), "Bearer secret");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn unix_client_uses_transport_trust_without_authorization_header() {
-        let client = Client::new_unix("/tmp/synd-client-test.sock", options()).unwrap();
-        let mut headers = header::HeaderMap::new();
-
-        client
-            .authentication
-            .apply_authorization_header(&mut headers)
-            .unwrap();
-
-        assert!(!headers.contains_key(header::AUTHORIZATION));
-    }
-
-    fn options() -> ClientOptions {
-        ClientOptions::new(Duration::from_secs(1), "synd-client-test")
     }
 }

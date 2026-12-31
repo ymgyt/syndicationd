@@ -14,7 +14,7 @@ use synd_api::session::DaemonSessionLeasePolicy;
 #[cfg(unix)]
 use synd_api::session::{DaemonSessions, SessionIdIssuer};
 use synd_api::{
-    serve::{self, auth::Authenticator},
+    serve::{self},
     session::DaemonSessionConfig,
     shutdown::Shutdown,
 };
@@ -90,7 +90,6 @@ impl Daemon {
         let shutdown_status = shutdown.clone();
         let api_service = ApiService::from_database(
             self.config.database(),
-            Authenticator::trusted_local(),
             serve::ServeOptions::default(),
             &shutdown,
         )

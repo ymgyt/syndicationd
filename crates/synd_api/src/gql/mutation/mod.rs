@@ -5,7 +5,7 @@ use synd_registry::{
     UnsubscribeFeedCommand, UnsubscribeFeedOutput,
 };
 
-use crate::gql::{adaptor::Gql, registry, subscriber_id};
+use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
 
 mod subscription;
 use subscription::{CrawlPolicyInput, SubscribeInput, UnsubscribeInput};
@@ -56,7 +56,7 @@ impl MutationRoot {
     ) -> async_graphql::Result<Gql<CreateTimelineOutput>> {
         let output = registry(cx)
             .create_timeline(CreateTimelineCommand {
-                subscriber_id: subscriber_id(cx),
+                subscriber_id: local_subscriber_id(),
                 name: input.name.0,
                 filter_expression: input.filter_expression.into(),
             })
@@ -91,7 +91,7 @@ impl MutationRoot {
     ) -> async_graphql::Result<Gql<UnsubscribeFeedOutput>> {
         let out = registry(cx)
             .unsubscribe(UnsubscribeFeedCommand {
-                subscriber_id: subscriber_id(cx),
+                subscriber_id: local_subscriber_id(),
                 feed_url: input.url.0,
             })
             .await?;
