@@ -1,9 +1,10 @@
 use synd_domain::feed::FeedUrl;
 
-use super::FeedId;
+use super::{Feed, FeedId};
 use crate::{RegistryDbResult, sqlite::Transaction};
 
-/// Resolves a registered feed's URL to its identity.
+/// Resolves a URL to a registered feed or its ID in the current transaction.
+/// An earlier input in the same batch may have inserted a feed that can still roll back.
 #[derive(Debug, Clone)]
 pub(crate) struct FeedResolver;
 
@@ -12,13 +13,19 @@ impl FeedResolver {
         Self
     }
 
-    pub(crate) async fn resolve_url(
+    pub(crate) async fn resolve_url_to_id(
         &self,
         tx: &mut Transaction<'_>,
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<FeedId>> {
-        // An earlier input in this batch may have inserted the feed.
-        // Caching its ID here would let it survive a rollback.
         tx.find_feed_id(url).await
+    }
+
+    pub(crate) async fn resolve_url_to_feed(
+        &self,
+        tx: &mut Transaction<'_>,
+        url: &FeedUrl,
+    ) -> RegistryDbResult<Option<Feed>> {
+        tx.find_feed_by_url(url).await
     }
 }

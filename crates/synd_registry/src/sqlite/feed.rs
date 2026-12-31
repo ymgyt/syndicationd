@@ -9,7 +9,7 @@ use super::{
     model::{AsDb, Entry, Feed, FeedEntry, FeedId},
 };
 use crate::{
-    RegistryDbError, RegistryDbResult,
+    RegistryDbResult,
     entry::{Changes, Entries},
     feed::{self, FeedUpdate},
 };
@@ -27,13 +27,15 @@ impl Transaction<'_> {
             .map(Into::into))
     }
 
-    pub(crate) async fn get_feed(&mut self, id: feed::FeedId) -> RegistryDbResult<feed::Feed> {
-        let row = Feed::filter_by_id(id.as_db())
+    pub(crate) async fn find_feed_by_url(
+        &mut self,
+        url: &FeedUrl,
+    ) -> RegistryDbResult<Option<feed::Feed>> {
+        Ok(Feed::filter_by_url(url.as_str())
             .first()
             .exec(&mut self.inner)
             .await?
-            .ok_or_else(|| RegistryDbError::invariant(format!("missing feed {id}")))?;
-        Ok(row.into())
+            .map(Into::into))
     }
 
     pub(crate) async fn find_entries(&mut self, ids: &[EntryId]) -> RegistryDbResult<Entries> {

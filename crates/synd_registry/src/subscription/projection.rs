@@ -62,7 +62,11 @@ impl SubscriptionProj {
         let Some(request) = tx.pending_request_by_id(event.request_id).await? else {
             return Ok(Vec::new());
         };
-        let event = match self.resolver.resolve_url(tx, &request.feed_url).await? {
+        let event = match self
+            .resolver
+            .resolve_url_to_id(tx, &request.feed_url)
+            .await?
+        {
             Some(feed_id) => self.subscribe(tx, request, feed_id).await?,
             None => self.request_initial_crawl(tx, request).await?,
         };
