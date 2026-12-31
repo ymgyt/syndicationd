@@ -61,12 +61,12 @@ impl DaemonServeCommand {
         let grace = self
             .session_idle_shutdown_grace
             .unwrap_or_else(|| config.daemon_session_idle_shutdown_grace());
-        let mut daemon_config = DaemonConfig::new(RuntimeDatabase::sqlite(sqlite_db))
-            .with_session_lease_duration(lease)
-            .with_session_idle_shutdown_grace(grace);
-        if let Some(root) = config.daemon_runtime_root() {
-            daemon_config = daemon_config.with_runtime_root(root);
-        }
+        let daemon_config = DaemonConfig::new(
+            RuntimeDatabase::sqlite(sqlite_db),
+            config.daemon_runtime_root(),
+        )
+        .with_session_lease_duration(lease)
+        .with_session_idle_shutdown_grace(grace);
         Daemon::new(daemon_config).serve().await?;
         Ok(())
     }

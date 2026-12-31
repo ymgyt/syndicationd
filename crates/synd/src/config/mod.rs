@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use synd_support::dirs::SyndicationdDirs;
+mod dirs;
+use dirs::SyndicationdDirs;
 
 mod entry;
 use entry::Entry;

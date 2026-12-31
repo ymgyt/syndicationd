@@ -23,7 +23,7 @@ impl SyndicationdDirs {
         DIRS.get_or_init(|| Self::new().expect("failed to resolve syndicationd directories"))
     }
 
-    pub fn new() -> Option<Self> {
+    fn new() -> Option<Self> {
         ProjectDirs::from("", "", APP_NAME).map(|project_dirs| Self { project_dirs })
     }
 
@@ -43,7 +43,7 @@ impl SyndicationdDirs {
         self.project_dirs.data_dir().join(LOG_FILE_NAME)
     }
 
-    pub fn runtime_dir(&self) -> Option<&Path> {
+    fn runtime_dir(&self) -> Option<&Path> {
         self.project_dirs.runtime_dir()
     }
 
@@ -55,7 +55,7 @@ impl SyndicationdDirs {
 
 #[cfg(test)]
 mod tests {
-    use crate::dirs::SyndicationdDirs;
+    use super::SyndicationdDirs;
 
     #[test]
     fn resolves_current_platform_directories() {

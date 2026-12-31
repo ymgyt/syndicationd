@@ -751,7 +751,7 @@ mod tests {
     use std::os::unix::net::UnixListener;
 
     use crate::{
-        RuntimeConfig, RuntimeDatabase,
+        DaemonLaunchConfig, RuntimeConfig, RuntimeDatabase,
         connection::RuntimeEndpointConnectionStatus,
         instance::RuntimeInstance,
         placement::{PlacementRoot, PlacementSpec},
@@ -920,9 +920,11 @@ mod tests {
     }
 
     fn runtime_config_for(placement: &PlacementSpec) -> RuntimeConfig {
-        RuntimeConfig::new(RuntimeDatabase::sqlite(
-            placement.instance().canonical_database_path(),
-        ))
+        RuntimeConfig::new(
+            RuntimeDatabase::sqlite(placement.instance().canonical_database_path()),
+            placement.root().path(),
+            DaemonLaunchConfig::current(placement.root().path().join("daemon.log")),
+        )
         .with_api_timeout(Duration::from_secs(2), "synd-runtime-test")
         .with_session_timeout(Duration::from_secs(2))
     }

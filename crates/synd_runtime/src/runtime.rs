@@ -1,10 +1,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use crate::{
-    DaemonControl, DaemonLaunchConfig, DaemonLaunchLog, PlacementSummary, Result, RuntimeDatabase,
-    Session, SessionConfig, SessionRequirements,
+    DaemonControl, DaemonLaunchConfig, PlacementSummary, Result, RuntimeDatabase, Session,
+    SessionConfig, SessionRequirements,
     acquisition::SessionAcquisition,
-    placement::{PlacementEnvironment, PlacementResolver, PlacementSpec},
+    placement::{PlacementRoot, PlacementSpec},
 };
 
 #[derive(Debug, Clone)]
@@ -15,8 +15,7 @@ pub struct Runtime {
 
 impl Runtime {
     pub fn try_new(config: Config) -> Result<Self> {
-        let placement =
-            PlacementResolver::with_environment(config.placement_environment()).resolve(&config)?;
+        let placement = config.root.resolve(config.database())?;
 
         Ok(Self { config, placement })
     }
@@ -49,18 +48,22 @@ pub struct Config {
     session: SessionConfig,
     daemon: DaemonLaunchConfig,
     requirements: SessionRequirements,
-    placement_environment: PlacementEnvironment,
+    root: PlacementRoot,
 }
 
 impl Config {
-    pub fn new(database: RuntimeDatabase) -> Self {
+    pub fn new(
+        database: RuntimeDatabase,
+        runtime_root: impl Into<PathBuf>,
+        daemon: DaemonLaunchConfig,
+    ) -> Self {
         Self {
             database,
             client: ApiClientConfig::default(),
             session: SessionConfig::default(),
-            daemon: DaemonLaunchConfig::default(),
+            daemon,
             requirements: SessionRequirements::default(),
-            placement_environment: PlacementEnvironment::capture(),
+            root: PlacementRoot::from(runtime_root.into()),
         }
     }
 
@@ -91,18 +94,6 @@ impl Config {
     }
 
     #[must_use]
-    pub fn with_daemon_launch(mut self, daemon: DaemonLaunchConfig) -> Self {
-        self.daemon = daemon;
-        self
-    }
-
-    #[must_use]
-    pub fn with_daemon_log(mut self, log: impl Into<PathBuf>) -> Self {
-        self.daemon = self.daemon.with_log(DaemonLaunchLog::file(log));
-        self
-    }
-
-    #[must_use]
     pub fn with_daemon_session_lease_duration(mut self, lease_duration: Duration) -> Self {
         self.daemon = self.daemon.with_session_lease_duration(lease_duration);
         self
@@ -116,12 +107,6 @@ impl Config {
         self.daemon = self
             .daemon
             .with_session_idle_shutdown_grace(idle_shutdown_grace);
-        self
-    }
-
-    #[must_use]
-    pub fn with_runtime_root(mut self, root: impl Into<PathBuf>) -> Self {
-        self.placement_environment = PlacementEnvironment::from_root(root);
         self
     }
 
@@ -149,19 +134,6 @@ impl Config {
 
     pub fn requirements(&self) -> &SessionRequirements {
         &self.requirements
-    }
-
-    pub(crate) fn placement_environment(&self) -> PlacementEnvironment {
-        self.placement_environment.clone()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_placement_environment(
-        mut self,
-        placement_environment: PlacementEnvironment,
-    ) -> Self {
-        self.placement_environment = placement_environment;
-        self
     }
 }
 
@@ -213,41 +185,19 @@ mod tests {
         #[test]
         fn keeps_config() -> crate::Result<()> {
             let tempdir = tempfile::tempdir()?;
-            let config =
-                RuntimeConfig::new(RuntimeDatabase::sqlite(tempdir.path().join("synd.db")))
-                    .with_api_timeout(Duration::from_secs(5), "synd-runtime-test")
-                    .with_session_timeout(Duration::from_secs(5))
-                    .with_daemon_launch(DaemonLaunchConfig::default());
-
-            let runtime = Runtime::try_new(config.clone())?;
-
-            assert_eq!(runtime.config().daemon(), config.daemon());
-            Ok(())
-        }
-    }
-
-    mod daemon_log {
-        use super::*;
-
-        #[test]
-        fn keeps_executable() -> crate::Result<()> {
-            let tempdir = tempfile::tempdir()?;
-            let log = tempdir.path().join("daemon.log");
-            let config =
-                RuntimeConfig::new(RuntimeDatabase::sqlite(tempdir.path().join("synd.db")))
-                    .with_daemon_launch(DaemonLaunchConfig::new(
-                        DaemonExecutable::path("/usr/bin/custom-synd"),
-                        DaemonLaunchLog::file(tempdir.path().join("old.log")),
-                    ))
-                    .with_daemon_log(log.clone());
-
-            assert_eq!(
-                config.daemon(),
-                &DaemonLaunchConfig::new(
-                    DaemonExecutable::path("/usr/bin/custom-synd"),
-                    DaemonLaunchLog::file(log),
-                )
+            let daemon = DaemonLaunchConfig::new(
+                DaemonExecutable::path("/usr/bin/custom-synd"),
+                DaemonLaunchLog::file(tempdir.path().join("daemon.log")),
             );
+            let config = RuntimeConfig::new(
+                RuntimeDatabase::sqlite(tempdir.path().join("synd.db")),
+                tempdir.path().join("runtime"),
+                daemon.clone(),
+            )
+            .with_api_timeout(Duration::from_secs(5), "synd-runtime-test")
+            .with_session_timeout(Duration::from_secs(5));
+            let runtime = Runtime::try_new(config)?;
+            assert_eq!(runtime.config().daemon(), &daemon);
             Ok(())
         }
     }

@@ -36,7 +36,7 @@ pub struct ConfigResolver {
     cache_dir: Entry<PathBuf>,
     sqlite_db: Entry<PathBuf>,
     api_timeout: Entry<Duration>,
-    daemon_runtime_root: Entry<Option<PathBuf>>,
+    daemon_runtime_root: Entry<PathBuf>,
     daemon_session_lease_duration: Entry<Duration>,
     daemon_session_idle_shutdown_grace: Entry<Duration>,
     feed_entries_limit: Entry<usize>,
@@ -75,7 +75,7 @@ impl ConfigResolver {
         self.api_timeout.resolve()
     }
 
-    pub fn daemon_runtime_root(&self) -> Option<PathBuf> {
+    pub fn daemon_runtime_root(&self) -> PathBuf {
         self.daemon_runtime_root.resolve_ref().clone()
     }
 
@@ -403,7 +403,7 @@ impl ConfigResolverBuilder {
 
 #[derive(Debug)]
 struct DaemonConfigEntries {
-    runtime_root: Entry<Option<PathBuf>>,
+    runtime_root: Entry<PathBuf>,
     session_lease_duration: Entry<Duration>,
     session_idle_shutdown_grace: Entry<Duration>,
 }
@@ -427,9 +427,9 @@ impl DaemonConfigEntries {
             };
 
         Self {
-            runtime_root: Entry::with_default(None)
-                .with_file(runtime_root_file.map(Some))
-                .with_flag(runtime_root.map(Some)),
+            runtime_root: Entry::with_default(config::dirs().runtime_dir_or_temp())
+                .with_file(runtime_root_file)
+                .with_flag(runtime_root),
             session_lease_duration: Entry::with_default(
                 config::daemon::default_session_lease_duration(),
             )

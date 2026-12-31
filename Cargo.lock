@@ -6471,6 +6471,7 @@ dependencies = [
  "assert_cmd",
  "axum",
  "clap",
+ "directories",
  "either",
  "insta",
  "mockall",
@@ -6707,7 +6708,6 @@ dependencies = [
 name = "synd-support"
 version = "0.4.0"
 dependencies = [
- "directories",
  "humantime",
  "jiff",
  "mockall",

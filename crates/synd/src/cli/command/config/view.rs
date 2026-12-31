@@ -76,7 +76,7 @@ struct ApiOutput {
 
 #[derive(Debug, Serialize)]
 struct DaemonOutput {
-    runtime_root: Option<PathBuf>,
+    runtime_root: PathBuf,
     session_lease_duration: String,
     session_idle_shutdown_grace: String,
 }
@@ -166,7 +166,7 @@ impl ConfigViewOutput {
         writeln!(
             writer,
             "Daemon Root: {}",
-            path_or_not_set(self.daemon.runtime_root.as_deref())
+            self.daemon.runtime_root.display()
         )?;
         writeln!(
             writer,

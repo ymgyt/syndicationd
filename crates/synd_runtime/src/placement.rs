@@ -1,9 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use synd_support::dirs::SyndicationdDirs;
-
 use crate::{
-    Result, RuntimeConfig, RuntimeDatabase,
+    Result, RuntimeDatabase,
     instance::{RuntimeInstance, RuntimeInstanceId},
     startup::StartupLockPath,
     uds::UdsEndpoint,
@@ -18,6 +16,11 @@ pub(crate) struct PlacementRoot {
 }
 
 impl PlacementRoot {
+    pub(crate) fn resolve(&self, database: &RuntimeDatabase) -> Result<PlacementSpec> {
+        let instance = RuntimeInstance::from_database(database)?;
+        Ok(PlacementSpec::from_instance(self.clone(), instance))
+    }
+
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }
@@ -34,66 +37,6 @@ impl From<&Path> for PlacementRoot {
         Self {
             path: path.to_path_buf(),
         }
-    }
-}
-
-/// Environment-derived values used to resolve runtime placement.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct PlacementEnvironment {
-    default_root: PlacementRoot,
-}
-
-impl PlacementEnvironment {
-    pub(crate) fn capture() -> Self {
-        if let Some(root) = std::env::var_os(RUNTIME_ROOT_ENV)
-            && !root.as_os_str().is_empty()
-        {
-            return Self::from_root(root);
-        }
-
-        Self {
-            default_root: PlacementRoot::from(SyndicationdDirs::current().runtime_dir_or_temp()),
-        }
-    }
-
-    pub(crate) fn from_root(root: impl Into<PathBuf>) -> Self {
-        Self {
-            default_root: PlacementRoot::from(root.into()),
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new(default_root: PlacementRoot) -> Self {
-        Self { default_root }
-    }
-
-    pub(crate) fn default_root(&self) -> PlacementRoot {
-        self.default_root.clone()
-    }
-}
-
-/// Resolves runtime configuration into concrete placement.
-#[derive(Debug, Clone)]
-pub(crate) struct PlacementResolver {
-    environment: PlacementEnvironment,
-}
-
-impl PlacementResolver {
-    pub(crate) fn with_environment(environment: PlacementEnvironment) -> Self {
-        Self { environment }
-    }
-
-    pub(crate) fn resolve(&self, config: &RuntimeConfig) -> Result<PlacementSpec> {
-        self.resolve_database(config.database())
-    }
-
-    pub(crate) fn resolve_database(&self, database: &RuntimeDatabase) -> Result<PlacementSpec> {
-        let instance = RuntimeInstance::from_database(database)?;
-
-        Ok(PlacementSpec::from_instance(
-            self.environment.default_root(),
-            instance,
-        ))
     }
 }
 
@@ -190,9 +133,9 @@ impl DaemonClaimLockPath {
 #[cfg(test)]
 mod tests {
     use crate::{
-        RuntimeConfig, RuntimeDatabase,
+        RuntimeDatabase,
         instance::RuntimeInstance,
-        placement::{PlacementEnvironment, PlacementResolver, PlacementRoot, PlacementSpec},
+        placement::{PlacementRoot, PlacementSpec},
     };
 
     mod from_instance {
@@ -234,43 +177,35 @@ mod tests {
         use super::*;
 
         #[test]
-        fn uses_environment() {
+        fn uses_explicit_root() {
             let tmp = tempfile::tempdir().unwrap();
             let db = tmp.path().join("synd.db");
-            let default_root = PlacementRoot::from(tmp.path().join("runtime"));
-            let environment = PlacementEnvironment::new(default_root.clone());
-            let resolver = PlacementResolver::with_environment(environment);
-            let config = RuntimeConfig::new(RuntimeDatabase::sqlite(&db));
+            let root = PlacementRoot::from(tmp.path().join("runtime"));
+            let placement = root.resolve(&RuntimeDatabase::sqlite(&db)).unwrap();
 
-            let placement = resolver.resolve(&config).unwrap();
-
-            assert_eq!(placement.root(), &default_root);
+            assert_eq!(placement.root(), &root);
             assert_eq!(
                 placement.instance().canonical_database_path(),
                 tmp.path().canonicalize().unwrap().join("synd.db")
             );
             assert_eq!(
                 placement.endpoint().path(),
-                default_root
-                    .path()
+                root.path()
                     .join(format!("api-{}.sock", placement.instance().id()))
             );
             assert_eq!(
                 placement.startup_lock_path().path(),
-                default_root
-                    .path()
+                root.path()
                     .join(format!("api-{}.lock", placement.instance().id()))
             );
             assert_eq!(
                 placement.daemon_claim_path().path(),
-                default_root
-                    .path()
+                root.path()
                     .join(format!("api-{}.claim.json", placement.instance().id()))
             );
             assert_eq!(
                 placement.daemon_claim_lock_path().path(),
-                default_root
-                    .path()
+                root.path()
                     .join(format!("api-{}.claim.lock", placement.instance().id()))
             );
         }

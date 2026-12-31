@@ -11,7 +11,7 @@ use synd_client::{
         TimelineId,
     },
 };
-use synd_runtime::{Runtime, RuntimeConfig, RuntimeDatabase};
+use synd_runtime::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
 use tokio::{
     io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines},
     net::TcpListener,
@@ -104,10 +104,11 @@ async fn test_stdio() -> anyhow::Result<()> {
 
     check_fetch_entry_body(&mut peer).await?;
 
-    let runtime = Runtime::try_new(
-        RuntimeConfig::new(RuntimeDatabase::sqlite(dir.join("synd.db")))
-            .with_runtime_root(dir.join("run")),
-    )?;
+    let runtime = Runtime::try_new(RuntimeConfig::new(
+        RuntimeDatabase::sqlite(dir.join("synd.db")),
+        dir.join("run"),
+        DaemonLaunchConfig::current(dir.join("synd.log")),
+    ))?;
     let session = runtime.acquire_session().await?;
     let first = check_subscriptions(&mut peer, session.client()).await?;
     check_timeline_tools(&mut peer, session.client()).await?;

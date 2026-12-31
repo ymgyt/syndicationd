@@ -7,7 +7,7 @@ use std::{
 };
 
 use synd_api::session::DaemonSessionConfig;
-use synd_support::{dirs::SyndicationdDirs, time::humantime::HumanDuration};
+use synd_support::time::humantime::HumanDuration;
 use tracing::{debug, warn};
 
 use crate::{
@@ -24,6 +24,10 @@ pub struct DaemonLaunchConfig {
 }
 
 impl DaemonLaunchConfig {
+    pub fn current(log: impl Into<PathBuf>) -> Self {
+        Self::new(DaemonExecutable::current(), DaemonLaunchLog::file(log))
+    }
+
     pub fn new(executable: DaemonExecutable, log: DaemonLaunchLog) -> Self {
         Self {
             executable,
@@ -45,12 +49,6 @@ impl DaemonLaunchConfig {
     }
 
     #[must_use]
-    pub fn with_log(mut self, log: DaemonLaunchLog) -> Self {
-        self.log = log;
-        self
-    }
-
-    #[must_use]
     pub fn with_session(mut self, session: DaemonSessionConfig) -> Self {
         self.session = session;
         self
@@ -66,15 +64,6 @@ impl DaemonLaunchConfig {
     pub fn with_session_idle_shutdown_grace(mut self, idle_shutdown_grace: Duration) -> Self {
         self.session = self.session.with_idle_shutdown_grace(idle_shutdown_grace);
         self
-    }
-}
-
-impl Default for DaemonLaunchConfig {
-    fn default() -> Self {
-        Self::new(
-            DaemonExecutable::current(),
-            DaemonLaunchLog::file(SyndicationdDirs::current().log_file()),
-        )
     }
 }
 

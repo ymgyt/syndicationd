@@ -13,7 +13,6 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-directories    = "6.0.0"
 humantime      = { version = "2.4.0", optional = true }
 jiff           = { workspace = true, features = ["std"] }
 mockall        = { workspace = true, optional = true }

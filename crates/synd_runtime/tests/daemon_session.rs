@@ -1,12 +1,13 @@
 #![cfg(unix)]
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
 use synd_runtime::{
-    Daemon, DaemonConfig, DaemonState, Error, Runtime, RuntimeConfig, RuntimeDatabase,
+    Daemon, DaemonConfig, DaemonLaunchConfig, DaemonState, Error, Runtime, RuntimeConfig,
+    RuntimeDatabase,
 };
 use tokio::{task::JoinHandle, time::sleep};
 
@@ -92,8 +93,8 @@ impl DaemonSessionHarness {
         let tempdir = tempfile::tempdir()?;
         let database = RuntimeDatabase::sqlite(tempdir.path().join("synd.db"));
         let runtime_root = tempdir.path().join("runtime");
-        let first_runtime = Self::runtime(database.clone(), runtime_root.clone())?;
-        let second_runtime = Self::runtime(database.clone(), runtime_root.clone())?;
+        let first_runtime = Self::runtime(database.clone(), &runtime_root)?;
+        let second_runtime = Self::runtime(database.clone(), &runtime_root)?;
         let endpoint = first_runtime
             .daemon()
             .inspect()
@@ -102,8 +103,7 @@ impl DaemonSessionHarness {
             .endpoint()
             .into();
         let daemon = {
-            let config = DaemonConfig::new(database)
-                .with_runtime_root(runtime_root)
+            let config = DaemonConfig::new(database, runtime_root)
                 .with_session_lease_duration(Self::LEASE_DURATION)
                 .with_session_idle_shutdown_grace(Self::IDLE_SHUTDOWN_GRACE);
 
@@ -121,11 +121,14 @@ impl DaemonSessionHarness {
         Ok(harness)
     }
 
-    fn runtime(database: RuntimeDatabase, runtime_root: PathBuf) -> synd_runtime::Result<Runtime> {
-        let config = RuntimeConfig::new(database)
-            .with_runtime_root(runtime_root)
-            .with_api_timeout(Self::REQUEST_TIMEOUT, "synd-runtime-daemon-session-test")
-            .with_session_timeout(Self::WAIT_TIMEOUT);
+    fn runtime(database: RuntimeDatabase, runtime_root: &Path) -> synd_runtime::Result<Runtime> {
+        let config = RuntimeConfig::new(
+            database,
+            runtime_root,
+            DaemonLaunchConfig::current(runtime_root.join("daemon.log")),
+        )
+        .with_api_timeout(Self::REQUEST_TIMEOUT, "synd-runtime-daemon-session-test")
+        .with_session_timeout(Self::WAIT_TIMEOUT);
 
         Runtime::try_new(config)
     }

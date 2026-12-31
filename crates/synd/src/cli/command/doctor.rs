@@ -441,7 +441,7 @@ fn missing_check(
 
 #[cfg(test)]
 mod tests {
-    use synd_runtime::{RuntimeConfig, RuntimeDatabase};
+    use synd_runtime::{DaemonLaunchConfig, RuntimeConfig, RuntimeDatabase};
     use tempfile::TempDir;
 
     use super::*;
@@ -507,8 +507,11 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let runtime_root = tmp.path().join("runtime");
         let database = tmp.path().join("synd.db");
-        let config =
-            RuntimeConfig::new(RuntimeDatabase::sqlite(database)).with_runtime_root(&runtime_root);
+        let config = RuntimeConfig::new(
+            RuntimeDatabase::sqlite(database),
+            &runtime_root,
+            DaemonLaunchConfig::current(runtime_root.join("daemon.log")),
+        );
         let runtime = Runtime::try_new(config).unwrap();
         let placement = runtime.placement_summary();
         let endpoint = placement.endpoint().to_path_buf();
