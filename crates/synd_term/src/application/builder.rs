@@ -4,7 +4,7 @@ use synd_support::html::{DefaultHtmlConverter, HtmlConverter};
 
 use crate::{
     application::outbound::gh::GhClient,
-    application::{Application, Authenticator, Cache, Clock, Config, FeedApi, FeedApiRef},
+    application::{Application, Cache, Clock, Config, FeedApi, FeedApiRef},
     config::Categories,
     external_tools::ExternalTools,
     ui::theme::Theme,
@@ -24,12 +24,9 @@ pub struct ApplicationBuilder<
     pub(super) config: Config,
     pub(super) theme: Theme,
     pub(super) external_tools: Tools,
-
-    pub(super) authenticator: Option<Authenticator>,
     pub(super) gh_client: Option<GhClient>,
     pub(super) clock: Option<Box<dyn Clock>>,
     pub(super) html_converter: Arc<dyn HtmlConverter>,
-    pub(super) authentication_required: bool,
 }
 
 impl Default for ApplicationBuilder {
@@ -41,11 +38,9 @@ impl Default for ApplicationBuilder {
             config: (),
             theme: (),
             external_tools: (),
-            authenticator: None,
             gh_client: None,
             clock: None,
             html_converter: Arc::new(DefaultHtmlConverter),
-            authentication_required: false,
         }
     }
 }
@@ -63,11 +58,9 @@ impl<T2, T3, T4, T5, T6> ApplicationBuilder<(), T2, T3, T4, T5, T6> {
             config: self.config,
             theme: self.theme,
             external_tools: self.external_tools,
-            authenticator: self.authenticator,
             gh_client: self.gh_client,
             clock: self.clock,
             html_converter: self.html_converter,
-            authentication_required: self.authentication_required,
         }
     }
 }
@@ -85,11 +78,9 @@ impl<T2, T3, T4, T5, T6> ApplicationBuilder<T2, (), T3, T4, T5, T6> {
             config: self.config,
             theme: self.theme,
             external_tools: self.external_tools,
-            authenticator: self.authenticator,
             gh_client: self.gh_client,
             clock: self.clock,
             html_converter: self.html_converter,
-            authentication_required: self.authentication_required,
         }
     }
 }
@@ -104,11 +95,9 @@ impl<T2, T3, T4, T5, T6> ApplicationBuilder<T2, T3, (), T4, T5, T6> {
             config: self.config,
             theme: self.theme,
             external_tools: self.external_tools,
-            authenticator: self.authenticator,
             gh_client: self.gh_client,
             clock: self.clock,
             html_converter: self.html_converter,
-            authentication_required: self.authentication_required,
         }
     }
 }
@@ -123,11 +112,9 @@ impl<T2, T3, T4, T5, T6> ApplicationBuilder<T2, T3, T4, (), T5, T6> {
             config,
             theme: self.theme,
             external_tools: self.external_tools,
-            authenticator: self.authenticator,
             gh_client: self.gh_client,
             clock: self.clock,
             html_converter: self.html_converter,
-            authentication_required: self.authentication_required,
         }
     }
 }
@@ -142,11 +129,9 @@ impl<T2, T3, T4, T5, T6> ApplicationBuilder<T2, T3, T4, T5, (), T6> {
             config: self.config,
             theme,
             external_tools: self.external_tools,
-            authenticator: self.authenticator,
             gh_client: self.gh_client,
             clock: self.clock,
             html_converter: self.html_converter,
-            authentication_required: self.authentication_required,
         }
     }
 }
@@ -164,24 +149,14 @@ impl<T2, T3, T4, T5, T6> ApplicationBuilder<T2, T3, T4, T5, T6, ()> {
             config: self.config,
             theme: self.theme,
             external_tools: Box::new(external_tools),
-            authenticator: self.authenticator,
             gh_client: self.gh_client,
             clock: self.clock,
             html_converter: self.html_converter,
-            authentication_required: self.authentication_required,
         }
     }
 }
 
 impl<T2, T3, T4, T5, T6, T7> ApplicationBuilder<T2, T3, T4, T5, T6, T7> {
-    #[must_use]
-    pub fn authenticator(self, authenticator: Authenticator) -> Self {
-        Self {
-            authenticator: Some(authenticator),
-            ..self
-        }
-    }
-
     #[must_use]
     pub fn gh_client(self, gh_client: impl Into<Option<GhClient>>) -> Self {
         Self {
@@ -202,15 +177,6 @@ impl<T2, T3, T4, T5, T6, T7> ApplicationBuilder<T2, T3, T4, T5, T6, T7> {
     pub fn html_converter(self, html_converter: Arc<dyn HtmlConverter>) -> Self {
         Self {
             html_converter,
-            ..self
-        }
-    }
-
-    /// Selects whether the constructed feed transport requires interactive authentication.
-    #[must_use]
-    pub fn authentication_required(self, authentication_required: bool) -> Self {
-        Self {
-            authentication_required,
             ..self
         }
     }

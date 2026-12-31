@@ -12,7 +12,7 @@ use crate::{
         widgets::{
             Dialog,
             gh_notifications::{FilterPopup, GhNotificationFilterOptions},
-            tabs::{Tab, TabsWidget},
+            tabs::TabsWidget,
         },
     },
 };
@@ -46,16 +46,20 @@ impl FrameLayout {
         )
     }
 
-    pub(in crate::application) fn new(area: Rect, tab: Option<Tab>) -> Self {
+    pub(in crate::application) fn new(area: Rect) -> Self {
         let [full_screen_content, activity, key_hints] = Layout::vertical([
             Constraint::Fill(1),
             Constraint::Length(u16::from(area.height >= 2)),
             Constraint::Length(1),
         ])
         .areas(area);
-        let height = |n| Constraint::Length(if tab.is_some() { n } else { 0 });
-        let [tabs, filter, content] =
-            Layout::vertical([height(1), height(2), Constraint::Min(0)]).areas(full_screen_content);
+
+        let [tabs, filter, content] = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Length(2),
+            Constraint::Min(0),
+        ])
+        .areas(full_screen_content);
         Self {
             area,
             full_screen_content,
@@ -89,7 +93,7 @@ impl<'a> From<RenderInputs<'a, Components>> for RenderContext<'a> {
             },
             keymap: cx.keymap,
             layers: cx.layers,
-            frame: FrameLayout::new(cx.area, ui.visible_tab()),
+            frame: FrameLayout::new(cx.area),
             filter_target: ui.tabs.current().filter_target(),
             gh_options: ui.gh.notifications.filter_options(),
         }

@@ -4,7 +4,6 @@
 pub use tuiframework::crossterm;
 
 pub mod application;
-pub mod auth;
 pub mod client;
 pub(crate) mod command;
 pub mod config;

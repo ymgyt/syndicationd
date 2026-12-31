@@ -8,9 +8,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use synd_support::fs::{FileSystem, fsimpl};
 use thiserror::Error;
 
-#[cfg(any(test, feature = "integration"))]
-use crate::auth::Unverified;
-use crate::{auth::Credential, config, ui::widgets::gh_notifications::GhNotificationFilterOptions};
+use crate::{config, ui::widgets::gh_notifications::GhNotificationFilterOptions};
 
 #[derive(Debug, Error)]
 pub enum PersistCacheError {
@@ -52,15 +50,6 @@ where
         }
     }
 
-    /// Persist credential in filesystem.
-    /// This is blocking operation.
-    pub fn persist_credential(
-        &self,
-        cred: impl Borrow<Credential>,
-    ) -> Result<(), PersistCacheError> {
-        self.persist(&self.credential_file(), cred.borrow())
-    }
-
     pub(crate) fn persist_gh_notification_filter_options(
         &self,
         options: impl Borrow<GhNotificationFilterOptions>,
@@ -90,14 +79,6 @@ where
             .and_then(|mut file| {
                 serde_json::to_writer(&mut file, entry).map_err(PersistCacheError::Serialize)
             })
-    }
-
-    /// Load credential from filesystem.
-    /// This is blocking operation.
-    #[cfg(any(test, feature = "integration"))]
-    pub fn load_credential(&self) -> Result<Unverified<Credential>, LoadCacheError> {
-        self.load::<Credential>(&self.credential_file())
-            .map(Unverified::from)
     }
 
     pub(crate) fn load_gh_notification_filter_options(
@@ -157,35 +138,7 @@ where
 
 #[cfg(test)]
 mod tests {
-
-    use crate::auth::Credential;
-
     use super::*;
-
-    #[test]
-    fn persist_then_load_credential() {
-        let tmp = temp_dir();
-        let cache = Cache::new(tmp);
-        let cred = Credential::Gh {
-            access_token: "rust is fun".into(),
-        };
-        assert!(cache.persist_credential(&cred).is_ok());
-
-        let loaded = cache.load_credential().unwrap();
-        assert_eq!(loaded, Unverified::from(cred));
-    }
-
-    #[test]
-    fn filesystem_error() {
-        let cache = Cache::new("/dev/null");
-        assert!(
-            cache
-                .persist_credential(Credential::Gh {
-                    access_token: "dummy".into(),
-                })
-                .is_err()
-        );
-    }
 
     #[test]
     fn clean_removes_known_cache_files() {

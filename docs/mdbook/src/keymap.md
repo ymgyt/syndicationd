@@ -13,7 +13,6 @@ using the `list` layer, and `Space` opens the reader using the `entries` layer.
 | Article reader | `reader` → `global` → `app` |
 | Subscribe or edit | `subscribe` → `text-input` → `app` |
 | Unsubscribe confirmation | `unsubscribe-popup` → `app` |
-| Login screen | `login` → `global` → `app` |
 
 When two layers handle the same key, the one on the left takes priority.
 In the Entries list, `q` quits (`global`). In the article reader, `q` closes
@@ -113,7 +112,7 @@ The dialog shows the selected feed and initially focuses **Cancel**. Press
 | Confirm the selected choice | `enter` | `feeds.unsubscribe-popup.select` |
 | Cancel | `esc` | `feeds.unsubscribe-popup.cancel` |
 
-### Application, tabs, and login
+### Application and tabs
 
 | Layer | Action | Default key | Command |
 | --- | --- | --- | --- |
@@ -123,6 +122,3 @@ The dialog shows the selected feed and initially focuses **Cancel**. Press
 | `global` | Cycle through themes | `S-t` | `theme.rotate` |
 | `tabs` | Switch to the next tab | `tab` | `tabs.next` |
 | `tabs` | Switch to the previous tab | `backtab` (Shift+Tab) | `tabs.prev` |
-| `login` | Select the next provider | `j` or `down` | `login.provider.next` |
-| `login` | Select the previous provider | `k` or `up` | `login.provider.prev` |
-| `login` | Log in with the selected provider | `enter` | `login.authenticate` |

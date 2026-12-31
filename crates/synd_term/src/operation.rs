@@ -1,10 +1,8 @@
-use synd_auth::device_flow::DeviceAuthorizationResponse;
 use synd_client::{FeedUrl, payload};
 use url::Url;
 
 use crate::{
     application::{Generation, Populate},
-    auth::{AuthenticationProvider, Credential, Verified},
     client::gh::FetchNotificationsParams,
     types::gh::{NotificationDetail, NotificationId, ThreadId},
 };
@@ -12,14 +10,6 @@ use crate::{
 /// External side-effect request emitted by application state transitions.
 #[derive(Debug)]
 pub(crate) enum Operation {
-    StartDeviceFlow {
-        provider: AuthenticationProvider,
-    },
-    PollDeviceFlowAccessToken {
-        provider: AuthenticationProvider,
-        device_authorization: Box<DeviceAuthorizationResponse>,
-    },
-
     SubscribeFeed {
         input: payload::SubscribeFeedInput,
     },
@@ -73,11 +63,4 @@ pub(crate) enum Operation {
         url: Url,
     },
     ForceRedrawTerminal,
-
-    PersistCredential {
-        credential: Verified<Credential>,
-    },
-    SetCredential {
-        credential: Verified<Credential>,
-    },
 }

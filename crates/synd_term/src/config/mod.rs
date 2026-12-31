@@ -11,13 +11,6 @@ pub mod client {
     pub const DEFAULT_FEEDS_PER_PAGINATION: i64 = 50;
 }
 
-pub mod credential {
-    use std::time::Duration;
-    /// The `Duration` considered as expired before actually performing the refresh process
-    pub const EXPIRE_MARGIN: Duration = Duration::from_mins(1);
-    pub const FALLBACK_EXPIRE: Duration = Duration::from_mins(15);
-}
-
 pub mod feed {
     use std::path::PathBuf;
 
@@ -29,7 +22,7 @@ pub mod feed {
 }
 
 pub mod cache {
-    /// Credential cache file name
+    /// Legacy login cache removed by `synd clean`.
     pub const CREDENTIAL_FILE: &str = "credential.json";
 
     pub const GH_NOTIFICATION_FILTER_OPTION_FILE: &str = "gh_notification_filter_options.json";

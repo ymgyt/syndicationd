@@ -8,14 +8,14 @@ use crate::{
 use std::sync::Arc;
 
 type Compositor = tuiframework::testing::TestScreen<Components>;
-fn make(config: Config, theme: Theme, categories: Categories, auth: bool) -> Compositor {
+fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
     struct Epoch;
     impl Clock for Epoch {
         fn now(&self) -> Time {
             Time::UNIX_EPOCH
         }
     }
-    let ui = Components::new(&config, theme, categories, auth, Arc::new(Epoch));
+    let ui = Components::new(&config, theme, categories, Arc::new(Epoch));
     tuiframework::testing::TestScreen::new(ui, super::overlay::layout(), config.keymaps.0)
 }
 
@@ -28,7 +28,7 @@ use crate::{
 };
 
 fn new_compositor(config: Config) -> Compositor {
-    make(config, Theme::default(), Categories::default_toml(), false)
+    make(config, Theme::default(), Categories::default_toml())
 }
 
 #[test]
@@ -40,7 +40,6 @@ fn rotating_the_palette_preserves_the_transparent_background() {
         Config::default(),
         Theme::new(Palette::ferra()).with_background(ThemeBackground::Transparent),
         Categories::default_toml(),
-        false,
     );
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     let mut surface_colors = |compositor: &Compositor| {
@@ -58,109 +57,6 @@ fn rotating_the_palette_preserves_the_transparent_background() {
         surface_colors(&compositor),
         (Palette::solarized_dark().foreground, Color::Reset)
     );
-}
-
-#[test]
-fn failed_login_shows_the_error_and_allows_retry_with_the_selected_provider() {
-    use crate::{
-        application::RequestError, auth::AuthenticationProvider, test_support::screen::Screen,
-    };
-    use ratatui::{Terminal, backend::TestBackend};
-
-    let mut compositor = make(
-        Config::default(),
-        Theme::default(),
-        Categories::default_toml(),
-        true,
-    );
-    let _ = compositor.apply_terminal_event(&key!('j'));
-    assert!(matches!(
-        compositor
-            .apply_terminal_event(&key!(enter))
-            .operations
-            .as_slice(),
-        [Operation::StartDeviceFlow {
-            provider: AuthenticationProvider::Google
-        }]
-    ));
-    assert!(matches!(
-        compositor
-            .apply_terminal_event(&key!(enter))
-            .operations
-            .as_slice(),
-        []
-    ));
-
-    let request_id = RequestId::new(1);
-    let kind = RequestKind::StartDeviceFlow {
-        provider: AuthenticationProvider::Google,
-    };
-    let _ = compositor.apply_event(&Event::RequestEmitted {
-        request_id,
-        kind: kind.clone(),
-    });
-    let _ = compositor.apply_event(&Event::RequestCompleted {
-        request_id,
-        kind,
-        result: Err(RequestError::Authentication(anyhow::anyhow!(
-            "authorization unavailable"
-        ))),
-    });
-
-    let mut terminal = Terminal::new(TestBackend::new(120, 30)).unwrap();
-    let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
-    assert!(Screen::new(frame.buffer).contains_text("authorization unavailable"));
-    assert!(matches!(
-        compositor
-            .apply_terminal_event(&key!(enter))
-            .operations
-            .as_slice(),
-        [Operation::StartDeviceFlow {
-            provider: AuthenticationProvider::Google
-        }]
-    ));
-}
-
-#[test]
-fn replacing_a_credential_catches_up_the_existing_timeline() {
-    let mut compositor = make(
-        Config::default(),
-        Theme::default(),
-        Categories::default_toml(),
-        true,
-    );
-    let initial = compositor.apply_event(&Event::ApiCredentialConfigured);
-    assert!(matches!(
-        initial.operations.as_slice(),
-        [
-            Operation::WatchFeedEvents,
-            Operation::FetchSubscription { .. },
-            Operation::OpenInitialTimeline,
-        ]
-    ));
-    let timeline_id = synd_client::payload::TimelineId::from_u128(42);
-    let opened = Event::Feeds(FeedsEvent::Request {
-        request_id: RequestId::new(1),
-        event: FeedRequestEvent::InitialTimelineOpened {
-            timeline_id,
-            last_seq: 42,
-        },
-    });
-    assert!(matches!(
-        compositor.apply_event(&opened).operations.as_slice(),
-        [Operation::FetchTimelineWindow { timeline_id: id, .. }] if *id == timeline_id
-    ));
-    let entries = &mut compositor.components.entries;
-    assert!(matches!(
-        entries.complete_timeline_window(true),
-        Some(Operation::CatchUpTimeline { timeline_id: id, since: 42 }) if id == timeline_id
-    ));
-    assert!(entries.complete_timeline_catch_up().is_none());
-
-    assert!(matches!(
-        compositor.apply_event(&Event::ApiCredentialConfigured).operations.as_slice(),
-        [Operation::CatchUpTimeline { timeline_id: id, since: 42 }] if *id == timeline_id
-    ));
 }
 
 #[test]

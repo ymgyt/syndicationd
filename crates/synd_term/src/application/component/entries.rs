@@ -241,7 +241,6 @@ impl Component<Components> for EntriesComponent {
     fn subscribes(&self, event: &Event) -> bool {
         [
             EventKind::ApiAccessReady,
-            EventKind::ApiAccessRefreshed,
             EventKind::FeedFilterChanged,
             EventKind::Feeds,
             EventKind::RequestCompleted,
@@ -252,8 +251,7 @@ impl Component<Components> for EntriesComponent {
     fn apply_event(&mut self, event: &Event, effects: &mut Effects) {
         match event {
             Event::ApiAccessReady => effects.operation(self.open_initial_timeline()),
-            Event::ApiAccessRefreshed
-            | Event::Feeds(FeedsEvent::Push {
+            Event::Feeds(FeedsEvent::Push {
                 event: payload::FeedEvent::FeedEventsReady,
             }) => effects.operations(self.refresh_timeline()),
             Event::FeedFilterChanged {

@@ -7,7 +7,6 @@ use serde::Deserialize;
 pub enum Layer {
     App,
     Global,
-    Login,
     Tabs,
     List,
     Entries,
@@ -28,7 +27,6 @@ impl Layer {
         match self {
             Self::App => "app",
             Self::Global => "global",
-            Self::Login => "login",
             Self::Tabs => "tabs",
             Self::List => "list",
             Self::Entries => "entries",
@@ -59,7 +57,6 @@ impl FromStr for Layer {
         match value {
             "app" => Ok(Self::App),
             "global" => Ok(Self::Global),
-            "login" => Ok(Self::Login),
             "tabs" => Ok(Self::Tabs),
             "list" => Ok(Self::List),
             "entries" => Ok(Self::Entries),

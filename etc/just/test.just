@@ -20,9 +20,9 @@ integration *test_filter:
 integration-debug *case:
 	RUST_LOG="synd=debug,octocrab=debug" SYND_LOG_LOCATION="true" \
 	cargo nextest run \
-		--package synd \
+		--package synd-term \
 		--features integration \
-		--test integration {{ case }} \
+		--test feed_workflow {{ case }} \
 		--no-capture
 
 # Run cargo insta review

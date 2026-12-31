@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, future, sync::Mutex};
 
 use futures_util::{FutureExt as _, future::BoxFuture};
-use synd_client::{ApiCredential, FeedUrl, SyndApiError, payload};
+use synd_client::{FeedUrl, SyndApiError, payload};
 
 use super::{FeedApi, FeedEventWatch};
 
@@ -88,10 +88,6 @@ impl MockFeedApi {
 }
 
 impl FeedApi for MockFeedApi {
-    fn set_credential(&self, _credential: ApiCredential) -> Result<(), SyndApiError> {
-        Ok(())
-    }
-
     fn get_subscription(
         &self,
         url: FeedUrl,

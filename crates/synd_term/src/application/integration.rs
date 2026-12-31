@@ -7,8 +7,6 @@ use tuiframework::EventLoop;
 use tuiframework::crossterm::event::Event as CrosstermEvent;
 use tuiframework::event_loop::Started;
 
-use crate::operation::Operation;
-
 type TestEventLoop = EventLoop<
     Started<'static, Components, Drivers>,
     Terminal<TestBackend>,
@@ -65,16 +63,6 @@ impl TestApplication {
         }
         anyhow::bail!("TUI exited before the expected screen")
     }
-
-    pub async fn reload_cache(&mut self) -> anyhow::Result<()> {
-        if !self.events.should_quit() {
-            let credential = self.events.driver().restore_credential().await?;
-            self.events.apply_effects(|effects| {
-                effects.operation(Operation::SetCredential { credential });
-            });
-        }
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -113,7 +101,6 @@ mod tests {
                 },
                 ..Config::default()
             })
-            .authentication_required(true)
             .cache(Cache::new(dir.path()))
             .theme(Theme::default())
             .external_tools(MockExternalTools::new())

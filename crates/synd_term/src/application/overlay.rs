@@ -4,7 +4,6 @@ use crate::ui::widgets::tabs::Tab;
 pub(crate) enum ComponentId {
     Shell,
     ActivityLine,
-    Login,
     Tabs,
     Feeds,
     Entries,
@@ -27,7 +26,7 @@ pub(crate) enum StackId {
 }
 
 pub(super) fn layout() -> tuiframework::Overlay<super::component::Components> {
-    use ComponentId::{ActivityLine, Entries, Feeds, Filter, GhNotifications, Login, Shell, Tabs};
+    use ComponentId::{ActivityLine, Entries, Feeds, Filter, GhNotifications, Shell, Tabs};
     use tuiframework::Overlay;
     let entries = Overlay::new()
         .component(Tabs)
@@ -45,15 +44,14 @@ pub(super) fn layout() -> tuiframework::Overlay<super::component::Components> {
         .component(Shell)
         .component(ActivityLine)
         .switch(
-            super::component::Components::visible_tab,
+            |ui: &super::component::Components| ui.tabs.current(),
             [
-                (None, Overlay::new().component(Login)),
                 (
-                    Some(Tab::Entries),
+                    Tab::Entries,
                     Overlay::new().stack(StackId::Entries, entries),
                 ),
-                (Some(Tab::Feeds), feeds),
-                (Some(Tab::Gh), github),
+                (Tab::Feeds, feeds),
+                (Tab::Gh, github),
             ],
         )
 }

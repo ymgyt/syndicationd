@@ -4,8 +4,8 @@ use crate::{
     application::Direction,
     command::{
         Command, EntriesCommand, FeedsCommand, FilterCommand, GhCommand, GhFilterCommand,
-        GhNotificationFilterOption, ListCommand, LoginCommand, ReaderCommand, ShellCommand,
-        SubscribeCommand, UnsubscribeCommand,
+        GhNotificationFilterOption, ListCommand, ReaderCommand, ShellCommand, SubscribeCommand,
+        UnsubscribeCommand,
     },
     reader::Scroll,
     types::gh::{PullRequestState, Reason, RepoVisibility},
@@ -22,9 +22,6 @@ pub enum CommandId {
     Quit,
     ForceRedraw,
     RotateTheme,
-    Authenticate,
-    MoveAuthenticationProviderPrev,
-    MoveAuthenticationProviderNext,
     MoveTabPrev,
     MoveTabNext,
     ListPrev,
@@ -98,9 +95,6 @@ impl CommandId {
             Self::Quit => "app.quit",
             Self::ForceRedraw => "app.redraw",
             Self::RotateTheme => "theme.rotate",
-            Self::Authenticate => "login.authenticate",
-            Self::MoveAuthenticationProviderPrev => "login.provider.prev",
-            Self::MoveAuthenticationProviderNext => "login.provider.next",
             Self::MoveTabPrev => "tabs.prev",
             Self::MoveTabNext => "tabs.next",
             Self::ListPrev => "list.prev",
@@ -210,13 +204,6 @@ impl CommandId {
             Self::Quit => Command::Shell(ShellCommand::Quit),
             Self::ForceRedraw => Command::Shell(ShellCommand::ForceRedraw),
             Self::RotateTheme => Command::Shell(ShellCommand::RotateTheme),
-            Self::Authenticate => Command::Login(LoginCommand::Authenticate),
-            Self::MoveAuthenticationProviderPrev => {
-                Command::Login(LoginCommand::MoveProvider(Direction::Up))
-            }
-            Self::MoveAuthenticationProviderNext => {
-                Command::Login(LoginCommand::MoveProvider(Direction::Down))
-            }
             Self::MoveTabPrev => Command::MoveTab(Direction::Left),
             Self::MoveTabNext => Command::MoveTab(Direction::Right),
             Self::RefreshTimeline => Command::Entries(EntriesCommand::RefreshTimeline),
@@ -452,21 +439,6 @@ const COMMAND_SPECS: &[CommandSpec] = specs![
         aliases: ["rotate_theme"],
         typable: None,
         layers: [Global],
-    },
-    Authenticate {
-        aliases: ["authenticate"],
-        typable: None,
-        layers: [Login],
-    },
-    MoveAuthenticationProviderPrev {
-        aliases: ["move_up_authentication_provider"],
-        typable: None,
-        layers: [Login],
-    },
-    MoveAuthenticationProviderNext {
-        aliases: ["move_down_authentication_provider"],
-        typable: None,
-        layers: [Login],
     },
     MoveTabPrev {
         aliases: ["move_left_tab_selection"],

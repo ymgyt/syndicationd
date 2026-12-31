@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use synd_client::{ApiCredential, FeedUrl, SyndApiError, payload};
+use synd_client::{FeedUrl, SyndApiError, payload};
 
 pub type FeedApiRef = Arc<dyn FeedApi>;
 
@@ -12,8 +12,6 @@ pub trait FeedEventWatch: Send {
 
 /// Outbound feed capability required by the terminal application workflow.
 pub trait FeedApi: Send + Sync + 'static {
-    fn set_credential(&self, credential: ApiCredential) -> Result<(), SyndApiError>;
-
     fn get_subscription(
         &self,
         url: FeedUrl,

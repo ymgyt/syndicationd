@@ -4,7 +4,6 @@ use itertools::Itertools;
 use synd_client::{FeedUrl, SyndApiError};
 
 use crate::{
-    auth::AuthenticationProvider,
     client::gh::GhError,
     types::gh::{IssueId, NotificationId, PullRequestId, ThreadId},
 };
@@ -24,12 +23,6 @@ impl Generation {
 /// Safe application-visible description of one logical external request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RequestKind {
-    StartDeviceFlow {
-        provider: AuthenticationProvider,
-    },
-    PollDeviceFlowAccessToken {
-        provider: AuthenticationProvider,
-    },
     SubscribeFeed {
         url: FeedUrl,
     },
@@ -73,8 +66,6 @@ pub(crate) enum RequestKind {
 impl RequestKind {
     pub(crate) fn label(&self) -> Cow<'static, str> {
         match self {
-            Self::StartDeviceFlow { .. } => Cow::Borrowed("Request device authorization"),
-            Self::PollDeviceFlowAccessToken { .. } => Cow::Borrowed("Poll device access token"),
             Self::SubscribeFeed { url } => Cow::Owned(format!("Save subscription {url}")),
             Self::UnsubscribeFeed { url } => Cow::Owned(format!("Unsubscribe feed {url}")),
             Self::GetSubscription => Cow::Borrowed("Fetch subscription"),
@@ -106,7 +97,6 @@ impl RequestKind {
 #[derive(Debug)]
 pub(crate) enum RequestError {
     SyndApi(SyndApiError),
-    Authentication(anyhow::Error),
     Gh(GhError),
     Article(anyhow::Error),
 }

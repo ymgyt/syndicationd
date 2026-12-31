@@ -17,7 +17,6 @@ pub(crate) enum Command {
     List(ListCommand),
     Prompt(PromptAction),
     Shell(ShellCommand),
-    Login(LoginCommand),
     MoveTab(Direction),
     Feeds(FeedsCommand),
     Entries(EntriesCommand),
@@ -33,7 +32,6 @@ impl Command {
         match self {
             Self::Nop | Self::List(_) | Self::Prompt(_) => owner,
             Self::Shell(_) => ComponentId::Shell,
-            Self::Login(_) => ComponentId::Login,
             Self::MoveTab(_) => ComponentId::Tabs,
             Self::Feeds(_) => ComponentId::Feeds,
             Self::Entries(_) => ComponentId::Entries,
@@ -73,12 +71,6 @@ pub(crate) enum ShellCommand {
     Quit,
     RotateTheme,
     ForceRedraw,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum LoginCommand {
-    Authenticate,
-    MoveProvider(Direction),
 }
 
 #[derive(Debug, Clone, Copy)]

@@ -17,8 +17,6 @@ pub(crate) use direction::Direction;
 mod request;
 pub(crate) use request::{Generation, RequestError, RequestId, RequestKind};
 
-pub use crate::auth::authenticator::{Authenticator, DeviceFlows, JwtService};
-
 mod clock;
 pub use clock::{Clock, SystemClock};
 
@@ -85,27 +83,17 @@ impl Application {
             cache,
             config,
             theme,
-            authenticator,
             external_tools,
             clock,
             html_converter,
-            authentication_required,
         } = builder;
         let clock: Arc<dyn Clock> = Arc::from(clock.unwrap_or_else(|| Box::new(SystemClock)));
-        let components = Components::new(
-            &config,
-            theme,
-            categories,
-            authentication_required,
-            Arc::clone(&clock),
-        );
+        let components = Components::new(&config, theme, categories, clock);
         let drivers = Drivers::new(DriverParts {
             feed_api,
             gh_client,
             cache,
-            authenticator,
             external_tools,
-            clock,
             html_converter,
         });
 
@@ -162,9 +150,7 @@ impl Application {
                 Err(error) => warn!("Load GitHub notification filter options: {error}"),
             }
         }
-        if ui.login.has_api_access() {
-            effects.emit(crate::event::Event::ApiAccessReady);
-        }
+        effects.emit(crate::event::Event::ApiAccessReady);
     }
 
     fn persist_gh_filter(ui: &Components, drivers: &mut Drivers) {

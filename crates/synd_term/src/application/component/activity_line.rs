@@ -3,7 +3,7 @@ use ratatui::{
     prelude::{Buffer, Constraint, Layout, Rect},
     widgets::{Paragraph, StatefulWidget, Widget, Wrap},
 };
-use tracing::{error, warn};
+use tracing::error;
 use tuiframework::Component;
 
 mod in_flight;
@@ -11,7 +11,7 @@ mod in_flight;
 use self::in_flight::{InFlightRequests, InFlightStatus, RequestProgress};
 use super::{Components, RenderContext};
 use crate::{
-    application::{effects::Effects, request::synd_api_error_message},
+    application::effects::Effects,
     crossterm::event::Event as TerminalEvent,
     event::{Event, FeedRequestEvent, FeedsEvent, OperationError},
     ui::{
@@ -35,8 +35,6 @@ impl ActivityLine {
         match error {
             OperationError::OpenBrowser(error) => format!("open browser: {error}"),
             OperationError::OpenTextBrowser(error) => format!("open text browser: {error}"),
-            OperationError::PersistCredential(error) => error.to_string(),
-            OperationError::SetCredential(error) => synd_api_error_message(error),
         }
     }
 
@@ -120,7 +118,6 @@ impl Component<Components> for ActivityLine {
                     event: FeedRequestEvent::TimelineWindowChunkFetched { .. },
                     ..
                 })
-                | Event::CredentialRefreshFailed { .. }
                 | Event::OperationFailed { .. }
                 | Event::ErrorReported(_)
         )
@@ -141,10 +138,6 @@ impl Component<Components> for ActivityLine {
             Event::RequestCompleted {
                 request_id, kind, ..
             } => self.in_flight.complete(*request_id, kind),
-            Event::CredentialRefreshFailed { error } => {
-                warn!(%error, "credential refresh failed");
-                self.error_message = Some(error.to_string());
-            }
             Event::ErrorReported(message) => self.error_message = Some(message.clone()),
             Event::OperationFailed { error } => {
                 let message = Self::operation_error_message(error);

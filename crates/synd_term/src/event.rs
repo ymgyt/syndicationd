@@ -4,32 +4,17 @@ use std::{
 };
 
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
-use synd_auth::device_flow::DeviceAuthorizationResponse;
-use synd_client::{FeedUrl, SyndApiError, payload};
+use synd_client::{FeedUrl, payload};
 use synd_feed::types::SubscriptionLabels;
 use synd_feed::types::{Category, Requirement};
 use synd_support::html::Article;
 use url::Url;
 
 use crate::{
-    application::{Generation, PersistCacheError, Populate, RequestError, RequestId, RequestKind},
-    auth::{AuthenticationProvider, Credential, CredentialError, Verified},
+    application::{Generation, Populate, RequestError, RequestId, RequestKind},
     external_tools::OpenBrowserError,
     types::gh::{IssueContext, Notification, NotificationId, PullRequestContext},
 };
-
-/// Successful authentication fact produced by a registered request.
-#[derive(Debug, Clone)]
-pub(crate) enum AuthEvent {
-    DeviceFlowAuthorizationReceived {
-        provider: AuthenticationProvider,
-        verification_url: Url,
-        device_authorization: Box<DeviceAuthorizationResponse>,
-    },
-    DeviceFlowCredentialReceived {
-        credential: Verified<Credential>,
-    },
-}
 
 /// Feed facts, separated by request correlation shape.
 #[derive(Debug)]
@@ -101,8 +86,6 @@ pub(crate) enum GhEvent {
 pub(crate) enum OperationError {
     OpenBrowser(OpenBrowserError),
     OpenTextBrowser(OpenBrowserError),
-    PersistCredential(PersistCacheError),
-    SetCredential(SyndApiError),
 }
 
 /// Fact that already happened and can update application state.
@@ -130,8 +113,6 @@ pub(crate) enum Event {
         categories: Vec<Category<'static>>,
     },
     ApiAccessReady,
-    /// A replacement credential is now in use for an already authenticated API.
-    ApiAccessRefreshed,
     RequestEmitted {
         request_id: RequestId,
         kind: RequestKind,
@@ -142,10 +123,6 @@ pub(crate) enum Event {
         result: Result<(), RequestError>,
     },
 
-    Auth {
-        request_id: RequestId,
-        event: AuthEvent,
-    },
     Feeds(FeedsEvent),
     ArticleFetched {
         request_id: RequestId,
@@ -161,14 +138,6 @@ pub(crate) enum Event {
         url: FeedUrl,
         polling: payload::PollingPolicy,
         labels: SubscriptionLabels,
-    },
-
-    ApiCredentialConfigured,
-    CredentialRefreshed {
-        credential: Verified<Credential>,
-    },
-    CredentialRefreshFailed {
-        error: CredentialError,
     },
 
     OperationFailed {
@@ -189,7 +158,6 @@ impl Display for Event {
             Self::GhFilterChanged(_) => f.write_str("GhFilterChanged"),
             Self::FeedCategoriesChanged(_) => f.write_str("FeedCategoriesChanged"),
             Self::GhCategoriesChanged { .. } => f.write_str("GhCategoriesChanged"),
-            Self::ApiAccessRefreshed => f.write_str("ApiAccessRefreshed"),
             Self::ApiAccessReady => f.write_str("ApiAccessReady"),
             Self::TabChanged(tab) => write!(f, "TabChanged({tab:?})"),
             Self::RequestEmitted { request_id, kind } => {
@@ -205,9 +173,6 @@ impl Display for Event {
                 result: Err(_),
                 ..
             } => write!(f, "RequestCompleted({request_id:?}, Err)"),
-            Self::Auth { request_id, event } => {
-                write!(f, "Auth({request_id:?}, {})", event.name())
-            }
             Self::Feeds(FeedsEvent::Request { request_id, event }) => {
                 write!(f, "Feeds::Request({request_id:?}, {})", event.name())
             }
@@ -219,21 +184,9 @@ impl Display for Event {
                 write!(f, "Gh({request_id:?}, {})", event.name())
             }
             Self::SubscriptionEditRequested { .. } => f.write_str("SubscriptionEditRequested"),
-            Self::ApiCredentialConfigured => f.write_str("ApiCredentialConfigured"),
-            Self::CredentialRefreshed { .. } => f.write_str("CredentialRefreshed"),
-            Self::CredentialRefreshFailed { .. } => f.write_str("CredentialRefreshFailed"),
             Self::OperationFailed { error } => {
                 write!(f, "OperationFailed({})", error.name())
             }
-        }
-    }
-}
-
-impl AuthEvent {
-    fn name(&self) -> &'static str {
-        match self {
-            Self::DeviceFlowAuthorizationReceived { .. } => "DeviceFlowAuthorizationReceived",
-            Self::DeviceFlowCredentialReceived { .. } => "DeviceFlowCredentialReceived",
         }
     }
 }
@@ -268,8 +221,6 @@ impl OperationError {
         match self {
             Self::OpenBrowser(_) => "OpenBrowser",
             Self::OpenTextBrowser(_) => "OpenTextBrowser",
-            Self::PersistCredential(_) => "PersistCredential",
-            Self::SetCredential(_) => "SetCredential",
         }
     }
 }

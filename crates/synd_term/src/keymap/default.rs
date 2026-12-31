@@ -24,28 +24,6 @@ pub(super) fn default_keymap_config() -> KeymapConfig {
         "Rotate theme"
     );
 
-    bind!(Layer::Login, ["enter"], CommandId::Authenticate);
-    bind!(
-        Layer::Login,
-        ["k"],
-        CommandId::MoveAuthenticationProviderPrev
-    );
-    bind!(
-        Layer::Login,
-        ["up"],
-        CommandId::MoveAuthenticationProviderPrev
-    );
-    bind!(
-        Layer::Login,
-        ["j"],
-        CommandId::MoveAuthenticationProviderNext
-    );
-    bind!(
-        Layer::Login,
-        ["down"],
-        CommandId::MoveAuthenticationProviderNext
-    );
-
     bind!(Layer::List, ["k"], CommandId::ListPrev);
     bind!(Layer::List, ["up"], CommandId::ListPrev);
     bind!(Layer::List, ["j"], CommandId::ListNext);

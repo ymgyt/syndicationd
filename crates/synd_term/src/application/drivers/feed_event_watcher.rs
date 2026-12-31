@@ -22,7 +22,6 @@ pub(in crate::application) enum FeedEventWatcher {
         rx: mpsc::Receiver<payload::FeedEvent>,
         task: JoinHandle<()>,
     },
-    Interrupted,
 }
 
 impl FeedEventWatcher {
@@ -48,14 +47,6 @@ impl FeedEventWatcher {
             task.abort();
         }
         *self = Self::Stopped;
-    }
-
-    pub(super) fn restart_if_started(&mut self, feed_api: FeedApiRef) {
-        if matches!(self, Self::Stopped) {
-            return;
-        }
-        self.stop();
-        self.start(feed_api);
     }
 }
 
@@ -118,12 +109,12 @@ impl Stream for FeedEventWatcher {
             Self::Watching { rx, .. } => match rx.poll_recv(cx) {
                 Poll::Ready(Some(event)) => Poll::Ready(Some(event)),
                 Poll::Ready(None) => {
-                    *this = Self::Interrupted;
+                    *this = Self::Stopped;
                     Poll::Pending
                 }
                 Poll::Pending => Poll::Pending,
             },
-            Self::Stopped | Self::Interrupted => Poll::Pending,
+            Self::Stopped => Poll::Pending,
         }
     }
 }

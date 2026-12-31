@@ -35,10 +35,6 @@ impl FeedDriver {
         self.watcher.start(self.api.clone());
     }
 
-    pub(super) fn restart_events_if_started(&mut self) {
-        self.watcher.restart_if_started(self.api.clone());
-    }
-
     pub(super) fn subscribe_feed(
         &self,
         context: RequestContext,

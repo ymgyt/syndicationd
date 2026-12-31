@@ -1,4 +1,3 @@
-pub(crate) mod authentication;
 mod button;
 mod dialog;
 pub(crate) use button::Button;

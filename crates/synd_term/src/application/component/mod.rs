@@ -14,10 +14,7 @@ use crate::{
     operation::Operation,
     ui::{
         theme::Theme,
-        widgets::{
-            filter::FilterWidget,
-            tabs::{Tab, TabsWidget},
-        },
+        widgets::{filter::FilterWidget, tabs::TabsWidget},
     },
 };
 
@@ -30,7 +27,6 @@ mod entries;
 mod feeds;
 mod filter;
 mod gh;
-mod login;
 mod reader;
 mod render;
 mod shell;
@@ -40,7 +36,6 @@ use activity_line::ActivityLine;
 use entries::EntriesComponent;
 use feeds::FeedsComponent;
 pub(crate) use gh::GhComponent;
-use login::LoginComponent;
 use reader::ReaderComponent;
 use shell::ShellComponent;
 use unsubscribe::UnsubscribePopup;
@@ -50,7 +45,6 @@ pub(crate) struct Components {
     categories: Rc<Categories>,
     clock: Arc<dyn Clock>,
     pub(in crate::application) shell: ShellComponent,
-    pub(in crate::application) login: LoginComponent,
     pub(in crate::application) filter: FilterWidget,
     pub(in crate::application) tabs: TabsWidget,
     pub(super) feeds: FeedsComponent,
@@ -63,15 +57,10 @@ pub(crate) struct Components {
 }
 
 impl Components {
-    pub(in crate::application) fn visible_tab(&self) -> Option<Tab> {
-        self.login.has_api_access().then(|| self.tabs.current())
-    }
-
     pub(super) fn new(
         config: &Config,
         theme: Theme,
         categories: Categories,
-        authentication_required: bool,
         clock: Arc<dyn Clock>,
     ) -> Self {
         let categories = Rc::new(categories);
@@ -79,7 +68,6 @@ impl Components {
         let filter = FilterWidget::new(Rc::clone(&categories), tabs.current().filter_target());
         Self {
             shell: ShellComponent::new(theme),
-            login: LoginComponent::new(authentication_required),
             tabs,
             filter,
             feeds: FeedsComponent::new(config.feeds_per_pagination),
@@ -118,7 +106,6 @@ impl tuiframework::Components for Components {
             ComponentId::Shell => &self.shell,
             ComponentId::ActivityLine => &self.activity_line,
             ComponentId::Tabs => &self.tabs,
-            ComponentId::Login => &self.login,
             ComponentId::Filter => &self.filter,
             ComponentId::Entries => &self.entries,
             ComponentId::Reader => &self.reader,
@@ -135,7 +122,6 @@ impl tuiframework::Components for Components {
             ComponentId::Shell => &mut self.shell,
             ComponentId::ActivityLine => &mut self.activity_line,
             ComponentId::Tabs => &mut self.tabs,
-            ComponentId::Login => &mut self.login,
             ComponentId::Filter => &mut self.filter,
             ComponentId::Entries => &mut self.entries,
             ComponentId::Reader => &mut self.reader,

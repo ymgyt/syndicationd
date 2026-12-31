@@ -12,15 +12,15 @@ def main [
   }
   let filter = if ($filter == null) { "" } else { $filter | into string}
 
-  $env.RUST_LOG = "synd=info,synd_term=info,integration=info,synd_test=info,synd_feed=warn,metrics=warn,tower_http=warn,info"
+  $env.RUST_LOG = "synd=info,synd_term=info,feed_workflow=info,synd_feed=warn,metrics=warn,tower_http=warn,info"
   $env.INSTA_OUTPUT = "diff"
   $env.INSTA_UPDATE = "new" 
-  cd crates/synd
+  cd crates/synd_term
   (
     cargo insta test 
-      --package synd
+      --package synd-term
       --features "integration"
-      --test integration
+      --test feed_workflow
       --unreferenced $unreferenced
       --test-runner "nextest"
       --review

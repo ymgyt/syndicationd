@@ -21,7 +21,6 @@ pub struct Theme {
     palette_background: Color,
     pub base: Style,
     pub application_title: Style,
-    pub login: LoginTheme,
     pub tabs: Style,
     pub tabs_selected: Style,
     pub prompt: PromptTheme,
@@ -31,12 +30,6 @@ pub struct Theme {
     pub default_icon_fg: Color,
     pub requirement: RequirementLabelTheme,
     pub selection_popup: SelectionPopup,
-}
-
-#[derive(Clone)]
-pub struct LoginTheme {
-    pub title: Style,
-    pub selected_auth_provider_item: Style,
 }
 
 #[derive(Clone)]
@@ -94,10 +87,6 @@ impl Theme {
             palette_background: bg,
             base: common.base,
             application_title: common.title,
-            login: LoginTheme {
-                title: Style::new().add_modifier(Modifier::BOLD),
-                selected_auth_provider_item: Style::new().add_modifier(Modifier::BOLD),
-            },
             tabs: Style::new().fg(palette.foreground),
             tabs_selected: common.selected,
             prompt: PromptTheme {
