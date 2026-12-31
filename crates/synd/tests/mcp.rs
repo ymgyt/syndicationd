@@ -25,7 +25,7 @@ async fn stdio_recovers_after_daemon_shutdown_and_closes_session() -> anyhow::Re
 }
 
 async fn test_stdio() -> anyhow::Result<()> {
-    let dir = synd_test::temp_dir();
+    let dir = tempfile::tempdir()?;
     let dir = dir.path();
     std::fs::write(dir.join("synd.toml"), "")?;
 
@@ -288,11 +288,22 @@ async fn check_timeline_entry_pages(
     client: &Client,
     timeline_id: TimelineId,
 ) -> anyhow::Result<()> {
+    use axum::{Router, routing::get};
+
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let addr = listener.local_addr()?;
     let twir_url = format!("http://{addr}/feed/twir_atom");
     let standalone_url = format!("http://{addr}/feed/standalone_atom_entry");
-    synd_test::mock::spawn(listener);
+    let feeds = Router::new()
+        .route(
+            "/feed/twir_atom",
+            get(|| async { include_str!("feeddata/twir_atom.xml") }),
+        )
+        .route(
+            "/feed/standalone_atom_entry",
+            get(|| async { include_str!("feeddata/standalone_atom_entry.xml") }),
+        );
+    let server = tokio::spawn(async move { axum::serve(listener, feeds).await });
     let mut events = client.watch_feed_events().await?;
     assert!(matches!(
         events.next_event().await?,
@@ -394,6 +405,7 @@ async fn check_timeline_entry_pages(
             "next_cursor": null
         })
     );
+    server.abort();
     check_timeline_entry_time_range(peer, timeline_id).await
 }
 

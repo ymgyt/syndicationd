@@ -8,7 +8,7 @@ extend-exclude = [
   # Ignore dependencies LICENSES
   "THIRDPARTY.toml",
   # Ignore snapshot
-  "crates/synd_test/src/mock/feeddata",
+  "crates/synd/tests/feeddata",
 ]
 
 [default]

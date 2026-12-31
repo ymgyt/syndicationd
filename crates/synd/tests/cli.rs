@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use synd_test::temp_dir;
+use tempfile::tempdir;
 
 fn command(root: &Path) -> assert_cmd::Command {
     let mut command = assert_cmd::Command::cargo_bin("synd").unwrap();
@@ -18,7 +18,7 @@ fn command(root: &Path) -> assert_cmd::Command {
 
 #[test]
 fn redirected_terminal_leaves_the_database_runtime_and_filter_cache_untouched() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let root = dir.path();
     let config = root.join("config.toml");
     let cache = root.join("cache");
@@ -57,7 +57,7 @@ fn redirected_terminal_leaves_the_database_runtime_and_filter_cache_untouched() 
 #[test]
 #[ignore = "requires runtime daemon endpoint creation"]
 fn feed_commands_release_their_daemon_sessions() {
-    let temp = temp_dir();
+    let temp = tempdir().unwrap();
     let dir = temp.path();
     let sqlite_db = dir.join("synd.db");
     let input = dir.join("subscriptions.json");
@@ -130,7 +130,7 @@ fn feed_commands_release_their_daemon_sessions() {
 
 #[test]
 fn check_command() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let mut cmd = command(dir.path());
     let sqlite_db = dir.path().join("synd.db").display().to_string();
 
@@ -144,7 +144,7 @@ fn check_command() {
 #[cfg(unix)]
 #[test]
 fn doctor_checks_the_current_directory_for_bare_file_names() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let output = command(dir.path())
         .args([
             "--sqlite-db",
@@ -167,7 +167,7 @@ fn doctor_checks_the_current_directory_for_bare_file_names() {
 
 #[test]
 fn doctor_returns_failure_in_its_report_when_a_check_fails() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let output = command(dir.path())
         .env("SYND_LOG", "off")
         .arg("--sqlite-db")
@@ -189,7 +189,7 @@ fn doctor_returns_failure_in_its_report_when_a_check_fails() {
 #[cfg(unix)]
 #[test]
 fn daemon_status_resolves_the_default_database_before_first_use() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let output = command(dir.path())
         .args(["daemon", "status", "--output=json"])
         .assert()
@@ -205,7 +205,7 @@ fn daemon_status_resolves_the_default_database_before_first_use() {
 #[test]
 #[ignore = "requires runtime daemon endpoint creation"]
 fn export_command() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let mut cmd = command(dir.path());
     let sqlite_db = dir.path().join("synd.db").display().to_string();
 
@@ -218,7 +218,7 @@ fn export_command() {
 
 #[test]
 fn clean_command() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let log = dir.path().join("synd.log");
     std::fs::write(&log, "test log").unwrap();
 
@@ -229,7 +229,7 @@ fn clean_command() {
 
 #[test]
 fn clean_reports_the_cause_once_when_tracing_is_disabled() {
-    let dir = temp_dir();
+    let dir = tempdir().unwrap();
     let log = dir.path().join("log-directory");
     std::fs::create_dir(&log).unwrap();
     let output = command(dir.path())

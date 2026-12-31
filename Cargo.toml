@@ -10,7 +10,6 @@ edition     = "2024"
 homepage    = "https://docs.syndicationd.ymgyt.io/synd-term/"
 keywords    = ["feed", "rss", "atom", "tui"]
 license     = "MIT OR Apache-2.0"
-readme      = "README.md"
 repository  = "https://github.com/ymgyt/syndicationd"
 version     = "0.4.0"
 
@@ -25,7 +24,6 @@ synd-registry = { path = "crates/synd_registry", version = "=0.4.0" }
 synd-runtime  = { path = "crates/synd_runtime", version = "=0.4.0" }
 synd-support  = { path = "crates/synd_support", version = "=0.4.0" }
 synd-term     = { path = "crates/synd_term", version = "=0.4.0" }
-synd-test     = { path = "crates/synd_test" }
 
 anyhow               = { version = "1.0.105", default-features = false, features = ["std"] }
 assert_cmd           = { version = "2.2.2" }

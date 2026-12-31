@@ -55,7 +55,6 @@ negotiation, and other cross-process protocol contracts here instead of in
 | `synd_client`      | Typed API client, GraphQL operations, and session protocol calls   |
 | `synd_runtime`     | Runtime session acquisition and singleton daemon lifecycle        |
 | `synd_term`        | TUI application and event loop                                    |
-| `synd_test`        | Test support utilities                                            |
 
 ### Running Locally
 
