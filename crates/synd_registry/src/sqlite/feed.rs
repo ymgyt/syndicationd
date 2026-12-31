@@ -61,14 +61,14 @@ impl Transaction<'_> {
 
     pub(crate) async fn apply_feed_update(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
         let feed_id = update.feed_id().as_db();
-        self.save_feed_snapshot(feed_id, update).await?;
-        self.save_entry_changes(feed_id, update.entry_changes())
+        self.upsert_feed_snapshot(feed_id, update).await?;
+        self.upsert_entry_changes(feed_id, update.entry_changes())
             .await?;
         self.sync_feed_membership(feed_id, update).await?;
         Ok(())
     }
 
-    async fn save_feed_snapshot(
+    async fn upsert_feed_snapshot(
         &mut self,
         feed_id: FeedId,
         update: &FeedUpdate,
@@ -81,7 +81,7 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    async fn save_entry_changes(
+    async fn upsert_entry_changes(
         &mut self,
         feed_id: FeedId,
         changes: &Changes,
