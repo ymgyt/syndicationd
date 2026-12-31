@@ -1,8 +1,7 @@
 use std::borrow::Cow;
 
 use itertools::Itertools;
-use synd_client::SyndApiError;
-use synd_feed::types::FeedUrl;
+use synd_client::{FeedUrl, SyndApiError};
 
 use crate::{
     auth::AuthenticationProvider,

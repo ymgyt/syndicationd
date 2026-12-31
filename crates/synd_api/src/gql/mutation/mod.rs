@@ -75,7 +75,7 @@ impl MutationRoot {
             .transpose()?;
         let out = registry(cx)
             .subscribe(SubscribeCommand {
-                feed_url: input.url.into_inner().try_into()?,
+                feed_url: input.url.0,
                 labels: input.labels.unwrap_or_default().0,
                 crawl_policy,
             })
@@ -92,7 +92,7 @@ impl MutationRoot {
         let out = registry(cx)
             .unsubscribe(UnsubscribeFeedCommand {
                 subscriber_id: subscriber_id(cx),
-                feed_url: input.url,
+                feed_url: input.url.0,
             })
             .await?;
         Ok(Gql(out))

@@ -1,5 +1,4 @@
-use synd_client::payload;
-use synd_feed::types::FeedUrl;
+use synd_client::{FeedUrl, payload};
 use tuiframework::Component;
 
 use super::{Components, RenderContext, parse_website_url};

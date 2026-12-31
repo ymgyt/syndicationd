@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use bon::Builder;
 use feed_rs::model as feedrs;
 use serde::{Deserialize, Serialize};
+use synd_domain::feed::FeedUrl;
 use tracing::warn;
 
 use crate::entry::{Entry, IdentifiedEntry, SourceEntry};
@@ -19,9 +20,6 @@ pub use category::Category;
 
 mod labels;
 pub use labels::{Labels, SubscriptionLabels};
-
-mod url;
-pub use url::{FeedUrl, FeedUrlError};
 
 mod feed_type;
 pub use feed_type::FeedType;

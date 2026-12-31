@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 
 use crate::{
     crawl::{blob::BlobRef, job::CrawlJobId},

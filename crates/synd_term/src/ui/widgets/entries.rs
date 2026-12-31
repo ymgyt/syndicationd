@@ -7,8 +7,8 @@ use ratatui::{
     text::{Line, Span, Text},
     widgets::{Block, BorderType, Borders, Cell, Padding, Paragraph, Row, Widget, Wrap},
 };
-use synd_client::payload;
-use synd_feed::{entry::EntryCategory, types::FeedUrl};
+use synd_client::{FeedUrl, payload};
+use synd_feed::entry::EntryCategory;
 
 use crate::{
     application::Populate,

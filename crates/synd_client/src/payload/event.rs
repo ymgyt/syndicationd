@@ -1,5 +1,6 @@
 use serde::Deserialize;
-use synd_feed::types::{FeedUrl, Time};
+use synd_domain::feed::FeedUrl;
+use synd_feed::types::Time;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "__typename", rename_all_fields = "camelCase")]

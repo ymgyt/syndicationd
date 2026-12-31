@@ -3,10 +3,8 @@ use std::{
     sync::Arc,
 };
 
-use synd_feed::{
-    entry::{Entry, EntryId},
-    types::FeedUrl,
-};
+use synd_domain::feed::FeedUrl;
+use synd_feed::entry::{Entry, EntryId};
 use tracing::warn;
 
 use super::{FilterContext, FilterExpression, TimelineId};

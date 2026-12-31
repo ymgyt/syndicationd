@@ -1,6 +1,7 @@
 use std::ops::RangeInclusive;
 
-use synd_feed::{entry::EntryId, types::FeedUrl};
+use synd_domain::feed::FeedUrl;
+use synd_feed::entry::EntryId;
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::warn;
 

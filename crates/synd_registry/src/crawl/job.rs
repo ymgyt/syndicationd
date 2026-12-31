@@ -2,7 +2,8 @@ use std::fmt;
 
 use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
-use synd_feed::{feed::service::FeedFetchRequest, types::FeedUrl};
+use synd_domain::feed::FeedUrl;
+use synd_feed::feed::service::FeedFetchRequest;
 
 use crate::crawl::{
     due::{CrawlDue, DueReason},

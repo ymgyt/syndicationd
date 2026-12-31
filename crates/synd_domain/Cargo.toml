@@ -14,11 +14,15 @@ version.workspace = true
 
 [dependencies]
 jiff       = { workspace = true, features = ["std"] }
+schemars   = { workspace = true, optional = true, features = ["url2"] }
 serde      = { workspace = true }
 serde_json = { workspace = true }
 thiserror  = { workspace = true }
-url        = { workspace = true }
+url        = { workspace = true, features = ["serde"] }
 uuid       = { workspace = true, features = ["serde", "v4", "v7"] }
+
+[features]
+jsonschema = ["dep:schemars"]
 
 [lints]
 workspace = true

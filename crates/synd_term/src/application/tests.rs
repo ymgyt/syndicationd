@@ -688,9 +688,9 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         let last = "https://example.com/last";
         let _ = deliver_subscription_page(&mut compositor, 4, &next, last, None);
         let feeds = &compositor.components.feeds;
-        assert!(feeds.is_already_subscribed(&current.try_into().unwrap()));
-        assert!(feeds.is_already_subscribed(&last.try_into().unwrap()));
-        assert!(!feeds.is_already_subscribed(&obsolete.try_into().unwrap()));
+        assert!(feeds.is_already_subscribed(&current.parse().unwrap()));
+        assert!(feeds.is_already_subscribed(&last.parse().unwrap()));
+        assert!(!feeds.is_already_subscribed(&obsolete.parse().unwrap()));
     }
 }
 
@@ -862,7 +862,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
     finish(
         &mut compositor,
         1,
-        "https://example.org/other".try_into().unwrap(),
+        "https://example.org/other".parse().unwrap(),
         Ok(()),
     );
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();

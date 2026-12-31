@@ -4,7 +4,8 @@ use std::fmt;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_feed::types::{FeedUrl, SubscriptionLabels};
+use synd_domain::feed::FeedUrl;
+use synd_feed::types::SubscriptionLabels;
 
 use crate::{FeedId, crawl::policy::CrawlPolicy, event::UnsubscribedEvent};
 

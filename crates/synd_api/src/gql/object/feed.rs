@@ -4,10 +4,10 @@ use async_graphql::{
     dataloader::DataLoader,
 };
 use synd_domain::{
-    feed::{self, Feed, entry::Entry},
+    feed::{self, Feed, FeedUrl, entry::Entry},
     subscription::Subscription,
 };
-use synd_feed::types::{self, FeedUrl};
+use synd_feed::types;
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
@@ -48,8 +48,8 @@ impl Gql<Feed> {
     }
 
     /// Feed URL
-    async fn url(&self) -> FeedUrl {
-        self.0.url.clone().into()
+    async fn url(&self) -> Gql<FeedUrl> {
+        Gql(self.0.url.clone())
     }
 
     async fn updated_at(&self) -> Option<Gql<types::Time>> {

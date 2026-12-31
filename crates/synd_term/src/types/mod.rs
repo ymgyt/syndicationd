@@ -1,7 +1,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use synd_client::payload;
-use synd_feed::types::{Category, FeedType, FeedUrl, Requirement, SubscriptionLabels};
+use synd_client::{FeedUrl, payload};
+use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
 
 use crate::ui;
 

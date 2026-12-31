@@ -4,8 +4,9 @@ use bon::Builder;
 use feed_rs::model as feedrs;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use synd_domain::feed::FeedUrl;
 
-use crate::types::{FeedType, FeedUrl, Link, Person, Text, Time};
+use crate::types::{FeedType, Link, Person, Text, Time};
 
 use super::{Content, EntryId, EntryIdError};
 

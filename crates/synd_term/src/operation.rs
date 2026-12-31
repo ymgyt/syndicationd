@@ -1,6 +1,5 @@
 use synd_auth::device_flow::DeviceAuthorizationResponse;
-use synd_client::payload;
-use synd_feed::types::FeedUrl;
+use synd_client::{FeedUrl, payload};
 use url::Url;
 
 use crate::{

@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 
 use crate::{
     event::{

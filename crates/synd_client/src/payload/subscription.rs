@@ -1,5 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
-use synd_feed::types::{FeedType, FeedUrl, SubscriptionLabels, Time};
+use synd_domain::feed::FeedUrl;
+use synd_feed::types::{FeedType, SubscriptionLabels, Time};
 use synd_registry::query::{Sort, SubscriptionSortKey};
 
 use super::{EntryExcerpt, PageInfo};

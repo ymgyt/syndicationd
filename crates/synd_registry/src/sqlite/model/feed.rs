@@ -1,3 +1,4 @@
+use synd_domain::feed::FeedUrl;
 use synd_feed::types;
 use toasty::{Deferred, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
@@ -42,8 +43,8 @@ impl Feed {
         Self::filter(in_list(Self::fields().id(), ids))
     }
 
-    pub(crate) fn for_urls(urls: &[types::FeedUrl]) -> QueryMany<Self> {
-        let urls = urls.iter().map(types::FeedUrl::as_str).collect::<Vec<_>>();
+    pub(crate) fn for_urls(urls: &[FeedUrl]) -> QueryMany<Self> {
+        let urls = urls.iter().map(FeedUrl::as_str).collect::<Vec<_>>();
         Self::filter(in_list(Self::fields().url(), urls))
     }
 
@@ -51,7 +52,7 @@ impl Feed {
         let Some(snapshot) = self.snapshot.into_inner() else {
             return Ok(None);
         };
-        let url = types::FeedUrl::parse(&self.url).map_err(RegistryDbError::permanent)?;
+        let url = FeedUrl::parse(&self.url).map_err(RegistryDbError::permanent)?;
         let meta = snapshot.meta.0;
         verify_document_key("feed URL", &url, meta.url()).map_err(RegistryDbError::permanent)?;
         Ok(Some(meta))

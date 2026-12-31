@@ -1,9 +1,12 @@
 use bon::Builder;
 use serde::{Deserialize, Serialize};
-use synd_domain::timeline::{CelText, TimelineName};
+use synd_domain::{
+    feed::FeedUrl,
+    timeline::{CelText, TimelineName},
+};
 use synd_feed::{
     entry::{EntryCategory, EntryId},
-    types::{FeedUrl, SubscriptionLabels, Time},
+    types::{SubscriptionLabels, Time},
 };
 
 use super::PageInfo;

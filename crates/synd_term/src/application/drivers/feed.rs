@@ -1,6 +1,5 @@
 use futures_util::FutureExt as _;
-use synd_client::{SyndApiError, payload};
-use synd_feed::types::FeedUrl;
+use synd_client::{FeedUrl, SyndApiError, payload};
 use tracing::debug;
 
 use crate::{

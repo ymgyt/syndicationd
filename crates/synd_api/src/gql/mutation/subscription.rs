@@ -1,9 +1,10 @@
 use async_graphql::{Enum, Error, InputObject, Json, Object};
 use synd_domain::{
+    feed::FeedUrl,
     labels::Labels,
     subscription::{CrawlPolicy, PollingInterval, PollingPolicy},
 };
-use synd_feed::types::{FeedUrl, Time};
+use synd_feed::types::Time;
 use synd_registry::{
     SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput, UnsubscribeOutcome,
 };
@@ -13,7 +14,7 @@ use crate::gql::adaptor::Gql;
 
 #[derive(InputObject)]
 pub(super) struct SubscribeInput {
-    pub(super) url: FeedUrl,
+    pub(super) url: Gql<FeedUrl>,
     /// Subscription labels as a JSON object. Defaults to an empty object.
     pub(super) labels: Option<Json<Labels>>,
     pub(super) crawl_policy: Option<CrawlPolicyInput>,
@@ -78,8 +79,8 @@ impl Gql<SubscribeFeedOutput> {
         ResponseStatus::ok()
     }
 
-    async fn url(&self) -> FeedUrl {
-        self.0.feed_url.clone().into()
+    async fn url(&self) -> Gql<FeedUrl> {
+        Gql(self.0.feed_url.clone())
     }
 
     async fn disposition(&self) -> SubscribeDisposition {
@@ -106,7 +107,7 @@ enum SubscribeDisposition {
 
 #[derive(InputObject)]
 pub(super) struct UnsubscribeInput {
-    pub(super) url: FeedUrl,
+    pub(super) url: Gql<FeedUrl>,
 }
 
 #[Object(name = "UnsubscribeOutput")]
@@ -115,8 +116,8 @@ impl Gql<UnsubscribeFeedOutput> {
         ResponseStatus::ok()
     }
 
-    async fn url(&self) -> &FeedUrl {
-        &self.0.subscription().feed_url
+    async fn url(&self) -> Gql<FeedUrl> {
+        Gql(self.0.subscription().feed_url.clone())
     }
 
     async fn disposition(&self) -> UnsubscribeDisposition {

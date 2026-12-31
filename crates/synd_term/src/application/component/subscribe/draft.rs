@@ -1,9 +1,13 @@
 use crate::{config::Categories, ui::widgets::prompt::Prompt};
 use serde_json::Value;
-use synd_client::payload::{
-    CrawlPolicyInput, PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, SubscribeFeedInput,
+use synd_client::{
+    FeedUrl,
+    payload::{
+        CrawlPolicyInput, PollingIntervalSeconds, PollingPolicy, PollingPolicyInput,
+        SubscribeFeedInput,
+    },
 };
-use synd_feed::types::{Category, FeedUrl, SubscriptionLabels};
+use synd_feed::types::{Category, SubscriptionLabels};
 
 use super::Field;
 

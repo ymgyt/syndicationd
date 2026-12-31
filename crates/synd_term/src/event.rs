@@ -5,9 +5,9 @@ use std::{
 
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
 use synd_auth::device_flow::DeviceAuthorizationResponse;
-use synd_client::{SyndApiError, payload};
+use synd_client::{FeedUrl, SyndApiError, payload};
+use synd_feed::types::SubscriptionLabels;
 use synd_feed::types::{Category, Requirement};
-use synd_feed::types::{FeedUrl, SubscriptionLabels};
 use synd_support::html::Article;
 use url::Url;
 

@@ -1,5 +1,6 @@
 use std::fmt::Display;
-use synd_feed::types::{Category, FeedUrl};
+use synd_client::FeedUrl;
+use synd_feed::types::Category;
 
 use crate::{
     application::{ComponentId, Direction},

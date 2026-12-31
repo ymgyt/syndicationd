@@ -1,10 +1,8 @@
 use rmcp::model::{ContentBlock, IntoContents};
-use synd_client::{SyndApiError, payload::ResponseCode};
-use synd_feed::types::FeedUrlError;
+use synd_client::{FeedUrlError, SyndApiError, payload::ResponseCode};
 use synd_runtime::Error as RuntimeError;
 use synd_support::html::fetch::ArticleFetchError;
 use thiserror::Error;
-use url::ParseError;
 
 /// Failures reported to the MCP client as tool errors.
 #[derive(Debug, Error)]
@@ -13,8 +11,8 @@ pub(crate) enum ToolError {
     FetchEntryBody(#[from] ArticleFetchError),
     #[error("first must be between 1 and 100")]
     InvalidPageSize,
-    #[error("Invalid feed URL: {0}")]
-    InvalidFeedUrl(#[source] ParseError),
+    #[error(transparent)]
+    InvalidFeedUrl(#[from] FeedUrlError),
     #[error("Subscription change failed: {0:?}")]
     SubscriptionFailed(ResponseCode),
     #[error(transparent)]
@@ -23,12 +21,6 @@ pub(crate) enum ToolError {
     SessionClosed,
     #[error("Failed to reacquire runtime session")]
     ReacquireSession(#[source] RuntimeError),
-}
-
-impl From<FeedUrlError> for ToolError {
-    fn from(FeedUrlError::InvalidUrl(err): FeedUrlError) -> Self {
-        Self::InvalidFeedUrl(err)
-    }
 }
 
 impl IntoContents for ToolError {

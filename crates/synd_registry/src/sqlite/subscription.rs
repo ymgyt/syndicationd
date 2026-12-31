@@ -1,5 +1,4 @@
-use synd_domain::feed;
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 use toasty::Json;
 
 use super::{
@@ -28,7 +27,7 @@ impl Transaction<'_> {
 
     pub(crate) async fn find_subscription_by_feed_url(
         &mut self,
-        url: &feed::FeedUrl,
+        url: &FeedUrl,
     ) -> RegistryDbResult<Option<synd_domain::Subscription>> {
         let fields = model::Subscription::fields();
         Ok(
@@ -70,7 +69,7 @@ impl Transaction<'_> {
 impl Transaction<'_> {
     pub(crate) async fn pending_subscription_request(
         &mut self,
-        url: &feed::FeedUrl,
+        url: &FeedUrl,
     ) -> RegistryDbResult<Option<SubscriptionRequest>> {
         let fields = model::SubscriptionRequest::fields();
         model::SubscriptionRequest::filter(fields.state().is_pending())

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 
 use super::{CHUNK_SIZE, Transaction, model};
 use crate::{RegistryDbError, RegistryDbResult, crawl::state::CrawlState};

@@ -2,9 +2,8 @@ use std::sync::RwLock;
 
 use futures_util::{FutureExt as _, future::BoxFuture};
 use synd_client::{
-    ApiCredential, Client, FeedEventWatch as ClientFeedEventWatch, SyndApiError, payload,
+    ApiCredential, Client, FeedEventWatch as ClientFeedEventWatch, FeedUrl, SyndApiError, payload,
 };
-use synd_feed::types::FeedUrl;
 
 use super::{FeedApi, FeedEventWatch};
 

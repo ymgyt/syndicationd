@@ -1,6 +1,7 @@
+use synd_domain::feed::FeedUrl;
 use synd_feed::{
     entry::{Content, Entry, EntryId},
-    types::{Feed, FeedMeta, FeedType, FeedUrl, Generator, Link, Person, Text},
+    types::{Feed, FeedMeta, FeedType, Generator, Link, Person, Text},
 };
 
 #[test]

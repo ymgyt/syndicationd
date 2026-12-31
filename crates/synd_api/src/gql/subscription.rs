@@ -1,6 +1,7 @@
 use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Union};
 use futures_util::{Stream, StreamExt as _, stream};
-use synd_feed::types::{FeedUrl, Time};
+use synd_domain::feed::FeedUrl;
+use synd_feed::types::Time;
 use synd_registry::api::{
     self, ApiCrawlJobQueued, ApiEvent, ApiEventRecvError, ApiSubscriptionStateChanged,
     ApiTimelineChanged,
@@ -30,8 +31,8 @@ impl From<ApiEvent> for FeedEvent {
 
 #[Object(name = "SubscriptionStateChanged")]
 impl Gql<ApiSubscriptionStateChanged> {
-    async fn feed_url(&self) -> &FeedUrl {
-        &self.0.feed_url
+    async fn feed_url(&self) -> Gql<FeedUrl> {
+        Gql(self.0.feed_url.clone())
     }
 
     async fn state(&self) -> SubscriptionState {
@@ -62,8 +63,8 @@ struct Subscribed {
 /// A crawl was queued for this URL. All subscribers receive this event.
 #[Object(name = "CrawlJobQueued")]
 impl Gql<ApiCrawlJobQueued> {
-    async fn feed_url(&self) -> &FeedUrl {
-        &self.0.feed_url
+    async fn feed_url(&self) -> Gql<FeedUrl> {
+        Gql(self.0.feed_url.clone())
     }
 }
 
@@ -79,9 +80,9 @@ impl Gql<ApiTimelineChanged> {
         Gql(self.0.changed_at)
     }
 
-    async fn affected_feeds(&self) -> Option<&[FeedUrl]> {
+    async fn affected_feeds(&self) -> Option<Vec<Gql<FeedUrl>>> {
         let feeds = &self.0.affected_feeds;
-        (!feeds.is_empty()).then_some(feeds.as_slice())
+        (!feeds.is_empty()).then(|| feeds.iter().cloned().map(Gql).collect())
     }
 
     /// Timelines to sync. Older journal events did not record their IDs.

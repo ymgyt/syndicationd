@@ -170,15 +170,14 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use synd_feed::types::{FeedUrl, SubscriptionLabels};
+    use synd_client::FeedUrl;
+    use synd_feed::types::SubscriptionLabels;
 
     #[tokio::test]
     async fn import_feeds_reports_success_and_failure() {
-        let url_ok1: FeedUrl = "https://ok1.ymgyt.io/feed.xml".try_into().unwrap();
-        let url_ok2: FeedUrl = "https://ok2.ymgyt.io/feed.xml".try_into().unwrap();
-        let url_unavailable: FeedUrl = "https://err_unavailable.ymgyt.io/feed.xml"
-            .try_into()
-            .unwrap();
+        let url_ok1 = FeedUrl::parse("https://ok1.ymgyt.io/feed.xml").unwrap();
+        let url_ok2 = FeedUrl::parse("https://ok2.ymgyt.io/feed.xml").unwrap();
+        let url_unavailable = FeedUrl::parse("https://err_unavailable.ymgyt.io/feed.xml").unwrap();
         let rust: SubscriptionLabels =
             serde_json::from_str(r#"{"category":"rust","requirement":"must"}"#).unwrap();
         let long =

@@ -1,11 +1,11 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use synd_domain::{
-    feed::Feed,
+    feed::{Feed, FeedUrl},
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
-use synd_feed::{feed::service::FeedService, types::FeedUrl};
+use synd_feed::feed::service::FeedService;
 use synd_support::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
 

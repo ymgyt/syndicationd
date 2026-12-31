@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use synd_domain::{Entry, Feed, Subscription, SubscriptionId, Timeline, TimelineId};
-use synd_feed::types::FeedUrl;
+use synd_domain::{Entry, Feed, Subscription, SubscriptionId, Timeline, TimelineId, feed::FeedUrl};
 
 use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
@@ -117,13 +116,10 @@ impl Db {
             })
             .await?;
 
-        snapshots
+        Ok(snapshots
             .into_iter()
-            .map(|(id, meta)| {
-                let feed = meta.into_feed(id).map_err(RegistryDbError::permanent)?;
-                Ok((id, feed))
-            })
-            .collect()
+            .map(|(id, meta)| (id, meta.into_feed(id)))
+            .collect())
     }
 
     /// Lists current entries for one feed, newest first.

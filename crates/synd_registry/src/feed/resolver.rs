@@ -1,4 +1,4 @@
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 
 use super::FeedId;
 use crate::{RegistryDbResult, sqlite::Transaction};

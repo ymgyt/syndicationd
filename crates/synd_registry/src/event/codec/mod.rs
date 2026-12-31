@@ -64,7 +64,8 @@ mod tests {
     };
     use jiff::Timestamp;
     use std::time::Duration;
-    use synd_feed::types::{FeedUrl, SubscriptionLabels};
+    use synd_domain::feed::FeedUrl;
+    use synd_feed::types::SubscriptionLabels;
 
     #[test]
     fn decodes_timelines_created_before_filters() {

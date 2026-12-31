@@ -1,8 +1,8 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_feed::{
-    feed::service::{FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus},
-    types::FeedUrl,
+use synd_domain::feed::FeedUrl;
+use synd_feed::feed::service::{
+    FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus,
 };
 
 use super::{blob::BlobRef, job::CrawlJobId};

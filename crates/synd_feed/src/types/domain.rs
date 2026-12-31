@@ -1,14 +1,14 @@
 use dom_query::Document;
-use synd_domain::feed::{self, Feed, FeedId, FeedUrl, FeedUrlError};
+use synd_domain::feed::{self, Feed, FeedId};
 
 use super::{FeedMeta, FeedType, Generator, Link, LinkTarget, Person, Text};
 
 impl FeedMeta {
     /// Combines a parsed snapshot with the identity assigned by the registry.
-    pub fn into_feed(self, id: FeedId) -> Result<Feed, FeedUrlError> {
-        Ok(Feed {
+    pub fn into_feed(self, id: FeedId) -> Feed {
+        Feed {
             id,
-            url: FeedUrl::try_from(self.url.into_inner())?,
+            url: self.url,
             feed_type: self.feed_type.into(),
             title: self
                 .title
@@ -20,7 +20,7 @@ impl FeedMeta {
             description: self.description.and_then(Text::into_plain_text),
             links: self.links.into_iter().map(Into::into).collect(),
             generator: self.generator.map(Into::into),
-        })
+        }
     }
 }
 

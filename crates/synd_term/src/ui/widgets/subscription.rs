@@ -8,8 +8,11 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Cell, Padding, Row, Table as RatatuiTable, Widget},
 };
-use synd_client::payload::{self, SubscriptionPayload};
-use synd_feed::types::{Category, FeedType, FeedUrl, Requirement, SubscriptionLabels};
+use synd_client::{
+    FeedUrl,
+    payload::{self, SubscriptionPayload},
+};
+use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
 
 use crate::{
     application::Populate,

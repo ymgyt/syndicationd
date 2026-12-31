@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
+use synd_domain::feed::FeedUrl;
 use synd_feed::entry::{EntryId, SyndEntry};
-use synd_feed::types::FeedUrl;
 use toasty::{Json, stmt::in_list};
 
 use super::{

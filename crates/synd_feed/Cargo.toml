@@ -34,7 +34,7 @@ url           = { workspace = true, features = ["serde"] }
 
 [features]
 graphql    = ["dep:async-graphql"]
-jsonschema = ["dep:schemars"]
+jsonschema = ["dep:schemars", "synd-domain/jsonschema"]
 sqlx       = ["dep:sqlx"]
 
 [lints]

@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
-use synd_client::{ApiCredential, SyndApiError, payload};
-use synd_feed::types::FeedUrl;
+use synd_client::{ApiCredential, FeedUrl, SyndApiError, payload};
 
 pub type FeedApiRef = Arc<dyn FeedApi>;
 

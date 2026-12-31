@@ -81,7 +81,7 @@ struct Subscription {
 impl From<SubscribedFeed> for Subscription {
     fn from(feed: SubscribedFeed) -> Self {
         Self {
-            url: feed.url.into_inner().into(),
+            url: feed.url.to_string(),
             title: feed.feed.and_then(|details| details.title),
         }
     }
@@ -133,7 +133,7 @@ impl SubscriptionChange {
             return Err(ToolError::SubscriptionFailed(status.code));
         }
         Ok(Self {
-            url: url.into_inner().into(),
+            url: url.to_string(),
             disposition,
         })
     }

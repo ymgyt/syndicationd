@@ -3,12 +3,10 @@ use std::{fmt, str::FromStr};
 use feed_rs::model as feedrs;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use sha2::{Digest, Sha256};
+use synd_domain::feed::FeedUrl;
 use thiserror::Error;
 
-use crate::{
-    macros::impl_sqlx_encode_decode,
-    types::{FeedType, FeedUrl},
-};
+use crate::{macros::impl_sqlx_encode_decode, types::FeedType};
 
 const PREFIX: &str = "synd:entry:v1:";
 const DIGEST_HEX_LEN: usize = 64;

@@ -3,10 +3,11 @@ use std::{fmt, sync::Arc, time::Duration};
 use async_trait::async_trait;
 use feed_rs::parser::{ParseFeedError, Parser};
 use serde::{Deserialize, Serialize};
+use synd_domain::feed::FeedUrl;
 
 use crate::{
     entry::SourceEntry,
-    types::{Feed, FeedMeta, FeedUrl, Time},
+    types::{Feed, FeedMeta, Time},
 };
 
 pub type FetchFeedResult<T> = std::result::Result<T, FetchFeedError>;
@@ -467,7 +468,7 @@ impl FeedService {
     pub async fn fetch_body(&self, request: FeedFetchRequest) -> FeedBodyFetchOutcome {
         use futures_util::StreamExt;
 
-        let mut request_builder = self.http.get(request.url.clone().into_inner());
+        let mut request_builder = self.http.get(url::Url::from(request.url.clone()));
         if let Some(etag) = &request.conditional.etag {
             request_builder = request_builder.header(reqwest::header::IF_NONE_MATCH, etag);
         }
@@ -483,9 +484,18 @@ impl FeedService {
             }
         };
 
+        let response_url = match FeedUrl::try_from(response.url().clone()) {
+            Ok(url) => url,
+            Err(err) => {
+                return FeedBodyFetchOutcome::FetchFailed(FeedFetchFailure {
+                    kind: FeedFetchFailureKind::Unsupported,
+                    message: err.to_string(),
+                });
+            }
+        };
         let response_meta = FeedHttpResponse::new(
             request.url,
-            FeedUrl::from(response.url().clone()),
+            response_url,
             FeedHttpStatus::new(response.status().as_u16()),
             FeedResponseHeaders::from_header_map(response.headers()),
             Time::now(),
@@ -567,7 +577,7 @@ impl FeedService {
         url: FeedUrl,
         body: impl std::io::Read,
     ) -> FeedParseResult<(FeedMeta, Vec<SourceEntry>)> {
-        Self::build_parser(&url)
+        Self::build_parser(url.as_str())
             .parse(body)
             .map(|feed| FeedMeta::split_source(url, feed))
             .map_err(FeedParseError::from)

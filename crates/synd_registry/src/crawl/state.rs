@@ -1,11 +1,9 @@
 use std::fmt;
 
 use jiff::Timestamp;
-use synd_feed::{
-    feed::service::{
-        FeedConditionalFetch, FeedFetchFailureKind, FeedHttpStatus, FeedParseErrorKind,
-    },
-    types::FeedUrl,
+use synd_domain::feed::FeedUrl;
+use synd_feed::feed::service::{
+    FeedConditionalFetch, FeedFetchFailureKind, FeedHttpStatus, FeedParseErrorKind,
 };
 
 /// Observation: what crawling has learned about one URL — the summary of

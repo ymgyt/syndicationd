@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 use tracing::{debug, info};
 
 use crate::{
@@ -199,7 +199,7 @@ impl Projector for CrawlTargetProj {
 mod tests {
     use std::time::Duration;
 
-    use synd_feed::types::FeedUrl;
+    use synd_domain::feed::FeedUrl;
 
     use crate::crawl::{
         policy::{CrawlPolicy, PollingInterval},

@@ -3,7 +3,7 @@ use std::{fmt, sync::Arc};
 use bon::Builder;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 use synd_support::time::Clock;
 use thiserror::Error;
 use uuid::Uuid;

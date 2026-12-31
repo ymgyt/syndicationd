@@ -1,10 +1,9 @@
 use synd_domain::{
-    feed,
+    feed::FeedUrl,
     labels::Labels,
     subscription::CrawlPolicy,
     timeline::{CelText, TimelineName},
 };
-use synd_feed::types::FeedUrl;
 
 use crate::{
     crawl::request::CrawlRequestId,
@@ -35,7 +34,7 @@ pub(crate) struct DeleteTimelineCommand {
 /// Requests a subscription or updates its settings.
 #[derive(Debug, Clone)]
 pub struct SubscribeCommand {
-    pub feed_url: feed::FeedUrl,
+    pub feed_url: FeedUrl,
     pub labels: Labels,
     pub crawl_policy: Option<CrawlPolicy>,
 }
@@ -43,7 +42,7 @@ pub struct SubscribeCommand {
 /// Result returned after handling a subscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscribeFeedOutput {
-    pub feed_url: feed::FeedUrl,
+    pub feed_url: FeedUrl,
     pub outcome: SubscribeOutcome,
 }
 

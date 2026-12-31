@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 use tracing::{info, warn};
 
 use super::{

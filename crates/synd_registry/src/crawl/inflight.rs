@@ -4,7 +4,7 @@ use std::{
 };
 
 use super::job::CrawlJobId;
-use synd_feed::types::FeedUrl;
+use synd_domain::feed::FeedUrl;
 
 /// In-process guard against dispatching a feed that is already being crawled.
 ///

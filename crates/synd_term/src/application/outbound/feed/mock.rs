@@ -1,8 +1,7 @@
 use std::{collections::VecDeque, future, sync::Mutex};
 
 use futures_util::{FutureExt as _, future::BoxFuture};
-use synd_client::{ApiCredential, SyndApiError, payload};
-use synd_feed::types::FeedUrl;
+use synd_client::{ApiCredential, FeedUrl, SyndApiError, payload};
 
 use super::{FeedApi, FeedEventWatch};
 
