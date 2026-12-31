@@ -1,9 +1,6 @@
 use std::{path::Path, time::Duration};
 
-use sqlx::{
-    ConnectOptions as _,
-    sqlite::{SqliteConnectOptions, SqliteJournalMode},
-};
+use sqlx::{ConnectOptions as _, sqlite::SqliteConnectOptions};
 use toasty::models;
 use toasty_driver_sqlite::{JournalMode, Sqlite};
 use tracing::debug;
@@ -30,21 +27,7 @@ impl Db {
         Ok(())
     }
 
-    /// Applies migrations before opening the registry for normal use.
-    pub async fn migrate_and_open(path: &Path) -> Result<Self, RegistryDbError> {
-        Self::migrate(path).await?;
-        Self::connect(path).await
-    }
-
-    pub(super) fn file_options(path: &Path) -> SqliteConnectOptions {
-        SqliteConnectOptions::new()
-            .filename(path)
-            .journal_mode(SqliteJournalMode::Wal)
-            .foreign_keys(true)
-            .busy_timeout(SQLITE_BUSY_TIMEOUT)
-    }
-
-    async fn connect(path: &Path) -> RegistryDbResult<Self> {
+    pub(super) async fn connect(path: &Path) -> RegistryDbResult<Self> {
         use super::model::{
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
             EventCursor, EventJournal, Feed, FeedEntry, Subscription, SubscriptionRequest,

@@ -30,7 +30,7 @@ sha2        = { workspace = true }
 sqlx        = { workspace = true, features = ["runtime-tokio", "sqlite", "migrate", "macros", "uuid"] }
 strum       = { workspace = true }
 thiserror   = { workspace = true }
-toasty      = { workspace = true, features = ["sqlite", "serde", "jiff"] }
+toasty      = { workspace = true, features = ["sqlite", "serde", "jiff", "migration"] }
 toasty-core  = { workspace = true }
 toasty-driver-sqlite = { workspace = true }
 tokio       = { workspace = true, features = ["sync", "time", "rt", "macros"] }
@@ -41,7 +41,8 @@ uuid        = { workspace = true, features = ["v4", "v7", "serde"] }
 zstd        = { workspace = true }
 
 [dev-dependencies]
-anyhow = { workspace = true }
+anyhow   = { workspace = true }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true
