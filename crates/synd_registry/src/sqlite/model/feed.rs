@@ -1,12 +1,16 @@
 use synd_domain::feed::{FeedInner, FeedUrl};
-use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
+use toasty::{
+    Deferred, Json, Model,
+    schema::QueryMany,
+    stmt::{IntoStatement, List, Query, in_list},
+};
 use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, Subscription};
 use crate::{
     feed,
-    query::{EntrySortKey, FeedEntriesQuery, SortDirection},
-    sqlite::pagination::{PageSizeExt, after_entry},
+    query::{EntrySortKey, FeedEntriesQuery},
+    sqlite::pagination::page_by,
 };
 
 /// Toasty panics on range comparisons of embedded UUIDs in SQLite.
@@ -52,27 +56,21 @@ impl Feed {
         Self::filter(in_list(Self::fields().url(), urls))
     }
 
-    pub(crate) fn entries_for(query: &FeedEntriesQuery) -> QueryMany<Entry> {
+    pub(crate) fn entries_for(query: &FeedEntriesQuery) -> Query<List<Entry>> {
         let fields = Entry::fields();
-        let mut rows = Self::filter_by_id(query.condition.feed_id.as_db()).current_entries();
+        let rows = Self::filter_by_id(query.condition.feed_id.as_db())
+            .current_entries()
+            .into_statement()
+            .into_query()
+            .expect("current_entries produces a select query");
         let EntrySortKey::OrderTime = query.sort.key;
-        if let Some(cursor) = &query.pagination.after {
-            rows = rows.filter(after_entry(
-                fields.order_time(),
-                fields.id(),
-                cursor,
-                query.sort.direction,
-            ));
-        }
-        match query.sort.direction {
-            SortDirection::Asc => rows
-                .order_by(fields.order_time().asc())
-                .order_by(fields.id().asc()),
-            SortDirection::Desc => rows
-                .order_by(fields.order_time().desc())
-                .order_by(fields.id().desc()),
-        }
-        .limit(query.pagination.first.get().with_lookahead())
+        page_by(
+            rows,
+            (fields.order_time(), fields.id()),
+            query.sort.direction,
+            &query.pagination,
+            |cursor| (cursor.order_time(), cursor.entry_id().to_string()),
+        )
     }
 }
 

@@ -6,7 +6,7 @@ use synd_domain::{
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
-    stmt::{Expr, List, Query, in_list},
+    stmt::{Expr, List, Path, Query, in_list},
 };
 use uuid::Uuid;
 
@@ -14,10 +14,10 @@ use super::{AsDb, Entry};
 use crate::{
     RegistryDbError, RegistryDbResult,
     query::{
-        EntrySortKey, SortDirection, TimelineChange, TimelineChangesQuery, TimelineEntriesQuery,
-        TimelineSortKey, TimelinesQuery,
+        EntrySortKey, TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineSortKey,
+        TimelinesQuery,
     },
-    sqlite::pagination::{PageSizeExt, after_entry, page_by},
+    sqlite::pagination::{PageSizeExt, page_by},
     timeline,
 };
 
@@ -130,32 +130,24 @@ pub(crate) struct TimelineEntry {
 }
 
 impl TimelineEntry {
-    pub(crate) fn for_timeline(query: &TimelineEntriesQuery) -> QueryMany<Self> {
+    pub(crate) fn for_timeline(query: &TimelineEntriesQuery) -> Query<List<Self>> {
         let condition = query.condition;
         let active = Timeline::by_id(condition.timeline_id.as_db()).select(Timeline::fields().id());
+        let entry: Path<Self, Entry> = Self::fields().entry().into();
         let fields = Self::fields();
-        let mut rows = Self::filter(fields.timeline_id().in_query(active))
+        let rows = Query::all()
+            .filter(fields.timeline_id().in_query(active))
             .filter(fields.deleted().eq(false))
             .filter(Self::in_time_range(condition.since, condition.until));
         let EntrySortKey::OrderTime = query.sort.key;
-        if let Some(cursor) = &query.pagination.after {
-            rows = rows.filter(after_entry(
-                fields.order_time(),
-                fields.entry_id(),
-                cursor,
-                query.sort.direction,
-            ));
-        }
-        match query.sort.direction {
-            SortDirection::Asc => rows
-                .order_by(fields.order_time().asc())
-                .order_by(fields.entry_id().asc()),
-            SortDirection::Desc => rows
-                .order_by(fields.order_time().desc())
-                .order_by(fields.entry_id().desc()),
-        }
-        .limit(query.pagination.first.get().with_lookahead())
-        .include(fields.entry())
+        page_by(
+            rows,
+            (fields.order_time(), fields.entry_id()),
+            query.sort.direction,
+            &query.pagination,
+            |cursor| (cursor.order_time(), cursor.entry_id().to_string()),
+        )
+        .include(entry)
     }
 
     pub(crate) fn changes_since(query: &TimelineChangesQuery) -> QueryMany<Self> {
