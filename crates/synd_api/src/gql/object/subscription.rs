@@ -1,6 +1,6 @@
 use async_graphql::{
     Context, ID, Json, Object, Result,
-    connection::{Connection, Edge},
+    connection::{Connection, Edge, OpaqueCursor},
     dataloader::DataLoader,
 };
 use synd_domain::{
@@ -64,11 +64,11 @@ impl Gql<Subscription> {
     }
 }
 
-impl From<Gql<Subscriptions>> for Connection<String, Gql<Subscription>> {
+impl From<Gql<Subscriptions>> for Connection<OpaqueCursor<SubscriptionCursor>, Gql<Subscription>> {
     fn from(Gql(page): Gql<Subscriptions>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
-            let cursor = SubscriptionCursor::from(&node).encode();
+            let cursor = OpaqueCursor(SubscriptionCursor::from(&node));
             Edge::new(cursor, Gql(node))
         }));
         connection

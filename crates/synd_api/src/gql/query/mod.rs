@@ -56,11 +56,8 @@ impl FeedRegistry {
         sort: SubscriptionSortInput,
         after: Option<String>,
         #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
-    ) -> Result<Connection<String, Gql<Subscription>>> {
-        let after = after
-            .as_deref()
-            .map(SubscriptionCursor::decode)
-            .transpose()?;
+    ) -> Result<Connection<OpaqueCursor<SubscriptionCursor>, Gql<Subscription>>> {
+        let after = after.as_deref().map(decode_cursor).transpose()?;
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let page = loader
             .load_one(SubscriptionsQuery {

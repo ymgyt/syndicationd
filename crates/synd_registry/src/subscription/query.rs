@@ -1,7 +1,6 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_domain::subscription::{Subscription, SubscriptionId};
-use thiserror::Error;
 
 use crate::query::{Connection, Query};
 
@@ -18,22 +17,6 @@ pub enum SubscriptionSortKey {
 pub struct SubscriptionCursor {
     pub subscribed_at: Timestamp,
     pub subscription_id: SubscriptionId,
-}
-
-impl SubscriptionCursor {
-    pub fn decode(value: &str) -> Result<Self, SubscriptionCursorError> {
-        serde_json::from_str(value).map_err(SubscriptionCursorError::Invalid)
-    }
-
-    pub fn encode(&self) -> String {
-        serde_json::to_string(self).expect("subscription cursor serialization should not fail")
-    }
-}
-
-#[derive(Debug, Error)]
-pub enum SubscriptionCursorError {
-    #[error("invalid subscription cursor: {0}")]
-    Invalid(serde_json::Error),
 }
 
 impl From<&Subscription> for SubscriptionCursor {
