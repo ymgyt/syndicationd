@@ -7,11 +7,12 @@ use crate::{
     sqlite::Transaction,
 };
 use stages::{
-    ApplyFeedUpdate, BuildFeedUpdate, ConvertSourceFields, DeduplicateEntries,
-    DetermineEntryChange, IdentifyEntry, LoadStoredEntries, RemoveQueryParams, SplitRssCategories,
+    ApplyFeedUpdate, BuildFeedUpdate, DeduplicateEntries, DetermineEntryChange, IdentifyEntry,
+    LoadStoredEntries, RemoveQueryParams, SplitRssCategories,
 };
 use std::collections::HashSet;
-use synd_feed::entry::{EntryId, SourceEntry};
+use synd_domain::feed::entry::EntryInner;
+use synd_feed::entry::EntryId;
 
 /// Per-run dependencies and decisions shared across stages.
 pub(super) struct Ctx<'a, 'db> {
@@ -107,10 +108,9 @@ impl<S: EntryStage> Stage for ForEachEntry<S> {
     }
 }
 
-pub(super) fn default_pipeline() -> impl Stage<Input = EntryBatch<SourceEntry>, Output = Vec<Event>>
+pub(super) fn default_pipeline() -> impl Stage<Input = EntryBatch<EntryInner>, Output = Vec<Event>>
 {
     ForEachEntry(IdentifyEntry)
-        .then(ForEachEntry(ConvertSourceFields))
         .then(ForEachEntry(RemoveQueryParams::default()))
         .then(SplitRssCategories::default())
         .then(DeduplicateEntries)
