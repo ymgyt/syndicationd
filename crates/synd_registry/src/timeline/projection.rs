@@ -148,7 +148,10 @@ impl TimelineProj {
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
         let feed_url = tx.get_feed_url(feed_id).await?;
-        for (subscriber_id, timeline_id) in tx.apply_feed_unsubscribed(feed_id).await? {
+        let changed = tx
+            .with_savepoint(async |tx| tx.apply_feed_unsubscribed(feed_id).await)
+            .await?;
+        for (subscriber_id, timeline_id) in changed {
             invalidations.mark(subscriber_id, timeline_id, feed_url.clone());
         }
         Ok(())
@@ -243,7 +246,8 @@ impl TimelineProj {
         if changes.is_empty() {
             return Ok(affected_timelines);
         }
-        tx.apply_membership_changes(entry.entry_id, &changes)
+        // A skipped entry must leave every affected timeline at its previous sequence.
+        tx.with_savepoint(async |tx| tx.apply_membership_changes(entry.entry_id, &changes).await)
             .await?;
         for change in changes {
             change.apply_to(present);

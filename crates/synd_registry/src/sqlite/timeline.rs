@@ -228,24 +228,19 @@ impl Transaction<'_> {
             .one()
             .exec(&mut self.inner)
             .await?;
-        // A skipped entry must leave every affected timeline at its previous sequence.
-        let mut tx = Transaction {
-            inner: self.inner.transaction().await?,
-        };
         for change in changes {
             let (timeline, deleted) = match *change {
                 MembershipChange::Upsert(id) => (id, false),
                 MembershipChange::Remove(id) => (id, true),
             };
-            let seq = *tx.reserve_timeline_seqs(timeline, 1).await?.start();
+            let seq = *self.reserve_timeline_seqs(timeline, 1).await?.start();
             TimelineEntry::upsert_by_timeline_id_and_entry_id(timeline.as_db(), entry_id.as_str())
                 .seq(seq)
                 .deleted(deleted)
                 .on_create(|row| row.order_time(order_time))
-                .exec(&mut tx.inner)
+                .exec(&mut self.inner)
                 .await?;
         }
-        tx.inner.commit().await?;
         Ok(())
     }
 
@@ -279,9 +274,6 @@ impl Transaction<'_> {
             .select((Timeline::fields().subscriber_id(), Timeline::fields().id()))
             .exec(&mut self.inner)
             .await?;
-        let mut tx = Transaction {
-            inner: self.inner.transaction().await?,
-        };
         let mut changed = Vec::new();
         for (subscriber_id, timeline) in timelines {
             let ids = TimelineEntry::filter_by_timeline_id(timeline)
@@ -294,13 +286,13 @@ impl Transaction<'_> {
                 )
                 .order_by(TimelineEntry::fields().entry_id().asc())
                 .select(TimelineEntry::fields().entry_id())
-                .exec(&mut tx.inner)
+                .exec(&mut self.inner)
                 .await?;
             if ids.is_empty() {
                 continue;
             }
             let id = timeline.into();
-            let mut seqs = tx.reserve_timeline_seqs(id, ids.len()).await?;
+            let mut seqs = self.reserve_timeline_seqs(id, ids.len()).await?;
             for entries in ids.chunks(CHUNK_SIZE) {
                 let updates = entries
                     .iter()
@@ -311,11 +303,10 @@ impl Transaction<'_> {
                             .deleted(true)
                     })
                     .collect::<Vec<_>>();
-                toasty::batch(updates).exec(&mut tx.inner).await?;
+                toasty::batch(updates).exec(&mut self.inner).await?;
             }
             changed.push((subscriber_id.into(), id));
         }
-        tx.inner.commit().await?;
         Ok(changed)
     }
 
