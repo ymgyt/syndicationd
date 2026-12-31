@@ -20,6 +20,7 @@ synd-stdx    = { workspace = true }
 bon         = { workspace = true }
 cel         = { workspace = true }
 derive_more = { workspace = true }
+feed-rs     = { workspace = true }
 jiff        = { workspace = true, features = ["std", "serde"] }
 moka        = { workspace = true }
 rand        = { workspace = true }

@@ -6635,6 +6635,7 @@ dependencies = [
  "bon",
  "cel",
  "derive_more",
+ "feed-rs",
  "jiff",
  "moka",
  "rand 0.10.5",

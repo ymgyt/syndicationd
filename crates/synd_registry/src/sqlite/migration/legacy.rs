@@ -44,12 +44,15 @@ impl MigrationState {
 pub(super) mod import {
     use std::{collections::HashMap, fmt::Write as _};
 
+    use feed_rs::parser::Builder;
     use jiff::Timestamp;
     use rusqlite::{Connection, OptionalExtension as _, params};
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
     use sha2::{Digest, Sha256};
+    use tracing::warn;
     use uuid::Uuid;
+    use zstd::stream::read::Decoder;
 
     use super::MigrationError;
 
@@ -100,11 +103,48 @@ pub(super) mod import {
             Ok(Some(id))
         }
 
+        // The snapshot is the only place v0.4.0 retained the publisher's IDs.
+        // Never match by position or URL: both can change between observations.
+        fn original_ids(&self) -> Result<HashMap<String, String>, MigrationError> {
+            let mut snapshots = self.source.prepare(
+                "SELECT f.pk, f.url, b.bytes FROM feed_snapshot s
+                 JOIN feed f ON f.pk = s.feed_pk
+                 JOIN blob b ON b.pk = s.body_blob_pk
+                 WHERE b.compression_algo = 'zstd'",
+            )?;
+            let mut ids = HashMap::new();
+            let mut rows = snapshots.query([])?;
+            while let Some(row) = rows.next()? {
+                let url: String = row.get(1)?;
+                let bytes: Vec<u8> = row.get(2)?;
+                let parser = Builder::new()
+                    .base_uri(Some(&url))
+                    .id_generator(|_, _, _| String::new())
+                    .build();
+                let feed = match parser.parse(Decoder::new(bytes.as_slice())?) {
+                    Ok(feed) => feed,
+                    Err(error) => {
+                        let feed_pk: i64 = row.get(0)?;
+                        warn!(feed_pk, %error, "Could not recover publisher IDs from the v0.4.0 snapshot");
+                        continue;
+                    }
+                };
+                for entry in feed.entries {
+                    let original = entry.id.trim();
+                    if !original.is_empty() {
+                        ids.insert(legacy_entry_id(&url, original), original.to_owned());
+                    }
+                }
+            }
+            Ok(ids)
+        }
+
         fn entries(
             &self,
             feeds: &HashMap<i64, Uuid>,
             timeline: Option<Uuid>,
         ) -> Result<(), MigrationError> {
+            let mut originals = self.original_ids()?;
             // A single subscriber has at most one timeline row per article.
             let mut entries = self.source.prepare(
                 "SELECT e.feed_pk, e.entry_id, e.entry_json, e.order_time,
@@ -131,7 +171,8 @@ pub(super) mod import {
                     continue;
                 };
                 let old: String = row.get(1)?;
-                let entry: Entry = serde_json::from_str(&row.get::<_, String>(2)?)?;
+                let mut entry: Entry = serde_json::from_str(&row.get::<_, String>(2)?)?;
+                entry.original_id = originals.remove(&old);
                 let order = timestamp(&row.get::<_, String>(3)?)?;
                 let json = entry.inner_json();
                 let mut id = entry.id(feed, &old);
@@ -316,6 +357,8 @@ pub(super) mod import {
     /// v0.4.0 stored the synd digest but discarded the publisher's ID and categories.
     #[derive(Deserialize)]
     struct Entry {
+        #[serde(skip)]
+        original_id: Option<String>,
         title: Option<Text>,
         updated: Option<String>,
         published: Option<String>,
@@ -342,7 +385,7 @@ pub(super) mod import {
                 })
             });
             json!({
-                "original_id": null,
+                "original_id": self.original_id,
                 "title": title(self.title.as_ref()),
                 "updated_at": self.updated,
                 "published_at": self.published,
@@ -358,7 +401,9 @@ pub(super) mod import {
         // Match 0001's ID generation where the old document still has the source field.
         fn id(&self, feed: Uuid, legacy_id: &str) -> String {
             let value = self
-                .article_url()
+                .original_id
+                .as_deref()
+                .or_else(|| self.article_url())
                 .or_else(|| title(self.title.as_ref()))
                 .or_else(|| {
                     self.content.as_ref()?["body"]
@@ -398,11 +443,26 @@ pub(super) mod import {
         }
     }
 
+    fn legacy_entry_id(url: &str, original: &str) -> String {
+        let mut hash = Sha256::new();
+        for field in ["synd-entry-id-input-v1", url, original] {
+            hash.update(field.len().to_string().as_bytes());
+            hash.update(b":");
+            hash.update(field.as_bytes());
+        }
+        format!("synd:entry:v1:{}", digest_hex(hash))
+    }
+
     fn entry_id(feed: Uuid, value: &str) -> String {
-        let digest = Sha256::new()
-            .chain_update(feed.as_bytes())
-            .chain_update(value.as_bytes())
-            .finalize();
+        digest_hex(
+            Sha256::new()
+                .chain_update(feed.as_bytes())
+                .chain_update(value.as_bytes()),
+        )
+    }
+
+    fn digest_hex(hash: Sha256) -> String {
+        let digest = hash.finalize();
         let mut id = String::with_capacity(64);
         for byte in digest {
             write!(id, "{byte:02x}").expect("writing to a string cannot fail");
@@ -593,6 +653,61 @@ mod tests {
             Ok(())
         })
         .await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn imported_publisher_id_matches_the_next_crawl() -> anyhow::Result<()> {
+        use rusqlite::params;
+        use synd_domain::{EntryId, FeedId, feed::FeedUrl};
+        use synd_feed::feed::service::FeedService;
+
+        let dir = tempdir()?;
+        let path = dir.path().join("synd.db");
+        create_legacy_db(&path).await?;
+        let body = br#"<feed xmlns="http://www.w3.org/2005/Atom">
+            <id>https://example.org/a</id><title>Example</title>
+            <updated>2026-12-01T00:00:00Z</updated>
+            <entry><id>tag:example.com,2026:123</id><title>News</title>
+            <updated>2026-12-01T00:00:00Z</updated>
+            <link href="https://example.org/article" rel="alternate"/></entry>
+        </feed>"#;
+        {
+            let source = Connection::open(&path)?;
+            source.execute(
+                "INSERT INTO blob VALUES (1, x'00', 'zstd', ?, ?, '2026-12-01T00:00:00Z')",
+                params![i64::try_from(body.len())?, zstd::bulk::compress(body, 3)?],
+            )?;
+            source.execute_batch(r#"
+                INSERT INTO feed VALUES (1, 'https://example.org/a');
+                INSERT INTO feed_snapshot VALUES (1, '{"feed_type":"atom","authors":[],"links":[]}', 1);
+                INSERT INTO entry VALUES
+                    ('synd:entry:v1:221af3a5d2239c8e7ab874b26ef33a1f0d9918d5b15cec6ff265fa545bc211d3',
+                     1, '{"authors":[],"links":[{"href":"https://example.org/article","rel":"alternate"}]}',
+                     '2026-12-01T00:00:00Z'),
+                    ('other', 1, '{"authors":[],"links":[{"href":"https://example.org/article"}]}',
+                     '2026-11-01T00:00:00Z');
+                INSERT INTO feed_entry SELECT feed_pk, entry_id FROM entry WHERE entry_id != 'other';
+            "#)?;
+        }
+        drop(Db::migrate_and_open(&path).await?);
+        let db = Connection::open(path)?;
+        let (feed, id, original): (Vec<u8>, String, String) = db.query_one(
+            "SELECT feed_id, entry_id, json_extract(entry_json, '$.original_id')
+             FROM entry JOIN feed_entry USING(feed_id, entry_id)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        assert_eq!(original, "tag:example.com,2026:123");
+        db.query_one(
+            "SELECT 1 FROM entry WHERE json_extract(entry_json, '$.original_id') IS NULL",
+            [],
+            |_| Ok(()),
+        )?;
+        let (_, entries) =
+            FeedService::parse_body(FeedUrl::parse("https://example.org/a")?, &body[..])?;
+        let feed = FeedId::from(uuid::Uuid::from_slice(&feed)?);
+        assert_eq!(EntryId::generate(feed, &entries[0])?.to_string(), id);
         Ok(())
     }
 
