@@ -86,6 +86,12 @@ uuid                 = { version = "1.29.3" }
 webpki-roots         = { version = "1.0.12" }
 zstd                 = { version = "0.14.6", default-features = false }
 
+[profile.dev]
+debug = false
+
+[profile.debug]
+debug = "full"
+
 [profile.release]
 panic = "abort"
 
