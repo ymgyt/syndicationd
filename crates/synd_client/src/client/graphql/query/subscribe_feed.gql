@@ -1,5 +1,5 @@
-mutation SubscribeFeed($input: SubscribeFeedInput!) {
-  subscribeFeed(input: $input) {
+mutation SubscribeFeed($input: SubscribeInput!) {
+  subscribeFeed: subscribe(input: $input) {
     status { code }
     url
     disposition
