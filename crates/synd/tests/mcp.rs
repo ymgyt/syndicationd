@@ -206,10 +206,7 @@ async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Res
     let first = format!("{origin}/first.xml");
     let second = format!("{origin}/second.xml");
     let mut events = client.watch_feed_events().await?;
-    assert!(matches!(
-        events.next_event().await?,
-        FeedEvent::FeedEventsReady
-    ));
+    assert!(matches!(events.next_event().await?, FeedEvent::EventsReady));
     for url in [&first, &second] {
         let response = peer.tool("subscribe_feed", json!({"url": url})).await?;
         assert_eq!(response, json!({"url": url, "disposition": "requested"}));
@@ -306,10 +303,7 @@ async fn check_timeline_entry_pages(
         );
     let server = tokio::spawn(async move { axum::serve(listener, feeds).await });
     let mut events = client.watch_feed_events().await?;
-    assert!(matches!(
-        events.next_event().await?,
-        FeedEvent::FeedEventsReady
-    ));
+    assert!(matches!(events.next_event().await?, FeedEvent::EventsReady));
     let timelines = client.list_timelines().await?;
     let selected = timelines
         .iter()
@@ -351,7 +345,7 @@ async fn check_timeline_entry_pages(
         match events.next_event().await? {
             FeedEvent::TimelineChanged(event) => break event,
             FeedEvent::SubscriptionStateChanged { .. } | FeedEvent::CrawlJobQueued { .. } => {}
-            FeedEvent::FeedEventsReady => anyhow::bail!("unexpected second FeedEventsReady"),
+            FeedEvent::EventsReady => anyhow::bail!("unexpected second EventsReady"),
         }
     };
     assert_eq!(

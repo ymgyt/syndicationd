@@ -5,8 +5,7 @@ use synd_feed::types::Time;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "__typename", rename_all_fields = "camelCase")]
 pub enum FeedEvent {
-    #[serde(alias = "EventsReady")]
-    FeedEventsReady,
+    EventsReady,
     TimelineChanged(TimelineChangeEvent),
     SubscriptionStateChanged {
         feed_url: FeedUrl,
@@ -37,7 +36,7 @@ mod tests {
     #[test]
     fn decodes_events_ready() {
         let event = serde_json::from_str::<FeedEvent>(r#"{"__typename":"EventsReady"}"#).unwrap();
-        assert!(matches!(event, FeedEvent::FeedEventsReady));
+        assert!(matches!(event, FeedEvent::EventsReady));
     }
 
     #[test]

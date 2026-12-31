@@ -118,7 +118,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
 
     // A reconnect while catching up must check once more for changes missed in the gap.
     let ready = Event::Feeds(FeedsEvent::Push {
-        event: FeedEvent::FeedEventsReady,
+        event: FeedEvent::EventsReady,
     });
     assert!(compositor.apply_event(&ready).operations.is_empty());
     assert!(matches!(

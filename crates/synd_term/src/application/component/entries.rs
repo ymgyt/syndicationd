@@ -252,7 +252,7 @@ impl Component<Components> for EntriesComponent {
         match event {
             Event::ApiAccessReady => effects.operation(self.open_initial_timeline()),
             Event::Feeds(FeedsEvent::Push {
-                event: payload::FeedEvent::FeedEventsReady,
+                event: payload::FeedEvent::EventsReady,
             }) => effects.operations(self.refresh_timeline()),
             Event::FeedFilterChanged {
                 requirement,
