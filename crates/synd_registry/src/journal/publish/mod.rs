@@ -3,5 +3,5 @@
 mod event;
 mod publisher;
 
-pub use event::{ApiEvent, ApiSubscriptionStateChanged, SubscriptionState};
+pub use event::ApiEvent;
 pub use publisher::{ApiEventPublisher, ApiEventRecvError, ApiEventSubscriber};

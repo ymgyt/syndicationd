@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::{TimelineId, feed::FeedUrl};
+use crate::{FeedId, SubscriptionId, TimelineId, feed::FeedUrl};
 
 /// A crawl job was queued for this feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,4 +24,20 @@ impl TimelineChanged {
             affected_timeline_ids,
         }
     }
+}
+
+/// A change to the subscription for a feed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubscriptionStateChanged {
+    pub feed_url: FeedUrl,
+    pub state: SubscriptionState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SubscriptionState {
+    Subscribed {
+        subscription_id: SubscriptionId,
+        feed_id: FeedId,
+        subscribed_at: Timestamp,
+    },
 }

@@ -1,13 +1,11 @@
 use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Union};
 use futures_util::{Stream, StreamExt as _, stream};
 use synd_domain::{
-    event::{CrawlJobQueued, TimelineChanged},
+    event::{self, CrawlJobQueued, TimelineChanged},
     feed::FeedUrl,
 };
 use synd_feed::types::Time;
-use synd_registry::journal::publish::{
-    self, ApiEvent, ApiEventRecvError, ApiSubscriptionStateChanged,
-};
+use synd_registry::journal::publish::{ApiEvent, ApiEventRecvError};
 
 use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
 
@@ -39,8 +37,8 @@ struct SubscriptionStateChanged {
     state: SubscriptionState,
 }
 
-impl From<ApiSubscriptionStateChanged> for SubscriptionStateChanged {
-    fn from(event: ApiSubscriptionStateChanged) -> Self {
+impl From<event::SubscriptionStateChanged> for SubscriptionStateChanged {
+    fn from(event: event::SubscriptionStateChanged) -> Self {
         Self {
             feed_url: Gql(event.feed_url),
             state: event.state.into(),
@@ -53,10 +51,10 @@ enum SubscriptionState {
     Subscribed(Subscribed),
 }
 
-impl From<publish::SubscriptionState> for SubscriptionState {
-    fn from(state: publish::SubscriptionState) -> Self {
+impl From<event::SubscriptionState> for SubscriptionState {
+    fn from(state: event::SubscriptionState) -> Self {
         match state {
-            publish::SubscriptionState::Subscribed {
+            event::SubscriptionState::Subscribed {
                 subscription_id,
                 feed_id,
                 subscribed_at,
