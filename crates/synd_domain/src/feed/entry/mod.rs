@@ -13,10 +13,16 @@ pub use id::{EmptyOriginalEntryId, EntryId, EntryIdError, InvalidEntryId, Origin
 /// An article with a stable position determined when first observed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    id: EntryId,
-    feed_id: FeedId,
+    ctx: EntryContext,
     inner: EntryInner,
-    order_time: Timestamp,
+}
+
+/// Identity and ordering assigned by synd when the article is first observed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryContext {
+    pub id: EntryId,
+    pub feed_id: FeedId,
+    pub order_time: Timestamp,
 }
 
 /// Article fields available from a single feed observation.
@@ -86,12 +92,20 @@ impl Entry {
             .published_at
             .or(inner.updated_at)
             .unwrap_or(observed_at);
-        Ok(Self {
+        let ctx = EntryContext {
             id,
             feed_id,
-            inner,
             order_time,
-        })
+        };
+        Ok(Self::new_unchecked(ctx, inner))
+    }
+
+    /// Restores an entry without recomputing its ID or ordering time.
+    ///
+    /// The caller must ensure that `ctx` belongs to the article in `inner`
+    /// and retains the ordering time assigned when it was first observed.
+    pub fn new_unchecked(ctx: EntryContext, inner: EntryInner) -> Self {
+        Self { ctx, inner }
     }
 
     /// Applies a later observation of the same article, preserving its ID and ordering time.
@@ -104,11 +118,11 @@ impl Entry {
     }
 
     pub fn id(&self) -> &EntryId {
-        &self.id
+        &self.ctx.id
     }
 
     pub fn feed_id(&self) -> FeedId {
-        self.feed_id
+        self.ctx.feed_id
     }
 
     pub fn original_id(&self) -> Option<&OriginalEntryId> {
@@ -116,7 +130,7 @@ impl Entry {
     }
 
     pub fn order_time(&self) -> Timestamp {
-        self.order_time
+        self.ctx.order_time
     }
 
     pub fn title(&self) -> Option<&Title> {
