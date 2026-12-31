@@ -16,22 +16,10 @@ use crate::gql::{RegistryLoader, adaptor::Gql};
 #[Object(name = "CrawlPolicy")]
 impl Gql<CrawlPolicy> {
     /// Seconds between scheduled crawls, or null when polling is disabled.
-    #[expect(
-        clippy::unused_async,
-        reason = "async-graphql requires an async resolver"
-    )]
-    async fn interval_seconds(&self) -> Result<Option<i64>> {
+    async fn interval_seconds(&self) -> Option<i64> {
         match self.0.polling {
-            PollingPolicy::Never => Ok(None),
-            PollingPolicy::Every(interval) => {
-                let duration = interval.duration();
-                if duration.subsec_nanos() != 0 {
-                    return Err(async_graphql::Error::new(
-                        "Polling interval is not a whole number of seconds",
-                    ));
-                }
-                Ok(Some(i64::try_from(duration.as_secs())?))
-            }
+            PollingPolicy::Never => None,
+            PollingPolicy::Every(interval) => Some(interval.seconds()),
         }
     }
 }

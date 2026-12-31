@@ -60,14 +60,9 @@ impl PollingPolicyInput {
                 let seconds = self.interval_seconds.ok_or_else(|| {
                     Error::new("intervalSeconds is required when polling policy kind is INTERVAL")
                 })?;
-                let seconds = u64::try_from(seconds)
-                    .map_err(|_| Error::new("intervalSeconds must be a positive integer"))?;
-                if seconds == 0 {
-                    return Err(Error::new("intervalSeconds must be greater than zero"));
-                }
-                let interval = PollingInterval::try_from(std::time::Duration::from_secs(seconds))
-                    .map_err(|err| Error::new(err.to_string()))?;
-                Ok(PollingPolicy::Every(interval))
+                PollingInterval::try_from(seconds)
+                    .map(PollingPolicy::Every)
+                    .map_err(|_| Error::new("intervalSeconds must be a positive integer"))
             }
         }
     }

@@ -104,15 +104,14 @@ impl CrawlDueInput {
             });
         };
 
+        let interval = Duration::from(interval);
         let finished_at = state.last.finished_at;
         let (next, reason) = if state.last.is_normal() {
-            let next = finished_at
-                .checked_add(interval.duration())
-                .unwrap_or(finished_at);
+            let next = finished_at.checked_add(interval).unwrap_or(finished_at);
             (next, DueReason::Periodic)
         } else {
             // Retry never waits longer than the regular cadence.
-            let delay = retry_backoff(state.health.failure_streak.value()).min(interval.duration());
+            let delay = retry_backoff(state.health.failure_streak.value()).min(interval);
             let mut next = finished_at.checked_add(delay).unwrap_or(finished_at);
             if let Some(retry_after) = state.last.retry_after {
                 next = next.max(retry_after);
@@ -219,7 +218,7 @@ mod tests {
     #[test]
     fn next_periodic_crawl_follows_last_finish() {
         let finished_at = now() - Duration::from_secs(1);
-        let interval = Duration::from_millis(1500);
+        let interval = Duration::from_secs(2);
         let decision =
             input(interval_policy(interval), Some(normal_state(finished_at))).evaluate(now());
 
