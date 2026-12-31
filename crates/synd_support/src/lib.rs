@@ -6,7 +6,5 @@ pub mod conf;
 pub mod dirs;
 pub mod fs;
 pub mod io;
-#[cfg(feature = "o11y")]
-pub mod o11y;
 pub mod prelude;
 pub mod time;

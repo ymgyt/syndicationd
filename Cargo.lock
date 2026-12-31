@@ -6481,6 +6481,7 @@ dependencies = [
  "synd-client",
  "synd-feed",
  "synd-mcp",
+ "synd-o11y",
  "synd-registry",
  "synd-runtime",
  "synd-support",
@@ -6509,9 +6510,9 @@ dependencies = [
  "serde_json",
  "synd-domain",
  "synd-feed",
+ "synd-o11y",
  "synd-protocol",
  "synd-registry",
- "synd-support",
  "thiserror 2.0.24",
  "tokio",
  "tokio-metrics",
@@ -6536,9 +6537,9 @@ dependencies = [
  "serde_json",
  "synd-domain",
  "synd-feed",
+ "synd-o11y",
  "synd-protocol",
  "synd-registry",
- "synd-support",
  "thiserror 2.0.24",
  "tokio",
  "tokio-tungstenite 0.30.0",
@@ -6618,6 +6619,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "synd-o11y"
+version = "0.4.0"
+dependencies = [
+ "axum",
+ "insta",
+ "jiff",
+ "opentelemetry",
+ "opentelemetry-appender-tracing",
+ "opentelemetry-http",
+ "opentelemetry-otlp",
+ "opentelemetry-proto",
+ "opentelemetry-semantic-conventions",
+ "opentelemetry-stdout",
+ "opentelemetry_sdk",
+ "rand 0.10.5",
+ "reqwest",
+ "serde",
+ "tokio",
+ "tonic",
+ "tracing",
+ "tracing-opentelemetry",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "synd-protocol"
 version = "0.4.0"
 dependencies = [
@@ -6681,30 +6707,14 @@ dependencies = [
 name = "synd-support"
 version = "0.4.0"
 dependencies = [
- "axum",
  "directories",
  "humantime",
- "insta",
  "jiff",
  "mockall",
- "opentelemetry",
- "opentelemetry-appender-tracing",
- "opentelemetry-http",
- "opentelemetry-otlp",
- "opentelemetry-proto",
- "opentelemetry-semantic-conventions",
- "opentelemetry-stdout",
- "opentelemetry_sdk",
- "rand 0.10.5",
- "reqwest",
  "serde",
  "serde_json",
  "supports-color",
- "tokio",
- "tonic",
  "tracing",
- "tracing-opentelemetry",
- "tracing-subscriber",
 ]
 
 [[package]]

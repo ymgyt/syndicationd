@@ -1,7 +1,7 @@
 ---
-source: crates/synd_support/src/o11y/tracing_subscriber/otel_trace/mod.rs
-description: trace resource
-expression: "req.resource_spans[0].resource"
+source: crates/synd_o11y/src/tracing_subscriber/otel_log/mod.rs
+description: " log 1 resource"
+expression: log1.resource
 ---
 attributes:
   - key: service.name

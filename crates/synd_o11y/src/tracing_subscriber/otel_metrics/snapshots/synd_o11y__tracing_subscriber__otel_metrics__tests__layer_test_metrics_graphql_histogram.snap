@@ -1,5 +1,5 @@
 ---
-source: crates/synd_support/src/o11y/tracing_subscriber/otel_metrics/mod.rs
+source: crates/synd_o11y/src/tracing_subscriber/otel_metrics/mod.rs
 description: graphql duration histogram metrics
 expression: req
 ---

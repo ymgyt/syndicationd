@@ -1,6 +1,4 @@
-//! syndicationd observability crate providing features
-//! related to tracing, opentelemetry, and other observability
-//! functionalities.
+//! Tracing, metrics, and OpenTelemetry propagation for syndicationd.
 #![warn(rustdoc::broken_intra_doc_links)]
 
 use ::opentelemetry::KeyValue;
@@ -9,7 +7,6 @@ pub mod health_check;
 pub mod opentelemetry;
 pub mod tracing_subscriber;
 
-pub use crate::{audit, audit_span, metric};
 pub use opentelemetry::OpenTelemetryGuard;
 pub use tracing_subscriber::opentelemetry_layer;
 

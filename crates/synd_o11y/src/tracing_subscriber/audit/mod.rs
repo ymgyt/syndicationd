@@ -16,19 +16,19 @@ mod macros {
     #[macro_export]
     macro_rules! audit_span {
         () => {
-            $crate::o11y::tracing_subscriber::audit::__tracing_info_span!(
-                target: $crate::o11y::tracing_subscriber::audit::Audit::TARGET,
-                $crate::o11y::tracing_subscriber::audit::Audit::SPAN_ROOT_NAME)
+            $crate::tracing_subscriber::audit::__tracing_info_span!(
+                target: $crate::tracing_subscriber::audit::Audit::TARGET,
+                $crate::tracing_subscriber::audit::Audit::SPAN_ROOT_NAME)
         };
     }
 
     #[macro_export]
     macro_rules! audit {
         ($($arg:tt)*) => {
-            $crate::o11y::tracing_subscriber::audit::__tracing_event!(
-                name: $crate::o11y::tracing_subscriber::audit::Audit::EVENT_NAME,
-                target: $crate::o11y::tracing_subscriber::audit::Audit::TARGET,
-                $crate::o11y::tracing_subscriber::audit::__TracingLevel::TRACE, $($arg)*)
+            $crate::tracing_subscriber::audit::__tracing_event!(
+                name: $crate::tracing_subscriber::audit::Audit::EVENT_NAME,
+                target: $crate::tracing_subscriber::audit::Audit::TARGET,
+                $crate::tracing_subscriber::audit::__TracingLevel::TRACE, $($arg)*)
         };
     }
 }
@@ -238,7 +238,7 @@ mod tests {
     mod usecase_authorize_scenario {
         use tracing::info_span;
 
-        use crate::o11y::{audit, audit_span, tracing_subscriber::audit::Audit};
+        use crate::{audit, audit_span, tracing_subscriber::audit::Audit};
 
         pub fn root() {
             let span = audit_span!();

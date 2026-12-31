@@ -17,7 +17,7 @@ version.workspace = true
 synd-client  = { workspace = true }
 synd-feed    = { workspace = true, features = ["jsonschema"] }
 synd-html    = { workspace = true }
-synd-support = { workspace = true, features = ["humantime", "conf", "o11y"] }
+synd-support = { workspace = true, features = ["humantime", "conf"] }
 
 anyhow               = { workspace = true }
 edit                 = "0.1.5"

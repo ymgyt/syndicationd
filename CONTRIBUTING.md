@@ -47,7 +47,8 @@ negotiation, and other cross-process protocol contracts here instead of in
 | Package             | Description                                                       |
 | ---                 | ---                                                               |
 | `synd`             | Binary composition root for CLI, configuration, and runtime setup |
-| `synd_support`     | Shared support helpers and observability utilities                |
+| `synd_support`     | Shared filesystem, configuration, and time helpers               |
+| `synd_o11y`        | Tracing, metrics, and OpenTelemetry propagation                    |
 | `synd_feed`        | Feed model, retrieval, and parsing                                |
 | `synd_html`        | Feed excerpts, article retrieval, and HTML extraction             |
 | `synd_protocol`    | Shared wire contracts for client/server session negotiation       |

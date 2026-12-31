@@ -17,9 +17,10 @@ version.workspace = true
 synd-client      = { workspace = true }
 synd-feed        = { workspace = true }
 synd-mcp         = { workspace = true }
+synd-o11y        = { workspace = true }
 synd-registry    = { workspace = true }
 synd-runtime     = { workspace = true }
-synd-support     = { workspace = true, features = ["conf", "humantime", "o11y"] }
+synd-support     = { workspace = true, features = ["conf", "humantime"] }
 synd-term        = { workspace = true }
 
 anyhow             = { workspace = true }

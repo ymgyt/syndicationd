@@ -4,7 +4,7 @@ use opentelemetry_sdk::{logs, trace};
 use tracing::Subscriber;
 use tracing_subscriber::{Layer, registry::LookupSpan};
 
-use crate::o11y::{OpenTelemetryGuard, tracing_subscriber::otel_metrics::metrics_event_filter};
+use crate::{OpenTelemetryGuard, tracing_subscriber::otel_metrics::metrics_event_filter};
 
 pub mod audit;
 pub mod initializer;
@@ -45,7 +45,7 @@ where
     S: Subscriber + for<'span> LookupSpan<'span>,
 {
     let endpoint = endpoint.into();
-    let resource = crate::o11y::opentelemetry::resource(service_name, service_version);
+    let resource = crate::opentelemetry::resource(service_name, service_version);
 
     let (trace_layer, tracer_provider) = {
         let trace_batch_config = trace::BatchConfigBuilder::default().build();

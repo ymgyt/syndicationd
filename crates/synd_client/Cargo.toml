@@ -15,9 +15,9 @@ version.workspace = true
 [dependencies]
 synd-domain   = { workspace = true }
 synd-feed     = { workspace = true }
+synd-o11y     = { workspace = true }
 synd-protocol = { workspace = true }
 synd-registry = { workspace = true }
-synd-support  = { workspace = true, features = ["o11y"] }
 
 bon               = { workspace = true }
 futures-util      = { workspace = true, features = ["sink"] }

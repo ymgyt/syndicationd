@@ -14,7 +14,7 @@ fn init_tracing(
     config: &ConfigResolver,
     command: &cli::Command,
 ) -> anyhow::Result<Option<WorkerGuard>> {
-    use synd_support::o11y::{
+    use synd_o11y::{
         opentelemetry::init_propagation, tracing_subscriber::otel_metrics::metrics_event_filter,
     };
     use tracing_subscriber::{

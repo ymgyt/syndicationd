@@ -15,9 +15,9 @@ version.workspace = true
 [dependencies]
 synd-domain      = { workspace = true }
 synd-feed        = { workspace = true, features = ["graphql"] }
+synd-o11y        = { workspace = true }
 synd-protocol    = { workspace = true }
 synd-registry    = { workspace = true }
-synd-support     = { workspace = true, features = ["o11y"] }
 
 async-graphql      = { workspace = true, features = ["dataloader", "tracing"] }
 async-graphql-axum = { version = "7.2.1" }
@@ -39,7 +39,7 @@ thiserror          = { workspace = true }
 integration = []
 # Enable graphql introspection
 introspection        = []
-opentelemetry-stdout = ["synd-support/opentelemetry-stdout"]
+opentelemetry-stdout = ["synd-o11y/opentelemetry-stdout"]
 
 [dev-dependencies]
 insta              = { workspace = true, features = ["yaml", "redactions"] }

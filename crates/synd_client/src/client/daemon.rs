@@ -1,5 +1,5 @@
+use synd_o11y::health_check::Health;
 use synd_protocol::daemon::DaemonStatusResponse;
-use synd_support::o11y::health_check::Health;
 
 use super::Client;
 use crate::SyndApiError;

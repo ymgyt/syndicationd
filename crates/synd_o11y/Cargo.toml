@@ -1,0 +1,42 @@
+[package]
+authors.workspace    = true
+categories.workspace = true
+edition.workspace    = true
+homepage.workspace   = true
+keywords.workspace   = true
+license.workspace    = true
+repository.workspace = true
+
+description = "Tracing and OpenTelemetry integration for syndicationd"
+name        = "synd-o11y"
+readme      = "README.md"
+version.workspace = true
+
+[dependencies]
+axum                               = { workspace = true }
+jiff                               = { workspace = true, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo", "tzdb-concatenated"] }
+opentelemetry                      = { version = "0.33.1" }
+opentelemetry-appender-tracing     = { version = "0.33.1", default-features = false }
+opentelemetry-http                 = { version = "0.33.1" }
+opentelemetry-otlp                 = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "logs", "grpc-tonic", "tls-ring"] }
+opentelemetry-semantic-conventions = { version = "0.33.1", features = ["semconv_experimental"] }
+opentelemetry-stdout               = { version = "0.33.2", optional = true, default-features = false, features = ["metrics"] }
+opentelemetry_sdk                  = { version = "0.33.1", features = ["logs", "rt-tokio"] }
+rand                               = { workspace = true }
+reqwest                            = { workspace = true }
+serde                              = { workspace = true, features = ["derive"] }
+tracing                            = { workspace = true }
+tracing-opentelemetry              = { version = "0.34.0" }
+tracing-subscriber                 = { workspace = true, features = ["registry", "fmt", "std"] }
+
+[features]
+opentelemetry-stdout = ["dep:opentelemetry-stdout"]
+
+[dev-dependencies]
+insta               = { workspace = true, features = ["yaml", "redactions"] }
+opentelemetry-proto = { version = "0.33.1", features = ["gen-tonic", "trace", "metrics", "logs", "with-serde"] }
+tokio               = { workspace = true, features = ["macros", "rt-multi-thread", "sync"] }
+tonic               = { version = "0.14.11", features = ["transport"] }
+
+[lints]
+workspace = true

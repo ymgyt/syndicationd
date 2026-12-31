@@ -1,7 +1,7 @@
 use jiff::ZonedDateTime;
 use tracing_subscriber::fmt::{format::Writer, time::FormatTime};
 
-use crate::o11y::{
+use crate::{
     OpenTelemetryGuard,
     opentelemetry::init_propagation,
     opentelemetry_layer,
