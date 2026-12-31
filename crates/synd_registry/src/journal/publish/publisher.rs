@@ -1,15 +1,15 @@
 use std::fmt;
 
+use synd_domain::event::Event;
 use tokio::sync::broadcast;
 use tracing::debug;
 
-use super::ApiEvent;
 use crate::journal::{Processor, ProcessorId, Sink};
 
 /// Broadcasts committed API events to all listeners.
 #[derive(Clone)]
 pub struct ApiEventPublisher {
-    sender: broadcast::Sender<ApiEvent>,
+    sender: broadcast::Sender<Event>,
 }
 
 impl ApiEventPublisher {
@@ -24,7 +24,7 @@ impl ApiEventPublisher {
         }
     }
 
-    pub fn publish(&self, event: ApiEvent) -> usize {
+    pub fn publish(&self, event: Event) -> usize {
         self.sender.send(event).unwrap_or_default()
     }
 }
@@ -42,7 +42,7 @@ impl Default for ApiEventPublisher {
 }
 
 impl Processor for ApiEventPublisher {
-    type Input = ApiEvent;
+    type Input = Event;
 
     fn id(&self) -> ProcessorId {
         ProcessorId::ApiEventPublisher
@@ -58,11 +58,11 @@ impl Sink for ApiEventPublisher {
 
 /// Receives API events from the registry.
 pub struct ApiEventSubscriber {
-    receiver: broadcast::Receiver<ApiEvent>,
+    receiver: broadcast::Receiver<Event>,
 }
 
 impl ApiEventSubscriber {
-    pub async fn recv(&mut self) -> Result<ApiEvent, ApiEventRecvError> {
+    pub async fn recv(&mut self) -> Result<Event, ApiEventRecvError> {
         self.receiver.recv().await.map_err(|err| match err {
             broadcast::error::RecvError::Closed => ApiEventRecvError::Closed,
             broadcast::error::RecvError::Lagged(skipped) => ApiEventRecvError::Lagged(skipped),

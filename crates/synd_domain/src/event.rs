@@ -3,6 +3,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{FeedId, SubscriptionId, TimelineId, feed::FeedUrl};
 
+/// Feed changes and crawl progress published to subscribers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Event {
+    TimelineChanged(TimelineChanged),
+    SubscriptionStateChanged(SubscriptionStateChanged),
+    CrawlJobQueued(CrawlJobQueued),
+}
+
 /// A crawl job was queued for this feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrawlJobQueued {

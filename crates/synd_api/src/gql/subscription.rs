@@ -5,28 +5,28 @@ use synd_domain::{
     feed::FeedUrl,
 };
 use synd_feed::types::Time;
-use synd_registry::journal::publish::{ApiEvent, ApiEventRecvError};
+use synd_registry::journal::publish::ApiEventRecvError;
 
 use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
 
 pub(crate) struct SubscriptionRoot;
 
 #[derive(Union)]
-enum FeedEvent {
+enum Event {
     FeedEventsReady(FeedEventsReady),
     TimelineChanged(Gql<TimelineChanged>),
     SubscriptionStateChanged(SubscriptionStateChanged),
     CrawlJobQueued(Gql<CrawlJobQueued>),
 }
 
-impl From<ApiEvent> for FeedEvent {
-    fn from(event: ApiEvent) -> Self {
+impl From<event::Event> for Event {
+    fn from(event: event::Event) -> Self {
         match event {
-            ApiEvent::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
-            ApiEvent::SubscriptionStateChanged(event) => {
+            event::Event::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
+            event::Event::SubscriptionStateChanged(event) => {
                 Self::SubscriptionStateChanged(event.into())
             }
-            ApiEvent::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
+            event::Event::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
         }
     }
 }
@@ -113,9 +113,9 @@ impl SubscriptionRoot {
         &self,
         cx: &Context<'_>,
         #[graphql(default)] include_ready: bool,
-    ) -> Result<impl Stream<Item = Result<FeedEvent>>> {
+    ) -> Result<impl Stream<Item = Result<Event>>> {
         let ready = include_ready.then(|| {
-            FeedEvent::FeedEventsReady(FeedEventsReady {
+            Event::FeedEventsReady(FeedEventsReady {
                 subscriber_id: ID(local_subscriber_id().as_str().to_owned()),
             })
         });
