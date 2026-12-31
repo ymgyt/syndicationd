@@ -2,6 +2,8 @@
 
 ## Development
 
+See [API design principles](docs/design.md) when changing mutations.
+
 syndicationd uses [Nix](https://nixos.org/) to prepare the development and CI
 toolchain. For installing Nix, refer to the
 [Nix install documentation](https://github.com/DeterminateSystems/nix-installer).
