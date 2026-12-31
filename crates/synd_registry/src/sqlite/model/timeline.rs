@@ -117,6 +117,7 @@ impl From<Timeline> for timeline::Timeline {
 #[derive(Debug, Model)]
 #[table = "timeline_entry"]
 #[key(partition = timeline_id, local = entry_id)]
+#[unique(timeline_id, seq)]
 pub(crate) struct TimelineEntry {
     timeline_id: TimelineId,
     #[belongs_to(key = timeline_id, references = id)]

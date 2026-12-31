@@ -1,0 +1,4 @@
+[migration]
+path = "db"
+prefix_style = "Sequential"
+flavor = "sqlite"
