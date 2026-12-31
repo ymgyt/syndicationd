@@ -5,6 +5,7 @@ use synd_domain::{
     feed::FeedUrl,
 };
 use synd_feed::types::Time;
+use synd_protocol::event::EventsReady;
 use synd_registry::journal::publish::ApiEventRecvError;
 
 use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
@@ -13,7 +14,7 @@ pub(crate) struct SubscriptionRoot;
 
 #[derive(Union)]
 enum Event {
-    FeedEventsReady(FeedEventsReady),
+    EventsReady(Gql<EventsReady>),
     TimelineChanged(Gql<TimelineChanged>),
     SubscriptionStateChanged(SubscriptionStateChanged),
     CrawlJobQueued(Gql<CrawlJobQueued>),
@@ -87,9 +88,11 @@ impl Gql<CrawlJobQueued> {
 }
 
 /// The subscriber's event receiver is registered. Changes missed before this point can now be read.
-#[derive(SimpleObject)]
-struct FeedEventsReady {
-    subscriber_id: ID,
+#[Object(name = "EventsReady")]
+impl Gql<EventsReady> {
+    async fn subscriber_id(&self) -> ID {
+        ID(self.0.subscriber_id.clone())
+    }
 }
 
 #[Object(name = "TimelineChanged")]
@@ -114,12 +117,12 @@ impl SubscriptionRoot {
         cx: &Context<'_>,
         #[graphql(default)] include_ready: bool,
     ) -> Result<impl Stream<Item = Result<Event>>> {
-        let ready = include_ready.then(|| {
-            Event::FeedEventsReady(FeedEventsReady {
-                subscriber_id: ID(local_subscriber_id().as_str().to_owned()),
-            })
-        });
         let subscriber = registry(cx).subscribe_events();
+        let ready = include_ready.then(|| {
+            Event::EventsReady(Gql(EventsReady {
+                subscriber_id: local_subscriber_id().as_str().to_owned(),
+            }))
+        });
 
         let events = stream::unfold(subscriber, move |mut subscriber| async move {
             match subscriber.recv().await {

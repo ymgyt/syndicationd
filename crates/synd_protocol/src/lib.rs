@@ -3,6 +3,7 @@
 
 pub mod capability;
 pub mod daemon;
+pub mod event;
 pub mod session;
 
 pub use capability::CapabilitySet;
