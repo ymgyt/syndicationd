@@ -15,11 +15,11 @@ version.workspace = true
 
 [dependencies]
 synd-client      = { workspace = true }
+synd-daemon      = { workspace = true }
 synd-feed        = { workspace = true }
 synd-mcp         = { workspace = true }
 synd-o11y        = { workspace = true }
 synd-registry    = { workspace = true }
-synd-runtime     = { workspace = true }
 synd-stdx        = { workspace = true, features = ["humantime"] }
 synd-term        = { workspace = true }
 

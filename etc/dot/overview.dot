@@ -58,7 +58,7 @@ digraph {
         color="#cbd5e1";
         style="rounded";
 
-        runtime [ label="synd_runtime\nsession acquisition" ];
+        runtime [ label="synd_daemon\nsession acquisition" ];
         session [ label="Session\nclient + close handle" ];
         client [ label="synd_client\nlocal API client" ];
         daemon [ label="singleton daemon\nsynd daemon serve" ];

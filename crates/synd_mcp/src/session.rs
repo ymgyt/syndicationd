@@ -1,7 +1,7 @@
 use std::mem;
 
 use synd_client::{Client, SyndApiError};
-use synd_runtime::{Error as RuntimeError, Runtime, Session};
+use synd_daemon::{Error as RuntimeError, Runtime, Session};
 use tokio::sync::Mutex;
 use tracing::warn;
 

@@ -925,7 +925,7 @@ mod tests {
             placement.root().path(),
             DaemonLaunchConfig::current(placement.root().path().join("daemon.log")),
         )
-        .with_api_timeout(Duration::from_secs(2), "synd-runtime-test")
+        .with_api_timeout(Duration::from_secs(2), "synd-daemon-test")
         .with_session_timeout(Duration::from_secs(2))
     }
 

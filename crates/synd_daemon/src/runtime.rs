@@ -194,7 +194,7 @@ mod tests {
                 tempdir.path().join("runtime"),
                 daemon.clone(),
             )
-            .with_api_timeout(Duration::from_secs(5), "synd-runtime-test")
+            .with_api_timeout(Duration::from_secs(5), "synd-daemon-test")
             .with_session_timeout(Duration::from_secs(5));
             let runtime = Runtime::try_new(config)?;
             assert_eq!(runtime.config().daemon(), &daemon);

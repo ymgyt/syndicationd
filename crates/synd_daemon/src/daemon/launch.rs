@@ -434,13 +434,13 @@ mod tests {
 
         #[test]
         fn includes_runtime_root() {
-            let environment = DaemonLaunchEnvironment::runtime_root(Path::new("/tmp/synd-runtime"));
+            let environment = DaemonLaunchEnvironment::runtime_root(Path::new("/tmp/synd-daemon"));
 
             assert_eq!(
                 environment.as_slice(),
                 [(
                     OsString::from(crate::placement::RUNTIME_ROOT_ENV),
-                    OsString::from("/tmp/synd-runtime"),
+                    OsString::from("/tmp/synd-daemon"),
                 )]
             );
         }

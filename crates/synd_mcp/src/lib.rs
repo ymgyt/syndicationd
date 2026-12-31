@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use synd_runtime::Runtime;
+use synd_daemon::Runtime;
 
 use self::{server::McpServer, session::McpSession};
 

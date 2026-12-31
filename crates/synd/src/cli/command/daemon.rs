@@ -2,7 +2,7 @@ use std::{io, path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
 use serde::Serialize;
-use synd_runtime::{
+use synd_daemon::{
     Daemon, DaemonConfig, DaemonIdleShutdownStatus, DaemonSessionStatus, DaemonState, DaemonStatus,
     RuntimeDatabase,
 };

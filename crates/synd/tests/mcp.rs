@@ -11,7 +11,7 @@ use synd_client::{
         TimelineId,
     },
 };
-use synd_runtime::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
+use synd_daemon::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
 use tokio::{
     io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines},
     net::TcpListener,

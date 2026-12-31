@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use synd_runtime::{
+use synd_daemon::{
     Daemon, DaemonConfig, DaemonLaunchConfig, DaemonState, Error, Runtime, RuntimeConfig,
     RuntimeDatabase,
 };
@@ -20,7 +20,7 @@ mod daemon_session {
         };
 
         #[tokio::test]
-        async fn waits_for_last_close() -> synd_runtime::Result<()> {
+        async fn waits_for_last_close() -> synd_daemon::Result<()> {
             let harness = DaemonSessionHarness::start().await?;
             let first = harness.first_runtime().acquire_session().await?;
             let second = harness.second_runtime().acquire_session().await?;
@@ -79,7 +79,7 @@ struct DaemonSessionHarness {
     first_runtime: Runtime,
     second_runtime: Runtime,
     endpoint: PathBuf,
-    daemon: JoinHandle<synd_runtime::Result<()>>,
+    daemon: JoinHandle<synd_daemon::Result<()>>,
 }
 
 impl DaemonSessionHarness {
@@ -89,7 +89,7 @@ impl DaemonSessionHarness {
     const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
     const WAIT_TIMEOUT: Duration = Duration::from_secs(30);
 
-    async fn start() -> synd_runtime::Result<Self> {
+    async fn start() -> synd_daemon::Result<Self> {
         let tempdir = tempfile::tempdir()?;
         let database = RuntimeDatabase::sqlite(tempdir.path().join("synd.db"));
         let runtime_root = tempdir.path().join("runtime");
@@ -121,13 +121,13 @@ impl DaemonSessionHarness {
         Ok(harness)
     }
 
-    fn runtime(database: RuntimeDatabase, runtime_root: &Path) -> synd_runtime::Result<Runtime> {
+    fn runtime(database: RuntimeDatabase, runtime_root: &Path) -> synd_daemon::Result<Runtime> {
         let config = RuntimeConfig::new(
             database,
             runtime_root,
             DaemonLaunchConfig::current(runtime_root.join("daemon.log")),
         )
-        .with_api_timeout(Self::REQUEST_TIMEOUT, "synd-runtime-daemon-session-test")
+        .with_api_timeout(Self::REQUEST_TIMEOUT, "synd-daemon-session-test")
         .with_session_timeout(Self::WAIT_TIMEOUT);
 
         Runtime::try_new(config)
@@ -141,7 +141,7 @@ impl DaemonSessionHarness {
         &self.second_runtime
     }
 
-    async fn wait_until_running(&mut self) -> synd_runtime::Result<()> {
+    async fn wait_until_running(&mut self) -> synd_daemon::Result<()> {
         let endpoint = self.endpoint.clone();
 
         tokio::select! {
@@ -157,7 +157,7 @@ impl DaemonSessionHarness {
         }
     }
 
-    async fn wait_until_stopped(&self) -> synd_runtime::Result<()> {
+    async fn wait_until_stopped(&self) -> synd_daemon::Result<()> {
         Self::wait_for_state(
             &self.first_runtime,
             DaemonState::NotRunning,
@@ -168,7 +168,7 @@ impl DaemonSessionHarness {
         .await
     }
 
-    async fn assert_running_after_idle_grace(&self) -> synd_runtime::Result<()> {
+    async fn assert_running_after_idle_grace(&self) -> synd_daemon::Result<()> {
         sleep(Self::IDLE_SHUTDOWN_GRACE * 2).await;
 
         let status = self.first_runtime.daemon().inspect().await?;
@@ -176,7 +176,7 @@ impl DaemonSessionHarness {
         Ok(())
     }
 
-    async fn assert_active_sessions(&self, expected: usize) -> synd_runtime::Result<()> {
+    async fn assert_active_sessions(&self, expected: usize) -> synd_daemon::Result<()> {
         let status = self.first_runtime.daemon().inspect().await?;
         let sessions = status
             .sessions()
@@ -196,7 +196,7 @@ impl DaemonSessionHarness {
         runtime: &Runtime,
         expected_state: DaemonState,
         timeout_error: Error,
-    ) -> synd_runtime::Result<()> {
+    ) -> synd_daemon::Result<()> {
         let deadline = Instant::now() + Self::WAIT_TIMEOUT;
 
         loop {
@@ -214,7 +214,7 @@ impl DaemonSessionHarness {
         }
     }
 
-    async fn finish(self) -> synd_runtime::Result<()> {
+    async fn finish(self) -> synd_daemon::Result<()> {
         let daemon = tokio::time::timeout(Self::WAIT_TIMEOUT, self.daemon)
             .await
             .expect("daemon serve task did not finish after endpoint stopped");

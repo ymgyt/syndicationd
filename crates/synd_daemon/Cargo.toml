@@ -8,7 +8,7 @@ license.workspace    = true
 repository.workspace = true
 
 description = "Runtime session and singleton daemon lifecycle for syndicationd"
-name        = "synd-runtime"
+name        = "synd-daemon"
 readme      = "README.md"
 version.workspace = true
 

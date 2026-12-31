@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use synd_client::Client;
-use synd_runtime::{
+use synd_daemon::{
     DaemonLaunchConfig, DaemonStatus, Runtime, RuntimeConfig, RuntimeDatabase, Session,
     ShutdownResult,
 };

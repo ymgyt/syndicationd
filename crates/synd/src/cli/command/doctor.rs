@@ -10,8 +10,8 @@ use std::os::unix::fs::FileTypeExt as _;
 
 use clap::Args;
 use serde::Serialize;
+use synd_daemon::{DaemonState, PlacementSummary, Runtime};
 use synd_registry::sqlite::Db;
-use synd_runtime::{DaemonState, PlacementSummary, Runtime};
 
 use crate::{cli::OutputFormat, config::ConfigResolver, runtime::FeedRuntime};
 
@@ -209,7 +209,7 @@ fn existing_parent(
 
 struct RuntimeDoctorReport {
     placement: PlacementSummary,
-    daemon_status: synd_runtime::Result<synd_runtime::DaemonStatus>,
+    daemon_status: synd_daemon::Result<synd_daemon::DaemonStatus>,
     log_file: PathBuf,
 }
 
@@ -230,7 +230,7 @@ impl RuntimeDoctorReport {
             .daemon_status
             .as_ref()
             .ok()
-            .map(synd_runtime::DaemonStatus::state);
+            .map(synd_daemon::DaemonStatus::state);
         let mut checks = vec![
             self.runtime_instance_check(),
             self.runtime_root_check(),
@@ -441,7 +441,7 @@ fn missing_check(
 
 #[cfg(test)]
 mod tests {
-    use synd_runtime::{DaemonLaunchConfig, RuntimeConfig, RuntimeDatabase};
+    use synd_daemon::{DaemonLaunchConfig, RuntimeConfig, RuntimeDatabase};
     use tempfile::TempDir;
 
     use super::*;
@@ -517,7 +517,7 @@ mod tests {
         let endpoint = placement.endpoint().to_path_buf();
         let report = RuntimeDoctorReport {
             placement,
-            daemon_status: Err(synd_runtime::Error::EndpointUnavailable {
+            daemon_status: Err(synd_daemon::Error::EndpointUnavailable {
                 context: "test",
                 endpoint,
             }),

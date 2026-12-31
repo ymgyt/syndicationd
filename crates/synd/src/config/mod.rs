@@ -47,13 +47,13 @@ pub mod daemon {
     use std::time::Duration;
 
     pub fn default_session_lease_duration() -> Duration {
-        synd_runtime::DaemonSessionConfig::default()
+        synd_daemon::DaemonSessionConfig::default()
             .lease_policy()
             .lease_duration()
     }
 
     pub fn default_session_idle_shutdown_grace() -> Duration {
-        synd_runtime::DaemonSessionConfig::default().idle_shutdown_grace()
+        synd_daemon::DaemonSessionConfig::default().idle_shutdown_grace()
     }
 }
 

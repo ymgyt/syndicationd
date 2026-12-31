@@ -20,10 +20,10 @@ nix develop
 
 This diagram describes runtime interaction, not crate dependencies. For normal
 development and user workflows, `synd` is the composition root. It resolves
-CLI/configuration, asks `synd_runtime` to acquire a session, then either starts
+CLI/configuration, asks `synd_daemon` to acquire a session, then either starts
 `synd_term` for interactive use or runs a feed CLI subcommand.
 
-`synd_runtime` owns the local daemon lifecycle. It resolves a runtime instance
+`synd_daemon` owns the local daemon lifecycle. It resolves a runtime instance
 from the configured SQLite database, serializes daemon startup with an instance
 lock, starts or replaces the singleton daemon when needed, connects over the
 platform runtime endpoint, and opens/closes protocol sessions. Platform-specific
@@ -55,7 +55,7 @@ negotiation, and other cross-process protocol contracts here instead of in
 | `synd_registry`    | Feed registry, subscription commands, event processing, and SQLite storage |
 | `synd_api`         | GraphQL/local API server and daemon session endpoints             |
 | `synd_client`      | Typed API client, GraphQL operations, and session protocol calls   |
-| `synd_runtime`     | Runtime session acquisition and singleton daemon lifecycle        |
+| `synd_daemon`      | Runtime session acquisition and singleton daemon lifecycle        |
 | `synd_term`        | TUI application and event loop                                    |
 
 ### Running Locally

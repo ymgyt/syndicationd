@@ -431,7 +431,7 @@ mod tests {
                         DaemonLaunchLog::file(root.join("daemon.log")),
                     ),
                 )
-                .with_api_timeout(Duration::from_secs(2), "synd-runtime-test")
+                .with_api_timeout(Duration::from_secs(2), "synd-daemon-test")
                 .with_session(session_config);
                 match config.session_requirements {
                     Some(requirements) => runtime_config.with_requirements(requirements),

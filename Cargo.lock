@@ -6465,11 +6465,11 @@ dependencies = [
  "serde",
  "serde_json",
  "synd-client",
+ "synd-daemon",
  "synd-feed",
  "synd-mcp",
  "synd-o11y",
  "synd-registry",
- "synd-runtime",
  "synd-stdx",
  "synd-term",
  "tempfile",
@@ -6536,6 +6536,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "synd-daemon"
+version = "0.4.0"
+dependencies = [
+ "rustix 1.1.7",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "synd-api",
+ "synd-client",
+ "synd-protocol",
+ "synd-registry",
+ "synd-stdx",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "synd-domain"
 version = "0.4.0"
 dependencies = [
@@ -6595,9 +6615,9 @@ dependencies = [
  "schemars",
  "serde",
  "synd-client",
+ "synd-daemon",
  "synd-feed",
  "synd-html",
- "synd-runtime",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -6667,26 +6687,6 @@ dependencies = [
  "url",
  "uuid",
  "zstd",
-]
-
-[[package]]
-name = "synd-runtime"
-version = "0.4.0"
-dependencies = [
- "rustix 1.1.7",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "synd-api",
- "synd-client",
- "synd-protocol",
- "synd-registry",
- "synd-stdx",
- "tempfile",
- "thiserror 2.0.24",
- "tokio",
- "tracing",
- "url",
 ]
 
 [[package]]
