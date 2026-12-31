@@ -57,7 +57,7 @@ impl EventEncoding for Event {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{event::SubscribedEvent, subscription::SubscriberId};
+    use crate::event::SubscribedEvent;
     use jiff::Timestamp;
     use synd_domain::{SubscriptionId, feed::FeedUrl};
 
@@ -78,7 +78,10 @@ mod tests {
         else {
             panic!("expected a timeline change");
         };
-        assert_eq!(event.subscriber_id, SubscriberId::new("reader"));
+        assert_eq!(
+            event.affected_feeds,
+            [FeedUrl::parse("https://example.com/feed.xml").unwrap()]
+        );
         assert_eq!(event.affected_timeline_ids, []);
     }
 

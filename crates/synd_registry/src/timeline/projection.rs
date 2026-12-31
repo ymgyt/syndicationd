@@ -393,12 +393,8 @@ impl TimelineInvalidations {
         self.changes
             .into_iter()
             .map(|change| {
-                TimelineChangedEvent::new(
-                    change.subscriber_id,
-                    change.affected_feeds,
-                    change.affected_timeline_ids,
-                )
-                .into()
+                TimelineChangedEvent::new(change.affected_feeds, change.affected_timeline_ids)
+                    .into()
             })
             .collect()
     }
@@ -442,8 +438,8 @@ mod tests {
         );
         invalidations.mark(subscriber_a.clone(), a1, feed_a.clone());
         invalidations.mark(subscriber_a.clone(), a2, feed_a.clone());
-        invalidations.mark(subscriber_a.clone(), a1, feed_a.clone());
-        invalidations.mark(subscriber_b.clone(), b, feed_b.clone());
+        invalidations.mark(subscriber_a, a1, feed_a.clone());
+        invalidations.mark(subscriber_b, b, feed_b.clone());
 
         let events = invalidations.into_events();
         assert_eq!(events.len(), 2);
@@ -453,11 +449,9 @@ mod tests {
         let Event::TimelineChanged(event_b) = &events[1] else {
             panic!("expected timeline changed event");
         };
-        assert_eq!(event_a.subscriber_id, subscriber_a);
         assert_eq!(event_a.affected_feeds, vec![feed_a]);
         assert_eq!(event_a.affected_timeline_ids, [a1, a2]);
         assert_eq!(event_b.affected_timeline_ids, [b]);
-        assert_eq!(event_b.subscriber_id, subscriber_b);
         assert_eq!(event_b.affected_feeds, vec![feed_b]);
     }
 }

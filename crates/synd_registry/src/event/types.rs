@@ -16,7 +16,6 @@ use crate::{
         request::CrawlRequestId,
     },
     feed::{Feed, FeedId},
-    subscription::SubscriberId,
 };
 
 /// A typed fact recorded in the registry event journal.
@@ -334,10 +333,9 @@ pub struct TimelineDeletedEvent {
     pub timeline_id: TimelineId,
 }
 
-/// Timeline membership changed for a subscriber.
+/// Timeline membership changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineChangedEvent {
-    pub subscriber_id: SubscriberId,
     pub affected_feeds: Vec<FeedUrl>,
     /// Empty for journal events written before timeline IDs were recorded.
     #[serde(default)]
@@ -345,13 +343,8 @@ pub struct TimelineChangedEvent {
 }
 
 impl TimelineChangedEvent {
-    pub fn new(
-        subscriber_id: SubscriberId,
-        affected_feeds: Vec<FeedUrl>,
-        affected_timeline_ids: Vec<TimelineId>,
-    ) -> Self {
+    pub fn new(affected_feeds: Vec<FeedUrl>, affected_timeline_ids: Vec<TimelineId>) -> Self {
         Self {
-            subscriber_id,
             affected_feeds,
             affected_timeline_ids,
         }
