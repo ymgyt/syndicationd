@@ -126,15 +126,16 @@ impl Db {
         .await
     }
 
-    #[expect(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "pending SQLite timeline reads"
-    )]
+    /// Lists active timelines in ascending name order.
     pub(crate) async fn list_timelines(&self) -> RegistryDbResult<Vec<Timeline>> {
-        Err(RegistryDbError::Permanent(
-            "listing timelines is not yet implemented".into(),
-        ))
+        self.with_read_tx(async |tx| {
+            let rows = model::Timeline::active()
+                .order_by(model::Timeline::fields().name().asc())
+                .exec(&mut tx.inner)
+                .await?;
+            Ok(rows.into_iter().map(Timeline::from).collect())
+        })
+        .await
     }
 
     #[expect(
