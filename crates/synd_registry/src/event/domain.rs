@@ -2,7 +2,7 @@ use derive_more::From;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
-use synd_domain::timeline::TimelineName;
+use synd_domain::{Subscription, SubscriptionId, timeline::TimelineName};
 use synd_feed::{entry::EntryId, types::FeedUrl};
 
 use crate::{
@@ -153,25 +153,17 @@ impl SubEvent {
 /// A subscription relation was created and became active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscribedEvent {
+    pub subscription_id: SubscriptionId,
     pub feed_id: FeedId,
-    /// The subscription relation that was created.
-    pub subscription: SubscriptionKey,
-    pub attrs: FeedSubscriptionAttrs,
     pub subscribed_at: Timestamp,
 }
 
-impl SubscribedEvent {
-    pub fn new(
-        feed_id: FeedId,
-        subscription: SubscriptionKey,
-        attrs: FeedSubscriptionAttrs,
-        subscribed_at: Timestamp,
-    ) -> Self {
+impl From<&Subscription> for SubscribedEvent {
+    fn from(subscription: &Subscription) -> Self {
         Self {
-            feed_id,
-            subscription,
-            attrs,
-            subscribed_at,
+            subscription_id: subscription.id,
+            feed_id: subscription.feed_id,
+            subscribed_at: subscription.subscribed_at,
         }
     }
 }
