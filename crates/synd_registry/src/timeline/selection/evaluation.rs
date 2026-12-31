@@ -1,12 +1,12 @@
-use std::{collections::BTreeSet, sync::Arc};
+use std::collections::BTreeSet;
 
-use cel::{Context, ExecutionError, SerializationError, Value, objects::ValueType};
+use cel::{ExecutionError, SerializationError, Value, objects::ValueType};
 use serde::Serialize;
 use synd_domain::labels::Labels;
 use synd_domain::{Entry, feed::entry::Category};
 use thiserror::Error;
 
-use super::CompiledFilter;
+use super::TimelineSelection;
 
 /// Feed variables available through the subscription.
 #[derive(Clone, Debug, Serialize)]
@@ -14,10 +14,14 @@ pub struct FilterContext {
     pub labels: Labels,
 }
 
-impl CompiledFilter {
-    pub fn matches(&self, feed: &FilterContext, entry: &Entry) -> Result<bool, EvaluationError> {
-        let mut context = Context::with_env(Arc::clone(&self.env));
-        context.add_variable("feed", feed)?;
+impl TimelineSelection {
+    pub(super) fn filter(
+        &self,
+        ctx: &FilterContext,
+        entry: &Entry,
+    ) -> Result<bool, EvaluationError> {
+        let mut context = self.program.context();
+        context.add_variable("feed", ctx)?;
         context.add_variable(
             "entry",
             EntryInput {
@@ -37,7 +41,7 @@ struct EntryInput<'a> {
 }
 
 #[derive(Debug, Error)]
-pub enum EvaluationError {
+pub(super) enum EvaluationError {
     #[error("failed to bind timeline filter input: {0}")]
     InvalidInput(#[from] SerializationError),
     #[error(transparent)]
@@ -49,16 +53,25 @@ pub enum EvaluationError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cel::FilterCompiler;
+    use crate::{
+        cel::FilterCompiler,
+        timeline::{Timeline, TimelineId},
+    };
     use synd_domain::{
         EntryId, FeedId,
         feed::entry::{EntryContext, EntryInner, OrderTime},
+        timeline::Filter,
     };
 
     #[tokio::test]
     async fn matches_publisher_categories_by_term() {
-        let expression = FilterCompiler::default()
-            .compile(&"entry.categories.exists(c, c.term == 'rust')".into())
+        let timeline = Timeline {
+            id: TimelineId::generate(),
+            name: "Rust".to_owned().into(),
+            filter: Filter::new_unchecked("entry.categories.exists(c, c.term == 'rust')".into()),
+            last_seq: 0,
+        };
+        let selection = TimelineSelection::prepare(&timeline, &FilterCompiler::default())
             .await
             .unwrap();
         let feed = FilterContext {
@@ -82,13 +95,13 @@ mod tests {
             order_time: OrderTime::resolve(&inner, jiff::Timestamp::UNIX_EPOCH),
         };
         assert!(
-            !expression
-                .matches(&feed, &Entry::new(ctx.clone(), inner.clone()))
+            !selection
+                .filter(&feed, &Entry::new(ctx.clone(), inner.clone()))
                 .unwrap()
         );
         inner
             .categories
             .insert(Category::new("rust".into(), None, None).unwrap());
-        assert!(expression.matches(&feed, &Entry::new(ctx, inner)).unwrap());
+        assert!(selection.filter(&feed, &Entry::new(ctx, inner)).unwrap());
     }
 }

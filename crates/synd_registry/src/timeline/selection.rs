@@ -6,11 +6,14 @@ use std::{
 use synd_domain::{Entry, EntryId, feed::FeedUrl};
 use tracing::warn;
 
-use super::TimelineId;
+use super::{Timeline, TimelineId};
 use crate::{
-    cel::{CompiledFilter, FilterContext},
+    cel::{CelProgram, FilterCompileError, FilterCompiler},
     event::{EntryChangedEvent, EntryDiscoveredEvent},
 };
+
+mod evaluation;
+pub use evaluation::FilterContext;
 
 pub type FilterContexts = HashMap<FeedUrl, FilterContext>;
 pub type SelectionEntries = HashMap<EntryId, (FeedUrl, Entry)>;
@@ -61,21 +64,19 @@ impl<'a> EntrySelection<'a> {
         let Some(entry) = context.entry(self.feed_url, self.entry_id) else {
             return changes;
         };
-        let Some(feed_context) = context.subscriptions.get(self.feed_url) else {
+        let Some(ctx) = context.subscriptions.get(self.feed_url) else {
             return changes;
         };
         for timeline in context.timelines {
-            let matched = match timeline.filter.matches(feed_context, entry) {
+            let id = timeline.timeline_id;
+            let matched = match timeline.filter(ctx, entry) {
                 Ok(matched) => matched,
                 Err(error) => {
-                    warn!(%error, entry_id = %self.entry_id, timeline_id = %timeline.id, "skipping timeline filter for entry");
+                    warn!(%error, entry_id = %self.entry_id, timeline_id = %id, "skipping timeline filter for entry");
                     continue;
                 }
             };
-            if let Some(change) =
-                self.revision
-                    .change(timeline.id, present.contains(&timeline.id), matched)
-            {
+            if let Some(change) = self.revision.change(id, present.contains(&id), matched) {
                 changes.push(change);
             }
         }
@@ -87,20 +88,33 @@ impl<'a> EntrySelection<'a> {
 pub(super) struct SelectionContext<'a> {
     entries: SelectionEntries,
     subscriptions: FilterContexts,
-    timelines: &'a [SelectionTimeline],
+    timelines: &'a [TimelineSelection],
 }
 
-#[derive(Clone)]
-pub(super) struct SelectionTimeline {
-    pub id: TimelineId,
-    pub filter: Arc<CompiledFilter>,
+/// Evaluates the membership rule of one timeline for a batch of entries.
+pub(super) struct TimelineSelection {
+    timeline_id: TimelineId,
+    program: Arc<CelProgram>,
+}
+
+impl TimelineSelection {
+    pub(super) async fn prepare(
+        timeline: &Timeline,
+        compiler: &FilterCompiler,
+    ) -> Result<Self, FilterCompileError> {
+        let program = compiler.compile(timeline.filter.expression()).await?;
+        Ok(Self {
+            timeline_id: timeline.id,
+            program,
+        })
+    }
 }
 
 impl<'a> SelectionContext<'a> {
     pub(super) fn new(
         entries: SelectionEntries,
         subscriptions: FilterContexts,
-        timelines: &'a [SelectionTimeline],
+        timelines: &'a [TimelineSelection],
     ) -> Self {
         Self {
             entries,

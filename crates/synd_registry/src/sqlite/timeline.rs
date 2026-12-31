@@ -11,9 +11,9 @@ use super::{
 };
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
-    cel::FilterContext,
     timeline::{
-        self, EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, TimelineId,
+        self, EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
+        TimelineId,
     },
 };
 

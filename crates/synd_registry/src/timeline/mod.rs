@@ -12,7 +12,9 @@ pub use crate::command::UpdateTimelineCommand;
 pub use create::CreateParams;
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
-pub use selection::{EntryMemberships, FilterContexts, MembershipChange, SelectionEntries};
+pub use selection::{
+    EntryMemberships, FilterContext, FilterContexts, MembershipChange, SelectionEntries,
+};
 
 /// A named timeline and the filter that determines its entries.
 #[derive(Debug, Clone, PartialEq, Eq)]

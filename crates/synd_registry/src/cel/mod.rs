@@ -1,18 +1,24 @@
 use std::sync::Arc;
 
-use cel::{Env, ParseErrors, Program};
+use cel::{Context, Env, ExecutionError, ParseErrors, Program, Value};
 use moka::future::Cache;
 use synd_domain::timeline::{CelCompiler, CelSrc};
 use thiserror::Error;
 
-mod evaluation;
-
-pub use evaluation::{EvaluationError, FilterContext};
-
-/// A timeline membership expression compiled in its CEL environment.
-pub struct CompiledFilter {
+/// A compiled CEL program and its execution environment.
+pub struct CelProgram {
     env: Arc<Env>,
     program: Program,
+}
+
+impl CelProgram {
+    pub(crate) fn context(&self) -> Context<'static, 'static> {
+        Context::with_env(Arc::clone(&self.env))
+    }
+
+    pub(crate) fn execute(&self, context: &Context) -> Result<Value, ExecutionError> {
+        self.program.execute(context)
+    }
 }
 
 #[derive(Debug, Error)]
@@ -23,24 +29,24 @@ pub struct FilterCompileError(#[source] Arc<ParseErrors>);
 #[derive(Clone)]
 pub struct FilterCompiler {
     env: Arc<Env>,
-    filters: Cache<CelSrc, Arc<CompiledFilter>>,
+    programs: Cache<CelSrc, Arc<CelProgram>>,
 }
 
 impl Default for FilterCompiler {
     fn default() -> Self {
         Self {
             env: Arc::new(Env::stdlib().with_optional_support(true)),
-            filters: Cache::new(1024),
+            programs: Cache::new(1024),
         }
     }
 }
 
 impl FilterCompiler {
-    pub async fn compile(&self, src: &CelSrc) -> Result<Arc<CompiledFilter>, FilterCompileError> {
-        self.filters
+    pub async fn compile(&self, src: &CelSrc) -> Result<Arc<CelProgram>, FilterCompileError> {
+        self.programs
             .try_get_with_by_ref(src, async {
                 let program = self.env.compile(src.as_str())?;
-                Ok(Arc::new(CompiledFilter {
+                Ok(Arc::new(CelProgram {
                     env: Arc::clone(&self.env),
                     program,
                 }))

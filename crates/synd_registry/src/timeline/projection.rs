@@ -6,7 +6,7 @@ use tracing::warn;
 
 use super::{
     EntryMemberships, MembershipChange, Timeline, TimelineId,
-    selection::{EntrySelection, SelectionContext, SelectionTimeline},
+    selection::{EntrySelection, SelectionContext, TimelineSelection},
 };
 use crate::{
     cel::FilterCompiler,
@@ -89,7 +89,7 @@ impl TimelineProj {
         let Some(timeline) = tx.find_timeline(timeline_id).await? else {
             return Ok(());
         };
-        let timelines = self.compile_timelines([timeline]).await;
+        let timelines = self.prepare_timelines([timeline]).await;
         if timelines.is_empty() {
             return Ok(());
         }
@@ -108,7 +108,7 @@ impl TimelineProj {
         feed_id: FeedId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let timelines = self.compile_timelines(tx.all_timelines().await?).await;
+        let timelines = self.prepare_timelines(tx.all_timelines().await?).await;
         if timelines.is_empty() {
             return Ok(());
         }
@@ -126,7 +126,7 @@ impl TimelineProj {
         &self,
         tx: &mut Transaction<'_>,
         mut entries: impl Iterator<Item = EntrySelection<'a>>,
-        timelines: &[SelectionTimeline],
+        timelines: &[TimelineSelection],
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
         // Bound the number of full entry documents loaded at once during catch-up.
@@ -161,7 +161,7 @@ impl TimelineProj {
         entries: &[EntrySelection<'_>],
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let timelines = self.compile_timelines(tx.all_timelines().await?).await;
+        let timelines = self.prepare_timelines(tx.all_timelines().await?).await;
         self.project_entries(tx, entries, &timelines, invalidations)
             .await
     }
@@ -170,7 +170,7 @@ impl TimelineProj {
         &self,
         tx: &mut Transaction<'_>,
         entries: &[EntrySelection<'_>],
-        timelines: &[SelectionTimeline],
+        timelines: &[TimelineSelection],
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
         let (context, mut memberships) = Self::prepare_selection(tx, entries, timelines).await?;
@@ -191,7 +191,7 @@ impl TimelineProj {
     async fn prepare_selection<'a>(
         tx: &mut Transaction<'_>,
         entries: &[EntrySelection<'_>],
-        timelines: &'a [SelectionTimeline],
+        timelines: &'a [TimelineSelection],
     ) -> ProcessorResult<(SelectionContext<'a>, EntryMemberships)> {
         let (feeds, ids): (HashSet<_>, HashSet<_>) = entries
             .iter()
@@ -209,21 +209,20 @@ impl TimelineProj {
         ))
     }
 
-    async fn compile_timelines(
+    async fn prepare_timelines(
         &self,
         timelines: impl IntoIterator<Item = Timeline>,
-    ) -> Vec<SelectionTimeline> {
-        let mut compiled = Vec::new();
+    ) -> Vec<TimelineSelection> {
+        let mut selections = Vec::new();
         for timeline in timelines {
-            let id = timeline.id;
-            match self.compiler.compile(timeline.filter.expression()).await {
-                Ok(filter) => {
-                    compiled.push(SelectionTimeline { id, filter });
+            match TimelineSelection::prepare(&timeline, &self.compiler).await {
+                Ok(selection) => selections.push(selection),
+                Err(error) => {
+                    warn!(%error, timeline_id = %timeline.id, "skipping invalid timeline filter");
                 }
-                Err(error) => warn!(%error, timeline_id = %id, "skipping invalid timeline filter"),
             }
         }
-        compiled
+        selections
     }
 
     async fn project_entry(
