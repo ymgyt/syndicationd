@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use jiff::Timestamp;
 use synd_domain::{FeedId, feed::FeedUrl};
@@ -89,13 +89,12 @@ impl TimelineProj {
         let Some(timeline) = tx.find_timeline(timeline_id).await? else {
             return Ok(());
         };
-        let subscriber_id = timeline.subscriber_id.clone();
         let timelines = self.compile_timelines([timeline]).await;
         if timelines.is_empty() {
             return Ok(());
         }
 
-        let catalog = tx.subscribed_entry_ids(&subscriber_id).await?;
+        let catalog = tx.subscribed_entry_ids().await?;
         let entries = catalog
             .iter()
             .map(|(feed, id)| EntrySelection::existing(feed, id));
@@ -127,7 +126,7 @@ impl TimelineProj {
         &self,
         tx: &mut Transaction<'_>,
         mut entries: impl Iterator<Item = EntrySelection<'a>>,
-        timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
+        timelines: &[SelectionTimeline],
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
         // Bound the number of full entry documents loaded at once during catch-up.
@@ -172,7 +171,7 @@ impl TimelineProj {
         &self,
         tx: &mut Transaction<'_>,
         entries: &[EntrySelection<'_>],
-        timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
+        timelines: &[SelectionTimeline],
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
         let (context, mut memberships) = Self::prepare_selection(tx, entries, timelines).await?;
@@ -190,11 +189,11 @@ impl TimelineProj {
         Ok(())
     }
 
-    async fn prepare_selection(
+    async fn prepare_selection<'a>(
         tx: &mut Transaction<'_>,
         entries: &[EntrySelection<'_>],
-        timelines: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
-    ) -> ProcessorResult<(SelectionContext, EntryMemberships)> {
+        timelines: &'a [SelectionTimeline],
+    ) -> ProcessorResult<(SelectionContext<'a>, EntryMemberships)> {
         let (feeds, ids): (HashSet<_>, HashSet<_>) = entries
             .iter()
             .map(|entry| (entry.feed_url, entry.entry_id))
@@ -214,32 +213,28 @@ impl TimelineProj {
     async fn compile_timelines(
         &self,
         timelines: impl IntoIterator<Item = Timeline>,
-    ) -> HashMap<SubscriberId, Vec<SelectionTimeline>> {
-        let mut by_subscriber: HashMap<_, Vec<_>> = HashMap::new();
+    ) -> Vec<SelectionTimeline> {
+        let mut compiled = Vec::new();
         for timeline in timelines {
             let id = timeline.id;
             match self.compiler.compile(&timeline.filter.expression).await {
                 Ok(filter) => {
-                    let subscriber_id = timeline.subscriber_id;
-                    by_subscriber
-                        .entry(subscriber_id.clone())
-                        .or_default()
-                        .push(SelectionTimeline {
-                            id,
-                            subscriber_id,
-                            filter,
-                        });
+                    compiled.push(SelectionTimeline {
+                        id,
+                        subscriber_id: timeline.subscriber_id,
+                        filter,
+                    });
                 }
                 Err(error) => warn!(%error, timeline_id = %id, "skipping invalid timeline filter"),
             }
         }
-        by_subscriber
+        compiled
     }
 
     async fn project_entry(
         tx: &mut Transaction<'_>,
         entry: &EntrySelection<'_>,
-        context: &SelectionContext,
+        context: &SelectionContext<'_>,
         present: &mut HashSet<TimelineId>,
     ) -> ProcessorResult<Vec<(SubscriberId, TimelineId)>> {
         let (changes, affected_timelines) = entry.changes(context, present);

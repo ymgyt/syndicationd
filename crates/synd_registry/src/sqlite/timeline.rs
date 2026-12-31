@@ -89,14 +89,8 @@ impl Transaction<'_> {
 
     pub(crate) async fn subscribed_entry_ids(
         &mut self,
-        subscriber_id: &SubscriberId,
     ) -> RegistryDbResult<Vec<(FeedUrl, EntryId)>> {
-        let feeds = Subscription::filter(
-            Subscription::fields()
-                .subscriber_id()
-                .eq(subscriber_id.as_str()),
-        )
-        .select(Subscription::fields().feed_id());
+        let feeds = Subscription::all().select(Subscription::fields().feed_id());
         let rows = Entry::filter(Entry::fields().feed_id().in_query(feeds))
             .order_by(Entry::fields().feed().url().asc())
             .order_by(Entry::fields().id().asc())
@@ -134,25 +128,15 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<FilterContexts> {
         let mut contexts = FilterContexts::new();
         for urls in urls.chunks(CHUNK_SIZE) {
-            let feeds = Feed::for_urls(urls)
-                .include(Feed::fields().subscriptions())
+            let feeds = Feed::for_urls(urls).select(Feed::fields().id());
+            let fields = Subscription::fields();
+            let rows = Subscription::filter(fields.feed_id().in_query(feeds))
+                .select((fields.feed().url(), fields.labels()))
                 .exec(&mut self.inner)
                 .await?;
-            for feed in feeds {
-                let subscriptions = feed.subscriptions.into_inner();
-                if subscriptions.is_empty() {
-                    continue;
-                }
-                let url = FeedUrl::parse(&feed.url).map_err(RegistryDbError::permanent)?;
-                let subscribers = contexts.entry(url).or_default();
-                for subscription in subscriptions {
-                    subscribers.insert(
-                        SubscriberId::new(subscription.subscriber_id),
-                        FilterContext {
-                            labels: subscription.labels.0,
-                        },
-                    );
-                }
+            for (url, labels) in rows {
+                let url = FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?;
+                contexts.insert(url, FilterContext { labels: labels.0 });
             }
         }
         Ok(contexts)

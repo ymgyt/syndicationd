@@ -12,7 +12,7 @@ use crate::{
     subscription::SubscriberId,
 };
 
-pub type FilterContexts = HashMap<FeedUrl, HashMap<SubscriberId, FilterContext>>;
+pub type FilterContexts = HashMap<FeedUrl, FilterContext>;
 pub type SelectionEntries = HashMap<EntryId, (FeedUrl, Entry)>;
 pub type EntryMemberships = HashMap<EntryId, HashSet<TimelineId>>;
 
@@ -54,7 +54,7 @@ impl<'a> EntrySelection<'a> {
 
     pub(super) fn changes(
         &self,
-        context: &SelectionContext,
+        context: &SelectionContext<'_>,
         present: &HashSet<TimelineId>,
     ) -> (Vec<MembershipChange>, Vec<(SubscriberId, TimelineId)>) {
         let mut changes = Vec::new();
@@ -62,7 +62,10 @@ impl<'a> EntrySelection<'a> {
         let Some(entry) = context.entry(self.feed_url, self.entry_id) else {
             return (changes, affected_timelines);
         };
-        for (timeline, feed_context) in context.timelines_for(self.feed_url) {
+        let Some(feed_context) = context.subscriptions.get(self.feed_url) else {
+            return (changes, affected_timelines);
+        };
+        for timeline in context.timelines {
             let matched = match timeline.filter.matches(feed_context, entry) {
                 Ok(matched) => matched,
                 Err(error) => {
@@ -83,9 +86,10 @@ impl<'a> EntrySelection<'a> {
 }
 
 /// Entries and the timeline rules visible through each subscription.
-pub(super) struct SelectionContext {
+pub(super) struct SelectionContext<'a> {
     entries: SelectionEntries,
-    timelines: HashMap<FeedUrl, Vec<(SelectionTimeline, Arc<FilterContext>)>>,
+    subscriptions: FilterContexts,
+    timelines: &'a [SelectionTimeline],
 }
 
 #[derive(Clone)]
@@ -95,39 +99,22 @@ pub(super) struct SelectionTimeline {
     pub filter: Arc<FilterExpression>,
 }
 
-impl SelectionContext {
+impl<'a> SelectionContext<'a> {
     pub(super) fn new(
         entries: SelectionEntries,
         subscriptions: FilterContexts,
-        timelines_by_subscriber: &HashMap<SubscriberId, Vec<SelectionTimeline>>,
+        timelines: &'a [SelectionTimeline],
     ) -> Self {
-        let mut timelines = HashMap::new();
-        for (feed, subscribers) in subscriptions {
-            let mut subscribers: Vec<_> = subscribers.into_iter().collect();
-            subscribers.sort_unstable_by(|(a, _), (b, _)| a.as_str().cmp(b.as_str()));
-            let mut visible = Vec::new();
-            for (subscriber_id, labels) in subscribers {
-                if let Some(subscriber_timelines) = timelines_by_subscriber.get(&subscriber_id) {
-                    let context = Arc::new(labels);
-                    visible.extend(
-                        subscriber_timelines
-                            .iter()
-                            .map(|timeline| (timeline.clone(), Arc::clone(&context))),
-                    );
-                }
-            }
-            timelines.insert(feed, visible);
+        Self {
+            entries,
+            subscriptions,
+            timelines,
         }
-        Self { entries, timelines }
     }
 
     fn entry(&self, feed: &FeedUrl, id: &EntryId) -> Option<&Entry> {
         let (source, entry) = self.entries.get(id)?;
         (source == feed).then_some(entry)
-    }
-
-    fn timelines_for(&self, feed: &FeedUrl) -> &[(SelectionTimeline, Arc<FilterContext>)] {
-        self.timelines.get(feed).map_or(&[], Vec::as_slice)
     }
 }
 

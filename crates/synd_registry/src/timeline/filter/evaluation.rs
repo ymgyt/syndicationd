@@ -2,8 +2,8 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use cel::{Context, ExecutionError, SerializationError, Value, objects::ValueType};
 use serde::Serialize;
+use synd_domain::labels::Labels;
 use synd_domain::{Entry, feed::entry::Category};
-use synd_feed::types::SubscriptionLabels;
 use thiserror::Error;
 
 use super::FilterExpression;
@@ -11,7 +11,7 @@ use super::FilterExpression;
 /// Feed variables available through the subscription.
 #[derive(Clone, Debug, Serialize)]
 pub struct FilterContext {
-    pub labels: SubscriptionLabels,
+    pub labels: Labels,
 }
 
 impl FilterExpression {
@@ -62,7 +62,7 @@ mod tests {
             .await
             .unwrap();
         let feed = FilterContext {
-            labels: SubscriptionLabels::default(),
+            labels: Labels::default(),
         };
         let mut inner = EntryInner {
             original_id: None,
