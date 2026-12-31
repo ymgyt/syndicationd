@@ -31,7 +31,7 @@ anyhow               = { version = "1.0.105", default-features = false, features
 assert_cmd           = { version = "2.2.2" }
 async-graphql        = { version = "7.2.1" }
 axum                 = { version = "0.8.9", default-features = false }
-bon                  = { version = "3.10.3" }
+bon                  = { version = "3.11.0" }
 cel                  = { version = "0.16.1", default-features = false }
 clap                 = { version = "4.6.10", default-features = false }
 criterion            = { version = "0.8.2", features = ["async_tokio"] }
