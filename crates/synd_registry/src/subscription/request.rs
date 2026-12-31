@@ -1,8 +1,8 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use synd_domain::{feed::FeedUrl, subscription::SubscriptionAttrs};
 use uuid::Uuid;
 
-use super::{FeedSubscriptionAttrs, SubscriptionKey};
 use crate::event::SubscriptionRequestedEvent;
 
 /// Identifies one request independently of the eventual feed and subscription.
@@ -15,12 +15,12 @@ impl SubscriptionRequestId {
     }
 }
 
-/// A subscriber's pending request to follow a feed.
+/// A pending request to follow a feed.
 #[derive(Debug)]
 pub(crate) struct SubscriptionRequest {
     pub id: SubscriptionRequestId,
-    pub key: SubscriptionKey,
-    pub attrs: FeedSubscriptionAttrs,
+    pub feed_url: FeedUrl,
+    pub attrs: SubscriptionAttrs,
     pub requested_at: Timestamp,
 }
 
@@ -32,25 +32,25 @@ pub(super) enum SubscriptionRequestUpdate {
 
 impl SubscriptionRequest {
     pub(super) fn create(
-        key: SubscriptionKey,
-        attrs: FeedSubscriptionAttrs,
+        feed_url: FeedUrl,
+        attrs: SubscriptionAttrs,
         requested_at: Timestamp,
     ) -> (Self, SubscriptionRequestedEvent) {
         let id = SubscriptionRequestId(Uuid::now_v7());
         let request = Self {
             id,
-            key,
+            feed_url,
             attrs,
             requested_at,
         };
         let event = SubscriptionRequestedEvent {
             request_id: id,
-            subscription: request.key.clone(),
+            feed_url: request.feed_url.clone(),
         };
         (request, event)
     }
 
-    pub(super) fn update(&mut self, attrs: FeedSubscriptionAttrs) -> SubscriptionRequestUpdate {
+    pub(super) fn update(&mut self, attrs: SubscriptionAttrs) -> SubscriptionRequestUpdate {
         if self.attrs == attrs {
             return SubscriptionRequestUpdate::Unchanged;
         }

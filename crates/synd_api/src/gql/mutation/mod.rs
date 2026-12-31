@@ -1,10 +1,13 @@
 use async_graphql::{Context, Enum, Error, ID, InputObject, Json, Object, SimpleObject};
-use synd_domain::timeline::TimelineName;
-use synd_feed::types::{FeedUrl, SubscriptionLabels, Time};
+use synd_domain::{
+    labels::Labels,
+    subscription::{CrawlPolicy, PollingInterval, PollingPolicy},
+    timeline::TimelineName,
+};
+use synd_feed::types::{FeedUrl, Time};
 use synd_registry::{
     CreateTimelineCommand, CreateTimelineOutput, SubscribeFeedCommand, SubscribeFeedOutput,
     SubscribeOutcome, UnsubscribeFeedCommand, UnsubscribeFeedOutput, UnsubscribeOutcome,
-    crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
 };
 
 use crate::gql::{adaptor::Gql, registry, subscriber_id};
@@ -35,7 +38,7 @@ impl ResponseStatus {
 struct SubscribeInput {
     url: FeedUrl,
     /// Subscription labels as a JSON object. Defaults to an empty object.
-    labels: Option<Json<SubscriptionLabels>>,
+    labels: Option<Json<Labels>>,
     crawl_policy: Option<CrawlPolicyInput>,
 }
 
@@ -73,7 +76,7 @@ impl PollingPolicyInput {
                         "intervalSeconds must be omitted when polling policy kind is MANUAL",
                     ));
                 }
-                Ok(PollingPolicy::manual())
+                Ok(PollingPolicy::Never)
             }
             PollingPolicyKindInput::Interval => {
                 let seconds = self.interval_seconds.ok_or_else(|| {
@@ -86,7 +89,7 @@ impl PollingPolicyInput {
                 }
                 let interval = PollingInterval::try_from(std::time::Duration::from_secs(seconds))
                     .map_err(|err| Error::new(err.to_string()))?;
-                Ok(PollingPolicy::interval(interval))
+                Ok(PollingPolicy::Every(interval))
             }
         }
     }
@@ -98,8 +101,8 @@ impl Gql<SubscribeFeedOutput> {
         ResponseStatus::ok()
     }
 
-    async fn url(&self) -> &FeedUrl {
-        &self.0.subscription.feed_url
+    async fn url(&self) -> FeedUrl {
+        self.0.feed_url.clone().into()
     }
 
     async fn disposition(&self) -> SubscribeDisposition {
@@ -190,15 +193,13 @@ impl MutationRoot {
         cx: &Context<'_>,
         input: SubscribeInput,
     ) -> async_graphql::Result<Gql<SubscribeFeedOutput>> {
-        let subscriber_id = subscriber_id(cx);
         let crawl_policy = input
             .crawl_policy
             .map(CrawlPolicyInput::into_policy)
             .transpose()?;
         let out = registry(cx)
             .subscribe(SubscribeFeedCommand {
-                subscriber_id,
-                feed_url: input.url,
+                feed_url: input.url.into_inner().try_into()?,
                 labels: input.labels.unwrap_or_default().0,
                 crawl_policy,
             })

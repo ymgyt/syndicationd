@@ -1,8 +1,13 @@
-use synd_domain::timeline::{CelText, TimelineName};
-use synd_feed::types::{FeedUrl, SubscriptionLabels};
+use synd_domain::{
+    feed,
+    labels::Labels,
+    subscription::CrawlPolicy,
+    timeline::{CelText, TimelineName},
+};
+use synd_feed::types::FeedUrl;
 
 use crate::{
-    crawl::{policy::CrawlPolicy, request::CrawlRequestId},
+    crawl::request::CrawlRequestId,
     subscription::{SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome},
     timeline::TimelineId,
 };
@@ -27,19 +32,18 @@ pub(crate) struct DeleteTimelineCommand {
     pub(crate) timeline_id: TimelineId,
 }
 
-/// Request to create or update one subscriber/feed relation.
+/// Requests a subscription or updates its settings.
 #[derive(Debug, Clone)]
 pub struct SubscribeFeedCommand {
-    pub subscriber_id: SubscriberId,
-    pub feed_url: FeedUrl,
-    pub labels: SubscriptionLabels,
+    pub feed_url: feed::FeedUrl,
+    pub labels: Labels,
     pub crawl_policy: Option<CrawlPolicy>,
 }
 
 /// Result returned after handling a subscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscribeFeedOutput {
-    pub subscription: SubscriptionKey,
+    pub feed_url: feed::FeedUrl,
     pub outcome: SubscribeOutcome,
 }
 

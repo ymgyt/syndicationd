@@ -1,3 +1,4 @@
+use synd_domain::feed;
 use synd_feed::types::FeedUrl;
 use toasty::Json;
 
@@ -25,16 +26,16 @@ impl Transaction<'_> {
         Ok(policies.into_iter().map(|policy| policy.0).collect())
     }
 
-    pub(crate) async fn get_subscription(
+    pub(crate) async fn find_subscription_by_feed_url(
         &mut self,
-        key: &SubscriptionKey,
-    ) -> RegistryDbResult<Option<Subscription>> {
-        model::Subscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
-            .include(model::Subscription::fields().feed())
+        url: &feed::FeedUrl,
+    ) -> RegistryDbResult<Option<synd_domain::Subscription>> {
+        let fields = model::Subscription::fields();
+        model::Subscription::filter(fields.feed().url().eq(model::FeedUrl::from(url)))
             .first()
             .exec(&mut self.inner)
             .await?
-            .map(Subscription::try_from)
+            .map(synd_domain::Subscription::try_from)
             .transpose()
     }
 
@@ -83,12 +84,11 @@ impl Transaction<'_> {
 impl Transaction<'_> {
     pub(crate) async fn pending_subscription_request(
         &mut self,
-        key: &SubscriptionKey,
+        url: &feed::FeedUrl,
     ) -> RegistryDbResult<Option<SubscriptionRequest>> {
         let fields = model::SubscriptionRequest::fields();
         model::SubscriptionRequest::filter(fields.state().is_pending())
-            .filter(fields.subscriber_id().eq(key.subscriber_id.as_str()))
-            .filter(fields.url().eq(model::FeedUrl::from(&key.feed_url)))
+            .filter(fields.url().eq(model::FeedUrl::from(url)))
             .first()
             .exec(&mut self.inner)
             .await?

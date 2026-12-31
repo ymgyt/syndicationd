@@ -12,11 +12,8 @@ use synd_auth::{
     jwt,
 };
 use synd_client::{Client, ClientOptions};
-use synd_registry::{
-    CrawlWorkerPoolConfig, FeedRegistry,
-    crawl::policy::{CrawlPolicy, PollingInterval},
-    sqlite::Db,
-};
+use synd_domain::subscription::{CrawlPolicy, PollingInterval, PollingPolicy};
+use synd_registry::{CrawlWorkerPoolConfig, FeedRegistry, sqlite::Db};
 use synd_term::integration::TestApplication;
 use synd_term::{
     application::{Application, Authenticator, Cache, Config, DeviceFlows, FeedClient, JwtService},
@@ -204,10 +201,6 @@ pub fn init_tracing() {
     });
 }
 
-fn polling_interval(duration: Duration) -> PollingInterval {
-    PollingInterval::try_from(duration).unwrap()
-}
-
 pub async fn serve_api(
     oauth_provider_addr: SocketAddr,
     api_listener: TcpListener,
@@ -227,7 +220,11 @@ pub async fn serve_api(
             max_running_jobs: 0,
             ..Default::default()
         },
-        default_crawl_policy: CrawlPolicy::interval(polling_interval(Duration::from_hours(1))),
+        default_crawl_policy: CrawlPolicy {
+            polling: PollingPolicy::Every(
+                PollingInterval::try_from(Duration::from_hours(1)).unwrap(),
+            ),
+        },
         ..synd_registry::FeedRegistryConfig::default()
     };
     let (registry, event_workers) =

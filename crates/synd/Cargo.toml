@@ -48,6 +48,7 @@ insta      = { workspace = true }
 mockall    = { workspace = true }
 synd-api      = { workspace = true }
 synd-auth     = { workspace = true }
+synd-domain   = { workspace = true }
 synd-test     = { workspace = true }
 tempfile   = { workspace = true }
 tokio      = { workspace = true, features = ["io-util", "net", "process"] }

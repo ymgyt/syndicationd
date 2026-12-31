@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
+use synd_domain::subscription::{CrawlPolicy, SubscriptionAttrs};
 use synd_support::time::Clock;
 
 use super::{
-    FeedSubscriptionAttrs, SubReject, SubscribeOutcome, SubscriptionKey, SubscriptionRequest,
-    UnsubscribeOutcome, request::SubscriptionRequestUpdate, update::SubscriptionUpdate,
+    SubReject, SubscribeOutcome, SubscriptionKey, SubscriptionRequest, UnsubscribeOutcome,
+    request::SubscriptionRequestUpdate, update::SubscriptionUpdate,
 };
 use crate::{
     FeedRegistryError,
     command::{
         SubscribeFeedCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
-    crawl::policy::CrawlPolicy,
     event::RecordedEvents,
     handler::{CommandHandler, HandledCommand},
     sqlite::Db,
@@ -43,18 +43,20 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
         &self,
         command: SubscribeFeedCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let key = SubscriptionKey::new(command.subscriber_id, command.feed_url);
-        let attrs = FeedSubscriptionAttrs {
+        let feed_url = command.feed_url;
+        let attrs = SubscriptionAttrs {
             labels: command.labels,
             crawl_policy: command.crawl_policy.unwrap_or(self.default_crawl_policy),
         };
         let (outcome, recorded_events) = self
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
-                let current = tx.get_subscription(&key).await?;
+                let current = tx.find_subscription_by_feed_url(&feed_url).await?;
                 match current {
                     None => {
-                        if let Some(mut request) = tx.pending_subscription_request(&key).await? {
+                        if let Some(mut request) =
+                            tx.pending_subscription_request(&feed_url).await?
+                        {
                             if let SubscriptionRequestUpdate::Changed = request.update(attrs) {
                                 tx.update_subscription_request(&request).await?;
                             }
@@ -67,7 +69,7 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
                         }
                         let requested_at = self.clock.now();
                         let (request, event) =
-                            SubscriptionRequest::create(key.clone(), attrs, requested_at);
+                            SubscriptionRequest::create(feed_url.clone(), attrs, requested_at);
                         tx.insert_subscription_request(&request).await?;
                         let recorded = tx.record_event(event, requested_at).await?;
                         Ok((SubscribeOutcome::Requested { requested_at }, recorded))
@@ -86,10 +88,7 @@ impl CommandHandler<SubscribeFeedCommand> for SubHandler {
             })
             .await?;
         Ok(HandledCommand {
-            output: SubscribeFeedOutput {
-                subscription: key,
-                outcome,
-            },
+            output: SubscribeFeedOutput { feed_url, outcome },
             recorded_events,
         })
     }
@@ -108,7 +107,7 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let subscription = tx
-                    .get_subscription(&key)
+                    .find_subscription_by_feed_url(&key)
                     .await?
                     .ok_or_else(|| SubReject::NotSubscribed(key.clone()))?;
                 let event = subscription.unsubscribe();

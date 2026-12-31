@@ -21,6 +21,13 @@ define_uuid_id! {
     pub struct SubscriptionId;
 }
 
+/// Attributes supplied when requesting or updating a subscription.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionAttrs {
+    pub labels: Labels,
+    pub crawl_policy: CrawlPolicy,
+}
+
 /// Crawl settings for a subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CrawlPolicy {

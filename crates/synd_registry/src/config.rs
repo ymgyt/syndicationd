@@ -1,11 +1,9 @@
 use std::time::Duration;
 
+use synd_domain::subscription::{CrawlPolicy, PollingInterval, PollingPolicy};
 use synd_feed::feed::DEFAULT_POLLING_INTERVAL;
 
-use crate::crawl::{
-    policy::{CrawlPolicy, PollingInterval},
-    worker::CrawlWorkerPoolConfig,
-};
+use crate::crawl::worker::CrawlWorkerPoolConfig;
 
 /// Poll intervals for each registry background worker family.
 #[derive(Debug, Clone, Copy)]
@@ -68,10 +66,12 @@ pub struct FeedRegistryConfig {
 impl Default for FeedRegistryConfig {
     fn default() -> Self {
         Self {
-            default_crawl_policy: CrawlPolicy::interval(
-                PollingInterval::try_from(DEFAULT_POLLING_INTERVAL)
-                    .expect("default polling interval is non-zero"),
-            ),
+            default_crawl_policy: CrawlPolicy {
+                polling: PollingPolicy::Every(
+                    PollingInterval::try_from(DEFAULT_POLLING_INTERVAL)
+                        .expect("default polling interval is non-zero"),
+                ),
+            },
             event_wake_channel_capacity: 1024,
             workers: FeedRegistryWorkerConfig::default(),
             crawl_dispatch: CrawlDispatchConfig::default(),
