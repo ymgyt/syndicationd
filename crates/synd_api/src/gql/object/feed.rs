@@ -10,7 +10,9 @@ use synd_domain::{
     subscription::Subscription,
 };
 use synd_feed::types;
-use synd_registry::query::{EntryCursor, FeedEntriesCondition, FeedEntriesQuery, Pagination};
+use synd_registry::query::{
+    EntryCursor, FeedEntries, FeedEntriesCondition, FeedEntriesQuery, Pagination,
+};
 
 use crate::gql::{
     RegistryLoader,
@@ -95,13 +97,7 @@ impl Gql<Feed> {
             })
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed entries page"))??;
-        let mut connection = Connection::new(false, page.has_next_page);
-        connection.edges.extend(
-            page.nodes
-                .into_iter()
-                .map(|entry| Edge::new(EntryCursor::from(&entry).encode(), Gql(entry))),
-        );
-        Ok(connection)
+        Ok(Gql(page).into())
     }
 
     async fn authors(&self) -> Vec<Gql<&feed::Person>> {
@@ -133,6 +129,17 @@ impl Gql<Feed> {
         Err(async_graphql::Error::new(
             "Subscription lookup by feed ID is not implemented",
         ))
+    }
+}
+
+impl From<Gql<FeedEntries>> for FeedEntriesConnection {
+    fn from(Gql(page): Gql<FeedEntries>) -> Self {
+        let mut connection = Self::new(false, page.has_next_page);
+        connection.edges.extend(page.nodes.into_iter().map(|node| {
+            let cursor = EntryCursor::from(&node).encode();
+            Edge::new(cursor, Gql(node))
+        }));
+        connection
     }
 }
 
