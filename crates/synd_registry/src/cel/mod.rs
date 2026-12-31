@@ -12,6 +12,10 @@ pub struct CelProgram {
 }
 
 impl CelProgram {
+    pub fn source(&self) -> &str {
+        &self.program.source_info().source
+    }
+
     pub(crate) fn context(&self) -> Context<'static, 'static> {
         Context::with_env(Arc::clone(&self.env))
     }
@@ -53,5 +57,20 @@ impl CelCompiler {
             })
             .await
             .map_err(FilterCompileError)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn compilation_preserves_source() -> Result<(), FilterCompileError> {
+        let compiler = CelCompiler::default();
+        let source = "  'topic' in feed.labels && feed.labels.topic == 'rust'  ";
+        let program = compiler.compile(&source.into()).await?;
+        assert_eq!(program.source(), source);
+        assert!(compiler.compile(&"(".into()).await.is_err());
+        Ok(())
     }
 }

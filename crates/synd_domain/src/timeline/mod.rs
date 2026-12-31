@@ -8,7 +8,7 @@ mod filter;
 
 pub use filter::{CelSrc, Filter};
 
-/// A named timeline and its membership rule at the time of the read.
+/// A named timeline and its membership rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timeline {
     pub id: TimelineId,
@@ -16,6 +16,17 @@ pub struct Timeline {
     pub filter: Filter,
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,
+}
+
+impl Timeline {
+    pub fn new(name: TimelineName, filter: Filter) -> Self {
+        Self {
+            id: TimelineId::generate(),
+            name,
+            filter,
+            last_seq: 0,
+        }
+    }
 }
 
 define_uuid_id! {

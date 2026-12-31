@@ -27,7 +27,7 @@ impl Transaction<'_> {
 
     pub(crate) async fn insert_timeline(
         &mut self,
-        timeline: &timeline::Timeline,
+        timeline: &synd_domain::Timeline,
     ) -> Result<(), FeedRegistryError> {
         Timeline::create()
             .id(timeline.id.as_db())

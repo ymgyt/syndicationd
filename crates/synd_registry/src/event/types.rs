@@ -3,7 +3,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
 use synd_domain::{
-    EntryId, Subscription, SubscriptionId,
+    EntryId, Subscription, SubscriptionId, Timeline,
     feed::FeedUrl,
     subscription::CrawlPolicy,
     timeline::{Filter, TimelineId, TimelineName},
@@ -317,6 +317,16 @@ pub struct TimelineCreatedEvent {
     // Timelines created before filters were introduced included every entry.
     #[serde(default = "Filter::match_all")]
     pub filter: Filter,
+}
+
+impl From<&Timeline> for TimelineCreatedEvent {
+    fn from(timeline: &Timeline) -> Self {
+        Self {
+            timeline_id: timeline.id,
+            name: timeline.name.clone(),
+            filter: timeline.filter.clone(),
+        }
+    }
 }
 
 /// New values of the timeline definition fields that actually changed.

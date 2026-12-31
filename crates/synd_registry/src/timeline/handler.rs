@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
+use synd_domain::{Timeline, timeline::Filter};
 use synd_stdx::time::Clock;
 
-use super::{Timeline, update::TimelineUpdate};
+use super::update::TimelineUpdate;
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
     cel::CelCompiler,
     command::DeleteTimelineCommand,
-    event::{RecordedEvents, TimelineDeletedEvent},
+    event::{RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent},
     handler::{CommandHandler, HandledCommand},
     sqlite::Db,
 };
@@ -37,7 +38,10 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
         &self,
         command: CreateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let (timeline, event) = Timeline::create(command, &self.compiler).await?;
+        let program = self.compiler.compile(&command.filter_expression).await?;
+        let filter = Filter::new_unchecked(program.source().into());
+        let timeline = Timeline::new(command.name, filter);
+        let event = TimelineCreatedEvent::from(&timeline);
         let recorded_events = self
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
