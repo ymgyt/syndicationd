@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use jiff::Timestamp;
-use synd_domain::{FeedId, feed::FeedUrl};
+use synd_domain::FeedId;
 use tracing::warn;
 
 use super::{
@@ -147,12 +147,11 @@ impl TimelineProj {
         feed_id: FeedId,
         invalidations: &mut TimelineInvalidations,
     ) -> ProcessorResult<()> {
-        let feed_url = tx.get_feed_url(feed_id).await?;
         let changed = tx
             .with_savepoint(async |tx| tx.apply_feed_unsubscribed(feed_id).await)
             .await?;
         for (_, timeline_id) in changed {
-            invalidations.mark(timeline_id, &feed_url);
+            invalidations.mark(timeline_id);
         }
         Ok(())
     }
@@ -181,7 +180,7 @@ impl TimelineProj {
             match Self::project_entry(tx, entry, &context, present).await {
                 Ok(affected_timelines) => {
                     for (_, timeline_id) in affected_timelines {
-                        invalidations.mark(timeline_id, entry.feed_url);
+                        invalidations.mark(timeline_id);
                     }
                 }
                 Err(error) => error.skip_permanent(self.id(), "entry")?,
@@ -357,17 +356,13 @@ impl<'a> MembershipUpdate<'a> {
 /// Coalesced timeline changes produced by one projection batch.
 #[derive(Default)]
 struct TimelineInvalidations {
-    affected_feeds: Vec<FeedUrl>,
     affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl TimelineInvalidations {
-    fn mark(&mut self, timeline_id: TimelineId, feed_url: &FeedUrl) {
+    fn mark(&mut self, timeline_id: TimelineId) {
         if !self.affected_timeline_ids.contains(&timeline_id) {
             self.affected_timeline_ids.push(timeline_id);
-        }
-        if !self.affected_feeds.contains(feed_url) {
-            self.affected_feeds.push(feed_url.clone());
         }
     }
 
@@ -375,7 +370,7 @@ impl TimelineInvalidations {
         if self.affected_timeline_ids.is_empty() {
             return Vec::new();
         }
-        vec![TimelineChangedEvent::new(self.affected_feeds, self.affected_timeline_ids).into()]
+        vec![TimelineChangedEvent::new(self.affected_timeline_ids).into()]
     }
 }
 
@@ -389,21 +384,18 @@ mod tests {
     }
 
     #[test]
-    fn timeline_invalidations_coalesce_feeds_and_timelines_per_batch() {
-        let feed_a = FeedUrl::parse("https://example.com/a.xml").unwrap();
-        let feed_b = FeedUrl::parse("https://example.com/b.xml").unwrap();
+    fn timeline_invalidations_deduplicate_ids_per_batch() {
         let a = TimelineId::generate();
         let b = TimelineId::generate();
         let mut invalidations = TimelineInvalidations::default();
-        invalidations.mark(a, &feed_a);
-        invalidations.mark(b, &feed_a);
-        invalidations.mark(a, &feed_b);
+        invalidations.mark(a);
+        invalidations.mark(b);
+        invalidations.mark(a);
 
         let events = invalidations.into_events();
         let [Event::TimelineChanged(event)] = events.as_slice() else {
             panic!("expected one timeline changed event");
         };
-        assert_eq!(event.affected_feeds, [feed_a, feed_b]);
         assert_eq!(event.affected_timeline_ids, [a, b]);
     }
 }

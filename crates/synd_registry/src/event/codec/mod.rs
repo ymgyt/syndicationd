@@ -78,10 +78,6 @@ mod tests {
         else {
             panic!("expected a timeline change");
         };
-        assert_eq!(
-            event.affected_feeds,
-            [FeedUrl::parse("https://example.com/feed.xml").unwrap()]
-        );
         assert_eq!(event.affected_timeline_ids, []);
     }
 

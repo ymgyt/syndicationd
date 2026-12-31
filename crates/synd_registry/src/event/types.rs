@@ -336,16 +336,14 @@ pub struct TimelineDeletedEvent {
 /// Timeline membership changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineChangedEvent {
-    pub affected_feeds: Vec<FeedUrl>,
     /// Empty for journal events written before timeline IDs were recorded.
     #[serde(default)]
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl TimelineChangedEvent {
-    pub fn new(affected_feeds: Vec<FeedUrl>, affected_timeline_ids: Vec<TimelineId>) -> Self {
+    pub fn new(affected_timeline_ids: Vec<TimelineId>) -> Self {
         Self {
-            affected_feeds,
             affected_timeline_ids,
         }
     }
