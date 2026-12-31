@@ -1,7 +1,6 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use synd_domain::feed::FeedUrl;
-use synd_feed::entry::{EntryId, SyndEntry};
+use synd_domain::{EntryId, feed::FeedUrl};
 use toasty::{Json, stmt::in_list};
 
 use super::{
@@ -10,7 +9,7 @@ use super::{
 };
 use crate::{
     RegistryDbResult,
-    entry::{Changes, Entries},
+    entry::Changes,
     feed::{self, FeedUpdate},
 };
 
@@ -38,15 +37,19 @@ impl Transaction<'_> {
             .map(Into::into))
     }
 
-    pub(crate) async fn find_entries(&mut self, ids: &[EntryId]) -> RegistryDbResult<Entries> {
-        let mut entries = Vec::new();
+    pub(crate) async fn find_entries(
+        &mut self,
+        ids: &[EntryId],
+    ) -> RegistryDbResult<HashMap<EntryId, synd_domain::Entry>> {
+        let mut entries = HashMap::with_capacity(ids.len());
         for ids in ids.chunks(CHUNK_SIZE) {
             let rows = Entry::for_ids(ids).exec(&mut self.inner).await?;
             for row in rows {
-                entries.push(SyndEntry::try_from(row)?);
+                let entry = synd_domain::Entry::try_from(row)?;
+                entries.insert(*entry.id(), entry);
             }
         }
-        Ok(entries.into_iter().collect())
+        Ok(entries)
     }
 
     pub(crate) async fn apply_feed_update(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {

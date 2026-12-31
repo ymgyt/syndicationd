@@ -1,34 +1,9 @@
-use std::{collections::HashMap, iter::FromIterator, slice};
+use std::{iter::FromIterator, slice};
 
 use synd_feed::{
     entry::{Entry, EntryId, EntryIdMismatch, SyndEntry, SyndEntryDiff},
     types::Time,
 };
-
-/// Existing syndicated entries indexed by their stable identity.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Entries {
-    entries: HashMap<EntryId, SyndEntry>,
-}
-
-impl FromIterator<SyndEntry> for Entries {
-    fn from_iter<T>(entries: T) -> Self
-    where
-        T: IntoIterator<Item = SyndEntry>,
-    {
-        let entries = entries
-            .into_iter()
-            .map(|entry| (entry.entry().id().clone(), entry))
-            .collect();
-        Self { entries }
-    }
-}
-
-impl Entries {
-    pub(crate) fn remove(&mut self, entry_id: &EntryId) -> Option<SyndEntry> {
-        self.entries.remove(entry_id)
-    }
-}
 
 /// A persisted entry transition decided from one feed observation.
 #[derive(Debug, Clone, PartialEq, Eq)]

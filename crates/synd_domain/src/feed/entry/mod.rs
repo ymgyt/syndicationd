@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
+use serde::{Deserialize, Deserializer, Serialize};
 use thiserror::Error;
 
 use super::{FeedId, Link, LinkTarget, Person, Title};
@@ -26,7 +27,7 @@ pub struct EntryContext {
 }
 
 /// Article fields available from a single feed observation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntryInner {
     pub original_id: Option<OriginalEntryId>,
     pub title: Option<Title>,
@@ -40,7 +41,7 @@ pub struct EntryInner {
 }
 
 /// An article body or summary as parsed, before conversion for display.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Content {
     pub content_type: String,
     /// Inline data, which may contain markup or Base64 depending on the media type.
@@ -49,8 +50,9 @@ pub struct Content {
 }
 
 /// A category assigned to an article by its publisher.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Category {
+    #[serde(deserialize_with = "Category::deserialize_term")]
     term: String,
     pub scheme: Option<String>,
     pub label: Option<String>,
@@ -62,11 +64,8 @@ impl Category {
         scheme: Option<String>,
         label: Option<String>,
     ) -> Result<Self, EmptyCategoryTerm> {
-        if term.is_empty() {
-            return Err(EmptyCategoryTerm);
-        }
         Ok(Self {
-            term,
+            term: Self::validate_term(term)?,
             scheme,
             label,
         })
@@ -74,6 +73,17 @@ impl Category {
 
     pub fn term(&self) -> &str {
         &self.term
+    }
+
+    fn validate_term(term: String) -> Result<String, EmptyCategoryTerm> {
+        if term.is_empty() {
+            return Err(EmptyCategoryTerm);
+        }
+        Ok(term)
+    }
+
+    fn deserialize_term<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+        Self::validate_term(String::deserialize(d)?).map_err(serde::de::Error::custom)
     }
 }
 
