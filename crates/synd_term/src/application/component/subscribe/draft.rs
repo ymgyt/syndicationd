@@ -121,7 +121,7 @@ pub(super) fn interval_text(seconds: u64) -> String {
 }
 
 fn polling_interval(text: &str) -> Option<PollingIntervalSeconds> {
-    let duration = synd_support::time::humantime::parse_duration(text).ok()?;
+    let duration = synd_stdx::time::humantime::parse_duration(text).ok()?;
     if duration.subsec_nanos() != 0 {
         return None;
     }

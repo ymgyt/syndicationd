@@ -15,7 +15,7 @@ version.workspace = true
 [dependencies]
 synd-domain  = { workspace = true }
 synd-feed    = { workspace = true }
-synd-support = { workspace = true }
+synd-stdx    = { workspace = true }
 
 bon         = { workspace = true }
 cel         = { workspace = true }

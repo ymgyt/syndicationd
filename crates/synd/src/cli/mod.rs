@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use clap::{Parser, Subcommand};
 use serde::{Deserialize, Serialize};
-use synd_support::time::humantime::parse_duration;
+use synd_stdx::time::humantime::parse_duration;
 
 use synd_term::ui::theme;
 

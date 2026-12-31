@@ -2,7 +2,7 @@ use std::{io::ErrorKind, path::Path};
 
 use anyhow::Context;
 use clap::Args;
-use synd_support::fs::FileSystem;
+use synd_stdx::fs::FileSystem;
 use synd_term::application::Cache;
 use tracing::info;
 
@@ -64,7 +64,7 @@ impl CleanCommand {
 mod tests {
     use std::io;
 
-    use synd_support::fs::fsimpl;
+    use synd_stdx::fs::fsimpl;
     use tempfile::{NamedTempFile, TempDir};
 
     use super::*;

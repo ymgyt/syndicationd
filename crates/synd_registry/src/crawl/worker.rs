@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use synd_feed::feed::service::{FeedBodyFetchOutcome, FetchFeedBody};
-use synd_support::time::Clock;
+use synd_stdx::time::Clock;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info};

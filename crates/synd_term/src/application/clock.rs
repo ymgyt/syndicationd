@@ -1,1 +1,1 @@
-pub use synd_support::time::{Clock, SystemClock};
+pub use synd_stdx::time::{Clock, SystemClock};

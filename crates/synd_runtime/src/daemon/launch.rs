@@ -7,7 +7,7 @@ use std::{
 };
 
 use synd_api::session::DaemonSessionConfig;
-use synd_support::time::humantime::HumanDuration;
+use synd_stdx::time::humantime::HumanDuration;
 use tracing::{debug, warn};
 
 use crate::{

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use synd_support::time::Clock;
+use synd_stdx::time::Clock;
 
 use super::{Timeline, update::TimelineUpdate};
 use crate::{

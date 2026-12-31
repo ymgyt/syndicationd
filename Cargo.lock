@@ -6470,7 +6470,7 @@ dependencies = [
  "synd-o11y",
  "synd-registry",
  "synd-runtime",
- "synd-support",
+ "synd-stdx",
  "synd-term",
  "tempfile",
  "thiserror 2.0.24",
@@ -6656,7 +6656,7 @@ dependencies = [
  "strum 0.28.0",
  "synd-domain",
  "synd-feed",
- "synd-support",
+ "synd-stdx",
  "thiserror 2.0.24",
  "toasty",
  "toasty-core",
@@ -6681,7 +6681,7 @@ dependencies = [
  "synd-client",
  "synd-protocol",
  "synd-registry",
- "synd-support",
+ "synd-stdx",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
@@ -6690,7 +6690,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "synd-support"
+name = "synd-stdx"
 version = "0.4.0"
 dependencies = [
  "humantime",
@@ -6729,7 +6729,7 @@ dependencies = [
  "synd-client",
  "synd-feed",
  "synd-html",
- "synd-support",
+ "synd-stdx",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",

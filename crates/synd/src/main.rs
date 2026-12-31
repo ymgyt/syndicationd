@@ -1,6 +1,6 @@
 use std::{io::IsTerminal as _, process::ExitCode};
 
-use synd_support::fs::fsimpl::FileSystem;
+use synd_stdx::fs::fsimpl::FileSystem;
 use tracing_appender::non_blocking::WorkerGuard;
 
 use crate::config::ConfigResolver;

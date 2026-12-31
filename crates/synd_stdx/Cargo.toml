@@ -7,8 +7,8 @@ keywords.workspace   = true
 license.workspace    = true
 repository.workspace = true
 
-description = "shared support utilities for syndicationd crates"
-name        = "synd-support"
+description = "Shared filesystem and time utilities for syndicationd"
+name        = "synd-stdx"
 readme      = "README.md"
 version.workspace = true
 

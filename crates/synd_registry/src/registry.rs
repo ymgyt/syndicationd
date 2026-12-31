@@ -6,7 +6,7 @@ use synd_domain::{
     timeline::{Timeline, TimelineId},
 };
 use synd_feed::feed::service::FeedService;
-use synd_support::time::{Clock, SystemClock};
+use synd_stdx::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
 
 use crate::{

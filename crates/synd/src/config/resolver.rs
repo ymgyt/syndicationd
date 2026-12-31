@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use synd_support::fs::{FileSystem, fsimpl};
+use synd_stdx::fs::{FileSystem, fsimpl};
 use thiserror::Error;
 use tracing::debug;
 

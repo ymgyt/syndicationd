@@ -6,7 +6,7 @@ use synd_runtime::{
     Daemon, DaemonConfig, DaemonIdleShutdownStatus, DaemonSessionStatus, DaemonState, DaemonStatus,
     RuntimeDatabase,
 };
-use synd_support::time::humantime::{HumanDuration, parse_duration};
+use synd_stdx::time::humantime::{HumanDuration, parse_duration};
 
 use crate::{
     cli::OutputFormat,

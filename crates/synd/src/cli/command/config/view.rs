@@ -5,7 +5,7 @@ use std::{
 
 use clap::Args;
 use serde::Serialize;
-use synd_support::time::humantime::HumanDuration;
+use synd_stdx::time::humantime::HumanDuration;
 use synd_term::ui::theme::ThemeBackground;
 
 use crate::{cli::OutputFormat, config::ConfigResolver};
