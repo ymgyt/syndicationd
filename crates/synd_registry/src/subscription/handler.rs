@@ -11,7 +11,7 @@ use crate::{
     command::{
         SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
-    event::RecordedEvents,
+    event::{RecordedEvents, UnsubscribedEvent},
     handler::{CommandHandler, HandledCommand},
     sqlite::Db,
 };
@@ -97,11 +97,11 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubscriptionHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let subscription = tx
-                    .find_subscription_by_feed_url(&key)
+                    .find_subscription_by_feed_url(&key.feed_url)
                     .await?
                     .ok_or_else(|| SubscriptionReject::NotSubscribed(key.clone()))?;
-                let event = subscription.unsubscribe();
-                tx.delete_subscription(&key).await?;
+                let event = UnsubscribedEvent::from(&subscription);
+                tx.delete_subscription(subscription.id).await?;
                 Ok(tx.record_event(event, self.clock.now()).await?)
             })
             .await?;

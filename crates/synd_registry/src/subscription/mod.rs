@@ -4,10 +4,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::{feed::FeedUrl, subscription::CrawlPolicy};
-use synd_feed::types::SubscriptionLabels;
-
-use crate::{FeedId, event::UnsubscribedEvent};
+use synd_domain::feed::FeedUrl;
 
 pub mod decider;
 mod handler;
@@ -60,13 +57,6 @@ impl SubscriptionKey {
     }
 }
 
-/// Registry-owned attributes applied to one subscriber/feed relation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FeedSubscriptionAttrs {
-    pub labels: SubscriptionLabels,
-    pub crawl_policy: CrawlPolicy,
-}
-
 /// Result of applying a subscribe operation to current subscription state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
@@ -78,33 +68,4 @@ pub enum SubscribeOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UnsubscribeOutcome {
     Unsubscribed(SubscriptionKey),
-}
-
-/// Current subscription attributes for one subscriber/feed relation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subscription {
-    pub subscriber_id: SubscriberId,
-    pub feed_id: FeedId,
-    pub feed_url: FeedUrl,
-    pub labels: SubscriptionLabels,
-    pub crawl_policy: CrawlPolicy,
-    /// When the relation was created. Editing attributes keeps this value.
-    pub subscribed_at: Timestamp,
-}
-
-impl Subscription {
-    fn key(&self) -> SubscriptionKey {
-        SubscriptionKey::new(self.subscriber_id.clone(), self.feed_url.clone())
-    }
-
-    fn attrs(&self) -> FeedSubscriptionAttrs {
-        FeedSubscriptionAttrs {
-            labels: self.labels.clone(),
-            crawl_policy: self.crawl_policy,
-        }
-    }
-
-    fn unsubscribe(self) -> UnsubscribedEvent {
-        UnsubscribedEvent::new(SubscriptionKey::new(self.subscriber_id, self.feed_url))
-    }
 }

@@ -1,4 +1,4 @@
-use synd_domain::feed::FeedUrl;
+use synd_domain::{SubscriptionId, feed::FeedUrl};
 use toasty::Json;
 
 use super::{
@@ -6,7 +6,7 @@ use super::{
     model::{self, AsDb},
 };
 use crate::{
-    CrawlRequestId, FeedId, RegistryDbResult, SubscriptionKey,
+    CrawlRequestId, FeedId, RegistryDbResult,
     subscription::{SubscriptionRequest, SubscriptionRequestId},
 };
 
@@ -40,11 +40,8 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    pub(crate) async fn delete_subscription(
-        &mut self,
-        key: &SubscriptionKey,
-    ) -> RegistryDbResult<()> {
-        model::Subscription::for_subscriber_and_url(&key.subscriber_id, &key.feed_url)
+    pub(crate) async fn delete_subscription(&mut self, id: SubscriptionId) -> RegistryDbResult<()> {
+        model::Subscription::filter_by_id(id.as_uuid())
             .delete()
             .exec(&mut self.inner)
             .await?;
