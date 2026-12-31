@@ -148,13 +148,16 @@ impl SubscriptionWidget {
         });
     }
 
-    pub(crate) fn upsert_subscribed_feed(&mut self, feed: payload::SubscribedFeed) {
+    pub(crate) fn upsert_subscribed_feed(&mut self, subscription: payload::SubscribedFeed) {
         self.feeds.update_items(|rows| {
-            if let Some(row) = rows.iter_mut().find(|row| row.url() == &feed.url) {
-                *row = Subscription::from(feed);
+            if let Some(row) = rows
+                .iter_mut()
+                .find(|row| row.url() == &subscription.feed.url)
+            {
+                *row = Subscription::from(subscription);
             } else {
                 // The notification can arrive before the subscribe response.
-                rows.insert(0, Subscription::from(feed));
+                rows.insert(0, Subscription::from(subscription));
             }
         });
     }
@@ -168,7 +171,7 @@ impl SubscriptionWidget {
             .feeds
             .nodes
             .into_iter()
-            .map(|feed| (feed.url.clone(), feed))
+            .map(|subscription| (subscription.feed.url.clone(), subscription))
             .collect();
         self.feeds.update_items(|rows| {
             // The subscription list only includes established subscriptions.
@@ -447,10 +450,7 @@ impl SubscriptionWidget {
 
         let rows = feed.entries.iter().map(|entry| {
             let title = entry.title.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
-            let excerpt = entry
-                .excerpt
-                .as_ref()
-                .map_or(ui::UNKNOWN_SYMBOL, |excerpt| excerpt.text.as_str());
+            let excerpt = entry.excerpt.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
 
             Row::new([
                 Cell::new(Span::from(title)),
@@ -481,15 +481,22 @@ impl SubscriptionWidget {
 pub(super) fn test_feed(url: &str) -> Feed {
     let mut labels = SubscriptionLabels::default();
     labels.set_requirement(Requirement::May);
-    payload::SubscribedFeed {
+    Feed {
         url: FeedUrl::parse(url).unwrap(),
         labels,
         crawl_policy: payload::CrawlPolicy {
             polling: payload::PollingPolicy::Manual,
         },
-        feed: None,
+        feed_type: None,
+        title: None,
+        updated: None,
+        links: vec![],
+        website_url: None,
+        description: None,
+        generator: None,
+        entries: vec![],
+        authors: vec![],
     }
-    .into()
 }
 
 #[cfg(test)]

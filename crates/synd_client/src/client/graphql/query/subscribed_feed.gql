@@ -1,39 +1,26 @@
-fragment SubscribedFeedFields on SubscribedFeed {
-  url
+fragment SubscriptionFields on Subscription {
+  id
+  subscribedAt
   labels
-  crawlPolicy {
-    polling {
-      kind
-      intervalSeconds
-    }
-  }
+  crawlPolicy { intervalSeconds }
   feed {
+    url
     type
     title
-    updated
+    updatedAt
     websiteUrl
     description
-    generator
-    entries(first: 10) {
+    generator { content }
+    entries(sort: { key: ORDER_TIME, direction: DESC }, first: 10) {
       nodes {
         title
-        published
-        updated
-        excerpt {
-          text
-        }
+        publishedAt
+        updatedAt
+        summary { content_type: contentType body }
+        content { content_type: contentType body }
       }
     }
-    links {
-      nodes {
-        href
-        rel
-        mediaType
-        title
-      }
-    }
-    authors {
-      nodes
-    }
+    links { href rel mediaType title }
+    authors { name }
   }
 }

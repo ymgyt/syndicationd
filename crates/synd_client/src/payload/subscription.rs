@@ -1,9 +1,12 @@
 use serde::{Deserialize, Deserializer, Serialize};
-use synd_domain::feed::FeedUrl;
+use synd_domain::{
+    feed::{FeedUrl, Generator, Person, entry::Content},
+    subscription::SubscriptionId,
+};
 use synd_feed::types::{FeedType, SubscriptionLabels, Time};
 use synd_registry::query::{Sort, SubscriptionSortKey};
 
-use super::{EntryExcerpt, PageInfo};
+use super::PageInfo;
 
 /// Page through established subscriptions in the requested order.
 #[derive(Debug, Serialize)]
@@ -28,75 +31,50 @@ pub struct FeedConnection {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscribedFeed {
-    pub url: FeedUrl,
+    pub id: SubscriptionId,
+    pub subscribed_at: Time,
     pub labels: SubscriptionLabels,
     pub crawl_policy: CrawlPolicy,
-    pub feed: Option<FeedDetails>,
+    pub feed: FeedDetails,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CrawlPolicy {
+    #[serde(rename = "intervalSeconds")]
     pub polling: PollingPolicy,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(from = "Option<PollingIntervalSeconds>")]
 pub enum PollingPolicy {
     Manual,
-    Interval {
-        seconds: PollingIntervalSeconds,
-    },
-    Other {
-        kind: String,
-        interval_seconds: Option<i64>,
-    },
+    Interval { seconds: PollingIntervalSeconds },
 }
 
-impl<'de> Deserialize<'de> for PollingPolicy {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let wire = PollingPolicyWire::deserialize(deserializer)?;
-        match (wire.kind.as_str(), wire.interval_seconds) {
-            ("MANUAL", None) => Ok(Self::Manual),
-            ("MANUAL", Some(_)) => Err(serde::de::Error::custom(
-                "MANUAL polling policy must omit intervalSeconds",
-            )),
-            ("INTERVAL", Some(seconds)) => Ok(Self::Interval {
-                seconds: seconds.try_into().map_err(serde::de::Error::custom)?,
-            }),
-            ("INTERVAL", None) => Err(serde::de::Error::custom(
-                "INTERVAL polling policy requires intervalSeconds",
-            )),
-            (_, interval_seconds) => Ok(Self::Other {
-                kind: wire.kind,
-                interval_seconds,
-            }),
+impl From<Option<PollingIntervalSeconds>> for PollingPolicy {
+    fn from(interval: Option<PollingIntervalSeconds>) -> Self {
+        match interval {
+            Some(seconds) => Self::Interval { seconds },
+            None => Self::Manual,
         }
     }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PollingPolicyWire {
-    kind: String,
-    interval_seconds: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedDetails {
+    pub url: FeedUrl,
     #[serde(rename = "type")]
     pub feed_type: GraphqlFeedType,
     pub title: Option<String>,
-    pub updated: Option<Time>,
+    pub updated_at: Option<Time>,
     pub website_url: Option<String>,
     pub description: Option<String>,
-    pub generator: Option<String>,
+    pub generator: Option<Generator>,
     pub entries: EntryMetaConnection,
-    pub links: LinkConnection,
-    pub authors: AuthorsConnection,
+    pub links: Vec<Link>,
+    pub authors: Vec<Person>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,16 +129,6 @@ pub struct EntryMetaConnection {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct LinkConnection {
-    pub nodes: Vec<Link>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct AuthorsConnection {
-    pub nodes: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Link {
     pub href: String,
@@ -170,11 +138,13 @@ pub struct Link {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EntryMeta {
     pub title: Option<String>,
-    pub published: Option<Time>,
-    pub updated: Option<Time>,
-    pub excerpt: Option<EntryExcerpt>,
+    pub published_at: Option<Time>,
+    pub updated_at: Option<Time>,
+    pub summary: Option<Content>,
+    pub content: Option<Content>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -197,7 +167,8 @@ pub enum PollingPolicyInput {
     Interval { seconds: PollingIntervalSeconds },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "i64")]
 pub struct PollingIntervalSeconds(i64);
 
 impl PollingIntervalSeconds {

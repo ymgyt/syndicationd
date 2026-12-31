@@ -2,6 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use synd_client::{FeedUrl, payload};
 use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
+use synd_html::{DefaultHtmlConverter, ExcerptRequest, HtmlConverter};
 
 use crate::ui;
 
@@ -9,35 +10,57 @@ mod time;
 pub(crate) use time::format_local;
 pub use time::{Time, TimeExt};
 
-pub use synd_client::payload::{EntryMeta, Link, PageInfo};
+pub use synd_client::payload::{Link, PageInfo};
 
 mod requirement_ext;
 pub use requirement_ext::RequirementExt;
 
 pub(crate) mod gh;
 
-pub trait CrawlPolicyExt {
-    fn prompt_value(&self) -> Option<String>;
+/// Preview shown in the subscription details.
+#[derive(Debug, Clone)]
+pub struct EntryMeta {
+    pub title: Option<String>,
+    pub published: Option<Time>,
+    pub updated: Option<Time>,
+    pub excerpt: Option<String>,
 }
 
-impl CrawlPolicyExt for payload::CrawlPolicy {
-    fn prompt_value(&self) -> Option<String> {
-        self.polling.prompt_value()
-    }
-}
-
-trait PollingPolicyExt {
-    fn prompt_value(&self) -> Option<String>;
-}
-
-impl PollingPolicyExt for payload::PollingPolicy {
-    fn prompt_value(&self) -> Option<String> {
-        match self {
-            payload::PollingPolicy::Manual => Some("manual".to_owned()),
-            payload::PollingPolicy::Interval { seconds } => {
-                Some(format!("interval:{}s", seconds.get()))
-            }
-            payload::PollingPolicy::Other { .. } => None,
+impl From<payload::EntryMeta> for EntryMeta {
+    fn from(entry: payload::EntryMeta) -> Self {
+        let excerpt = [entry.summary, entry.content]
+            .into_iter()
+            .flatten()
+            .find_map(|content| {
+                let media_type = content
+                    .content_type
+                    .split(';')
+                    .next()?
+                    .trim()
+                    .to_ascii_lowercase();
+                if !media_type.starts_with("text/")
+                    && !matches!(
+                        media_type.as_str(),
+                        "application/xhtml" | "application/xhtml+xml"
+                    )
+                {
+                    return None;
+                }
+                let request = ExcerptRequest::builder()
+                    .content(content.body.as_deref()?)
+                    .media_type(&media_type)
+                    .max_unicode_width(200)
+                    .build();
+                DefaultHtmlConverter
+                    .excerpt(request)
+                    .ok()
+                    .map(|excerpt| excerpt.into_text())
+            });
+        Self {
+            title: entry.title,
+            published: entry.published_at,
+            updated: entry.updated_at,
+            excerpt,
         }
     }
 }
@@ -78,40 +101,25 @@ impl Feed {
 }
 
 impl From<payload::SubscribedFeed> for Feed {
-    fn from(f: payload::SubscribedFeed) -> Self {
-        let payload::SubscribedFeed {
-            url,
-            labels,
-            crawl_policy,
-            feed: details,
-        } = f;
+    fn from(subscription: payload::SubscribedFeed) -> Self {
+        let feed = subscription.feed;
         Self {
-            feed_type: details
-                .as_ref()
-                .and_then(|details| FeedType::try_from(details.feed_type.clone()).ok()),
-            title: details.as_ref().and_then(|details| details.title.clone()),
-            url,
-            updated: details.as_ref().and_then(|details| details.updated),
-            links: details
-                .as_ref()
-                .map_or_default(|details| details.links.nodes.clone()),
-            website_url: details
-                .as_ref()
-                .and_then(|details| details.website_url.clone()),
-            description: details
-                .as_ref()
-                .and_then(|details| details.description.clone()),
-            generator: details
-                .as_ref()
-                .and_then(|details| details.generator.clone()),
-            entries: details
-                .as_ref()
-                .map_or_default(|details| details.entries.nodes.clone()),
-            authors: details
-                .as_ref()
-                .map_or_default(|details| details.authors.nodes.clone()),
-            crawl_policy,
-            labels,
+            feed_type: feed.feed_type.try_into().ok(),
+            title: feed.title,
+            url: feed.url,
+            updated: feed.updated_at,
+            links: feed.links,
+            website_url: feed.website_url,
+            description: feed.description,
+            generator: feed.generator.map(|generator| generator.content),
+            entries: feed.entries.nodes.into_iter().map(Into::into).collect(),
+            authors: feed
+                .authors
+                .into_iter()
+                .filter_map(|author| author.name)
+                .collect(),
+            crawl_policy: subscription.crawl_policy,
+            labels: subscription.labels,
         }
     }
 }
@@ -190,23 +198,19 @@ pub enum ExportedPollingPolicyError {
     InvalidInterval(#[from] payload::InvalidPollingInterval),
 }
 
-impl ExportedCrawlPolicy {
-    fn from_api(value: &payload::CrawlPolicy) -> Option<Self> {
-        match &value.polling {
-            payload::PollingPolicy::Manual => Some(Self {
-                polling: ExportedPollingPolicy {
-                    kind: ExportedPollingPolicyKind::Manual,
-                    interval_seconds: None,
-                },
-            }),
-            payload::PollingPolicy::Interval { seconds } => Some(Self {
-                polling: ExportedPollingPolicy {
-                    kind: ExportedPollingPolicyKind::Interval,
-                    interval_seconds: Some(seconds.get()),
-                },
-            }),
-            payload::PollingPolicy::Other { .. } => None,
-        }
+impl From<payload::CrawlPolicy> for ExportedCrawlPolicy {
+    fn from(value: payload::CrawlPolicy) -> Self {
+        let polling = match value.polling {
+            payload::PollingPolicy::Manual => ExportedPollingPolicy {
+                kind: ExportedPollingPolicyKind::Manual,
+                interval_seconds: None,
+            },
+            payload::PollingPolicy::Interval { seconds } => ExportedPollingPolicy {
+                kind: ExportedPollingPolicyKind::Interval,
+                interval_seconds: Some(seconds.get()),
+            },
+        };
+        Self { polling }
     }
 }
 
@@ -235,13 +239,12 @@ impl TryFrom<ExportedCrawlPolicy> for payload::CrawlPolicyInput {
 }
 
 impl From<payload::SubscribedFeed> for ExportedFeed {
-    fn from(v: payload::SubscribedFeed) -> Self {
-        let crawl_policy = ExportedCrawlPolicy::from_api(&v.crawl_policy);
+    fn from(subscription: payload::SubscribedFeed) -> Self {
         Self {
-            title: v.feed.and_then(|feed| feed.title),
-            url: v.url,
-            labels: v.labels,
-            crawl_policy,
+            title: subscription.feed.title,
+            url: subscription.feed.url,
+            labels: subscription.labels,
+            crawl_policy: Some(subscription.crawl_policy.into()),
         }
     }
 }
@@ -276,5 +279,21 @@ impl EntryExt for payload::Entry {
             .labels
             .category()
             .unwrap_or_else(|| ui::default_category().clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn feed_preview_uses_inline_html_when_summary_has_no_text() {
+        let entry: payload::EntryMeta = serde_json::from_value(serde_json::json!({
+            "summary": { "content_type": "text/html", "body": "<br>" },
+            "content": { "content_type": "text/html", "body": "<p>Read <b>this</b></p>" }
+        }))
+        .unwrap();
+        let preview = EntryMeta::from(entry);
+        assert_eq!(preview.excerpt.as_deref(), Some("Read this"));
     }
 }

@@ -2,7 +2,7 @@ query ListSubscriptions($sort: SubscriptionSortInput!, $after: String, $first: I
   output: feedRegistry {
     feeds: subscriptions(sort: $sort, after: $after, first: $first) {
       nodes {
-        ...SubscribedFeedFields
+        ...SubscriptionFields
       }
       pageInfo {
         hasNextPage

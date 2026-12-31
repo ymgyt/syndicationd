@@ -6,12 +6,11 @@ mod timeline;
 pub use event::{FeedEvent, SubscriptionState, TimelineChangeEvent};
 pub use page::PageInfo;
 pub use subscription::{
-    AuthorsConnection, CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection,
-    FeedConnection, FeedDetails, GraphqlFeedType, InvalidPollingInterval, Link, LinkConnection,
-    PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, ResponseCode, ResponseStatus,
-    SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed,
-    SubscriptionPayload, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
-    UnsupportedFeedType,
+    CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection, FeedConnection, FeedDetails,
+    GraphqlFeedType, InvalidPollingInterval, Link, PollingIntervalSeconds, PollingPolicy,
+    PollingPolicyInput, ResponseCode, ResponseStatus, SubscribeFeedInput, SubscribeFeedPayload,
+    SubscribeOutcome, SubscribedFeed, SubscriptionPayload, SubscriptionsRequest,
+    UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use synd_domain::timeline::TimelineName;
 pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};

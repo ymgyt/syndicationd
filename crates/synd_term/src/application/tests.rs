@@ -520,7 +520,16 @@ fn deliver_subscription_page(
     let request_id = RequestId::new(id);
     let subscription = serde_json::from_value(serde_json::json!({
         "feeds": {
-            "nodes": [{ "url": url, "labels": {"category": "rust", "issue": "3"}, "crawlPolicy": { "polling": { "kind": "MANUAL" } } }],
+            "nodes": [{
+                "id": "00000000-0000-0000-0000-000000000001",
+                "subscribedAt": "2026-01-01T00:00:00Z",
+                "labels": {"category": "rust", "issue": "3"},
+                "crawlPolicy": { "intervalSeconds": null },
+                "feed": {
+                    "url": url, "type": "RSS2", "entries": { "nodes": [] },
+                    "links": [], "authors": []
+                }
+            }],
             "pageInfo": { "hasNextPage": next_cursor.is_some(), "endCursor": next_cursor }
         }
     }))

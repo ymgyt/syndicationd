@@ -433,18 +433,15 @@ fn subscription() -> payload::SubscriptionPayload {
     serde_json::from_value(json!({
         "feeds": {
             "nodes": [{
-                "url": "https://example.com/feed.xml",
+                "id": "00000000-0000-0000-0000-000000000001",
+                "subscribedAt": "2026-01-01T00:00:00Z",
                 "labels": { "requirement": "should", "category": "rust" },
-                "crawlPolicy": {
-                    "polling": {
-                        "kind": "INTERVAL",
-                        "intervalSeconds": 3600
-                    }
-                },
+                "crawlPolicy": { "intervalSeconds": 3600 },
                 "feed": {
+                    "url": "https://example.com/feed.xml",
                     "type": "RSS2",
                     "title": "Engineering Notes",
-                    "updated": null,
+                    "updatedAt": null,
                     "websiteUrl": "https://example.com",
                     "description": null,
                     "generator": null,
@@ -455,12 +452,8 @@ fn subscription() -> payload::SubscriptionPayload {
                             "endCursor": null
                         }
                     },
-                    "links": {
-                        "nodes": []
-                    },
-                    "authors": {
-                        "nodes": []
-                    }
+                    "links": [],
+                    "authors": []
                 }
             }],
             "pageInfo": {

@@ -137,7 +137,6 @@ impl Draft {
         let interval = match polling {
             PollingPolicy::Manual => "manual".into(),
             PollingPolicy::Interval { seconds } => interval_text(seconds.get().cast_unsigned()),
-            PollingPolicy::Other { kind, .. } => format!("Unsupported ({kind})"),
         };
         Self {
             url: url.as_str().into(),

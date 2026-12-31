@@ -79,10 +79,10 @@ struct Subscription {
 }
 
 impl From<SubscribedFeed> for Subscription {
-    fn from(feed: SubscribedFeed) -> Self {
+    fn from(subscription: SubscribedFeed) -> Self {
         Self {
-            url: feed.url.to_string(),
-            title: feed.feed.and_then(|details| details.title),
+            url: subscription.feed.url.to_string(),
+            title: subscription.feed.title,
         }
     }
 }
