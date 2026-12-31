@@ -6,7 +6,7 @@ use synd_domain::feed::entry::{Entry, EntryId};
 use thiserror::Error;
 
 use crate::{
-    query::{Page, Query},
+    query::{Connection, Query},
     timeline::TimelineId,
 };
 
@@ -86,7 +86,7 @@ impl From<&Entry> for EntryCursor {
 }
 
 /// A page of entries in timeline display order.
-pub type TimelineEntriesPage = Page<Entry, EntryCursor>;
+pub type TimelineEntriesPage = Connection<Entry>;
 
 /// Query for timeline changes observed after a known seq.
 #[derive(Debug, Clone)]

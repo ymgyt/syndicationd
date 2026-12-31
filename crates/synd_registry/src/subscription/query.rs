@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use synd_domain::subscription::{Subscription, SubscriptionId};
 use thiserror::Error;
 
-use crate::query::{Page, Query};
+use crate::query::{Connection, Query};
 
 /// Key for ordering established subscriptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -49,4 +49,4 @@ impl From<&Subscription> for SubscriptionCursor {
 pub type SubscriptionsQuery = Query<SubscriptionSortKey, SubscriptionCursor>;
 
 /// Page of current subscriptions returned by a subscription query.
-pub type Subscriptions = Page<Subscription, SubscriptionCursor>;
+pub type Subscriptions = Connection<Subscription>;

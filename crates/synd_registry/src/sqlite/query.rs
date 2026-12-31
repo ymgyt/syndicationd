@@ -6,9 +6,9 @@ use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
-        FeedEntriesPage, FeedEntriesQuery, PageIteratorExt, Subscriptions, SubscriptionsQuery,
-        TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery,
-        TimelineEntriesPage, TimelineEntriesQuery,
+        ConnectionIteratorExt, FeedEntriesPage, FeedEntriesQuery, Subscriptions,
+        SubscriptionsQuery, TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage,
+        TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
     },
 };
 
@@ -121,7 +121,7 @@ impl Db {
                 .await?
                 .into_iter()
                 .map(Entry::try_from)
-                .collect_page(query.pagination.first.get(), |entry| entry.into())
+                .collect_connection(query.pagination.first)
         })
         .await
     }
@@ -167,7 +167,7 @@ impl Db {
                 .await?
                 .into_iter()
                 .map(Entry::try_from)
-                .collect_page(query.pagination.first.get(), |entry| entry.into())
+                .collect_connection(query.pagination.first)
         })
         .await
     }
