@@ -141,7 +141,6 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
                 concurrency_limit,
             },
         monitors,
-        html_converter,
     } = dep;
 
     let cx = Context {
@@ -152,7 +151,6 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> ApiService {
                 tokio::spawn,
             ))
             .data(registry)
-            .data(html_converter)
             .finish(),
     };
 
