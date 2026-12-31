@@ -10,7 +10,7 @@ mod determine_entry_change;
 mod identify_entry;
 mod load_stored_entries;
 pub(super) mod remove_query_params;
-mod split_rss_categories;
+mod split_categories;
 
 pub(super) use apply_feed_update::ApplyFeedUpdate;
 pub(super) use build_feed_update::BuildFeedUpdate;
@@ -19,7 +19,7 @@ pub(super) use determine_entry_change::DetermineEntryChange;
 pub(super) use identify_entry::IdentifyEntry;
 pub(super) use load_stored_entries::LoadStoredEntries;
 pub(super) use remove_query_params::RemoveQueryParams;
-pub(super) use split_rss_categories::SplitRssCategories;
+pub(super) use split_categories::SplitCategories;
 
 use synd_domain::feed::entry::{EntryId, EntryInner};
 use synd_feed::entry::{Entry, SyndEntry};

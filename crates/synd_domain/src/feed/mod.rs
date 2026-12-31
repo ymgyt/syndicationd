@@ -134,3 +134,9 @@ pub enum FeedType {
     Rss1,
     Rss2,
 }
+
+impl FeedType {
+    pub fn is_rss(self) -> bool {
+        matches!(self, Self::Rss0 | Self::Rss1 | Self::Rss2)
+    }
+}

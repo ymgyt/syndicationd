@@ -8,7 +8,7 @@ use crate::{
 };
 use stages::{
     ApplyFeedUpdate, BuildFeedUpdate, DeduplicateEntries, DetermineEntryChange, IdentifyEntry,
-    LoadStoredEntries, RemoveQueryParams, SplitRssCategories,
+    LoadStoredEntries, RemoveQueryParams, SplitCategories,
 };
 use std::collections::HashSet;
 use synd_domain::feed::entry::EntryInner;
@@ -50,6 +50,42 @@ pub(super) trait Stage: Sync {
         Self: Sized,
     {
         Then(self, next)
+    }
+
+    fn when<T>(self, condition: fn(&Feed) -> bool) -> When<Self>
+    where
+        Self: Sized + Stage<Input = EntryBatch<T>, Output = EntryBatch<T>>,
+    {
+        When {
+            stage: self,
+            condition,
+        }
+    }
+}
+
+/// Evaluate the condition once per feed, before processing any entries.
+pub(super) struct When<S> {
+    stage: S,
+    condition: fn(&Feed) -> bool,
+}
+
+impl<T: Send, S> Stage for When<S>
+where
+    S: Stage<Input = EntryBatch<T>, Output = EntryBatch<T>>,
+{
+    type Input = EntryBatch<T>;
+    type Output = EntryBatch<T>;
+
+    async fn run(
+        &self,
+        batch: Self::Input,
+        ctx: &mut Ctx<'_, '_>,
+    ) -> ProcessorResult<Self::Output> {
+        if (self.condition)(&batch.feed) {
+            self.stage.run(batch, ctx).await
+        } else {
+            Ok(batch)
+        }
     }
 }
 
@@ -112,7 +148,7 @@ pub(super) fn default_pipeline() -> impl Stage<Input = EntryBatch<EntryInner>, O
 {
     ForEachEntry(IdentifyEntry)
         .then(ForEachEntry(RemoveQueryParams::default()))
-        .then(SplitRssCategories::default())
+        .then(ForEachEntry(SplitCategories::default()).when(|feed| feed.feed_type().is_rss()))
         .then(DeduplicateEntries)
         .then(LoadStoredEntries)
         .then(ForEachEntry(DetermineEntryChange))
