@@ -9,7 +9,6 @@ use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 use url::Url;
 
-#[cfg(feature = "html-fetch")]
 pub mod fetch;
 
 /// Synchronous conversion of a feed fragment or a fetched publisher page.

@@ -7,7 +7,7 @@ use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
 use synd_client::{FeedUrl, payload};
 use synd_feed::types::SubscriptionLabels;
 use synd_feed::types::{Category, Requirement};
-use synd_support::html::Article;
+use synd_html::Article;
 use url::Url;
 
 use crate::{

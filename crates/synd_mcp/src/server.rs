@@ -9,7 +9,7 @@ use rmcp::{
     tool_handler,
     transport::stdio,
 };
-use synd_support::html::{DefaultHtmlConverter, fetch::ArticleFetcher};
+use synd_html::{DefaultHtmlConverter, fetch::ArticleFetcher};
 
 use crate::session::McpSession;
 

@@ -3,7 +3,7 @@ use ratatui::{
     layout::Rect,
     widgets::{Paragraph, Widget as _, Wrap},
 };
-use synd_support::html::Article;
+use synd_html::Article;
 
 use super::Scroll;
 

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use synd_support::html::{DefaultHtmlConverter, HtmlConverter};
+use synd_html::{DefaultHtmlConverter, HtmlConverter};
 
 use crate::{
     application::outbound::gh::GhClient,

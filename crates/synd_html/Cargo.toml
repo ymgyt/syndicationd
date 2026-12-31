@@ -1,0 +1,29 @@
+[package]
+authors.workspace    = true
+categories.workspace = true
+edition.workspace    = true
+homepage.workspace   = true
+keywords.workspace   = true
+license.workspace    = true
+repository.workspace = true
+
+description = "HTML excerpts and article extraction for syndicationd"
+name        = "synd-html"
+readme      = "README.md"
+version.workspace = true
+
+[dependencies]
+bon                  = { workspace = true }
+dom_query            = { workspace = true }
+dom_smoothie         = { workspace = true }
+encoding_rs          = "0.8.44"
+mime                 = "0.3.18"
+reqwest              = { workspace = true }
+thiserror            = { workspace = true }
+tokio                = { workspace = true, features = ["rt"] }
+unicode-segmentation = { workspace = true }
+unicode-width        = { workspace = true }
+url                  = { workspace = true }
+
+[lints]
+workspace = true

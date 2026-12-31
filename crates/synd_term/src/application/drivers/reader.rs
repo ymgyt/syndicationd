@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use futures_util::FutureExt as _;
-use synd_support::html::{HtmlConverter, fetch::ArticleFetcher};
+use synd_html::{HtmlConverter, fetch::ArticleFetcher};
 use url::Url;
 
 use super::request::{RequestContext, RequestFuture};

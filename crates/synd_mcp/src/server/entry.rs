@@ -1,7 +1,7 @@
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use synd_support::html::fetch::FetchedArticle;
+use synd_html::fetch::FetchedArticle;
 use url::Url;
 
 use super::McpServer;

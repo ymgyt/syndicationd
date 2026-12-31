@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::json;
 use synd_client::{SyndApiError, payload};
-use synd_support::html::HtmlConverter;
+use synd_html::HtmlConverter;
 use synd_term::{
     application::{
         Application, Cache, Config, Features,
@@ -106,7 +106,7 @@ async fn reader_passes_the_final_url_to_the_converter_and_displays_its_error() {
         response::{Html, Redirect},
         routing::get,
     };
-    use synd_support::html::{Article, ArticleRequest, Excerpt, ExcerptRequest, HtmlConvError};
+    use synd_html::{Article, ArticleRequest, Excerpt, ExcerptRequest, HtmlConvError};
     use tokio::net::TcpListener;
 
     struct FailingConverter;

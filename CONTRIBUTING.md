@@ -49,6 +49,7 @@ negotiation, and other cross-process protocol contracts here instead of in
 | `synd`             | Binary composition root for CLI, configuration, and runtime setup |
 | `synd_support`     | Shared support helpers and observability utilities                |
 | `synd_feed`        | Feed model, retrieval, and parsing                                |
+| `synd_html`        | Feed excerpts, article retrieval, and HTML extraction             |
 | `synd_protocol`    | Shared wire contracts for client/server session negotiation       |
 | `synd_registry`    | Feed registry, subscription commands, event processing, and SQLite storage |
 | `synd_api`         | GraphQL/local API server and daemon session endpoints             |

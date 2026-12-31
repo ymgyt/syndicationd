@@ -7,7 +7,7 @@ use ratatui::{
     text::Line,
     widgets::{Paragraph, Widget as _, Wrap},
 };
-use synd_support::html::Article;
+use synd_html::Article;
 use url::Url;
 
 use super::RenderContext;

@@ -6583,6 +6583,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "synd-html"
+version = "0.4.0"
+dependencies = [
+ "bon",
+ "dom_query",
+ "dom_smoothie",
+ "encoding_rs",
+ "mime",
+ "reqwest",
+ "thiserror 2.0.24",
+ "tokio",
+ "unicode-segmentation",
+ "unicode-width 0.2.3",
+ "url",
+]
+
+[[package]]
 name = "synd-mcp"
 version = "0.4.0"
 dependencies = [
@@ -6592,8 +6609,8 @@ dependencies = [
  "serde",
  "synd-client",
  "synd-feed",
+ "synd-html",
  "synd-runtime",
- "synd-support",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -6665,15 +6682,10 @@ name = "synd-support"
 version = "0.4.0"
 dependencies = [
  "axum",
- "bon",
  "directories",
- "dom_query",
- "dom_smoothie",
- "encoding_rs",
  "humantime",
  "insta",
  "jiff",
- "mime",
  "mockall",
  "opentelemetry",
  "opentelemetry-appender-tracing",
@@ -6688,15 +6700,11 @@ dependencies = [
  "serde",
  "serde_json",
  "supports-color",
- "thiserror 2.0.24",
  "tokio",
  "tonic",
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
- "unicode-segmentation",
- "unicode-width 0.2.3",
- "url",
 ]
 
 [[package]]
@@ -6727,6 +6735,7 @@ dependencies = [
  "strum 0.28.0",
  "synd-client",
  "synd-feed",
+ "synd-html",
  "synd-support",
  "tempfile",
  "thiserror 2.0.24",
