@@ -6,7 +6,7 @@ use synd_domain::{
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
-    stmt::{Expr, Query, in_list},
+    stmt::{Expr, List, Query, in_list},
 };
 use uuid::Uuid;
 
@@ -17,7 +17,7 @@ use crate::{
         EntrySortKey, SortDirection, TimelineChange, TimelineChangesQuery, TimelineEntriesQuery,
         TimelineSortKey, TimelinesQuery,
     },
-    sqlite::pagination::{PageSizeExt, after_entry},
+    sqlite::pagination::{PageSizeExt, after_entry, page_by},
     timeline,
 };
 
@@ -59,46 +59,27 @@ pub(crate) struct Timeline {
 }
 
 impl Timeline {
-    pub(crate) fn active() -> QueryMany<Self> {
-        Self::filter(Self::fields().deleted_at().is_none())
+    pub(crate) fn active() -> Query<List<Self>> {
+        Query::all().filter(Self::fields().deleted_at().is_none())
     }
 
-    pub(crate) fn page(query: &TimelinesQuery) -> QueryMany<Self> {
+    pub(crate) fn page(query: &TimelinesQuery) -> Query<List<Self>> {
         let TimelineSortKey::Name = query.sort.key;
         let fields = Self::fields();
-        let mut rows = Self::active();
-        if let Some(cursor) = &query.pagination.after {
-            let name = cursor.name.as_db();
-            let id = cursor.timeline_id.as_db();
-            // Keep the name range explicit so SQLite can seek into the index.
-            let different_name = fields.name().ne(name.clone());
-            rows = rows.filter(match query.sort.direction {
-                SortDirection::Asc => fields
-                    .name()
-                    .ge(name)
-                    .and(different_name.or(fields.id().gt(id))),
-                SortDirection::Desc => fields
-                    .name()
-                    .le(name)
-                    .and(different_name.or(fields.id().lt(id))),
-            });
-        }
-        match query.sort.direction {
-            SortDirection::Asc => rows
-                .order_by(fields.name().asc())
-                .order_by(fields.id().asc()),
-            SortDirection::Desc => rows
-                .order_by(fields.name().desc())
-                .order_by(fields.id().desc()),
-        }
-        .limit(query.pagination.first.get().with_lookahead())
+        page_by(
+            Self::active(),
+            (fields.name().into(), fields.id()),
+            query.sort.direction,
+            &query.pagination,
+            |cursor| (cursor.name.as_db(), cursor.timeline_id.as_db()),
+        )
     }
 
-    pub(crate) fn by_id(id: TimelineId) -> QueryMany<Self> {
+    pub(crate) fn by_id(id: TimelineId) -> Query<List<Self>> {
         Self::active().filter(Self::fields().id().eq(id))
     }
 
-    pub(crate) fn for_ids(ids: &[timeline::TimelineId]) -> QueryMany<Self> {
+    pub(crate) fn for_ids(ids: &[timeline::TimelineId]) -> Query<List<Self>> {
         let ids = ids.iter().map(AsDb::as_db).collect::<Vec<_>>();
         Self::active().filter(in_list(Self::fields().id(), ids))
     }

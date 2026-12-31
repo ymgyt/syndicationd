@@ -4,13 +4,17 @@ use synd_domain::{
     labels::Labels,
     subscription::{CrawlPolicy, SubscriptionAttrs},
 };
-use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
+use toasty::{
+    Deferred, Json, Model,
+    schema::QueryMany,
+    stmt::{List, Query, in_list},
+};
 use uuid::Uuid;
 
 use super::{Feed, FeedId};
 use crate::{
-    query::{SortDirection, SubscriptionSortKey, SubscriptionsQuery},
-    sqlite::pagination::PageSizeExt,
+    query::{SubscriptionSortKey, SubscriptionsQuery},
+    sqlite::pagination::page_by,
 };
 
 /// An established subscription to a registered feed.
@@ -33,35 +37,16 @@ pub(crate) struct Subscription {
 }
 
 impl Subscription {
-    pub(crate) fn page(query: &SubscriptionsQuery) -> QueryMany<Self> {
+    pub(crate) fn page(query: &SubscriptionsQuery) -> Query<List<Self>> {
         let SubscriptionSortKey::SubscribedAt = query.sort.key;
         let fields = Self::fields();
-        let mut rows = Self::all();
-        if let Some(cursor) = &query.pagination.after {
-            let time = cursor.subscribed_at;
-            let id = cursor.subscription_id.as_uuid();
-            // Keep the time range explicit so SQLite can seek into the index.
-            let different_time = fields.subscribed_at().ne(time);
-            rows = rows.filter(match query.sort.direction {
-                SortDirection::Asc => fields
-                    .subscribed_at()
-                    .ge(time)
-                    .and(different_time.or(fields.id().gt(id))),
-                SortDirection::Desc => fields
-                    .subscribed_at()
-                    .le(time)
-                    .and(different_time.or(fields.id().lt(id))),
-            });
-        }
-        match query.sort.direction {
-            SortDirection::Asc => rows
-                .order_by(fields.subscribed_at().asc())
-                .order_by(fields.id().asc()),
-            SortDirection::Desc => rows
-                .order_by(fields.subscribed_at().desc())
-                .order_by(fields.id().desc()),
-        }
-        .limit(query.pagination.first.get().with_lookahead())
+        page_by(
+            Query::all(),
+            (fields.subscribed_at(), fields.id()),
+            query.sort.direction,
+            &query.pagination,
+            |cursor| (cursor.subscribed_at, cursor.subscription_id.as_uuid()),
+        )
     }
 
     pub(crate) fn for_ids(ids: &[SubscriptionId]) -> QueryMany<Self> {
