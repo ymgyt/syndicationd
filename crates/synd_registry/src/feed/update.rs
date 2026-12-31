@@ -6,7 +6,7 @@ use thiserror::Error;
 use super::{FeedId, FeedSource};
 use crate::{
     entry::{Change, Changes},
-    journal::{EntryChangedEvent, EntryDiscoveredEvent, Event},
+    journal::{EntryChangedEvent, EntryDiscoveredEvent, InternalEvent},
 };
 
 /// Atomic state transition derived from one accepted feed observation.
@@ -30,7 +30,7 @@ pub enum FeedUpdateError {
 }
 
 impl FeedUpdate {
-    pub(super) fn events(&self) -> Vec<Event> {
+    pub(super) fn events(&self) -> Vec<InternalEvent> {
         self.entry_changes
             .iter()
             .map(|change| {

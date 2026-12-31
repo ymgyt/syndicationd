@@ -4,7 +4,7 @@ use super::{completion::CrawlCompletion, inflight::InflightCrawls, result::Crawl
 use crate::{
     RegistryDbError,
     journal::{
-        ClassifyError, CrawlJobFinishedEvent, Event, EventInput, EventType, Processor,
+        ClassifyError, CrawlJobFinishedEvent, EventInput, EventType, InternalEvent, Processor,
         ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
     },
     sqlite::Transaction,
@@ -13,9 +13,9 @@ use crate::{
 impl EventInput for CrawlJobFinishedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
+    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
         match event {
-            Event::CrawlJobFinished(finished) => Ok(finished),
+            InternalEvent::CrawlJobFinished(finished) => Ok(finished),
             other => Err(ProcessorError::unexpected_input(
                 "crawl job finished event",
                 &other,
@@ -37,7 +37,7 @@ impl CrawlCompletionProj {
     async fn complete(
         tx: &mut Transaction<'_>,
         event: &CrawlJobFinishedEvent,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let result = tx.find_crawl_result(&event.job_id).await?.ok_or_else(|| {
             RegistryDbError::invariant(format!("missing result for crawl {}", event.job_id))
         })?;
@@ -54,7 +54,7 @@ impl CrawlCompletionProj {
         Ok(completion
             .fetched
             .into_iter()
-            .map(Event::FeedFetched)
+            .map(InternalEvent::FeedFetched)
             .collect())
     }
 }
@@ -72,7 +72,7 @@ impl Projector for CrawlCompletionProj {
         &mut self,
         tx: &mut Transaction<'_>,
         event: Self::Input,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let outcome = Self::complete(tx, &event).await;
         if !outcome.as_ref().is_err_and(ClassifyError::is_retryable) {
             // JournalWorker commits after projection. A concurrent scheduler may

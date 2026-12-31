@@ -23,7 +23,7 @@ use crate::{
 #[serde(tag = "type")]
 #[strum_discriminants(name(EventType))]
 #[strum_discriminants(derive(Hash, Display, EnumString, IntoStaticStr))]
-pub enum Event {
+pub enum InternalEvent {
     #[serde(rename = "sub.subscription.requested")]
     #[strum_discriminants(strum(serialize = "sub.subscription.requested"))]
     SubscriptionRequested(SubscriptionRequestedEvent),
@@ -83,7 +83,7 @@ pub enum Event {
     TimelineChanged(TimelineChangedEvent),
 }
 
-impl Event {
+impl InternalEvent {
     pub fn event_type(&self) -> EventType {
         EventType::from(self)
     }

@@ -11,7 +11,7 @@ use super::{
 use crate::{
     cel::CelCompiler,
     journal::{
-        EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, InputBatch,
+        EntryChangedEvent, EntryDiscoveredEvent, EventInput, EventType, InputBatch, InternalEvent,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
         SubscribedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
         TimelineUpdatedEvent, UnsubscribedEvent,
@@ -42,15 +42,15 @@ impl EventInput for TimelineProjInput {
         EntryChangedEvent::TYPE,
     ];
 
-    fn from_event(event: Event, _occurred_at: Timestamp) -> ProcessorResult<Self> {
+    fn from_event(event: InternalEvent, _occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
-            Event::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
-            Event::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
-            Event::TimelineDeleted(event) => Ok(Self::TimelineDeleted(event)),
-            Event::Subscribed(event) => Ok(Self::Subscribed(event)),
-            Event::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
-            Event::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
-            Event::EntryChanged(event) => Ok(Self::EntryChanged(event)),
+            InternalEvent::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
+            InternalEvent::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
+            InternalEvent::TimelineDeleted(event) => Ok(Self::TimelineDeleted(event)),
+            InternalEvent::Subscribed(event) => Ok(Self::Subscribed(event)),
+            InternalEvent::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
+            InternalEvent::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
+            InternalEvent::EntryChanged(event) => Ok(Self::EntryChanged(event)),
             event => Err(ProcessorError::unexpected_input(
                 "timeline projection event",
                 &event,
@@ -258,7 +258,7 @@ impl Projector for TimelineProj {
         &mut self,
         tx: &mut Transaction<'_>,
         input: Self::Input,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         self.project_batch(tx, InputBatch::new(vec![input])).await
     }
 
@@ -266,7 +266,7 @@ impl Projector for TimelineProj {
         &mut self,
         tx: &mut Transaction<'_>,
         batch: InputBatch<Self::Input>,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let inputs = batch.into_inputs();
         let mut invalidations = TimelineInvalidations::default();
         for update in MembershipUpdate::from_batch(&inputs) {
@@ -360,7 +360,7 @@ impl TimelineInvalidations {
         }
     }
 
-    fn into_events(self) -> Vec<Event> {
+    fn into_events(self) -> Vec<InternalEvent> {
         if self.affected_timeline_ids.is_empty() {
             return Vec::new();
         }
@@ -387,7 +387,7 @@ mod tests {
         invalidations.mark(a);
 
         let events = invalidations.into_events();
-        let [Event::TimelineChanged(event)] = events.as_slice() else {
+        let [InternalEvent::TimelineChanged(event)] = events.as_slice() else {
             panic!("expected one timeline changed event");
         };
         assert_eq!(event.affected_timeline_ids, [a, b]);

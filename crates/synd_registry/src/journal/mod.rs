@@ -16,8 +16,8 @@ pub use codec::{EncodedEvent, EventEncoding, EventEncodingError, EventEncodingRe
 pub use types::{
     CrawlJobFinishedEvent, CrawlJobQueuedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
-    EntryDiscoveredEvent, Event, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
-    FeedFetchedEvent, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent,
+    EntryDiscoveredEvent, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
+    FeedFetchedEvent, InternalEvent, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent,
     SubscriptionRequestedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
     TimelineUpdatedEvent, UnsubscribedEvent,
 };
@@ -63,12 +63,12 @@ pub trait EventJournal {
 /// not belong to the processor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventReadBatch {
-    events: Vec<JournaledEvent>,
+    events: Vec<JournalRecord>,
     scanned_cursor: EventCursor,
 }
 
 impl EventReadBatch {
-    pub fn new(events: Vec<JournaledEvent>, scanned_cursor: EventCursor) -> Self {
+    pub fn new(events: Vec<JournalRecord>, scanned_cursor: EventCursor) -> Self {
         Self {
             events,
             scanned_cursor,
@@ -79,11 +79,11 @@ impl EventReadBatch {
         Self::new(Vec::new(), scanned_cursor)
     }
 
-    pub fn events(&self) -> &[JournaledEvent] {
+    pub fn events(&self) -> &[JournalRecord] {
         &self.events
     }
 
-    pub fn into_events(self) -> Vec<JournaledEvent> {
+    pub fn into_events(self) -> Vec<JournalRecord> {
         self.events
     }
 
@@ -94,17 +94,17 @@ impl EventReadBatch {
 
 /// A registry event returned from the journal with its recorded time.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JournaledEvent {
-    event: Event,
+pub struct JournalRecord {
+    event: InternalEvent,
     occurred_at: Timestamp,
 }
 
-impl JournaledEvent {
-    pub fn new(event: Event, occurred_at: Timestamp) -> Self {
+impl JournalRecord {
+    pub fn new(event: InternalEvent, occurred_at: Timestamp) -> Self {
         Self { event, occurred_at }
     }
 
-    pub fn event(&self) -> &Event {
+    pub fn event(&self) -> &InternalEvent {
         &self.event
     }
 
@@ -112,7 +112,7 @@ impl JournaledEvent {
         self.occurred_at
     }
 
-    pub fn into_event(self) -> Event {
+    pub fn into_event(self) -> InternalEvent {
         self.event
     }
 }

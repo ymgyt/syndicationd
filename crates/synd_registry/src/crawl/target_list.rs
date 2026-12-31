@@ -5,8 +5,9 @@ use tracing::{debug, info};
 use crate::{
     journal::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
-        Event, EventInput, EventType, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent, UnsubscribedEvent,
+        EventInput, EventType, InternalEvent, Processor, ProcessorError, ProcessorId,
+        ProcessorResult, Projector, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent,
+        UnsubscribedEvent,
     },
     sqlite::Transaction,
 };
@@ -42,7 +43,7 @@ impl CrawlTarget {
 
     /// The lifecycle event represented by the transition from `previous` to
     /// this target, if any.
-    pub fn lifecycle_event(&self, previous: Option<&CrawlTargetState>) -> Option<Event> {
+    pub fn lifecycle_event(&self, previous: Option<&CrawlTargetState>) -> Option<InternalEvent> {
         match (previous, &self.state) {
             (
                 None | Some(CrawlTargetState::Inactive),
@@ -65,23 +66,23 @@ impl CrawlTarget {
         }
     }
 
-    fn log_lifecycle_event(event: &Event) {
+    fn log_lifecycle_event(event: &InternalEvent) {
         match event {
-            Event::CrawlTargetActivated(event) => {
+            InternalEvent::CrawlTargetActivated(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
                     policy = ?event.policy.polling,
                     "crawl target activated"
                 );
             }
-            Event::CrawlTargetPolicyChanged(event) => {
+            InternalEvent::CrawlTargetPolicyChanged(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
                     policy = ?event.policy.polling,
                     "crawl target policy changed"
                 );
             }
-            Event::CrawlTargetDeactivated(event) => {
+            InternalEvent::CrawlTargetDeactivated(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
                     "crawl target deactivated"
@@ -112,11 +113,11 @@ impl EventInput for CrawlTargetProjInput {
         UnsubscribedEvent::TYPE,
     ];
 
-    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
+    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
         let feed_id = match event {
-            Event::Subscribed(event) => event.feed_id,
-            Event::SubscriptionChanged(event) => event.feed_id,
-            Event::Unsubscribed(event) => event.feed_id,
+            InternalEvent::Subscribed(event) => event.feed_id,
+            InternalEvent::SubscriptionChanged(event) => event.feed_id,
+            InternalEvent::Unsubscribed(event) => event.feed_id,
             other => {
                 return Err(ProcessorError::unexpected_input(
                     "crawl target projection event",
@@ -157,7 +158,7 @@ impl Projector for CrawlTargetProj {
         &mut self,
         tx: &mut Transaction<'_>,
         input: CrawlTargetProjInput,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let (feed_url, previous, policy) = tx.crawl_target_inputs(input.feed_id).await?;
         let target = CrawlTarget::from_policy(feed_url, policy);
         tx.save_crawl_target_state(input.feed_id, &target.state)

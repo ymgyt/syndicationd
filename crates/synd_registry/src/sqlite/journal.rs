@@ -7,8 +7,8 @@ use super::{Transaction, model};
 use crate::{
     RegistryDbError, RegistryDbResult,
     journal::{
-        Event, EventCursor, EventEncoding, EventEncodingResult, EventInterests, EventJournal,
-        EventReadBatch, EventType, JournaledEvent, ProcessorId, RecordedEvents,
+        EventCursor, EventEncoding, EventEncodingResult, EventInterests, EventJournal,
+        EventReadBatch, EventType, InternalEvent, JournalRecord, ProcessorId, RecordedEvents,
     },
 };
 
@@ -21,16 +21,16 @@ struct StoredEvent {
 }
 
 impl StoredEvent {
-    fn decode(&self) -> EventEncodingResult<JournaledEvent> {
-        let event = Event::decode(&self.event_type, &self.payload_json)?;
-        Ok(JournaledEvent::new(event, self.occurred_at))
+    fn decode(&self) -> EventEncodingResult<JournalRecord> {
+        let event = InternalEvent::decode(&self.event_type, &self.payload_json)?;
+        Ok(JournalRecord::new(event, self.occurred_at))
     }
 }
 
 impl Transaction<'_> {
     pub(crate) async fn record_event(
         &mut self,
-        event: impl Into<Event>,
+        event: impl Into<InternalEvent>,
         occurred_at: Timestamp,
     ) -> RegistryDbResult<RecordedEvents> {
         let event = event.into();

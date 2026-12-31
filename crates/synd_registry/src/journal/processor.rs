@@ -8,7 +8,7 @@ use tracing::warn;
 use crate::{
     error::RegistryDbError,
     feed::FeedUpdateError,
-    journal::{Event, EventInterests, EventType},
+    journal::{EventInterests, EventType, InternalEvent},
 };
 
 /// Result type returned by event processors.
@@ -69,7 +69,7 @@ pub enum ProcessorError {
 }
 
 impl ProcessorError {
-    pub fn unexpected_input(expected: &'static str, event: &Event) -> Self {
+    pub fn unexpected_input(expected: &'static str, event: &InternalEvent) -> Self {
         Self::UnexpectedEvent {
             expected,
             actual: event.event_type(),
@@ -170,7 +170,7 @@ impl ProcessorError {
 pub trait EventInput: Sized + Send {
     const INTERESTS: &'static [EventType];
 
-    fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self>;
+    fn from_event(event: InternalEvent, occurred_at: Timestamp) -> ProcessorResult<Self>;
 }
 
 /// Common declaration for components that react to registry events.

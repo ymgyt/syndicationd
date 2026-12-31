@@ -6,8 +6,8 @@ use tracing::debug;
 use super::{EventWorker, ReadInputBatch, Trigger, WorkerId, WorkerResult};
 use crate::{
     journal::{
-        Event, EventInterests, EventJournal, InputBatch, Processor, ProcessorResult, Reaction,
-        RecordedEvents,
+        EventInterests, EventJournal, InputBatch, InternalEvent, Processor, ProcessorResult,
+        Reaction, RecordedEvents,
     },
     sqlite::{Db, Transaction},
 };
@@ -18,13 +18,13 @@ pub(crate) trait Projector: Processor {
         &mut self,
         tx: &mut Transaction<'_>,
         input: Self::Input,
-    ) -> impl Future<Output = ProcessorResult<Vec<Event>>> + Send;
+    ) -> impl Future<Output = ProcessorResult<Vec<InternalEvent>>> + Send;
 
     fn project_batch(
         &mut self,
         tx: &mut Transaction<'_>,
         batch: InputBatch<Self::Input>,
-    ) -> impl Future<Output = ProcessorResult<Vec<Event>>> + Send {
+    ) -> impl Future<Output = ProcessorResult<Vec<InternalEvent>>> + Send {
         async move {
             let mut events = Vec::new();
             for input in batch.into_inputs() {

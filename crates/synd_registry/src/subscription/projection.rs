@@ -11,8 +11,8 @@ use crate::{
     },
     feed::FeedResolver,
     journal::{
-        Event, EventInput, EventType, FeedDiscoveredEvent, Processor, ProcessorError, ProcessorId,
-        ProcessorResult, Projector, RegistryEvent, SubscriptionRequestedEvent,
+        EventInput, EventType, FeedDiscoveredEvent, InternalEvent, Processor, ProcessorError,
+        ProcessorId, ProcessorResult, Projector, RegistryEvent, SubscriptionRequestedEvent,
     },
     sqlite::Transaction,
 };
@@ -26,10 +26,10 @@ impl EventInput for SubscriptionProjInput {
     const INTERESTS: &'static [EventType] =
         &[SubscriptionRequestedEvent::TYPE, FeedDiscoveredEvent::TYPE];
 
-    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
+    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
         match event {
-            Event::SubscriptionRequested(event) => Ok(Self::SubscriptionRequested(event)),
-            Event::FeedDiscovered(event) => Ok(Self::FeedDiscovered(event)),
+            InternalEvent::SubscriptionRequested(event) => Ok(Self::SubscriptionRequested(event)),
+            InternalEvent::FeedDiscovered(event) => Ok(Self::FeedDiscovered(event)),
             other => Err(ProcessorError::unexpected_input(
                 "subscription projection event",
                 &other,
@@ -58,7 +58,7 @@ impl SubscriptionProj {
         &self,
         tx: &mut Transaction<'_>,
         event: SubscriptionRequestedEvent,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let Some(request) = tx.pending_request_by_id(event.request_id).await? else {
             return Ok(Vec::new());
         };
@@ -77,7 +77,7 @@ impl SubscriptionProj {
         &self,
         tx: &mut Transaction<'_>,
         event: FeedDiscoveredEvent,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let requests = tx.pending_requests_for_url(&event.feed_url).await?;
         let mut events = Vec::with_capacity(requests.len());
         for request in requests {
@@ -91,7 +91,7 @@ impl SubscriptionProj {
         tx: &mut Transaction<'_>,
         request: SubscriptionRequest,
         feed_id: FeedId,
-    ) -> ProcessorResult<Event> {
+    ) -> ProcessorResult<InternalEvent> {
         let id = request.id;
         let (subscription, event) = request.fulfill(feed_id, self.clock.now());
         tx.insert_subscription(&subscription).await?;
@@ -104,7 +104,7 @@ impl SubscriptionProj {
         &self,
         tx: &mut Transaction<'_>,
         request: SubscriptionRequest,
-    ) -> ProcessorResult<Event> {
+    ) -> ProcessorResult<InternalEvent> {
         let input = CrawlRequestInput::builder()
             .url(request.feed_url)
             .kind(CrawlRequestKind::Initial)
@@ -138,7 +138,7 @@ impl Projector for SubscriptionProj {
         &mut self,
         tx: &mut Transaction<'_>,
         input: Self::Input,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         tx.with_savepoint(async |tx| match input {
             SubscriptionProjInput::SubscriptionRequested(event) => {
                 self.subscription_requested(tx, event).await

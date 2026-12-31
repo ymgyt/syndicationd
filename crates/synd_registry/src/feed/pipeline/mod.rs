@@ -3,7 +3,7 @@ mod stages;
 
 use crate::{
     feed::{Feed, FeedSource},
-    journal::{Event, ProcessorResult},
+    journal::{InternalEvent, ProcessorResult},
     sqlite::Transaction,
 };
 use stages::{
@@ -143,8 +143,8 @@ impl<S: EntryStage> Stage for ForEachEntry<S> {
     }
 }
 
-pub(super) fn default_pipeline() -> impl Stage<Input = EntryBatch<EntryInner>, Output = Vec<Event>>
-{
+pub(super) fn default_pipeline()
+-> impl Stage<Input = EntryBatch<EntryInner>, Output = Vec<InternalEvent>> {
     ForEachEntry(IdentifyEntry)
         .then(ForEachEntry(RemoveQueryParams::default()))
         .then(ForEachEntry(SplitCategories::default()).when(|feed| feed.feed_type().is_rss()))

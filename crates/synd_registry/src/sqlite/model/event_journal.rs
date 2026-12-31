@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use toasty::{Json, Model};
 
-use crate::journal::Event;
+use crate::journal::InternalEvent;
 
 /// A recorded event.
 #[derive(Debug, Model)]
@@ -14,5 +14,5 @@ pub(crate) struct EventJournal {
     event_type: String,
     occurred_at: Timestamp,
     #[column("payload_json", type = text)]
-    payload: Json<Event>,
+    payload: Json<InternalEvent>,
 }

@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use super::types::{Event, EventType};
+use super::types::{EventType, InternalEvent};
 
 /// Result type returned while encoding or decoding registry events.
 pub type EventEncodingResult<T> = Result<T, EventEncodingError>;
@@ -33,7 +33,7 @@ pub trait EventEncoding: Sized {
     fn decode(event_type: &str, payload_json: &str) -> EventEncodingResult<Self>;
 }
 
-impl EventEncoding for Event {
+impl EventEncoding for InternalEvent {
     fn encode(&self) -> EventEncodingResult<EncodedEvent> {
         Ok(EncodedEvent {
             event_type: self.event_type(),
@@ -45,7 +45,7 @@ impl EventEncoding for Event {
         let column = event_type
             .parse::<EventType>()
             .map_err(|_| EventEncodingError::UnknownEventType(event_type.to_owned()))?;
-        let event: Event = serde_json::from_str(payload_json)?;
+        let event: InternalEvent = serde_json::from_str(payload_json)?;
         let payload = event.event_type();
         if column != payload {
             return Err(EventEncodingError::EventTypeMismatch { column, payload });
@@ -64,7 +64,8 @@ mod tests {
     #[test]
     fn decodes_timelines_created_before_filters() {
         let payload = r#"{"type":"timeline.created","timeline_id":"00000000-0000-0000-0000-000000000001","subscriber_id":"reader","name":"all"}"#;
-        let Event::TimelineCreated(event) = Event::decode("timeline.created", payload).unwrap()
+        let InternalEvent::TimelineCreated(event) =
+            InternalEvent::decode("timeline.created", payload).unwrap()
         else {
             panic!("expected a created timeline");
         };
@@ -74,7 +75,8 @@ mod tests {
     #[test]
     fn decodes_timeline_changes_recorded_before_timeline_ids() {
         let payload = r#"{"type":"timeline.changed","subscriber_id":"reader","affected_feeds":["https://example.com/feed.xml"]}"#;
-        let Event::TimelineChanged(event) = Event::decode("timeline.changed", payload).unwrap()
+        let InternalEvent::TimelineChanged(event) =
+            InternalEvent::decode("timeline.changed", payload).unwrap()
         else {
             panic!("expected a timeline change");
         };
@@ -85,7 +87,7 @@ mod tests {
     fn event_encoding_roundtrips_tagged_event() {
         let feed_id = crate::FeedId::generate();
         let subscription_id = SubscriptionId::generate();
-        let event = Event::from(SubscribedEvent {
+        let event = InternalEvent::from(SubscribedEvent {
             feed_url: FeedUrl::parse("https://example.com/feed.xml").unwrap(),
             subscription_id,
             feed_id,
@@ -107,7 +109,7 @@ mod tests {
         let event_type: &'static str = encoded.event_type.into();
 
         assert_eq!(
-            Event::decode(event_type, &encoded.payload_json).unwrap(),
+            InternalEvent::decode(event_type, &encoded.payload_json).unwrap(),
             event
         );
     }

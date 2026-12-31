@@ -4,8 +4,9 @@ use synd_feed::feed::service::FeedService;
 
 use crate::{
     journal::{
-        Event, EventInput, EventType, FeedChangedEvent, FeedDiscoveredEvent, FeedFetchedEvent,
-        Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
+        EventInput, EventType, FeedChangedEvent, FeedDiscoveredEvent, FeedFetchedEvent,
+        InternalEvent, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
+        RegistryEvent,
     },
     sqlite::Transaction,
 };
@@ -19,9 +20,9 @@ use super::{
 impl EventInput for FeedFetchedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
+    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
         match event {
-            Event::FeedFetched(fetched) => Ok(fetched),
+            InternalEvent::FeedFetched(fetched) => Ok(fetched),
             other => Err(ProcessorError::unexpected_input(
                 "feed fetched event",
                 &other,
@@ -55,7 +56,7 @@ impl Projector for FeedProj {
         &mut self,
         tx: &mut Transaction<'_>,
         input: Self::Input,
-    ) -> ProcessorResult<Vec<Event>> {
+    ) -> ProcessorResult<Vec<InternalEvent>> {
         let bytes = tx.find_blob(input.body_blob).await?;
         let (inner, entries) = FeedService::parse_body(input.feed_url.clone(), &bytes[..])?;
         let existing = self
@@ -67,13 +68,13 @@ impl Projector for FeedProj {
                 None => {
                     let feed = Feed::new(FeedId::generate(), inner);
                     let event = FeedDiscoveredEvent::from(&feed);
-                    (feed, Some(Event::from(event)))
+                    (feed, Some(InternalEvent::from(event)))
                 }
                 Some(mut feed) => match feed.update(inner) {
                     Update::Unchanged => (feed, None),
                     Update::Changed(()) => {
                         let event = FeedChangedEvent::from(&feed);
-                        (feed, Some(Event::from(event)))
+                        (feed, Some(InternalEvent::from(event)))
                     }
                 },
             };
