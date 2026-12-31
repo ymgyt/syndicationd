@@ -8,7 +8,7 @@ use super::{
     model::{AsDb, Entry, Feed, FeedEntry, FeedId},
 };
 use crate::{
-    RegistryDbResult,
+    RegistryDbError, RegistryDbResult,
     entry::Changes,
     feed::{self, FeedUpdate},
 };
@@ -52,65 +52,66 @@ impl Transaction<'_> {
         Ok(entries)
     }
 
-    pub(crate) async fn apply_feed_update(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
-        self.upsert_feed(update).await?;
-        self.upsert_entry_changes(update.feed_id().as_db(), update.entry_changes())
-            .await?;
-        self.sync_feed_membership(update).await?;
-        Ok(())
-    }
-
-    async fn upsert_feed(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
-        let inner = update.inner();
-        Feed::upsert_by_id(update.feed_id().as_db())
-            .url(inner.url.as_str())
-            .inner(Json(inner.clone()))
-            .body_blob_pk(update.source().body_blob.pk())
+    pub(crate) async fn apply_feed_update(&mut self, update: FeedUpdate) -> RegistryDbResult<()> {
+        let feed_id = update.feed_id.as_db();
+        Feed::upsert_by_id(feed_id)
+            .url(update.inner.url.as_str())
+            .inner(Json(update.inner))
+            .body_blob_pk(update.source.body_blob.pk())
             .exec(&mut self.inner)
             .await?;
-        Ok(())
+        self.upsert_entry_changes(update.entry_changes).await?;
+        self.sync_feed_membership(feed_id, &update.membership, &update.preserve_membership)
+            .await
     }
 
-    async fn upsert_entry_changes(
-        &mut self,
-        feed_id: FeedId,
-        changes: &Changes,
-    ) -> RegistryDbResult<()> {
-        for change in changes {
-            let entry = change.entry();
-            Entry::upsert_by_feed_id_and_id(feed_id, entry.entry().id().as_str())
-                .document(Json(entry.entry().clone()))
-                .on_create(|create| create.order_time(entry.order_key().as_datetime()))
+    async fn upsert_entry_changes(&mut self, changes: Changes) -> RegistryDbResult<()> {
+        for entry in changes.into_entries() {
+            let order_time = entry.order_time();
+            let (ctx, inner) = entry.into_parts();
+            Entry::upsert_by_feed_id_and_id(ctx.feed_id.as_db(), ctx.id.to_string())
+                .document(Json(inner))
+                .on_create(|create| create.order_time(order_time))
                 .exec(&mut self.inner)
                 .await?;
         }
         Ok(())
     }
 
-    async fn sync_feed_membership(&mut self, update: &FeedUpdate) -> RegistryDbResult<()> {
-        let feed_id = update.feed_id().as_db();
+    async fn sync_feed_membership(
+        &mut self,
+        feed_id: FeedId,
+        membership: &[EntryId],
+        preserve_membership: &HashSet<EntryId>,
+    ) -> RegistryDbResult<()> {
         let members = FeedEntry::filter_by_feed_id(feed_id);
-        let existing = members
+        let mut obsolete = members
             .clone()
             .select(FeedEntry::fields().entry_id())
             .exec(&mut self.inner)
-            .await?;
-        let mut obsolete: HashSet<_> = existing.iter().map(String::as_str).collect();
+            .await?
+            .into_iter()
+            .map(|id| id.parse::<EntryId>())
+            .collect::<Result<HashSet<_>, _>>()
+            .map_err(RegistryDbError::permanent)?;
         let mut added = Vec::new();
-        for id in update.membership() {
-            if !obsolete.remove(id.as_str()) {
-                added.push(id.as_str());
+        for id in membership {
+            if !obsolete.remove(id) {
+                added.push(*id);
             }
         }
-        for id in update.preserve_membership() {
-            obsolete.remove(id.as_str());
+        for id in preserve_membership {
+            obsolete.remove(id);
         }
 
         let removed: Vec<_> = obsolete.into_iter().collect();
         for ids in removed.chunks(CHUNK_SIZE) {
             members
                 .clone()
-                .filter(in_list(FeedEntry::fields().entry_id(), ids.to_vec()))
+                .filter(in_list(
+                    FeedEntry::fields().entry_id(),
+                    ids.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                ))
                 .delete()
                 .exec(&mut self.inner)
                 .await?;
@@ -118,7 +119,7 @@ impl Transaction<'_> {
         for ids in added.chunks(CHUNK_SIZE) {
             let mut insert = FeedEntry::create_many();
             for &id in ids {
-                insert = insert.with_item(|row| row.feed_id(feed_id).entry_id(id));
+                insert = insert.with_item(|row| row.feed_id(feed_id).entry_id(id.to_string()));
             }
             insert.exec(&mut self.inner).await?;
         }

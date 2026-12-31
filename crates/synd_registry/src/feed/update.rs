@@ -4,44 +4,20 @@ use synd_domain::{EntryId, feed::FeedInner};
 use thiserror::Error;
 
 use super::{FeedId, FeedSource};
-use crate::entry::Changes;
+use crate::{
+    entry::{Change, Changes},
+    event::{EntryChangedEvent, EntryDiscoveredEvent, Event},
+};
 
 /// Atomic state transition derived from one accepted feed observation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FeedUpdate {
-    pub(super) source: FeedSource,
-    pub(super) feed_id: FeedId,
-    pub(super) inner: FeedInner,
-    pub(super) membership: Vec<EntryId>,
-    pub(super) preserve_membership: HashSet<EntryId>,
-    pub(super) entry_changes: Changes,
-}
-
-impl FeedUpdate {
-    pub(crate) fn source(&self) -> &FeedSource {
-        &self.source
-    }
-
-    pub(crate) fn feed_id(&self) -> FeedId {
-        self.feed_id
-    }
-
-    pub(crate) fn inner(&self) -> &FeedInner {
-        &self.inner
-    }
-
-    pub(crate) fn membership(&self) -> &[EntryId] {
-        &self.membership
-    }
-
-    /// IDs whose existing membership must survive a conflicting observation.
-    pub(crate) fn preserve_membership(&self) -> &HashSet<EntryId> {
-        &self.preserve_membership
-    }
-
-    pub(crate) fn entry_changes(&self) -> &Changes {
-        &self.entry_changes
-    }
+    pub(crate) source: FeedSource,
+    pub(crate) feed_id: FeedId,
+    pub(crate) inner: FeedInner,
+    pub(crate) membership: Vec<EntryId>,
+    pub(crate) preserve_membership: HashSet<EntryId>,
+    pub(crate) entry_changes: Changes,
 }
 
 /// Deterministic failure while deciding an accepted feed observation.
@@ -51,4 +27,20 @@ pub enum FeedUpdateError {
     EntryIdMismatch,
     #[error("stored entry belongs to a different feed")]
     FeedIdMismatch,
+}
+
+impl FeedUpdate {
+    pub(super) fn events(&self) -> Vec<Event> {
+        self.entry_changes
+            .iter()
+            .map(|change| {
+                let url = self.source.feed_url.clone();
+                let id = *change.entry().id();
+                match change {
+                    Change::Discovered(_) => EntryDiscoveredEvent::new(url, id).into(),
+                    Change::Changed(_) => EntryChangedEvent::new(url, id).into(),
+                }
+            })
+            .collect()
+    }
 }

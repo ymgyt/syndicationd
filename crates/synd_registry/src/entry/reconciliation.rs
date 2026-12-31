@@ -92,6 +92,12 @@ impl FromIterator<Change> for Changes {
 }
 
 impl Changes {
+    pub(crate) fn into_entries(self) -> impl Iterator<Item = Entry> {
+        self.changes.into_iter().map(|change| match change {
+            Change::Discovered(entry) | Change::Changed(entry) => entry,
+        })
+    }
+
     pub fn iter(&self) -> slice::Iter<'_, Change> {
         self.changes.iter()
     }

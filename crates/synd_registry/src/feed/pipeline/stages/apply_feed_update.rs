@@ -1,6 +1,5 @@
 use crate::{
-    entry::Change,
-    event::{EntryChangedEvent, EntryDiscoveredEvent, Event, ProcessorResult},
+    event::{Event, ProcessorResult},
     feed::FeedUpdate,
     feed::pipeline::{Ctx, Stage},
 };
@@ -12,25 +11,17 @@ impl Stage for ApplyFeedUpdate {
     type Output = Vec<Event>;
 
     async fn run(&self, update: FeedUpdate, ctx: &mut Ctx<'_, '_>) -> ProcessorResult<Vec<Event>> {
-        ctx.tx.apply_feed_update(&update).await?;
-        let source = update.source();
-        let mut events = Vec::new();
-        let mut discovered = 0;
-        let mut changed = 0;
-        for change in update.entry_changes() {
-            let id = *change.entry().id();
-            events.push(match change {
-                Change::Discovered(_) => {
-                    discovered += 1;
-                    EntryDiscoveredEvent::new(source.feed_url.clone(), id).into()
-                }
-                Change::Changed(_) => {
-                    changed += 1;
-                    EntryChangedEvent::new(source.feed_url.clone(), id).into()
-                }
-            });
+        let events = update.events();
+        let source = tracing::enabled!(tracing::Level::DEBUG).then(|| update.source.clone());
+        ctx.tx.apply_feed_update(update).await?;
+        if let Some(source) = source {
+            let discovered = events
+                .iter()
+                .filter(|event| matches!(event, Event::EntryDiscovered(_)))
+                .count();
+            let changed = events.len() - discovered;
+            tracing::debug!(feed_url = %source.feed_url, job_id = %source.crawl_job_id, discovered, changed, "feed state projected");
         }
-        tracing::debug!(feed_url = %source.feed_url, job_id = %source.crawl_job_id, discovered, changed, "feed state projected");
         Ok(events)
     }
 }

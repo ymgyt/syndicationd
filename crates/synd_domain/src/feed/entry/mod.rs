@@ -118,6 +118,10 @@ impl Entry {
         Self { ctx, inner }
     }
 
+    pub fn into_parts(self) -> (EntryContext, EntryInner) {
+        (self.ctx, self.inner)
+    }
+
     /// Applies a later observation of the same article, preserving its ID and ordering time.
     pub fn update(mut self, inner: EntryInner) -> Update<Self> {
         if self.inner == inner {
