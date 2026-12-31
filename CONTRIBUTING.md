@@ -120,9 +120,10 @@ type is one of the following.
 | `refactor`  | refactoring                         |
 | `chore`     | catch all                           |
 
-Use the scope without the `synd` prefix from the crate name.
-For example, when making changes to `synd_term`, the commit message should be `feat(term): add new feature`.
-The commit will be used to generate the CHANGELOG for each crate.
+- Use a single scope for the crate most affected, dropping the `synd_` prefix
+  (e.g. `term` for `synd_term`). We use scopes to generate per-crate changelogs.
+- For breaking changes, add `!` before the colon in the subject and describe
+  the incompatibility in a `BREAKING CHANGE:` footer.
 
 When an AI coding agent writes or materially changes the patch, add an
 `Assisted-by: <agent>:<model-id>` trailer at the end of the commit message.
