@@ -14,26 +14,19 @@ impl Transaction<'_> {
     pub(crate) async fn active_crawl_targets(
         &mut self,
     ) -> RegistryDbResult<Vec<target_list::CrawlTarget>> {
-        // Toasty's cursor misses rows when ordered by the related feed URL.
-        // Page by the target key, then restore URL order for equal due times.
         let fields = model::CrawlTarget::fields();
-        let mut page = model::CrawlTarget::filter(fields.state().is_active())
-            .include(fields.feed())
-            .order_by(fields.feed_id().asc())
-            .paginate(1_000)
+        let mut targets = model::CrawlTarget::filter(fields.state().is_active())
+            .select((
+                fields.feed().url(),
+                fields.state(),
+                fields.effective_policy(),
+            ))
             .exec(&mut self.inner)
-            .await?;
-
-        let mut targets = Vec::new();
-        loop {
-            for row in page.items.drain(..) {
-                targets.push(target_list::CrawlTarget::try_from(row)?);
-            }
-            let Some(next) = page.next(&mut self.inner).await? else {
-                break;
-            };
-            page = next;
-        }
+            .await?
+            .into_iter()
+            .map(target_list::CrawlTarget::try_from)
+            .collect::<RegistryDbResult<Vec<_>>>()?;
+        // Preserve URL order for equal due times.
         targets.sort_unstable_by(|a, b| a.feed_url.cmp(&b.feed_url));
         Ok(targets)
     }
@@ -44,7 +37,11 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<Option<target_list::CrawlTarget>> {
         let fields = model::CrawlTarget::fields();
         model::CrawlTarget::filter(fields.feed().url().eq(url.as_str()))
-            .include(fields.feed())
+            .select((
+                fields.feed().url(),
+                fields.state(),
+                fields.effective_policy(),
+            ))
             .first()
             .exec(&mut self.inner)
             .await?
@@ -78,19 +75,15 @@ impl Transaction<'_> {
     }
 }
 
-impl TryFrom<model::CrawlTarget> for target_list::CrawlTarget {
+type CrawlTargetRow = (String, model::CrawlTargetState, Option<Json<CrawlPolicy>>);
+
+impl TryFrom<CrawlTargetRow> for target_list::CrawlTarget {
     type Error = RegistryDbError;
 
-    fn try_from(target: model::CrawlTarget) -> RegistryDbResult<Self> {
-        if target.feed.is_unloaded() {
-            return Err(RegistryDbError::invariant(
-                "crawl target feed was not loaded",
-            ));
-        }
-        let feed = target.feed.into_inner();
+    fn try_from((url, state, policy): CrawlTargetRow) -> RegistryDbResult<Self> {
         Ok(Self {
-            feed_url: FeedUrl::parse(&feed.url).map_err(RegistryDbError::permanent)?,
-            state: decode_target_state(target.state, target.effective_policy)?,
+            feed_url: FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?,
+            state: decode_target_state(state, policy)?,
         })
     }
 }
