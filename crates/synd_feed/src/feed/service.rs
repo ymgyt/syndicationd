@@ -1,6 +1,9 @@
 use std::{fmt, sync::Arc, time::Duration};
 
-use feed_rs::parser::{ParseFeedError, Parser};
+use feed_rs::{
+    model::Feed,
+    parser::{Builder, ParseFeedError},
+};
 use serde::{Deserialize, Serialize};
 use synd_domain::feed::{FeedInner, FeedUrl, entry::EntryInner};
 
@@ -424,23 +427,28 @@ impl FeedService {
         FeedBodyFetchOutcome::Fetched(FeedResponseBody::new(response_meta, bytes))
     }
 
+    /// Checks that the body parses as a feed without converting it to domain values.
+    pub fn validate_body(url: &FeedUrl, body: impl std::io::Read) -> FeedParseResult<()> {
+        Self::parse_document(url, body).map(drop)
+    }
+
     /// Parses publisher fields before the registry assigns feed and article identities.
     pub fn parse_body(
         url: FeedUrl,
         body: impl std::io::Read,
     ) -> FeedParseResult<(FeedInner, Vec<EntryInner>)> {
-        Self::build_parser(url.as_str())
-            .parse(body)
-            .map(|feed| split_feed(url, feed))
-            .map_err(FeedParseError::from)
+        let feed = Self::parse_document(&url, body)?;
+        Ok(split_feed(url, feed))
     }
 
-    fn build_parser(base_uri: impl AsRef<str>) -> Parser {
-        feed_rs::parser::Builder::new()
-            .base_uri(Some(base_uri))
+    fn parse_document(url: &FeedUrl, body: impl std::io::Read) -> FeedParseResult<Feed> {
+        Builder::new()
+            .base_uri(Some(url.as_str()))
             // Preserve missing publisher IDs until the domain assigns article IDs.
             .id_generator(|_, _, _| String::new())
             .build()
+            .parse(body)
+            .map_err(FeedParseError::from)
     }
 }
 
