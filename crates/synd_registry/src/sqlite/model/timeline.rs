@@ -6,7 +6,7 @@ use synd_domain::{
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
-    stmt::{Expr, IntoExpr, Query},
+    stmt::{Expr, IntoExpr, Query, in_list},
 };
 use uuid::Uuid;
 
@@ -68,6 +68,11 @@ impl Timeline {
 
     pub(crate) fn by_id(id: TimelineId) -> QueryMany<Self> {
         Self::active().filter(Self::fields().id().eq(id))
+    }
+
+    pub(crate) fn for_ids(ids: &[timeline::TimelineId]) -> QueryMany<Self> {
+        let ids = ids.iter().map(AsDb::as_db).collect::<Vec<_>>();
+        Self::active().filter(in_list(Self::fields().id(), ids))
     }
 
     pub(crate) async fn find(

@@ -138,18 +138,22 @@ impl Db {
         .await
     }
 
-    #[expect(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "pending SQLite timeline reads"
-    )]
     pub(crate) async fn batch_get_timelines(
         &self,
-        _ids: &[TimelineId],
+        ids: &[TimelineId],
     ) -> RegistryDbResult<HashMap<TimelineId, Timeline>> {
-        Err(RegistryDbError::Permanent(
-            "loading timelines by ID is not yet implemented".into(),
-        ))
+        self.with_read_tx(async |tx| {
+            let mut timelines = HashMap::with_capacity(ids.len());
+            for ids in ids.chunks(CHUNK_SIZE) {
+                let rows = model::Timeline::for_ids(ids).exec(&mut tx.inner).await?;
+                for row in rows {
+                    let timeline = Timeline::from(row);
+                    timelines.insert(timeline.id(), timeline);
+                }
+            }
+            Ok(timelines)
+        })
+        .await
     }
 
     /// Lists the current entries in timeline order.
