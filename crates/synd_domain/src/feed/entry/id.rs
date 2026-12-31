@@ -1,7 +1,10 @@
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use sha2::{Digest, Sha256};
 use thiserror::Error;
+
+use super::{EntryInner, FeedId, Title};
 
 /// An identifier supplied by the publisher, such as an Atom id or RSS guid.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,10 +40,38 @@ impl OriginalEntryId {
 pub struct EntryId([u8; 32]);
 
 impl EntryId {
+    /// Prefer the publisher's ID, then the article URL, title, content and summary.
+    pub fn generate(feed_id: FeedId, inner: &EntryInner) -> Result<Self, EntryIdError> {
+        let value = inner
+            .original_id
+            .as_ref()
+            .map(OriginalEntryId::as_str)
+            .or_else(|| inner.website_url())
+            .or_else(|| inner.title.as_ref().map(Title::as_str))
+            .or_else(|| {
+                [inner.content.as_deref(), inner.summary.as_deref()]
+                    .into_iter()
+                    .flatten()
+                    .map(str::trim)
+                    .find(|text| !text.is_empty())
+            })
+            .ok_or(EntryIdError)?;
+
+        let digest = Sha256::new()
+            .chain_update(feed_id.as_uuid().as_bytes())
+            .chain_update(value.as_bytes())
+            .finalize();
+        Ok(Self::from_digest(digest.into()))
+    }
+
     pub fn from_digest(digest: [u8; 32]) -> Self {
         Self(digest)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("entry has no original ID, article URL, title, content or summary")]
+pub struct EntryIdError;
 
 impl fmt::Display for EntryId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

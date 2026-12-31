@@ -8,11 +8,13 @@ use crate::entity::Update;
 
 mod id;
 
-pub use id::{EmptyOriginalEntryId, EntryId, InvalidEntryId, OriginalEntryId};
+pub use id::{EmptyOriginalEntryId, EntryId, EntryIdError, InvalidEntryId, OriginalEntryId};
 
 /// An article with a stable position determined when first observed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
+    id: EntryId,
+    feed_id: FeedId,
     inner: EntryInner,
     order_time: Timestamp,
 }
@@ -20,8 +22,6 @@ pub struct Entry {
 /// Article fields available from a single feed observation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryInner {
-    pub id: EntryId,
-    pub feed_id: FeedId,
     pub original_id: Option<OriginalEntryId>,
     pub title: Option<Title>,
     pub published_at: Option<Timestamp>,
@@ -69,32 +69,39 @@ impl Category {
 pub struct EmptyCategoryTerm;
 
 impl Entry {
-    pub fn new(inner: EntryInner, observed_at: Timestamp) -> Self {
+    pub fn new(
+        feed_id: FeedId,
+        inner: EntryInner,
+        observed_at: Timestamp,
+    ) -> Result<Self, EntryIdError> {
+        let id = EntryId::generate(feed_id, &inner)?;
         let order_time = inner
             .published_at
             .or(inner.updated_at)
             .unwrap_or(observed_at);
-        Self { inner, order_time }
+        Ok(Self {
+            id,
+            feed_id,
+            inner,
+            order_time,
+        })
     }
 
-    /// Applies a later observation while preserving the original ordering time.
-    pub fn update(mut self, inner: EntryInner) -> Result<Update<Self>, EntryIdMismatch> {
-        if self.inner.id != inner.id || self.inner.feed_id != inner.feed_id {
-            return Err(EntryIdMismatch);
-        }
+    /// Applies a later observation of the same article, preserving its ID and ordering time.
+    pub fn update(mut self, inner: EntryInner) -> Update<Self> {
         if self.inner == inner {
-            return Ok(Update::Unchanged(self));
+            return Update::Unchanged(self);
         }
         self.inner = inner;
-        Ok(Update::Changed(self))
+        Update::Changed(self)
     }
 
     pub fn id(&self) -> &EntryId {
-        &self.inner.id
+        &self.id
     }
 
     pub fn feed_id(&self) -> FeedId {
-        self.inner.feed_id
+        self.feed_id
     }
 
     pub fn original_id(&self) -> Option<&OriginalEntryId> {
@@ -127,23 +134,7 @@ impl Entry {
 
     /// Prefer an alternate link, then an untyped article link from RSS or JSON Feed.
     pub fn website_url(&self) -> Option<&str> {
-        let mut fallback = None;
-        for link in self.links() {
-            if matches!(
-                link.target,
-                Some(LinkTarget::Comments | LinkTarget::CommentsFeed)
-            ) {
-                continue;
-            }
-            match link.rel.as_deref() {
-                Some("alternate") => return Some(&link.href),
-                None if link.media_type.is_none() && fallback.is_none() => {
-                    fallback = Some(link.href.as_str());
-                }
-                _ => {}
-            }
-        }
-        fallback
+        self.inner.website_url()
     }
 
     pub fn summary(&self) -> Option<&str> {
@@ -159,6 +150,27 @@ impl Entry {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
-#[error("entry ID or feed ID differs from the existing entry")]
-pub struct EntryIdMismatch;
+impl EntryInner {
+    fn website_url(&self) -> Option<&str> {
+        let mut fallback = None;
+        for link in &self.links {
+            let href = link.href.trim();
+            if href.is_empty()
+                || matches!(
+                    link.target,
+                    Some(LinkTarget::Comments | LinkTarget::CommentsFeed)
+                )
+            {
+                continue;
+            }
+            match link.rel.as_deref() {
+                Some("alternate") => return Some(href),
+                None if link.media_type.is_none() && fallback.is_none() => {
+                    fallback = Some(href);
+                }
+                _ => {}
+            }
+        }
+        fallback
+    }
+}
