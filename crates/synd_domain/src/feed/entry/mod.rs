@@ -23,7 +23,28 @@ pub struct Entry {
 pub struct EntryContext {
     pub id: EntryId,
     pub feed_id: FeedId,
-    pub order_time: Timestamp,
+    pub order_time: OrderTime,
+}
+
+/// The timestamp that fixes an article's position when first observed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct OrderTime(Timestamp);
+
+impl OrderTime {
+    /// Prefer publication time, then update time, then the first observation.
+    pub fn resolve(inner: &EntryInner, observed_at: Timestamp) -> Self {
+        Self(
+            inner
+                .published_at
+                .or(inner.updated_at)
+                .unwrap_or(observed_at),
+        )
+    }
+
+    /// The caller must supply the ordering time originally assigned to this article.
+    pub fn new_unchecked(timestamp: Timestamp) -> Self {
+        Self(timestamp)
+    }
 }
 
 /// Article fields available from a single feed observation.
@@ -92,29 +113,8 @@ impl Category {
 pub struct EmptyCategoryTerm;
 
 impl Entry {
-    pub fn new(
-        feed_id: FeedId,
-        inner: EntryInner,
-        observed_at: Timestamp,
-    ) -> Result<Self, EntryIdError> {
-        let id = EntryId::generate(feed_id, &inner)?;
-        let order_time = inner
-            .published_at
-            .or(inner.updated_at)
-            .unwrap_or(observed_at);
-        let ctx = EntryContext {
-            id,
-            feed_id,
-            order_time,
-        };
-        Ok(Self::new_unchecked(ctx, inner))
-    }
-
-    /// Restores an entry without recomputing its ID or ordering time.
-    ///
-    /// The caller must ensure that `ctx` belongs to the article in `inner`
-    /// and retains the ordering time assigned when it was first observed.
-    pub fn new_unchecked(ctx: EntryContext, inner: EntryInner) -> Self {
+    /// Uses the identity and ordering already established for this article.
+    pub fn new(ctx: EntryContext, inner: EntryInner) -> Self {
         Self { ctx, inner }
     }
 
@@ -140,7 +140,7 @@ impl Entry {
     }
 
     pub fn order_time(&self) -> Timestamp {
-        self.ctx.order_time
+        self.ctx.order_time.0
     }
 
     pub fn title(&self) -> Option<&Title> {
