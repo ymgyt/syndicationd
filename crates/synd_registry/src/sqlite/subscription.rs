@@ -7,7 +7,7 @@ use super::{
     model::{self, AsDb},
 };
 use crate::{
-    CrawlRequestId, FeedId, RegistryDbResult, Subscription, SubscriptionKey,
+    CrawlRequestId, FeedId, RegistryDbResult, SubscriptionKey,
     crawl::policy::CrawlPolicy,
     subscription::{SubscriptionRequest, SubscriptionRequestId},
 };
@@ -42,13 +42,13 @@ impl Transaction<'_> {
 
     pub(crate) async fn insert_subscription(
         &mut self,
-        subscription: &Subscription,
+        subscription: &synd_domain::Subscription,
     ) -> RegistryDbResult<()> {
         model::Subscription::create()
-            .subscriber_id(subscription.subscriber_id.as_str())
+            .id(subscription.id.as_uuid())
             .feed_id(subscription.feed_id.as_db())
-            .labels(Json(subscription.labels.clone()))
-            .crawl_policy(Json(subscription.crawl_policy))
+            .labels(Json(subscription.attrs.labels.clone()))
+            .crawl_policy(Json(subscription.attrs.crawl_policy))
             .subscribed_at(subscription.subscribed_at)
             .exec(&mut self.inner)
             .await?;
