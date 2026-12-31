@@ -1,17 +1,11 @@
-use std::sync::Arc;
-
 use async_graphql::{Context, ID, Object, Result, dataloader::DataLoader};
 use synd_domain::feed::{
     self, Feed,
-    entry::{Category, Entry},
+    entry::{Category, Content, Entry},
 };
 use synd_feed::types::Time;
-use synd_support::html::HtmlConverter;
 
-use super::excerpt::EntryExcerpt;
 use crate::gql::{RegistryLoader, adaptor::Gql};
-
-const DEFAULT_EXCERPT_WIDTH: usize = 200;
 
 #[Object(name = "Entry")]
 impl Gql<Entry> {
@@ -44,14 +38,12 @@ impl Gql<Entry> {
         self.0.categories().iter().map(Gql).collect()
     }
 
-    /// Summary supplied by the feed, as plain text.
-    async fn feed_summary(&self) -> Option<&str> {
-        self.0.summary()
+    async fn summary(&self) -> Option<Gql<&Content>> {
+        self.0.summary().map(Gql)
     }
 
-    /// Inline content as plain text.
-    async fn content(&self) -> Option<&str> {
-        self.0.content()
+    async fn content(&self) -> Option<Gql<&Content>> {
+        self.0.content().map(Gql)
     }
 
     /// Stable timestamp used to order entries on a timeline.
@@ -67,33 +59,25 @@ impl Gql<Entry> {
         self.0.published_at().map(Gql)
     }
 
-    /// Plain-text excerpt from the feed summary or, if absent, the inline content.
-    #[expect(
-        clippy::unused_async,
-        reason = "async-graphql requires an async resolver"
-    )]
-    async fn excerpt(
-        &self,
-        cx: &Context<'_>,
-        #[graphql(
-            desc = "Maximum Unicode display width of the entire excerpt, from 0 to 1000.",
-            default_with = "Some(DEFAULT_EXCERPT_WIDTH)",
-            validator(maximum = 1000)
-        )]
-        max_unicode_width: Option<usize>,
-    ) -> Result<Option<EntryExcerpt>> {
-        let converter = cx.data::<Arc<dyn HtmlConverter>>()?;
-        EntryExcerpt::from_entry(
-            &self.0,
-            max_unicode_width.unwrap_or(DEFAULT_EXCERPT_WIDTH),
-            converter.as_ref(),
-        )
-        .map_err(async_graphql::Error::new_with_source)
-    }
-
     /// Website where the entry was published.
     async fn website_url(&self) -> Option<&str> {
         self.0.website_url()
+    }
+}
+
+#[Object(name = "Content")]
+impl Gql<&Content> {
+    async fn content_type(&self) -> &str {
+        &self.0.content_type
+    }
+
+    /// Inline data may contain markup or Base64 depending on the media type.
+    async fn body(&self) -> Option<&str> {
+        self.0.body.as_deref()
+    }
+
+    async fn src(&self) -> Option<Gql<&feed::Link>> {
+        self.0.src.as_ref().map(Gql)
     }
 }
 
