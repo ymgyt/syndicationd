@@ -5,7 +5,7 @@ use synd_domain::FeedId;
 use tracing::warn;
 
 use super::{
-    EntryMemberships, Timeline, TimelineId,
+    EntryMemberships, MembershipChange, Timeline, TimelineId,
     selection::{EntrySelection, SelectionContext, SelectionTimeline},
 };
 use crate::{
@@ -17,7 +17,6 @@ use crate::{
         TimelineUpdatedEvent, UnsubscribedEvent,
     },
     sqlite::Transaction,
-    subscription::SubscriberId,
 };
 
 /// Event input used to project timeline state.
@@ -178,9 +177,9 @@ impl TimelineProj {
         for entry in entries {
             let present = memberships.entry(*entry.entry_id).or_default();
             match Self::project_entry(tx, entry, &context, present).await {
-                Ok(affected_timelines) => {
-                    for (_, timeline_id) in affected_timelines {
-                        invalidations.mark(timeline_id);
+                Ok(changes) => {
+                    for change in changes {
+                        invalidations.mark(change.timeline_id());
                     }
                 }
                 Err(error) => error.skip_permanent(self.id(), "entry")?,
@@ -219,11 +218,7 @@ impl TimelineProj {
             let id = timeline.id;
             match self.compiler.compile(timeline.filter.expression()).await {
                 Ok(filter) => {
-                    compiled.push(SelectionTimeline {
-                        id,
-                        subscriber_id: timeline.subscriber_id,
-                        filter,
-                    });
+                    compiled.push(SelectionTimeline { id, filter });
                 }
                 Err(error) => warn!(%error, timeline_id = %id, "skipping invalid timeline filter"),
             }
@@ -236,18 +231,18 @@ impl TimelineProj {
         entry: &EntrySelection<'_>,
         context: &SelectionContext<'_>,
         present: &mut HashSet<TimelineId>,
-    ) -> ProcessorResult<Vec<(SubscriberId, TimelineId)>> {
-        let (changes, affected_timelines) = entry.changes(context, present);
+    ) -> ProcessorResult<Vec<MembershipChange>> {
+        let changes = entry.changes(context, present);
         if changes.is_empty() {
-            return Ok(affected_timelines);
+            return Ok(changes);
         }
         // A skipped entry must leave every affected timeline at its previous sequence.
         tx.with_savepoint(async |tx| tx.apply_membership_changes(entry.entry_id, &changes).await)
             .await?;
-        for change in changes {
+        for change in &changes {
             change.apply_to(present);
         }
-        Ok(affected_timelines)
+        Ok(changes)
     }
 }
 

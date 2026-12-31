@@ -10,7 +10,6 @@ use super::TimelineId;
 use crate::{
     cel::{CompiledFilter, FilterContext},
     event::{EntryChangedEvent, EntryDiscoveredEvent},
-    subscription::SubscriberId,
 };
 
 pub type FilterContexts = HashMap<FeedUrl, FilterContext>;
@@ -57,14 +56,13 @@ impl<'a> EntrySelection<'a> {
         &self,
         context: &SelectionContext<'_>,
         present: &HashSet<TimelineId>,
-    ) -> (Vec<MembershipChange>, Vec<(SubscriberId, TimelineId)>) {
+    ) -> Vec<MembershipChange> {
         let mut changes = Vec::new();
-        let mut affected_timelines = Vec::new();
         let Some(entry) = context.entry(self.feed_url, self.entry_id) else {
-            return (changes, affected_timelines);
+            return changes;
         };
         let Some(feed_context) = context.subscriptions.get(self.feed_url) else {
-            return (changes, affected_timelines);
+            return changes;
         };
         for timeline in context.timelines {
             let matched = match timeline.filter.matches(feed_context, entry) {
@@ -79,10 +77,9 @@ impl<'a> EntrySelection<'a> {
                     .change(timeline.id, present.contains(&timeline.id), matched)
             {
                 changes.push(change);
-                affected_timelines.push((timeline.subscriber_id.clone(), timeline.id));
             }
         }
-        (changes, affected_timelines)
+        changes
     }
 }
 
@@ -96,7 +93,6 @@ pub(super) struct SelectionContext<'a> {
 #[derive(Clone)]
 pub(super) struct SelectionTimeline {
     pub id: TimelineId,
-    pub subscriber_id: SubscriberId,
     pub filter: Arc<CompiledFilter>,
 }
 
@@ -151,6 +147,12 @@ pub enum MembershipChange {
 }
 
 impl MembershipChange {
+    pub(super) fn timeline_id(self) -> TimelineId {
+        match self {
+            Self::Upsert(id) | Self::Remove(id) => id,
+        }
+    }
+
     pub(crate) fn apply_to(self, present: &mut HashSet<TimelineId>) {
         match self {
             Self::Upsert(id) => present.insert(id),
