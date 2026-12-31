@@ -28,11 +28,18 @@ pub struct EntryInner {
     pub updated_at: Option<Timestamp>,
     pub authors: Vec<Person>,
     pub links: Vec<Link>,
-    /// Plain text with line breaks preserved.
-    pub summary: Option<String>,
-    /// Inline content as plain text with line breaks preserved.
-    pub content: Option<String>,
+    pub summary: Option<Content>,
+    pub content: Option<Content>,
     pub categories: BTreeSet<Category>,
+}
+
+/// An article body or summary as parsed, before conversion for display.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Content {
+    pub content_type: String,
+    /// Inline data, which may contain markup or Base64 depending on the media type.
+    pub body: Option<String>,
+    pub src: Option<Link>,
 }
 
 /// A category assigned to an article by its publisher.
@@ -137,12 +144,12 @@ impl Entry {
         self.inner.website_url()
     }
 
-    pub fn summary(&self) -> Option<&str> {
-        self.inner.summary.as_deref()
+    pub fn summary(&self) -> Option<&Content> {
+        self.inner.summary.as_ref()
     }
 
-    pub fn content(&self) -> Option<&str> {
-        self.inner.content.as_deref()
+    pub fn content(&self) -> Option<&Content> {
+        self.inner.content.as_ref()
     }
 
     pub fn categories(&self) -> &BTreeSet<Category> {

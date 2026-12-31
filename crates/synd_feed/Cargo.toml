@@ -16,7 +16,6 @@ version.workspace = true
 synd-domain = { workspace = true }
 
 async-graphql = { workspace = true, optional = true }
-async-trait   = { workspace = true }
 bon           = { workspace = true }
 dom_query     = { workspace = true }
 feed-rs       = { workspace = true }
@@ -26,10 +25,8 @@ reqwest       = { workspace = true, features = ["stream"] }
 schemars      = { workspace = true, optional = true, features = ["derive", "url2"] }
 serde         = { workspace = true }
 serde_json    = { workspace = true }
-sha2          = { workspace = true }
 sqlx          = { workspace = true, optional = true, features = ["sqlite"] }
 thiserror     = { workspace = true }
-tracing       = { workspace = true }
 url           = { workspace = true, features = ["serde"] }
 
 [features]

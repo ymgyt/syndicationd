@@ -49,9 +49,10 @@ impl EntryId {
             .or_else(|| inner.website_url())
             .or_else(|| inner.title.as_ref().map(Title::as_str))
             .or_else(|| {
-                [inner.content.as_deref(), inner.summary.as_deref()]
+                [&inner.content, &inner.summary]
                     .into_iter()
                     .flatten()
+                    .filter_map(|content| content.body.as_deref())
                     .map(str::trim)
                     .find(|text| !text.is_empty())
             })

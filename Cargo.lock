@@ -6908,7 +6908,6 @@ name = "synd-feed"
 version = "0.4.0"
 dependencies = [
  "async-graphql",
- "async-trait",
  "bon",
  "dom_query",
  "feed-rs",
@@ -6918,11 +6917,9 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "sqlx",
  "synd-domain",
  "thiserror 2.0.24",
- "tracing",
  "url",
 ]
 

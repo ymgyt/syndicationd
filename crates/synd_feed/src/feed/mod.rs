@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+mod parse;
 pub mod service;
 
 /// Polling interval used for a new subscription when no interval is specified.
