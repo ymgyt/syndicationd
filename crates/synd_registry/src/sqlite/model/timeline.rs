@@ -14,10 +14,9 @@ use super::{AsDb, Entry};
 use crate::{
     RegistryDbError, RegistryDbResult,
     query::{
-        EntryCursor, EntrySortKey, SortDirection, TimelineChange, TimelineChangesQuery,
-        TimelineEntriesQuery,
+        EntrySortKey, SortDirection, TimelineChange, TimelineChangesQuery, TimelineEntriesQuery,
     },
-    sqlite::pagination::PageSizeExt,
+    sqlite::pagination::{PageSizeExt, after_entry},
     timeline,
 };
 
@@ -133,7 +132,12 @@ impl TimelineEntry {
             .filter(Self::in_time_range(condition.since, condition.until));
         let EntrySortKey::OrderTime = query.sort.key;
         if let Some(cursor) = &query.pagination.after {
-            rows = rows.filter(Self::after_cursor(cursor, query.sort.direction));
+            rows = rows.filter(after_entry(
+                fields.order_time(),
+                fields.entry_id(),
+                cursor,
+                query.sort.direction,
+            ));
         }
         match query.sort.direction {
             SortDirection::Asc => rows
@@ -160,27 +164,6 @@ impl TimelineEntry {
         let lower = since.map(|time| Self::fields().order_time().ge(time));
         let upper = until.map(|time| Self::fields().order_time().lt(time));
         Expr::and_all(lower.into_iter().chain(upper))
-    }
-
-    fn after_cursor(cursor: &EntryCursor, direction: SortDirection) -> Expr<bool> {
-        let fields = Self::fields();
-        let time = cursor.order_time();
-        let id = cursor.entry_id().to_string();
-        // Keep an index bound while avoiding Toasty's tuple comparison with a timestamp.
-        match direction {
-            SortDirection::Asc => fields.order_time().ge(time).and(
-                fields
-                    .order_time()
-                    .gt(time)
-                    .or(fields.order_time().eq(time).and(fields.entry_id().gt(id))),
-            ),
-            SortDirection::Desc => fields.order_time().le(time).and(
-                fields
-                    .order_time()
-                    .lt(time)
-                    .or(fields.order_time().eq(time).and(fields.entry_id().lt(id))),
-            ),
-        }
     }
 }
 

@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use async_graphql::{
     Context, Enum, ID, Object,
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
@@ -8,8 +10,15 @@ use synd_domain::{
     subscription::Subscription,
 };
 use synd_feed::types;
+use synd_registry::query::{EntryCursor, FeedEntriesCondition, FeedEntriesQuery, Pagination};
 
-use crate::gql::{RegistryLoader, adaptor::Gql};
+use crate::gql::{
+    RegistryLoader,
+    adaptor::Gql,
+    query::{EntrySortInput, MAX_FIRST},
+};
+
+const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
 #[graphql(remote = "synd_domain::feed::FeedType")]
@@ -22,7 +31,7 @@ enum FeedType {
 }
 
 type FeedEntriesConnection = Connection<
-    usize,
+    String,
     Gql<Entry>,
     EmptyFields,
     EmptyFields,
@@ -68,20 +77,29 @@ impl Gql<Feed> {
     async fn entries(
         &self,
         cx: &Context<'_>,
-        #[graphql(default = 5)] first: Option<i32>,
+        sort: EntrySortInput,
+        after: Option<String>,
+        #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
     ) -> async_graphql::Result<FeedEntriesConnection> {
-        let first = usize::try_from(first.unwrap_or(5)).unwrap_or(0);
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let page = loader
-            .load_one((self.0.id(), first))
+            .load_one(FeedEntriesQuery {
+                sort: sort.into(),
+                pagination: Pagination {
+                    after: after.as_deref().map(EntryCursor::decode).transpose()?,
+                    first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+                },
+                condition: FeedEntriesCondition {
+                    feed_id: self.0.id(),
+                },
+            })
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed entries page"))??;
         let mut connection = Connection::new(false, page.has_next_page);
         connection.edges.extend(
-            page.entries
+            page.nodes
                 .into_iter()
-                .enumerate()
-                .map(|(index, entry)| Edge::new(index, Gql(entry))),
+                .map(|entry| Edge::new(EntryCursor::from(&entry).encode(), Gql(entry))),
         );
         Ok(connection)
     }

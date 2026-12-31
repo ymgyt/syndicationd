@@ -3,7 +3,11 @@ use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, Subscription};
-use crate::feed;
+use crate::{
+    feed,
+    query::{EntrySortKey, FeedEntriesQuery, SortDirection},
+    sqlite::pagination::{PageSizeExt, after_entry},
+};
 
 /// Toasty panics on range comparisons of embedded UUIDs in SQLite.
 pub(crate) type FeedId = Uuid;
@@ -48,12 +52,27 @@ impl Feed {
         Self::filter(in_list(Self::fields().url(), urls))
     }
 
-    pub(crate) fn entries_for_id(id: feed::FeedId, limit: usize) -> QueryMany<Entry> {
-        Self::filter_by_id(id.as_db())
-            .current_entries()
-            .order_by(Entry::fields().order_time().desc())
-            .order_by(Entry::fields().id().desc())
-            .limit(limit)
+    pub(crate) fn entries_for(query: &FeedEntriesQuery) -> QueryMany<Entry> {
+        let fields = Entry::fields();
+        let mut rows = Self::filter_by_id(query.condition.feed_id.as_db()).current_entries();
+        let EntrySortKey::OrderTime = query.sort.key;
+        if let Some(cursor) = &query.pagination.after {
+            rows = rows.filter(after_entry(
+                fields.order_time(),
+                fields.id(),
+                cursor,
+                query.sort.direction,
+            ));
+        }
+        match query.sort.direction {
+            SortDirection::Asc => rows
+                .order_by(fields.order_time().asc())
+                .order_by(fields.id().asc()),
+            SortDirection::Desc => rows
+                .order_by(fields.order_time().desc())
+                .order_by(fields.id().desc()),
+        }
+        .limit(query.pagination.first.get().with_lookahead())
     }
 }
 

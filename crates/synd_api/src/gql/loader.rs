@@ -6,7 +6,7 @@ use synd_domain::{
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
-use synd_registry::query::{FeedEntriesPage, Subscriptions, SubscriptionsQuery};
+use synd_registry::query::{FeedEntriesPage, FeedEntriesQuery, Subscriptions, SubscriptionsQuery};
 
 use crate::dependency::LiveFeedRegistry;
 
@@ -88,23 +88,23 @@ impl Loader<FeedId> for RegistryLoader {
     }
 }
 
-impl Loader<(FeedId, usize)> for RegistryLoader {
+impl Loader<FeedEntriesQuery> for RegistryLoader {
     // A failed read must not fail unrelated feeds in the same batch.
     type Value = Result<FeedEntriesPage>;
     type Error = Error;
 
     async fn load(
         &self,
-        keys: &[(FeedId, usize)],
-    ) -> Result<HashMap<(FeedId, usize), Self::Value>> {
-        let mut pages = HashMap::with_capacity(keys.len());
-        for &(feed_id, first) in keys {
+        queries: &[FeedEntriesQuery],
+    ) -> Result<HashMap<FeedEntriesQuery, Self::Value>> {
+        let mut pages = HashMap::with_capacity(queries.len());
+        for &query in queries {
             let page = self
                 .0
-                .list_feed_entries(feed_id, first)
+                .list_feed_entries(query)
                 .await
                 .map_err(|_| Error::new("Failed to load feed entries"));
-            pages.insert((feed_id, first), page);
+            pages.insert(query, page);
         }
         Ok(pages)
     }

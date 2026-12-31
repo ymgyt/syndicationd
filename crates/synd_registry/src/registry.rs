@@ -36,7 +36,7 @@ use crate::{
     feed::{FeedId, FeedProj, FeedResolver},
     handler::CommandHandler,
     query::{
-        FeedEntriesPage, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
+        FeedEntriesPage, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
     },
     sqlite::Db,
@@ -205,13 +205,12 @@ impl FeedRegistry {
         Ok(self.db.batch_get_feeds(feed_ids).await?)
     }
 
-    /// Lists current entries for one feed, newest first.
+    /// Lists current entries for one feed in the requested order.
     pub async fn list_feed_entries(
         &self,
-        feed_id: FeedId,
-        first: usize,
+        query: FeedEntriesQuery,
     ) -> Result<FeedEntriesPage, FeedRegistryError> {
-        Ok(self.db.list_feed_entries(feed_id, first).await?)
+        Ok(self.db.list_feed_entries(query).await?)
     }
 
     /// Lists active timelines in name order.

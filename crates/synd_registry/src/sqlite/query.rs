@@ -6,11 +6,10 @@ use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
-        FeedEntriesPage, PageIteratorExt, Subscriptions, SubscriptionsQuery, TimelineChange,
-        TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery, TimelineEntriesPage,
-        TimelineEntriesQuery,
+        FeedEntriesPage, FeedEntriesQuery, PageIteratorExt, Subscriptions, SubscriptionsQuery,
+        TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery,
+        TimelineEntriesPage, TimelineEntriesQuery,
     },
-    sqlite::pagination::PageSizeExt,
 };
 
 use super::{
@@ -111,17 +110,18 @@ impl Db {
         .await
     }
 
-    /// Lists current entries for one feed, newest first.
+    /// Lists current entries for one feed in the requested order.
     pub(crate) async fn list_feed_entries(
         &self,
-        feed_id: FeedId,
-        first: usize,
+        query: FeedEntriesQuery,
     ) -> RegistryDbResult<FeedEntriesPage> {
         self.with_read_tx(async |tx| {
-            let rows = model::Feed::entries_for_id(feed_id, first.with_lookahead())
+            model::Feed::entries_for(&query)
                 .exec(&mut tx.inner)
-                .await?;
-            FeedEntriesPage::from_rows(rows.into_iter().map(TryInto::try_into), first)
+                .await?
+                .into_iter()
+                .map(Entry::try_from)
+                .collect_page(query.pagination.first.get(), |entry| entry.into())
         })
         .await
     }

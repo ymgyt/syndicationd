@@ -34,7 +34,7 @@ pub struct TimelineEntriesCondition {
 /// Carries the immutable order key of the last entry on a page:
 /// `(order_time, entry_id)` is a total order because `entry_id` is unique
 /// and `order_time` is frozen at entry discovery.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryCursor {
     order_time: Timestamp,
