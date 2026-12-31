@@ -3,7 +3,7 @@ use std::path::Path;
 use ::url::Url;
 use jiff::Timestamp;
 
-use crate::macros::define_uuid_id;
+use crate::{entity::Update, macros::define_uuid_id};
 
 pub mod entry;
 mod generator;
@@ -48,6 +48,15 @@ pub struct FeedInner {
 impl Feed {
     pub fn new(id: FeedId, inner: FeedInner) -> Self {
         Self { id, inner }
+    }
+
+    /// Applies a later observation of the same feed while preserving its identity.
+    pub fn update(mut self, inner: FeedInner) -> Update<Self> {
+        if self.inner == inner {
+            return Update::Unchanged(self);
+        }
+        self.inner = inner;
+        Update::Changed(self)
     }
 
     pub fn id(&self) -> FeedId {

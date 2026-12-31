@@ -12,7 +12,7 @@ use crate::{
         policy::CrawlPolicy,
         request::CrawlRequestId,
     },
-    feed::FeedId,
+    feed::{Feed, FeedId},
     subscription::{SubscriberId, SubscriptionKey},
     timeline::{Filter, TimelineId},
 };
@@ -286,11 +286,29 @@ pub struct FeedDiscoveredEvent {
     pub feed_url: FeedUrl,
 }
 
+impl From<&Feed> for FeedDiscoveredEvent {
+    fn from(feed: &Feed) -> Self {
+        Self {
+            feed_id: feed.id(),
+            feed_url: feed.url().clone(),
+        }
+    }
+}
+
 /// The metadata of a known feed changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedChangedEvent {
     pub feed_id: FeedId,
     pub feed_url: FeedUrl,
+}
+
+impl From<&Feed> for FeedChangedEvent {
+    fn from(feed: &Feed) -> Self {
+        Self {
+            feed_id: feed.id(),
+            feed_url: feed.url().clone(),
+        }
+    }
 }
 
 /// An entry became known to the registry for the first time.

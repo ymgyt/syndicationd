@@ -1,16 +1,17 @@
 use jiff::Timestamp;
+use synd_domain::entity::Update;
 use synd_feed::feed::service::FeedService;
 
 use crate::{
     event::{
-        Event, EventInput, EventType, FeedFetchedEvent, Processor, ProcessorError, ProcessorId,
-        ProcessorResult, Projector, RegistryEvent,
+        Event, EventInput, EventType, FeedChangedEvent, FeedDiscoveredEvent, FeedFetchedEvent,
+        Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
     },
     sqlite::Transaction,
 };
 
 use super::{
-    Feed, FeedSource,
+    Feed, FeedId, FeedSource,
     pipeline::{Ctx, EntryBatch, Stage, default_pipeline},
     resolver::FeedResolver,
 };
@@ -56,20 +57,23 @@ impl Projector for FeedProj {
         input: Self::Input,
     ) -> ProcessorResult<Vec<Event>> {
         let bytes = tx.find_blob(input.body_blob).await?;
-        let (meta, entries) = FeedService::parse_body(input.feed_url.clone(), &bytes[..])?;
+        let (inner, entries) = FeedService::parse_body(input.feed_url.clone(), &bytes[..])?;
         let feed_id = self.resolver.resolve_url(tx, &input.feed_url).await?;
         tx.with_savepoint(async |tx| {
             let (feed, event) = match feed_id {
                 None => {
-                    let (feed, event) = Feed::create(meta);
+                    let feed = Feed::new(FeedId::generate(), inner);
+                    let event = FeedDiscoveredEvent::from(&feed);
                     tx.insert_feed(&feed).await?;
                     (feed, Some(Event::from(event)))
                 }
-                Some(id) => {
-                    let feed = tx.get_feed(id).await?;
-                    let (feed, event) = feed.update(meta);
-                    (feed, event.map(Event::from))
-                }
+                Some(id) => match tx.get_feed(id).await?.update(inner) {
+                    Update::Unchanged(feed) => (feed, None),
+                    Update::Changed(feed) => {
+                        let event = FeedChangedEvent::from(&feed);
+                        (feed, Some(Event::from(event)))
+                    }
+                },
             };
             let batch = EntryBatch {
                 source: FeedSource::from(input),
