@@ -57,15 +57,9 @@ impl EventEncoding for Event {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        crawl::policy::{CrawlPolicy, PollingInterval},
-        event::SubscribedEvent,
-        subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
-    };
+    use crate::{event::SubscribedEvent, subscription::SubscriberId};
     use jiff::Timestamp;
-    use std::time::Duration;
-    use synd_domain::feed::FeedUrl;
-    use synd_feed::types::SubscriptionLabels;
+    use synd_domain::SubscriptionId;
 
     #[test]
     fn decodes_timelines_created_before_filters() {
@@ -91,20 +85,12 @@ mod tests {
     #[test]
     fn event_encoding_roundtrips_tagged_event() {
         let feed_id = crate::FeedId::generate();
-        let event = Event::from(SubscribedEvent::new(
+        let subscription_id = SubscriptionId::generate();
+        let event = Event::from(SubscribedEvent {
+            subscription_id,
             feed_id,
-            SubscriptionKey::new(
-                SubscriberId::new("reader"),
-                FeedUrl::parse("https://example.com/feed.xml").unwrap(),
-            ),
-            FeedSubscriptionAttrs {
-                labels: SubscriptionLabels::default(),
-                crawl_policy: CrawlPolicy::interval(
-                    PollingInterval::try_from(Duration::from_hours(1)).unwrap(),
-                ),
-            },
-            Timestamp::UNIX_EPOCH,
-        ));
+            subscribed_at: Timestamp::UNIX_EPOCH,
+        });
 
         let encoded = event.encode().unwrap();
         assert_eq!(encoded.event_type, EventType::Subscribed);
@@ -114,19 +100,7 @@ mod tests {
                 "type": "sub.feed.subscribed",
                 "feed_id": feed_id,
                 "subscribed_at": "1970-01-01T00:00:00Z",
-                "subscription": {
-                    "subscriber_id": "reader",
-                    "feed_url": "https://example.com/feed.xml"
-                },
-                "attrs": {
-                    "labels": {},
-                    "crawl_policy": {
-                        "polling": {
-                            "kind": "interval",
-                            "interval_seconds": 3600
-                        }
-                    }
-                }
+                "subscription_id": subscription_id,
             })
         );
         let event_type: &'static str = encoded.event_type.into();

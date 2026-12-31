@@ -1,10 +1,9 @@
 use std::{fmt, time::Duration};
 
 use jiff::Timestamp;
-use synd_domain::feed::FeedUrl;
+use synd_domain::{feed::FeedUrl, subscription::PollingPolicy};
 
 use crate::crawl::{
-    policy::PollingPolicy,
     request::CrawlRequestId,
     state::CrawlState,
     target_list::{CrawlTarget, CrawlTargetState},
@@ -93,7 +92,7 @@ impl CrawlDueInput {
     /// The next periodic fetch follows the last crawl, with failures retried
     /// on a capped exponential backoff that honors `Retry-After`.
     pub fn evaluate(&self, now: Timestamp) -> CrawlDueDecision {
-        let PollingPolicy::Interval { interval } = self.polling else {
+        let PollingPolicy::Every(interval) = self.polling else {
             return CrawlDueDecision::Dormant;
         };
         let Some(state) = &self.state else {
@@ -107,7 +106,10 @@ impl CrawlDueInput {
 
         let finished_at = state.last.finished_at;
         let (next, reason) = if state.last.is_normal() {
-            (interval.next_after(finished_at), DueReason::Periodic)
+            let next = finished_at
+                .checked_add(interval.duration())
+                .unwrap_or(finished_at);
+            (next, DueReason::Periodic)
         } else {
             // Retry never waits longer than the regular cadence.
             let delay = retry_backoff(state.health.failure_streak.value()).min(interval.duration());
@@ -145,10 +147,7 @@ mod tests {
     use synd_feed::feed::service::{FeedConditionalFetch, FeedParseErrorKind};
 
     use super::*;
-    use crate::crawl::{
-        policy::PollingInterval,
-        state::{CrawlHealth, CrawlStateError, FailureStreak, LastCrawlResult},
-    };
+    use crate::crawl::state::{CrawlHealth, CrawlStateError, FailureStreak, LastCrawlResult};
 
     fn now() -> Timestamp {
         "2026-07-04T12:00:00Z".parse().unwrap()
@@ -159,7 +158,7 @@ mod tests {
     }
 
     fn interval_policy(duration: Duration) -> PollingPolicy {
-        PollingPolicy::interval(PollingInterval::try_from(duration).unwrap())
+        PollingPolicy::Every(duration.try_into().unwrap())
     }
 
     fn input(polling: PollingPolicy, state: Option<CrawlState>) -> CrawlDueInput {
@@ -198,7 +197,7 @@ mod tests {
 
     #[test]
     fn manual_policy_without_request_is_dormant() {
-        let decision = input(PollingPolicy::manual(), None).evaluate(now());
+        let decision = input(PollingPolicy::Never, None).evaluate(now());
 
         assert_eq!(decision, CrawlDueDecision::Dormant);
     }
@@ -219,17 +218,12 @@ mod tests {
 
     #[test]
     fn next_periodic_crawl_follows_last_finish() {
-        let finished_at = now() - Duration::from_mins(30);
-        let decision = input(
-            interval_policy(Duration::from_hours(1)),
-            Some(normal_state(finished_at)),
-        )
-        .evaluate(now());
+        let finished_at = now() - Duration::from_secs(1);
+        let interval = Duration::from_millis(1500);
+        let decision =
+            input(interval_policy(interval), Some(normal_state(finished_at))).evaluate(now());
 
-        assert_eq!(
-            decision,
-            CrawlDueDecision::Wait(finished_at + Duration::from_hours(1))
-        );
+        assert_eq!(decision, CrawlDueDecision::Wait(finished_at + interval));
     }
 
     #[test]

@@ -7,24 +7,10 @@ use super::{
 };
 use crate::{
     CrawlRequestId, FeedId, RegistryDbResult, SubscriptionKey,
-    crawl::policy::CrawlPolicy,
     subscription::{SubscriptionRequest, SubscriptionRequestId},
 };
 
 impl Transaction<'_> {
-    pub(crate) async fn find_crawl_policies(
-        &mut self,
-        url: &FeedUrl,
-    ) -> RegistryDbResult<Vec<CrawlPolicy>> {
-        let policies = model::Feed::filter_by_url(url.as_str())
-            .subscriptions()
-            .select(model::Subscription::fields().crawl_policy())
-            .exec(&mut self.inner)
-            .await?;
-
-        Ok(policies.into_iter().map(|policy| policy.0).collect())
-    }
-
     pub(crate) async fn find_subscription_by_feed_url(
         &mut self,
         url: &FeedUrl,

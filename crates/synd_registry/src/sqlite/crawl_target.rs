@@ -1,13 +1,13 @@
-use synd_domain::feed::FeedUrl;
-use toasty::Json;
+use synd_domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
+use toasty::{Json, stmt::IntoExpr};
 
-use super::{Transaction, model};
+use super::{
+    Transaction,
+    model::{self, AsDb},
+};
 use crate::{
     RegistryDbError, RegistryDbResult,
-    crawl::{
-        policy::CrawlPolicy,
-        target_list::{self, CrawlTargetState},
-    },
+    crawl::target_list::{self, CrawlTargetState},
 };
 
 impl Transaction<'_> {
@@ -49,16 +49,43 @@ impl Transaction<'_> {
             .transpose()
     }
 
-    pub(crate) async fn save_crawl_target_state(
+    pub(crate) async fn crawl_target_inputs(
         &mut self,
-        url: &FeedUrl,
-        state: &CrawlTargetState,
-    ) -> RegistryDbResult<()> {
-        let feed_id = model::Feed::filter_by_url(url.as_str())
-            .select(model::Feed::fields().id())
+        feed_id: FeedId,
+    ) -> RegistryDbResult<(FeedUrl, Option<CrawlTargetState>, Option<CrawlPolicy>)> {
+        // Both relations are optional: the target may not exist yet and the
+        // subscription may already have been removed.
+        let fields = model::Feed::fields();
+        let (url, state, effective_policy, policy) = model::Feed::filter_by_id(feed_id.as_db())
+            .select((
+                fields.url(),
+                fields
+                    .target()
+                    .state()
+                    .into_expr()
+                    .cast::<Option<model::CrawlTargetState>>(),
+                fields.target().effective_policy(),
+                fields
+                    .subscription()
+                    .crawl_policy()
+                    .into_expr()
+                    .cast::<Option<Json<CrawlPolicy>>>(),
+            ))
             .one()
             .exec(&mut self.inner)
             .await?;
+        let url = FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?;
+        let previous = state
+            .map(|state| decode_target_state(state, effective_policy))
+            .transpose()?;
+        Ok((url, previous, policy.map(|policy| policy.0)))
+    }
+
+    pub(crate) async fn save_crawl_target_state(
+        &mut self,
+        feed_id: FeedId,
+        state: &CrawlTargetState,
+    ) -> RegistryDbResult<()> {
         let (state, policy) = match state {
             CrawlTargetState::Active { effective_policy } => (
                 model::CrawlTargetState::Active,
@@ -66,7 +93,7 @@ impl Transaction<'_> {
             ),
             CrawlTargetState::Inactive => (model::CrawlTargetState::Inactive, None),
         };
-        model::CrawlTarget::upsert_by_feed_id(feed_id)
+        model::CrawlTarget::upsert_by_feed_id(feed_id.as_db())
             .state(state)
             .effective_policy(policy)
             .exec(&mut self.inner)

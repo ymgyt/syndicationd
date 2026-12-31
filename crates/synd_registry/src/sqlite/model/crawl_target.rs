@@ -1,7 +1,7 @@
+use synd_domain::subscription::CrawlPolicy;
 use toasty::{Deferred, Embed, Json, Model};
 
 use super::{Feed, FeedId};
-use crate::crawl::policy::CrawlPolicy;
 
 /// A feed's subscription-derived crawl policy.
 #[derive(Debug, Model)]

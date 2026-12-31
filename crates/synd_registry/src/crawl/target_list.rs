@@ -1,9 +1,8 @@
 use jiff::Timestamp;
-use synd_domain::{FeedId, feed::FeedUrl};
+use synd_domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
 use tracing::{debug, info};
 
 use crate::{
-    crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
     event::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         Event, EventInput, EventType, Processor, ProcessorError, ProcessorId, ProcessorResult,
@@ -28,21 +27,13 @@ impl CrawlTarget {
         Self::new(feed_url, CrawlTargetState::Inactive)
     }
 
-    fn from_policies(feed_url: FeedUrl, policies: Vec<CrawlPolicy>) -> Self {
-        if policies.is_empty() {
-            return Self::inactive(feed_url);
+    fn from_policy(feed_url: FeedUrl, policy: Option<CrawlPolicy>) -> Self {
+        match policy {
+            Some(effective_policy) => {
+                Self::new(feed_url, CrawlTargetState::Active { effective_policy })
+            }
+            None => Self::inactive(feed_url),
         }
-
-        // Manual applies only when no subscription requests periodic polling.
-        let interval = policies
-            .into_iter()
-            .filter_map(|policy| match policy.polling {
-                PollingPolicy::Manual => None,
-                PollingPolicy::Interval { interval } => Some(interval),
-            })
-            .reduce(PollingInterval::min);
-        let effective_policy = interval.map_or_else(CrawlPolicy::manual, CrawlPolicy::interval);
-        Self::new(feed_url, CrawlTargetState::Active { effective_policy })
     }
 
     pub fn is_active(&self) -> bool {
@@ -51,8 +42,8 @@ impl CrawlTarget {
 
     /// The lifecycle event represented by the transition from `previous` to
     /// this target, if any.
-    pub fn lifecycle_event(&self, previous: Option<&CrawlTarget>) -> Option<Event> {
-        match (previous.map(|target| &target.state), &self.state) {
+    pub fn lifecycle_event(&self, previous: Option<&CrawlTargetState>) -> Option<Event> {
+        match (previous, &self.state) {
             (
                 None | Some(CrawlTargetState::Inactive),
                 CrawlTargetState::Active { effective_policy },
@@ -79,14 +70,14 @@ impl CrawlTarget {
             Event::CrawlTargetActivated(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
-                    policy = %event.policy.polling,
+                    policy = ?event.policy.polling,
                     "crawl target activated"
                 );
             }
             Event::CrawlTargetPolicyChanged(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
-                    policy = %event.policy.polling,
+                    policy = ?event.policy.polling,
                     "crawl target policy changed"
                 );
             }
@@ -167,11 +158,9 @@ impl Projector for CrawlTargetProj {
         tx: &mut Transaction<'_>,
         input: CrawlTargetProjInput,
     ) -> ProcessorResult<Vec<Event>> {
-        let feed_url = tx.get_feed_url(input.feed_id).await?;
-        let previous = tx.find_crawl_target(&feed_url).await?;
-        let policies = tx.find_crawl_policies(&feed_url).await?;
-        let target = CrawlTarget::from_policies(feed_url, policies);
-        tx.save_crawl_target_state(&target.feed_url, &target.state)
+        let (feed_url, previous, policy) = tx.crawl_target_inputs(input.feed_id).await?;
+        let target = CrawlTarget::from_policy(feed_url, policy);
+        tx.save_crawl_target_state(input.feed_id, &target.state)
             .await?;
 
         debug!(
@@ -191,54 +180,49 @@ impl Projector for CrawlTargetProj {
 mod tests {
     use std::time::Duration;
 
-    use synd_domain::feed::FeedUrl;
-
-    use crate::crawl::{
-        policy::{CrawlPolicy, PollingInterval},
-        target_list::{CrawlTarget, CrawlTargetState},
+    use synd_domain::{
+        feed::FeedUrl,
+        subscription::{CrawlPolicy, PollingPolicy},
     };
 
-    fn interval(duration: Duration) -> PollingInterval {
-        PollingInterval::try_from(duration).unwrap()
-    }
+    use super::{CrawlTarget, CrawlTargetState};
 
     fn feed_url() -> FeedUrl {
         FeedUrl::parse("https://example.com/feed.xml").unwrap()
     }
 
     #[test]
-    fn crawl_target_decision_uses_shortest_interval_subscription() {
-        let policies = vec![
-            CrawlPolicy::interval(interval(Duration::from_hours(1))),
-            CrawlPolicy::interval(interval(Duration::from_mins(10))),
-            CrawlPolicy::manual(),
-        ];
-
-        let target = CrawlTarget::from_policies(feed_url(), policies);
-
+    fn crawl_target_uses_the_subscription_interval() {
+        let policy = CrawlPolicy {
+            polling: PollingPolicy::Every(Duration::from_mins(10).try_into().unwrap()),
+        };
+        let target = CrawlTarget::from_policy(feed_url(), Some(policy));
         assert_eq!(
             target.state,
             CrawlTargetState::Active {
-                effective_policy: CrawlPolicy::interval(interval(Duration::from_mins(10))),
+                effective_policy: policy
             }
         );
     }
 
     #[test]
-    fn crawl_target_decision_is_manual_when_all_subscriptions_are_manual() {
-        let target = CrawlTarget::from_policies(feed_url(), vec![CrawlPolicy::manual()]);
+    fn never_polling_keeps_the_target_active_for_manual_requests() {
+        let policy = CrawlPolicy {
+            polling: PollingPolicy::Never,
+        };
+        let target = CrawlTarget::from_policy(feed_url(), Some(policy));
 
         assert_eq!(
             target.state,
             CrawlTargetState::Active {
-                effective_policy: CrawlPolicy::manual(),
+                effective_policy: policy,
             }
         );
     }
 
     #[test]
     fn crawl_target_decision_is_inactive_without_subscriptions() {
-        let target = CrawlTarget::from_policies(feed_url(), Vec::new());
+        let target = CrawlTarget::from_policy(feed_url(), None);
 
         assert_eq!(target.state, CrawlTargetState::Inactive);
     }

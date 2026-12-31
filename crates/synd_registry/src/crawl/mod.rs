@@ -4,7 +4,6 @@ pub(crate) mod dispatcher;
 pub mod due;
 pub(crate) mod inflight;
 pub mod job;
-pub mod policy;
 pub(crate) mod projection;
 pub(crate) mod queue;
 pub mod request;

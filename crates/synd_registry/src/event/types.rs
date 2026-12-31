@@ -2,13 +2,15 @@ use derive_more::From;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
-use synd_domain::{EntryId, Subscription, SubscriptionId, feed::FeedUrl, timeline::TimelineName};
+use synd_domain::{
+    EntryId, Subscription, SubscriptionId, feed::FeedUrl, subscription::CrawlPolicy,
+    timeline::TimelineName,
+};
 
 use crate::{
     crawl::{
         blob::BlobRef,
         job::{CrawlJob, CrawlJobId},
-        policy::CrawlPolicy,
         request::CrawlRequestId,
     },
     feed::{Feed, FeedId},
