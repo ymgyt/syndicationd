@@ -47,19 +47,19 @@ impl Db {
         .await
     }
 
-    #[expect(
-        clippy::unused_async,
-        clippy::unused_async_trait_impl,
-        reason = "pending SQLite subscription ID support"
-    )]
     pub(crate) async fn list_subscriptions(
         &self,
-        _query: SubscriptionsQuery,
+        query: SubscriptionsQuery,
     ) -> RegistryDbResult<Subscriptions> {
-        // TODO: Page subscriptions once SQLite stores subscription IDs.
-        Err(RegistryDbError::Permanent(
-            "subscription IDs are not yet persisted".into(),
-        ))
+        self.with_read_tx(async |tx| {
+            model::Subscription::page(&query)
+                .exec(&mut tx.inner)
+                .await?
+                .into_iter()
+                .map(|row| Ok(Subscription::from(row)))
+                .collect_connection(query.pagination.first)
+        })
+        .await
     }
 
     /// Lists the last completed crawl for requested URLs with a stored result.
