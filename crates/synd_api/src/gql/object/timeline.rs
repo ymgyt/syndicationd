@@ -14,20 +14,20 @@ use crate::gql::{adaptor::Gql, registry};
 #[Object(name = "Timeline")]
 impl Gql<Timeline> {
     async fn id(&self) -> ID {
-        ID(self.0.id.to_string())
+        ID(self.0.id().to_string())
     }
 
     async fn name(&self) -> Gql<TimelineName> {
-        Gql(self.0.name.clone())
+        Gql(self.0.attrs().name.clone())
     }
 
     async fn filter_expression(&self) -> &str {
-        self.0.filter.expression().as_str()
+        self.0.attrs().filter.expression().as_str()
     }
 
     /// Latest committed change when this timeline was read.
     async fn last_seq(&self) -> i64 {
-        self.0.last_seq
+        self.0.last_seq()
     }
 
     async fn entries(
@@ -39,7 +39,7 @@ impl Gql<Timeline> {
         #[graphql(desc = "Include entries before this orderTime.")] until: Option<Gql<Time>>,
     ) -> Result<Connection<String, Gql<Entry>>> {
         let query = TimelineEntriesQuery {
-            timeline_id: self.0.id,
+            timeline_id: self.0.id(),
             after: after
                 .as_deref()
                 .map(TimelineEntryCursor::decode)
@@ -61,7 +61,7 @@ impl Gql<Timeline> {
         let limit = usize::try_from(first.unwrap_or(100).clamp(0, 500)).unwrap_or(0);
         let page = registry(cx)
             .list_timeline_changes(TimelineChangesQuery {
-                timeline_id: self.0.id,
+                timeline_id: self.0.id(),
                 since,
                 limit,
             })

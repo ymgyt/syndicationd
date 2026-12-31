@@ -1,14 +1,17 @@
 use std::sync::Arc;
 
-use synd_domain::{Timeline, timeline::Filter};
+use synd_domain::{
+    Timeline,
+    entity::{FieldPatch, Update},
+    timeline::{CelSrc, Filter, TimelineAttrs, TimelinePatch},
+};
 use synd_stdx::time::Clock;
 
-use super::update::TimelineUpdate;
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
-    cel::CelCompiler,
+    cel::{CelCompiler, FilterCompileError},
     command::DeleteTimelineCommand,
-    event::{RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent},
+    event::{RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent},
     handler::{CommandHandler, HandledCommand},
     sqlite::Db,
 };
@@ -28,6 +31,11 @@ impl TimelineHandler {
             clock,
         }
     }
+
+    async fn compile_filter(&self, src: &CelSrc) -> Result<Filter, FilterCompileError> {
+        let program = self.compiler.compile(src).await?;
+        Ok(Filter::new_unchecked(program.source().into()))
+    }
 }
 
 impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
@@ -38,9 +46,11 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
         &self,
         command: CreateTimelineCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let program = self.compiler.compile(&command.filter_expression).await?;
-        let filter = Filter::new_unchecked(program.source().into());
-        let timeline = Timeline::new(command.name, filter);
+        let filter = self.compile_filter(&command.filter_expression).await?;
+        let timeline = Timeline::new(TimelineAttrs {
+            name: command.name,
+            filter,
+        });
         let event = TimelineCreatedEvent::from(&timeline);
         let recorded_events = self
             .db
@@ -52,7 +62,7 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
 
         Ok(HandledCommand {
             output: CreateTimelineOutput {
-                timeline_id: timeline.id,
+                timeline_id: timeline.id(),
             },
             recorded_events,
         })
@@ -75,13 +85,22 @@ impl CommandHandler<UpdateTimelineCommand> for TimelineHandler {
                     .find_timeline(timeline_id)
                     .await?
                     .ok_or(FeedRegistryError::TimelineNotFound { timeline_id })?;
-                match timeline.update(command, &self.compiler).await? {
-                    TimelineUpdate::Unchanged => Ok(RecordedEvents::empty()),
-                    TimelineUpdate::Changed(event) => {
-                        tx.save_timeline(&timeline).await?;
-                        Ok(tx.record_event(event, self.clock.now()).await?)
-                    }
-                }
+                let patch = TimelinePatch {
+                    name: command.name.map_or(FieldPatch::Keep, FieldPatch::Set),
+                    filter: match &command.filter_expression {
+                        Some(src) => FieldPatch::Set(self.compile_filter(src).await?),
+                        None => FieldPatch::Keep,
+                    },
+                };
+                let Update::Changed(change) = timeline.update(patch) else {
+                    return Ok(RecordedEvents::empty());
+                };
+                tx.save_timeline(&timeline).await?;
+                let event = TimelineUpdatedEvent {
+                    timeline_id,
+                    filter_changed: change.filter_changed,
+                };
+                Ok(tx.record_event(event, self.clock.now()).await?)
             })
             .await?;
 

@@ -218,7 +218,7 @@ impl TimelineProj {
             match TimelineSelection::prepare(&timeline, &self.compiler).await {
                 Ok(selection) => selections.push(selection),
                 Err(error) => {
-                    warn!(%error, timeline_id = %timeline.id, "skipping invalid timeline filter");
+                    warn!(%error, timeline_id = %timeline.id(), "skipping invalid timeline filter");
                 }
             }
         }
@@ -320,7 +320,7 @@ impl<'a> MembershipUpdate<'a> {
                     continue;
                 }
                 TimelineProjInput::TimelineUpdated(event) => {
-                    if event.filter.is_some() {
+                    if event.filter_changed {
                         updates.push(Self::ReevaluateTimeline(event.timeline_id));
                     }
                     continue;

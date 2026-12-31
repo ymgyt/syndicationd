@@ -27,16 +27,16 @@ impl Transaction<'_> {
 
     pub(crate) async fn insert_timeline(
         &mut self,
-        timeline: &synd_domain::Timeline,
+        timeline: &timeline::Timeline,
     ) -> Result<(), FeedRegistryError> {
         Timeline::create()
-            .id(timeline.id.as_db())
-            .name(timeline.name.as_db())
-            .filter_expression(timeline.filter.expression().as_str())
-            .last_seq(timeline.last_seq)
+            .id(timeline.id().as_db())
+            .name(timeline.attrs().name.as_db())
+            .filter_expression(timeline.attrs().filter.expression().as_str())
+            .last_seq(timeline.last_seq())
             .exec(&mut self.inner)
             .await
-            .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))?;
+            .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.attrs().name))?;
         Ok(())
     }
 
@@ -44,12 +44,12 @@ impl Transaction<'_> {
         &mut self,
         timeline: &timeline::Timeline,
     ) -> Result<(), FeedRegistryError> {
-        Timeline::update_by_id(timeline.id.as_db())
-            .name(timeline.name.as_db())
-            .filter_expression(timeline.filter.expression().as_str())
+        Timeline::update_by_id(timeline.id().as_db())
+            .name(timeline.attrs().name.as_db())
+            .filter_expression(timeline.attrs().filter.expression().as_str())
             .exec(&mut self.inner)
             .await
-            .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.name))
+            .map_err(|err| FeedRegistryError::from_timeline_write(err, &timeline.attrs().name))
     }
 
     pub(crate) async fn all_timelines(&mut self) -> RegistryDbResult<Vec<timeline::Timeline>> {

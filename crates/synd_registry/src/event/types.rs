@@ -322,19 +322,18 @@ pub struct TimelineCreatedEvent {
 impl From<&Timeline> for TimelineCreatedEvent {
     fn from(timeline: &Timeline) -> Self {
         Self {
-            timeline_id: timeline.id,
-            name: timeline.name.clone(),
-            filter: timeline.filter.clone(),
+            timeline_id: timeline.id(),
+            name: timeline.attrs().name.clone(),
+            filter: timeline.attrs().filter.clone(),
         }
     }
 }
 
-/// New values of the timeline definition fields that actually changed.
+/// A timeline definition changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineUpdatedEvent {
     pub timeline_id: TimelineId,
-    pub name: Option<TimelineName>,
-    pub filter: Option<Filter>,
+    pub filter_changed: bool,
 }
 
 /// A subscriber's timeline was logically deleted.

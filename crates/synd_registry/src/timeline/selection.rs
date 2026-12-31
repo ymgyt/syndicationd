@@ -102,9 +102,11 @@ impl TimelineSelection {
         timeline: &Timeline,
         compiler: &CelCompiler,
     ) -> Result<Self, FilterCompileError> {
-        let program = compiler.compile(timeline.filter.expression()).await?;
+        let program = compiler
+            .compile(timeline.attrs().filter.expression())
+            .await?;
         Ok(Self {
-            timeline_id: timeline.id,
+            timeline_id: timeline.id(),
             program,
         })
     }

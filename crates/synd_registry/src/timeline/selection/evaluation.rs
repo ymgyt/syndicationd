@@ -53,24 +53,19 @@ pub(super) enum EvaluationError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        cel::CelCompiler,
-        timeline::{Timeline, TimelineId},
-    };
+    use crate::cel::CelCompiler;
     use synd_domain::{
-        EntryId, FeedId,
+        EntryId, FeedId, Timeline,
         feed::entry::{EntryContext, EntryInner, OrderTime},
-        timeline::Filter,
+        timeline::{Filter, TimelineAttrs},
     };
 
     #[tokio::test]
     async fn matches_publisher_categories_by_term() {
-        let timeline = Timeline {
-            id: TimelineId::generate(),
+        let timeline = Timeline::new(TimelineAttrs {
             name: "Rust".to_owned().into(),
             filter: Filter::new_unchecked("entry.categories.exists(c, c.term == 'rust')".into()),
-            last_seq: 0,
-        };
+        });
         let selection = TimelineSelection::prepare(&timeline, &CelCompiler::default())
             .await
             .unwrap();

@@ -1,5 +1,8 @@
 use jiff::Timestamp;
-use synd_domain::{feed::entry, timeline::Filter};
+use synd_domain::{
+    feed::entry,
+    timeline::{Filter, TimelineAttrs},
+};
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
@@ -85,12 +88,14 @@ impl Timeline {
 
 impl From<Timeline> for timeline::Timeline {
     fn from(row: Timeline) -> Self {
-        Self {
-            id: row.id.into(),
-            name: row.name.0.into(),
-            last_seq: row.last_seq,
-            filter: Filter::new_unchecked(row.filter_expression.into()),
-        }
+        Self::restore(
+            row.id.into(),
+            TimelineAttrs {
+                name: row.name.0.into(),
+                filter: Filter::new_unchecked(row.filter_expression.into()),
+            },
+            row.last_seq,
+        )
     }
 }
 
