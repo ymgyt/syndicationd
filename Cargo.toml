@@ -43,7 +43,7 @@ feed-rs              = { version = "3.1.1", default-features = false }
 futures-util         = { version = "0.3.34", default-features = false }
 graphql_client       = { version = "0.16.1", default-features = false }
 http                 = { version = "1.6.0" }
-indexmap             = { version = "2.14.2" }
+indexmap             = { version = "2.15.0" }
 insta                = { version = "1.49.0" }
 itertools            = { version = "0.16.0", default-features = false, features = ["use_std"] }
 jiff                 = { version = "1.1.0", default-features = false }
