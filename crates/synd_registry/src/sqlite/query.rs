@@ -89,7 +89,7 @@ impl Db {
         .await
     }
 
-    /// Returns requested feeds with their latest stored snapshot.
+    /// Returns registered feeds matching the requested IDs.
     pub(crate) async fn batch_get_feeds(
         &self,
         feed_ids: &[FeedId],
@@ -97,29 +97,18 @@ impl Db {
         if feed_ids.is_empty() {
             return Ok(HashMap::new());
         }
-        let snapshots = self
-            .with_read_tx(async |tx| {
-                let mut snapshots = Vec::with_capacity(feed_ids.len());
-                for ids in feed_ids.chunks(CHUNK_SIZE) {
-                    let feeds = model::Feed::for_ids(ids)
-                        .include(model::Feed::fields().snapshot())
-                        .exec(&mut tx.inner)
-                        .await?;
-                    for feed in feeds {
-                        let id = feed.id.into();
-                        if let Some(meta) = feed.into_metadata()? {
-                            snapshots.push((id, meta));
-                        }
-                    }
+        self.with_read_tx(async |tx| {
+            let mut feeds = HashMap::with_capacity(feed_ids.len());
+            for ids in feed_ids.chunks(CHUNK_SIZE) {
+                let rows = model::Feed::for_ids(ids).exec(&mut tx.inner).await?;
+                for row in rows {
+                    let feed = Feed::from(row);
+                    feeds.insert(feed.id(), feed);
                 }
-                Ok::<_, RegistryDbError>(snapshots)
-            })
-            .await?;
-
-        Ok(snapshots
-            .into_iter()
-            .map(|(id, meta)| (id, meta.into_feed(id)))
-            .collect())
+            }
+            Ok(feeds)
+        })
+        .await
     }
 
     /// Lists current entries for one feed, newest first.

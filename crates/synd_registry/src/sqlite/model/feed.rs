@@ -1,10 +1,9 @@
 use synd_domain::feed::{FeedInner, FeedUrl};
-use synd_feed::types;
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
-use super::{AsDb, CrawlTarget, Entry, FeedEntry, FeedSnapshot, Subscription};
-use crate::{RegistryDbError, RegistryDbResult, feed, sqlite::document::verify_document_key};
+use super::{AsDb, CrawlTarget, Entry, FeedEntry, Subscription};
+use crate::feed;
 
 /// Toasty panics on range comparisons of embedded UUIDs in SQLite.
 pub(crate) type FeedId = Uuid;
@@ -31,8 +30,6 @@ pub(crate) struct Feed {
     #[has_one]
     pub(crate) subscription: Deferred<Option<Subscription>>,
     #[has_one]
-    pub(crate) snapshot: Deferred<Option<FeedSnapshot>>,
-    #[has_one]
     pub(crate) target: Deferred<Option<CrawlTarget>>,
     #[has_many]
     memberships: Deferred<Vec<FeedEntry>>,
@@ -51,21 +48,19 @@ impl Feed {
         Self::filter(in_list(Self::fields().url(), urls))
     }
 
-    pub(crate) fn into_metadata(self) -> RegistryDbResult<Option<types::FeedMeta>> {
-        let Some(snapshot) = self.snapshot.into_inner() else {
-            return Ok(None);
-        };
-        let url = FeedUrl::parse(&self.url).map_err(RegistryDbError::permanent)?;
-        let meta = snapshot.meta.0;
-        verify_document_key("feed URL", &url, meta.url()).map_err(RegistryDbError::permanent)?;
-        Ok(Some(meta))
-    }
-
     pub(crate) fn entries_for_id(id: feed::FeedId, limit: usize) -> QueryMany<Entry> {
         Self::filter_by_id(id.as_db())
             .current_entries()
             .order_by(Entry::fields().order_time().desc())
             .order_by(Entry::fields().id().desc())
             .limit(limit)
+    }
+}
+
+impl From<Feed> for feed::Feed {
+    fn from(row: Feed) -> Self {
+        let feed = Self::new(row.id.into(), row.inner.0);
+        debug_assert_eq!(feed.url().as_str(), row.url);
+        feed
     }
 }

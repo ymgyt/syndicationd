@@ -47,8 +47,8 @@ impl Db {
     async fn connect(path: &Path) -> RegistryDbResult<Self> {
         use super::model::{
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,
-            EventCursor, EventJournal, Feed, FeedEntry, FeedSnapshot, Subscription,
-            SubscriptionRequest, SubscriptionRequestCrawl, Timeline, TimelineEntry,
+            EventCursor, EventJournal, Feed, FeedEntry, Subscription, SubscriptionRequest,
+            SubscriptionRequestCrawl, Timeline, TimelineEntry,
         };
         debug!(database = %path.display(), "Connecting to SQLite");
         let inner = toasty::Db::builder()
@@ -60,7 +60,6 @@ impl Db {
                 Feed,
                 CrawlTarget,
                 CrawlState,
-                FeedSnapshot,
                 FeedEntry,
                 Entry,
                 EventJournal,

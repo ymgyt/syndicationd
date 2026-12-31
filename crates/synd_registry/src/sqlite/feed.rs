@@ -29,15 +29,11 @@ impl Transaction<'_> {
 
     pub(crate) async fn get_feed(&mut self, id: feed::FeedId) -> RegistryDbResult<feed::Feed> {
         let row = Feed::filter_by_id(id.as_db())
-            .include(Feed::fields().snapshot())
             .first()
             .exec(&mut self.inner)
             .await?
             .ok_or_else(|| RegistryDbError::invariant(format!("missing feed {id}")))?;
-        let meta = row
-            .into_metadata()?
-            .ok_or_else(|| RegistryDbError::invariant(format!("missing snapshot for feed {id}")))?;
-        Ok(feed::Feed::restore(id, meta))
+        Ok(row.into())
     }
 
     pub(crate) async fn find_entries(&mut self, ids: &[EntryId]) -> RegistryDbResult<Entries> {
