@@ -3,6 +3,7 @@ use std::num::NonZeroUsize;
 use async_graphql::{
     Context, ID, Object, Result, SimpleObject, Union,
     connection::{Connection, Edge, OpaqueCursor},
+    dataloader::DataLoader,
 };
 use synd_domain::feed::entry::Entry;
 use synd_domain::timeline::{Timeline, TimelineName};
@@ -13,6 +14,7 @@ use synd_registry::query::{
 };
 
 use crate::gql::{
+    RegistryLoader,
     adaptor::Gql,
     query::{DEFAULT_FIRST, EntrySortInput, MAX_FIRST, decode_cursor},
     registry,
@@ -58,7 +60,11 @@ impl Gql<Timeline> {
                 until: until.map(|time| time.0),
             },
         };
-        let page = registry(cx).list_timeline_entries(query).await?;
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let page = loader
+            .load_one(query)
+            .await?
+            .ok_or_else(|| async_graphql::Error::new("Missing timeline entries page"))??;
         Ok(Gql(page).into())
     }
 

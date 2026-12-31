@@ -7,8 +7,10 @@ use synd_domain::{
     timeline::{Timeline, TimelineId},
 };
 use synd_registry::query::{
-    FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, Timelines, TimelinesQuery,
+    FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
+    TimelineEntriesQuery, Timelines, TimelinesQuery,
 };
+use tracing::warn;
 
 use crate::dependency::LiveFeedRegistry;
 
@@ -102,6 +104,30 @@ impl Loader<TimelineId> for RegistryLoader {
             .batch_get_timelines(ids)
             .await
             .map_err(|_| Error::new("Failed to load timelines"))
+    }
+}
+
+impl Loader<TimelineEntriesQuery> for RegistryLoader {
+    type Value = Result<TimelineEntries>;
+    type Error = Error;
+
+    async fn load(
+        &self,
+        queries: &[TimelineEntriesQuery],
+    ) -> Result<HashMap<TimelineEntriesQuery, Self::Value>> {
+        let mut pages = HashMap::with_capacity(queries.len());
+        for &query in queries {
+            let page = self
+                .0
+                .list_timeline_entries(query)
+                .await
+                .map_err(|error| {
+                    warn!(timeline_id = %query.condition.timeline_id, ?error, "Failed to load timeline entries");
+                    Error::new("Failed to load timeline entries")
+                });
+            pages.insert(query, page);
+        }
+        Ok(pages)
     }
 }
 
