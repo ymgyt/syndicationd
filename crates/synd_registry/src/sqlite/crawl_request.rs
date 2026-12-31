@@ -2,7 +2,7 @@ use toasty::stmt::in_list;
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, AsDb, FeedUrl},
+    model::{self, AsDb},
 };
 use crate::{
     RegistryDbResult,
@@ -16,7 +16,7 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<()> {
         model::CrawlRequest::create()
             .id(request.id.as_db())
-            .url(FeedUrl::from(&request.url))
+            .url(request.url.as_str())
             .requested_at(request.requested_at)
             .exec(&mut self.inner)
             .await?;

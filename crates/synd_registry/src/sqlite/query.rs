@@ -75,13 +75,13 @@ impl Db {
         self.with_read_tx(async |tx| {
             let mut results = HashMap::new();
             for urls in feed_urls.chunks(1_000) {
-                let urls = urls.iter().map(model::FeedUrl::from).collect();
+                let urls = urls.iter().map(FeedUrl::as_str).collect();
                 let rows = model::CrawlState::for_urls(urls)
                     .exec(&mut tx.inner)
                     .await?;
                 for row in rows {
                     let last = LastCrawlResult::try_from(&row)?;
-                    let url = FeedUrl::try_from(row.url).map_err(RegistryDbError::permanent)?;
+                    let url = FeedUrl::parse(&row.url).map_err(RegistryDbError::permanent)?;
                     results.insert(url, last);
                 }
             }

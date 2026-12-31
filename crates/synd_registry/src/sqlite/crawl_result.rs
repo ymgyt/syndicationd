@@ -31,7 +31,7 @@ impl Transaction<'_> {
         };
         model::CrawlResult::create()
             .job_id(result.job_id.as_str())
-            .url(model::FeedUrl::from(&result.feed_url))
+            .url(result.feed_url.as_str())
             .started_at(result.started_at)
             .finished_at(result.finished_at)
             .if_none_match(result.conditional.etag)

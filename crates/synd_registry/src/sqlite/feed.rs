@@ -6,7 +6,7 @@ use toasty::{Json, stmt::in_list};
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, AsDb, Entry, Feed, FeedEntry, FeedId, FeedSnapshot},
+    model::{AsDb, Entry, Feed, FeedEntry, FeedId, FeedSnapshot},
 };
 use crate::{
     RegistryDbError, RegistryDbResult,
@@ -19,7 +19,7 @@ impl Transaction<'_> {
         &mut self,
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<feed::FeedId>> {
-        Ok(Feed::filter_by_url(model::FeedUrl::from(url))
+        Ok(Feed::filter_by_url(url.as_str())
             .first()
             .exec(&mut self.inner)
             .await?
@@ -42,7 +42,7 @@ impl Transaction<'_> {
     pub(crate) async fn insert_feed(&mut self, feed: &feed::Feed) -> RegistryDbResult<()> {
         Feed::create()
             .id(feed.id().as_db())
-            .url(model::FeedUrl::from(feed.meta().url()))
+            .url(feed.meta().url().as_str())
             .exec(&mut self.inner)
             .await?;
         Ok(())

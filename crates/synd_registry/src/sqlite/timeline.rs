@@ -6,7 +6,7 @@ use tracing::warn;
 
 use super::{
     CHUNK_SIZE, Transaction,
-    model::{self, AsDb, Entry, Feed, FeedEntry, Subscription, Timeline, TimelineEntry},
+    model::{AsDb, Entry, Feed, FeedEntry, Subscription, Timeline, TimelineEntry},
 };
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
@@ -115,7 +115,7 @@ impl Transaction<'_> {
         rows.into_iter()
             .map(|(url, id)| {
                 Ok((
-                    FeedUrl::try_from(url).map_err(RegistryDbError::permanent)?,
+                    FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?,
                     EntryId::parse(id).map_err(RegistryDbError::permanent)?,
                 ))
             })
@@ -126,7 +126,7 @@ impl Transaction<'_> {
         &mut self,
         url: &FeedUrl,
     ) -> RegistryDbResult<Vec<EntryId>> {
-        Feed::filter_by_url(model::FeedUrl::from(url))
+        Feed::filter_by_url(url.as_str())
             .memberships()
             .order_by(FeedEntry::fields().entry_id().asc())
             .select(FeedEntry::fields().entry_id())
@@ -152,7 +152,7 @@ impl Transaction<'_> {
                 if subscriptions.is_empty() {
                     continue;
                 }
-                let url = FeedUrl::try_from(feed.url).map_err(RegistryDbError::permanent)?;
+                let url = FeedUrl::parse(&feed.url).map_err(RegistryDbError::permanent)?;
                 let subscribers = contexts.entry(url).or_default();
                 for subscription in subscriptions {
                     subscribers.insert(
@@ -183,7 +183,7 @@ impl Transaction<'_> {
                 .exec(&mut self.inner)
                 .await?;
             for (url, id, json) in rows {
-                let url = FeedUrl::try_from(url).map_err(RegistryDbError::permanent)?;
+                let url = FeedUrl::parse(&url).map_err(RegistryDbError::permanent)?;
                 match decode_stored_entry(&id, &json) {
                     Ok(entry) => {
                         entries.insert(entry.id().clone(), (url, entry));
@@ -298,7 +298,7 @@ impl Transaction<'_> {
                         .entry()
                         .feed()
                         .url()
-                        .eq(model::FeedUrl::from(&subscription.feed_url)),
+                        .eq(subscription.feed_url.as_str()),
                 )
                 .order_by(TimelineEntry::fields().entry_id().asc())
                 .select(TimelineEntry::fields().entry_id())

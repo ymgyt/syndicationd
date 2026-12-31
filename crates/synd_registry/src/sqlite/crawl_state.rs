@@ -10,7 +10,7 @@ impl Transaction<'_> {
         &mut self,
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<CrawlState>> {
-        model::CrawlState::filter_by_url(model::FeedUrl::from(url))
+        model::CrawlState::filter_by_url(url.as_str())
             .first()
             .exec(&mut self.inner)
             .await?
@@ -24,7 +24,7 @@ impl Transaction<'_> {
     ) -> RegistryDbResult<HashMap<FeedUrl, CrawlState>> {
         let mut states = HashMap::with_capacity(urls.len());
         for chunk in urls.chunks(CHUNK_SIZE) {
-            let urls = chunk.iter().copied().map(model::FeedUrl::from).collect();
+            let urls = chunk.iter().copied().map(FeedUrl::as_str).collect();
             let rows = model::CrawlState::for_urls(urls)
                 .exec(&mut self.inner)
                 .await?;
@@ -38,7 +38,7 @@ impl Transaction<'_> {
 
     pub(crate) async fn save_crawl_state(&mut self, state: CrawlState) -> RegistryDbResult<()> {
         let last = &state.last;
-        model::CrawlState::upsert_by_url(model::FeedUrl::from(&state.feed_url))
+        model::CrawlState::upsert_by_url(state.feed_url.as_str())
             .last_started_at(last.started_at)
             .last_finished_at(last.finished_at)
             .last_http_status(last.http_status.map(|status| i64::from(status.as_u16())))

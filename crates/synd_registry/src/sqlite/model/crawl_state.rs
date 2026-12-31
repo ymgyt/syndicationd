@@ -1,9 +1,8 @@
 use jiff::Timestamp;
-use synd_feed::{feed::service::FeedConditionalFetch, types};
+use synd_feed::feed::service::FeedConditionalFetch;
 use toasty::{Model, schema::QueryMany, stmt::in_list};
 
 use self::decode::{decode_error, decode_health, decode_http_status};
-use super::FeedUrl;
 use crate::{
     RegistryDbError,
     crawl::state::{self, LastCrawlResult},
@@ -16,7 +15,7 @@ mod decode;
 #[table = "crawl_state"]
 pub(crate) struct CrawlState {
     #[key]
-    pub(crate) url: FeedUrl,
+    pub(crate) url: String,
     pub(crate) last_started_at: Timestamp,
     pub(crate) last_finished_at: Timestamp,
     pub(crate) last_http_status: Option<i64>,
@@ -28,7 +27,7 @@ pub(crate) struct CrawlState {
 }
 
 impl CrawlState {
-    pub(crate) fn for_urls(urls: Vec<FeedUrl>) -> QueryMany<Self> {
+    pub(crate) fn for_urls(urls: Vec<&str>) -> QueryMany<Self> {
         Self::filter(in_list(Self::fields().url(), urls))
     }
 }
@@ -39,7 +38,7 @@ impl TryFrom<CrawlState> for state::CrawlState {
     fn try_from(row: CrawlState) -> Result<Self, Self::Error> {
         let last = LastCrawlResult::try_from(&row)?;
         Ok(Self {
-            feed_url: types::FeedUrl::try_from(row.url).map_err(RegistryDbError::permanent)?,
+            feed_url: row.url.parse().map_err(RegistryDbError::permanent)?,
             last,
             health: decode_health(row.failure_streak)?,
             conditional: FeedConditionalFetch {

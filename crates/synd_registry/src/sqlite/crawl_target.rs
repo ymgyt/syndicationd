@@ -43,7 +43,7 @@ impl Transaction<'_> {
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<target_list::CrawlTarget>> {
         let fields = model::CrawlTarget::fields();
-        model::CrawlTarget::filter(fields.feed().url().eq(model::FeedUrl::from(url)))
+        model::CrawlTarget::filter(fields.feed().url().eq(url.as_str()))
             .include(fields.feed())
             .first()
             .exec(&mut self.inner)
@@ -57,7 +57,7 @@ impl Transaction<'_> {
         url: &FeedUrl,
         state: &CrawlTargetState,
     ) -> RegistryDbResult<()> {
-        let feed_id = model::Feed::filter_by_url(model::FeedUrl::from(url))
+        let feed_id = model::Feed::filter_by_url(url.as_str())
             .select(model::Feed::fields().id())
             .one()
             .exec(&mut self.inner)
@@ -89,7 +89,7 @@ impl TryFrom<model::CrawlTarget> for target_list::CrawlTarget {
         }
         let feed = target.feed.into_inner();
         Ok(Self {
-            feed_url: FeedUrl::try_from(feed.url).map_err(RegistryDbError::permanent)?,
+            feed_url: FeedUrl::parse(&feed.url).map_err(RegistryDbError::permanent)?,
             state: decode_target_state(target.state, target.effective_policy)?,
         })
     }

@@ -2,7 +2,7 @@ use jiff::Timestamp;
 use toasty::{Embed, Model};
 use uuid::Uuid;
 
-use super::{AsDb, FeedUrl};
+use super::AsDb;
 use crate::{RegistryDbError, crawl::request};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
@@ -28,7 +28,7 @@ impl AsDb for request::CrawlRequestId {
 pub(crate) struct CrawlRequest {
     #[key]
     id: CrawlRequestId,
-    url: FeedUrl,
+    url: String,
     requested_at: Timestamp,
 }
 
@@ -38,7 +38,7 @@ impl TryFrom<CrawlRequest> for request::CrawlRequest {
     fn try_from(row: CrawlRequest) -> Result<Self, Self::Error> {
         Ok(Self {
             id: row.id.into(),
-            url: row.url.try_into().map_err(RegistryDbError::permanent)?,
+            url: row.url.parse().map_err(RegistryDbError::permanent)?,
             requested_at: row.requested_at,
         })
     }

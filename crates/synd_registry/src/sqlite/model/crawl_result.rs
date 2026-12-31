@@ -2,7 +2,7 @@ use jiff::Timestamp;
 use synd_feed::feed::service::{FeedConditionalFetch, FeedFetchFailure};
 use toasty::{Deferred, Json, Model};
 
-use super::{FeedUrl, crawl_request::CrawlRequestId};
+use super::crawl_request::CrawlRequestId;
 use crate::{
     RegistryDbError,
     crawl::{
@@ -18,7 +18,7 @@ use crate::{
 pub(crate) struct CrawlResult {
     #[key]
     job_id: String,
-    url: FeedUrl,
+    url: String,
     started_at: Timestamp,
     finished_at: Timestamp,
     if_none_match: Option<String>,
@@ -49,7 +49,7 @@ impl TryFrom<CrawlResult> for result::CrawlResult {
         outcome.validate().map_err(RegistryDbError::permanent)?;
         Ok(Self {
             job_id: CrawlJobId::new(row.job_id),
-            feed_url: row.url.try_into().map_err(RegistryDbError::permanent)?,
+            feed_url: row.url.parse().map_err(RegistryDbError::permanent)?,
             started_at: row.started_at,
             finished_at: row.finished_at,
             conditional: FeedConditionalFetch {
