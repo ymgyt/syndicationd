@@ -11,8 +11,7 @@ use stages::{
     LoadStoredEntries, RemoveQueryParams, SplitCategories,
 };
 use std::collections::HashSet;
-use synd_domain::feed::entry::EntryInner;
-use synd_feed::entry::EntryId;
+use synd_domain::feed::entry::{EntryId, EntryInner};
 
 /// Per-run dependencies and decisions shared across stages.
 pub(super) struct Ctx<'a, 'db> {
@@ -28,8 +27,8 @@ impl<'a, 'db> Ctx<'a, 'db> {
         }
     }
 
-    fn skip_conflicting_entry(&mut self, id: &EntryId, source: &FeedSource) {
-        if self.conflicting_ids.insert(id.clone()) {
+    fn skip_conflicting_entry(&mut self, id: EntryId, source: &FeedSource) {
+        if self.conflicting_ids.insert(id) {
             tracing::warn!(entry_id = %id, feed_url = %source.feed_url, "skipping conflicting declarations of one entry");
         }
     }

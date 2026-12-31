@@ -1,6 +1,6 @@
 use std::collections::{HashMap, hash_map::Entry as MapEntry};
-use synd_feed::entry::Entry;
 
+use super::IdentifiedEntry;
 use crate::{
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
@@ -9,8 +9,8 @@ use crate::{
 pub(in crate::feed::pipeline) struct DeduplicateEntries;
 
 impl Stage for DeduplicateEntries {
-    type Input = EntryBatch<Entry>;
-    type Output = EntryBatch<Entry>;
+    type Input = EntryBatch<IdentifiedEntry>;
+    type Output = EntryBatch<IdentifiedEntry>;
 
     async fn run(
         &self,
@@ -20,18 +20,18 @@ impl Stage for DeduplicateEntries {
         let mut first_index = HashMap::new();
         let mut unique = Vec::with_capacity(batch.entries.len());
         for entry in batch.entries {
-            match first_index.entry(entry.id().clone()) {
+            match first_index.entry(entry.id) {
                 MapEntry::Vacant(slot) => {
                     slot.insert(unique.len());
                     unique.push(entry);
                 }
-                MapEntry::Occupied(slot) if unique[*slot.get()] != entry => {
-                    ctx.skip_conflicting_entry(entry.id(), &batch.source);
+                MapEntry::Occupied(slot) if unique[*slot.get()].inner != entry.inner => {
+                    ctx.skip_conflicting_entry(entry.id, &batch.source);
                 }
                 MapEntry::Occupied(_) => {}
             }
         }
-        unique.retain(|entry| !ctx.conflicting_ids.contains(entry.id()));
+        unique.retain(|entry| !ctx.conflicting_ids.contains(&entry.id));
         batch.entries = unique;
         Ok(batch)
     }
