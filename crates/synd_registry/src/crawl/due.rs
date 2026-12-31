@@ -107,12 +107,12 @@ impl CrawlDueInput {
         let interval = Duration::from(interval);
         let finished_at = state.last.finished_at;
         let (next, reason) = if state.last.is_normal() {
-            let next = finished_at.checked_add(interval).unwrap_or(finished_at);
+            let next = finished_at.checked_add(interval).unwrap_or(Timestamp::MAX);
             (next, DueReason::Periodic)
         } else {
             // Retry never waits longer than the regular cadence.
             let delay = retry_backoff(state.health.failure_streak.value()).min(interval);
-            let mut next = finished_at.checked_add(delay).unwrap_or(finished_at);
+            let mut next = finished_at.checked_add(delay).unwrap_or(Timestamp::MAX);
             if let Some(retry_after) = state.last.retry_after {
                 next = next.max(retry_after);
             }
@@ -223,6 +223,25 @@ mod tests {
             input(interval_policy(interval), Some(normal_state(finished_at))).evaluate(now());
 
         assert_eq!(decision, CrawlDueDecision::Wait(finished_at + interval));
+    }
+
+    #[test]
+    fn periodic_crawl_waits_at_the_timestamp_limit_on_overflow() {
+        let interval = Duration::from_secs(i64::MAX.cast_unsigned());
+        let decision = input(interval_policy(interval), Some(normal_state(now()))).evaluate(now());
+
+        assert_eq!(decision, CrawlDueDecision::Wait(Timestamp::MAX));
+    }
+
+    #[test]
+    fn retry_waits_at_the_timestamp_limit_on_overflow() {
+        let finished_at = Timestamp::MAX - Duration::from_secs(1);
+        let mut state = failed_state(1, None);
+        state.last.finished_at = finished_at;
+        let decision =
+            input(interval_policy(Duration::from_hours(1)), Some(state)).evaluate(finished_at);
+
+        assert_eq!(decision, CrawlDueDecision::Wait(Timestamp::MAX));
     }
 
     #[test]
