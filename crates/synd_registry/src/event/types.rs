@@ -12,7 +12,7 @@ use crate::{
         request::CrawlRequestId,
     },
     feed::{Feed, FeedId},
-    subscription::{SubscriberId, SubscriptionKey},
+    subscription::SubscriberId,
     timeline::{Filter, TimelineId},
 };
 
@@ -121,31 +121,6 @@ impl EventInterests {
         event_types
             .iter()
             .any(|event_type| self.contains(*event_type))
-    }
-}
-
-/// A domain fact about the lifecycle of one feed subscription relation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SubEvent {
-    /// The subscriber started subscribing to the feed.
-    Subscribed(SubscribedEvent),
-    /// An active subscription changed its registry-owned attributes.
-    Changed(SubscriptionChangedEvent),
-    /// The subscriber stopped subscribing to the feed.
-    Unsubscribed(UnsubscribedEvent),
-}
-
-impl SubEvent {
-    pub fn subscription(&self) -> &SubscriptionKey {
-        match self {
-            Self::Subscribed(event) => &event.subscription,
-            Self::Changed(event) => &event.subscription,
-            Self::Unsubscribed(event) => &event.subscription,
-        }
-    }
-
-    pub fn affected_feed_url(&self) -> &FeedUrl {
-        &self.subscription().feed_url
     }
 }
 

@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_domain::feed::FeedUrl;
+use synd_domain::{FeedId, feed::FeedUrl};
 use tracing::{debug, info};
 
 use crate::{
@@ -7,8 +7,7 @@ use crate::{
     event::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         Event, EventInput, EventType, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector, RegistryEvent, SubEvent, SubscribedEvent, SubscriptionChangedEvent,
-        UnsubscribedEvent,
+        Projector, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent, UnsubscribedEvent,
     },
     sqlite::Transaction,
 };
@@ -112,14 +111,7 @@ pub enum CrawlTargetState {
 /// Event input used to project crawl target state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlTargetProjInput {
-    event: SubEvent,
-    occurred_at: Timestamp,
-}
-
-impl CrawlTargetProjInput {
-    pub fn new(event: SubEvent, occurred_at: Timestamp) -> Self {
-        Self { event, occurred_at }
-    }
+    feed_id: FeedId,
 }
 
 impl EventInput for CrawlTargetProjInput {
@@ -129,18 +121,19 @@ impl EventInput for CrawlTargetProjInput {
         UnsubscribedEvent::TYPE,
     ];
 
-    fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self> {
-        match event {
-            Event::Subscribed(event) => Ok(Self::new(SubEvent::Subscribed(event), occurred_at)),
-            Event::SubscriptionChanged(event) => {
-                Ok(Self::new(SubEvent::Changed(event), occurred_at))
+    fn from_event(event: Event, _: Timestamp) -> ProcessorResult<Self> {
+        let feed_id = match event {
+            Event::Subscribed(event) => event.feed_id,
+            Event::SubscriptionChanged(event) => event.feed_id,
+            Event::Unsubscribed(event) => event.feed_id,
+            other => {
+                return Err(ProcessorError::unexpected_input(
+                    "crawl target projection event",
+                    &other,
+                ));
             }
-            Event::Unsubscribed(event) => Ok(Self::new(SubEvent::Unsubscribed(event), occurred_at)),
-            event => Err(ProcessorError::unexpected_input(
-                "crawl target projection event",
-                &event,
-            )),
-        }
+        };
+        Ok(Self { feed_id })
     }
 }
 
@@ -174,11 +167,10 @@ impl Projector for CrawlTargetProj {
         tx: &mut Transaction<'_>,
         input: CrawlTargetProjInput,
     ) -> ProcessorResult<Vec<Event>> {
-        let CrawlTargetProjInput { event, .. } = input;
-        let feed_url = event.affected_feed_url();
-        let previous = tx.find_crawl_target(feed_url).await?;
-        let policies = tx.find_crawl_policies(feed_url).await?;
-        let target = CrawlTarget::from_policies(feed_url.clone(), policies);
+        let feed_url = tx.get_feed_url(input.feed_id).await?;
+        let previous = tx.find_crawl_target(&feed_url).await?;
+        let policies = tx.find_crawl_policies(&feed_url).await?;
+        let target = CrawlTarget::from_policies(feed_url, policies);
         tx.save_crawl_target_state(&target.feed_url, &target.state)
             .await?;
 

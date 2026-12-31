@@ -14,6 +14,15 @@ use crate::{
 };
 
 impl Transaction<'_> {
+    pub(crate) async fn get_feed_url(&mut self, id: feed::FeedId) -> RegistryDbResult<FeedUrl> {
+        let url = Feed::filter_by_id(id.as_db())
+            .select(Feed::fields().url())
+            .one()
+            .exec(&mut self.inner)
+            .await?;
+        FeedUrl::parse(&url).map_err(RegistryDbError::permanent)
+    }
+
     pub(crate) async fn find_feed_id(
         &mut self,
         url: &FeedUrl,
