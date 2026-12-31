@@ -40,7 +40,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
     },
     sqlite::Db,
-    subscription::{SubscriberId, SubscriptionHandler, SubscriptionProj},
+    subscription::{SubscriptionHandler, SubscriptionProj},
     timeline::{TimelineHandler, TimelineProj},
 };
 
@@ -114,8 +114,8 @@ pub struct FeedRegistry {
 }
 
 impl FeedRegistry {
-    pub fn subscribe_events(&self, subscriber_id: SubscriberId) -> ApiEventSubscriber {
-        self.event_dispatch.api_events.subscribe(subscriber_id)
+    pub fn subscribe_events(&self) -> ApiEventSubscriber {
+        self.event_dispatch.api_events.subscribe()
     }
 
     pub async fn subscribe(

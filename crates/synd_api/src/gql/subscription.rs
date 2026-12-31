@@ -115,13 +115,12 @@ impl SubscriptionRoot {
         cx: &Context<'_>,
         #[graphql(default)] include_ready: bool,
     ) -> Result<impl Stream<Item = Result<FeedEvent>>> {
-        let id = local_subscriber_id();
         let ready = include_ready.then(|| {
             FeedEvent::FeedEventsReady(FeedEventsReady {
-                subscriber_id: ID(id.as_str().to_owned()),
+                subscriber_id: ID(local_subscriber_id().as_str().to_owned()),
             })
         });
-        let subscriber = registry(cx).subscribe_events(id);
+        let subscriber = registry(cx).subscribe_events();
 
         let events = stream::unfold(subscriber, move |mut subscriber| async move {
             match subscriber.recv().await {

@@ -4,12 +4,11 @@ use tokio::sync::broadcast;
 use tracing::debug;
 
 use crate::{
-    SubscriberId,
     api::ApiEvent,
     event::{Processor, ProcessorId, Sink},
 };
 
-/// Broadcasts committed API events to subscriber-scoped listeners.
+/// Broadcasts committed API events to all listeners.
 #[derive(Clone)]
 pub struct ApiEventPublisher {
     sender: broadcast::Sender<ApiEvent>,
@@ -21,9 +20,8 @@ impl ApiEventPublisher {
         Self { sender }
     }
 
-    pub fn subscribe(&self, subscriber_id: SubscriberId) -> ApiEventSubscriber {
+    pub fn subscribe(&self) -> ApiEventSubscriber {
         ApiEventSubscriber {
-            subscriber_id,
             receiver: self.sender.subscribe(),
         }
     }
@@ -60,23 +58,17 @@ impl Sink for ApiEventPublisher {
     }
 }
 
-/// Receives API events for one subscriber.
+/// Receives API events from the registry.
 pub struct ApiEventSubscriber {
-    subscriber_id: SubscriberId,
     receiver: broadcast::Receiver<ApiEvent>,
 }
 
 impl ApiEventSubscriber {
     pub async fn recv(&mut self) -> Result<ApiEvent, ApiEventRecvError> {
-        loop {
-            let event = self.receiver.recv().await.map_err(|err| match err {
-                broadcast::error::RecvError::Closed => ApiEventRecvError::Closed,
-                broadcast::error::RecvError::Lagged(skipped) => ApiEventRecvError::Lagged(skipped),
-            })?;
-            if event.is_for(&self.subscriber_id) {
-                return Ok(event);
-            }
-        }
+        self.receiver.recv().await.map_err(|err| match err {
+            broadcast::error::RecvError::Closed => ApiEventRecvError::Closed,
+            broadcast::error::RecvError::Lagged(skipped) => ApiEventRecvError::Lagged(skipped),
+        })
     }
 }
 

@@ -19,16 +19,6 @@ pub enum ApiEvent {
     CrawlJobQueued(ApiCrawlJobQueued),
 }
 
-impl ApiEvent {
-    pub(super) fn is_for(&self, subscriber: &SubscriberId) -> bool {
-        match self {
-            Self::TimelineChanged(event) => &event.subscriber_id == subscriber,
-            Self::SubscriptionStateChanged(_) => true,
-            Self::CrawlJobQueued(_) => true,
-        }
-    }
-}
-
 impl EventInput for ApiEvent {
     const INTERESTS: &'static [EventType] = &[
         TimelineChangedEvent::TYPE,
