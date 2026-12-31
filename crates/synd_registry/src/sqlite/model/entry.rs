@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use synd_domain::feed::entry::{EntryContext, EntryInner};
+use synd_domain::feed::entry::{EntryContext, EntryInner, OrderTime};
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
 use super::{Feed, FeedId};
@@ -37,9 +37,9 @@ impl TryFrom<Entry> for synd_domain::Entry {
         let ctx = EntryContext {
             id: row.id.parse().map_err(RegistryDbError::permanent)?,
             feed_id: row.feed_id.into(),
-            order_time: row.order_time,
+            order_time: OrderTime::new_unchecked(row.order_time),
         };
-        Ok(Self::new_unchecked(ctx, row.document.0))
+        Ok(Self::new(ctx, row.document.0))
     }
 }
 
