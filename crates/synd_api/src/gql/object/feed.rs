@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 
 use async_graphql::{
     Context, Enum, ID, Object,
-    connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields},
+    connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields, OpaqueCursor},
     dataloader::DataLoader,
 };
 use synd_domain::{
@@ -18,7 +18,7 @@ use crate::gql::{
     RegistryLoader,
     adaptor::Gql,
     loader::SubscriptionByFeedId,
-    query::{EntrySortInput, MAX_FIRST},
+    query::{EntrySortInput, MAX_FIRST, decode_cursor},
 };
 
 const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(5).unwrap();
@@ -34,7 +34,7 @@ enum FeedType {
 }
 
 type FeedEntriesConnection = Connection<
-    String,
+    OpaqueCursor<EntryCursor>,
     Gql<Entry>,
     EmptyFields,
     EmptyFields,
@@ -89,7 +89,7 @@ impl Gql<Feed> {
             .load_one(FeedEntriesQuery {
                 sort: sort.into(),
                 pagination: Pagination {
-                    after: after.as_deref().map(EntryCursor::decode).transpose()?,
+                    after: after.as_deref().map(decode_cursor).transpose()?,
                     first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
                 },
                 condition: FeedEntriesCondition {
@@ -136,7 +136,7 @@ impl From<Gql<FeedEntries>> for FeedEntriesConnection {
     fn from(Gql(page): Gql<FeedEntries>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
-            let cursor = EntryCursor::from(&node).encode();
+            let cursor = OpaqueCursor(EntryCursor::from(&node));
             Edge::new(cursor, Gql(node))
         }));
         connection
@@ -213,5 +213,62 @@ impl Gql<&feed::Person> {
 
     async fn email(&self) -> Option<&str> {
         self.0.email.as_deref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use async_graphql::connection::{Connection, CursorType, OpaqueCursor};
+    use synd_domain::{
+        Entry, EntryId, FeedId,
+        feed::entry::{EntryContext, EntryInner, OrderTime},
+    };
+    use synd_registry::query::{EntryCursor, FeedEntries, TimelineEntries};
+
+    use super::{FeedEntriesConnection, Gql, decode_cursor};
+
+    #[test]
+    fn feed_and_timeline_edges_encode_the_entry_position() {
+        let position = EntryCursor {
+            order_time: "2026-05-24T12:00:00Z".parse().unwrap(),
+            entry_id: EntryId::from_digest([0xab; 32]),
+        };
+        let entry = Entry::new(
+            EntryContext {
+                id: position.entry_id,
+                feed_id: FeedId::generate(),
+                order_time: OrderTime::new_unchecked(position.order_time),
+            },
+            EntryInner {
+                original_id: None,
+                title: None,
+                published_at: None,
+                updated_at: None,
+                authors: vec![],
+                links: vec![],
+                summary: None,
+                content: None,
+                categories: BTreeSet::new(),
+            },
+        );
+        let feed = FeedEntriesConnection::from(Gql(FeedEntries {
+            nodes: vec![entry.clone()],
+            has_next_page: false,
+        }));
+        let timeline =
+            Connection::<OpaqueCursor<EntryCursor>, Gql<Entry>>::from(Gql(TimelineEntries {
+                nodes: vec![entry],
+                has_next_page: false,
+            }));
+        for encoded in [
+            feed.edges[0].cursor.encode_cursor(),
+            timeline.edges[0].cursor.encode_cursor(),
+        ] {
+            assert_eq!(decode_cursor::<EntryCursor>(&encoded).unwrap(), position);
+        }
+        let json = serde_json::to_string(&position).unwrap();
+        assert!(decode_cursor::<EntryCursor>(&json).is_err());
     }
 }

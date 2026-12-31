@@ -14,7 +14,7 @@ use synd_registry::query::{
 
 use crate::gql::{
     adaptor::Gql,
-    query::{DEFAULT_FIRST, EntrySortInput, MAX_FIRST},
+    query::{DEFAULT_FIRST, EntrySortInput, MAX_FIRST, decode_cursor},
     registry,
 };
 
@@ -45,11 +45,11 @@ impl Gql<Timeline> {
         #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
         #[graphql(desc = "Include entries at or after this orderTime.")] since: Option<Gql<Time>>,
         #[graphql(desc = "Include entries before this orderTime.")] until: Option<Gql<Time>>,
-    ) -> Result<Connection<String, Gql<Entry>>> {
+    ) -> Result<Connection<OpaqueCursor<EntryCursor>, Gql<Entry>>> {
         let query = TimelineEntriesQuery {
             sort: sort.into(),
             pagination: Pagination {
-                after: after.as_deref().map(EntryCursor::decode).transpose()?,
+                after: after.as_deref().map(decode_cursor).transpose()?,
                 first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
             },
             condition: TimelineEntriesCondition {
@@ -96,11 +96,11 @@ impl From<Gql<Timelines>> for Connection<OpaqueCursor<TimelineCursor>, Gql<Timel
     }
 }
 
-impl From<Gql<TimelineEntries>> for Connection<String, Gql<Entry>> {
+impl From<Gql<TimelineEntries>> for Connection<OpaqueCursor<EntryCursor>, Gql<Entry>> {
     fn from(Gql(page): Gql<TimelineEntries>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
-            let cursor = EntryCursor::from(&node).encode();
+            let cursor = OpaqueCursor(EntryCursor::from(&node));
             Edge::new(cursor, Gql(node))
         }));
         connection

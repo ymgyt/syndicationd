@@ -145,7 +145,7 @@ impl TimelineEntry {
             (fields.order_time(), fields.entry_id()),
             query.sort.direction,
             &query.pagination,
-            |cursor| (cursor.order_time(), cursor.entry_id().to_string()),
+            |cursor| (cursor.order_time, cursor.entry_id.to_string()),
         )
         .include(entry)
     }

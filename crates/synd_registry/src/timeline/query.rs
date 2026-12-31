@@ -1,5 +1,3 @@
-use std::fmt;
-
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_domain::{
@@ -7,7 +5,6 @@ use synd_domain::{
     feed::entry::{Entry, EntryId},
     timeline::TimelineName,
 };
-use thiserror::Error;
 
 use crate::{
     query::{Connection, Query},
@@ -61,58 +58,23 @@ pub struct TimelineEntriesCondition {
     pub until: Option<Timestamp>,
 }
 
-/// Opaque pagination cursor for entry ordering.
+/// Position in feed or timeline entry order.
 /// Carries the immutable order key of the last entry on a page:
 /// `(order_time, entry_id)` is a total order because `entry_id` is unique
 /// and `order_time` is frozen at entry discovery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryCursor {
-    order_time: Timestamp,
-    entry_id: EntryId,
-}
-
-impl EntryCursor {
-    pub fn new(order_time: Timestamp, entry_id: EntryId) -> Self {
-        Self {
-            order_time,
-            entry_id,
-        }
-    }
-
-    pub fn decode(value: &str) -> Result<Self, EntryCursorError> {
-        serde_json::from_str(value).map_err(EntryCursorError::Invalid)
-    }
-
-    pub fn encode(&self) -> String {
-        serde_json::to_string(self).expect("entry cursor serialization should not fail")
-    }
-
-    pub fn order_time(&self) -> Timestamp {
-        self.order_time
-    }
-
-    pub fn entry_id(&self) -> &EntryId {
-        &self.entry_id
-    }
-}
-
-impl fmt::Display for EntryCursor {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.encode())
-    }
-}
-
-/// Error returned when decoding a entry cursor.
-#[derive(Debug, Error)]
-pub enum EntryCursorError {
-    #[error("invalid entry cursor: {0}")]
-    Invalid(serde_json::Error),
+    pub order_time: Timestamp,
+    pub entry_id: EntryId,
 }
 
 impl From<&Entry> for EntryCursor {
     fn from(entry: &Entry) -> Self {
-        Self::new(entry.order_time(), *entry.id())
+        Self {
+            order_time: entry.order_time(),
+            entry_id: *entry.id(),
+        }
     }
 }
 
@@ -175,22 +137,4 @@ pub struct TimelineChangesPage {
     /// Equals the server position when `has_more` is false.
     pub seq: i64,
     pub has_more: bool,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn timeline_entry_cursor_roundtrips_as_opaque_string() {
-        let cursor = EntryCursor::new(
-            "2026-05-24T12:00:00Z".parse().unwrap(),
-            EntryId::from_digest([0xab; 32]),
-        );
-        assert_eq!(
-            serde_json::to_value(&cursor).unwrap()["entryId"],
-            "ab".repeat(32)
-        );
-        assert_eq!(EntryCursor::decode(&cursor.encode()).unwrap(), cursor);
-    }
 }
