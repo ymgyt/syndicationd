@@ -1,7 +1,7 @@
 use super::{EntryWithPrevious, IdentifiedEntry};
 use crate::{
-    event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
+    journal::ProcessorResult,
 };
 
 pub(in crate::feed::pipeline) struct LoadStoredEntries;

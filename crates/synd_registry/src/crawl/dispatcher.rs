@@ -13,7 +13,7 @@ use crate::{
         queue::{DispatchEntry, DispatchQueueWriter},
         scheduler::{CrawlScheduler, ScheduleContext, ScheduleStatus},
     },
-    event::{
+    journal::{
         CrawlJobQueuedEvent, EventInterests, Reaction, Reconciler, RecordedEvents, WakeRequest,
         WorkerId, WorkerResult,
     },

@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 use toasty::{Json, Model};
 
-use crate::event::Event;
+use crate::journal::Event;
 
 /// A recorded event.
 #[derive(Debug, Model)]

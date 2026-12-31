@@ -1,4 +1,4 @@
-use crate::event::RecordedEvents;
+use crate::journal::RecordedEvents;
 
 /// Result of a command transaction after DB state and journal have been committed.
 pub(crate) struct HandledCommand<O> {

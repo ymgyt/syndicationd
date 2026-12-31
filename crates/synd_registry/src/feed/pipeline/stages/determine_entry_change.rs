@@ -1,9 +1,9 @@
 use super::EntryWithPrevious;
 use crate::{
     entry::EntryChange,
-    event::ProcessorResult,
     feed::pipeline::{Ctx, EntryStage},
     feed::{Feed, FeedUpdateError},
+    journal::ProcessorResult,
 };
 
 pub(in crate::feed::pipeline) struct DetermineEntryChange;

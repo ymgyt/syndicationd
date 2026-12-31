@@ -1,7 +1,7 @@
 use crate::{
-    event::{Event, ProcessorResult},
     feed::FeedUpdate,
     feed::pipeline::{Ctx, Stage},
+    journal::{Event, ProcessorResult},
 };
 
 pub(in crate::feed::pipeline) struct ApplyFeedUpdate;

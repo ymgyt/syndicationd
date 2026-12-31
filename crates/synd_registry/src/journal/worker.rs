@@ -10,7 +10,7 @@ use tracing::{debug, error, warn};
 
 use crate::{
     error::RegistryDbError,
-    event::{
+    journal::{
         EventCursor, EventInput, EventInterests, EventJournal, InputBatch, ProcessorError,
         ProcessorId, Reaction, RecordedEvents, Sink, WakeRequest,
     },

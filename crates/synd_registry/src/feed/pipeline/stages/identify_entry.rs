@@ -2,9 +2,9 @@ use synd_domain::feed::entry::{EntryId, EntryInner};
 
 use super::IdentifiedEntry;
 use crate::{
-    event::ProcessorResult,
     feed::Feed,
     feed::pipeline::{Ctx, EntryStage},
+    journal::ProcessorResult,
 };
 
 pub(in crate::feed::pipeline) struct IdentifyEntry;

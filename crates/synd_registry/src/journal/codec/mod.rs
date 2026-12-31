@@ -57,7 +57,7 @@ impl EventEncoding for Event {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::event::SubscribedEvent;
+    use crate::journal::SubscribedEvent;
     use jiff::Timestamp;
     use synd_domain::{SubscriptionId, feed::FeedUrl};
 

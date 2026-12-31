@@ -12,8 +12,8 @@ use crate::{
     command::{RequestCrawlCommand, RequestCrawlOutput},
     crawl::target_list::CrawlTarget,
     error::{FeedRegistryError, RegistryDbError},
-    event::CrawlRequestedEvent,
     handler::{CommandHandler, HandledCommand},
+    journal::CrawlRequestedEvent,
     sqlite::{Db, Transaction},
 };
 

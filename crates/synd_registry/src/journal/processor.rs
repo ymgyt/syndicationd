@@ -7,8 +7,8 @@ use tracing::warn;
 
 use crate::{
     error::RegistryDbError,
-    event::{Event, EventInterests, EventType},
     feed::FeedUpdateError,
+    journal::{Event, EventInterests, EventType},
 };
 
 /// Result type returned by event processors.

@@ -3,11 +3,11 @@ use std::{future::Future, sync::Arc};
 use jiff::Timestamp;
 use synd_stdx::time::Clock;
 
-use crate::event::{EventInterests, EventWorker, Reaction, Trigger, WorkerId, WorkerResult};
+use crate::journal::{EventInterests, EventWorker, Reaction, Trigger, WorkerId, WorkerResult};
 
 /// A level-driven convergence loop over durable state.
 ///
-/// Unlike a [`crate::event::Projector`], a reconciler does not consume the
+/// Unlike a [`crate::journal::Projector`], a reconciler does not consume the
 /// event journal: every pass re-reads current durable state and converges it
 /// toward the desired state, so a missed wake is recovered by the next poll
 /// tick. Journal events act only as hints that the observed level may have

@@ -3,7 +3,7 @@ use jiff::Timestamp;
 use super::{completion::CrawlCompletion, inflight::InflightCrawls, result::CrawlOutcome};
 use crate::{
     RegistryDbError,
-    event::{
+    journal::{
         ClassifyError, CrawlJobFinishedEvent, Event, EventInput, EventType, Processor,
         ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
     },

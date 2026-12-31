@@ -5,7 +5,7 @@ use tracing::debug;
 
 use super::{EventWorker, ReadInputBatch, Trigger, WorkerId, WorkerResult};
 use crate::{
-    event::{
+    journal::{
         Event, EventInterests, EventJournal, InputBatch, Processor, ProcessorResult, Reaction,
         RecordedEvents,
     },

@@ -3,7 +3,7 @@ use synd_domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
 use tracing::{debug, info};
 
 use crate::{
-    event::{
+    journal::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         Event, EventInput, EventType, Processor, ProcessorError, ProcessorId, ProcessorResult,
         Projector, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent, UnsubscribedEvent,

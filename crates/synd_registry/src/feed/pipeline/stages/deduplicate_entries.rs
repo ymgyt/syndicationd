@@ -2,8 +2,8 @@ use std::collections::{HashMap, hash_map::Entry as MapEntry};
 
 use super::IdentifiedEntry;
 use crate::{
-    event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
+    journal::ProcessorResult,
 };
 
 pub(in crate::feed::pipeline) struct DeduplicateEntries;

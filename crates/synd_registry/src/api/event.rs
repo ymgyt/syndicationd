@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use synd_domain::{FeedId, SubscriptionId, feed::FeedUrl};
 
 use crate::{
-    event::{
+    journal::{
         CrawlJobQueuedEvent, Event, EventInput, EventType, ProcessorError, ProcessorResult,
         RegistryEvent, SubscribedEvent, TimelineChangedEvent,
     },

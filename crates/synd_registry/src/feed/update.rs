@@ -6,7 +6,7 @@ use thiserror::Error;
 use super::{FeedId, FeedSource};
 use crate::{
     entry::{Change, Changes},
-    event::{EntryChangedEvent, EntryDiscoveredEvent, Event},
+    journal::{EntryChangedEvent, EntryDiscoveredEvent, Event},
 };
 
 /// Atomic state transition derived from one accepted feed observation.

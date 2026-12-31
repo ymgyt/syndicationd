@@ -11,8 +11,8 @@ use crate::{
     command::{
         SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
-    event::{RecordedEvents, UnsubscribedEvent},
     handler::{CommandHandler, HandledCommand},
+    journal::{RecordedEvents, UnsubscribedEvent},
     sqlite::Db,
 };
 

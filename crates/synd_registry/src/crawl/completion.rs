@@ -7,7 +7,7 @@ use super::{
     result::{CrawlOutcome, CrawlResponse, CrawlResult},
     state::{CrawlHealth, CrawlHttpErrorKind, CrawlState, CrawlStateError, LastCrawlResult},
 };
-use crate::event::FeedFetchedEvent;
+use crate::journal::FeedFetchedEvent;
 
 /// State and accepted feed body derived from one recorded HTTP result.
 pub(super) struct CrawlCompletion {

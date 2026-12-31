@@ -3,7 +3,7 @@ use synd_domain::entity::Update;
 use synd_feed::feed::service::FeedService;
 
 use crate::{
-    event::{
+    journal::{
         Event, EventInput, EventType, FeedChangedEvent, FeedDiscoveredEvent, FeedFetchedEvent,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
     },

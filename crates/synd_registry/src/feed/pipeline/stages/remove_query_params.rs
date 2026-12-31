@@ -2,9 +2,9 @@ use url::form_urlencoded;
 
 use super::IdentifiedEntry;
 use crate::{
-    event::ProcessorResult,
     feed::Feed,
     feed::pipeline::{Ctx, EntryStage},
+    journal::ProcessorResult,
 };
 
 pub(in crate::feed::pipeline) struct RemoveQueryParams {

@@ -1,8 +1,8 @@
 use crate::{
     entry::EntryChange,
-    event::ProcessorResult,
     feed::FeedUpdate,
     feed::pipeline::{Ctx, EntryBatch, Stage},
+    journal::ProcessorResult,
 };
 
 pub(in crate::feed::pipeline) struct BuildFeedUpdate;

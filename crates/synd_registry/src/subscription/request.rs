@@ -5,7 +5,7 @@ use synd_domain::{
 };
 use uuid::Uuid;
 
-use crate::event::{SubscribedEvent, SubscriptionRequestedEvent};
+use crate::journal::{SubscribedEvent, SubscriptionRequestedEvent};
 
 /// Identifies one request independently of the eventual feed and subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, derive_more::From)]

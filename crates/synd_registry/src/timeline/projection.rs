@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     cel::CelCompiler,
-    event::{
+    journal::{
         EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, InputBatch,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
         SubscribedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,

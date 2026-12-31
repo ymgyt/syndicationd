@@ -9,7 +9,7 @@ use tracing::warn;
 use super::{Timeline, TimelineId};
 use crate::{
     cel::{CelCompiler, CelProgram, FilterCompileError},
-    event::{EntryChangedEvent, EntryDiscoveredEvent},
+    journal::{EntryChangedEvent, EntryDiscoveredEvent},
 };
 
 mod evaluation;

@@ -5,7 +5,7 @@ use tracing::debug;
 
 use crate::{
     api::ApiEvent,
-    event::{Processor, ProcessorId, Sink},
+    journal::{Processor, ProcessorId, Sink},
 };
 
 /// Broadcasts committed API events to all listeners.

@@ -12,7 +12,7 @@ use crate::{
         queue::{DispatchEntry, DispatchQueueReader},
         result::{CrawlOutcome, CrawlResult},
     },
-    event::{CrawlJobFinishedEvent, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
+    journal::{CrawlJobFinishedEvent, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
     sqlite::Db,
 };
 

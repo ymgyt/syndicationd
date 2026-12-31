@@ -9,7 +9,7 @@ use crate::{
         job::CrawlJob,
     },
     error::RegistryDbResult,
-    event::{
+    journal::{
         CrawlRequestedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
         CrawlTargetPolicyChangedEvent, EventInterests, FeedFetchedEvent, RegistryEvent,
     },

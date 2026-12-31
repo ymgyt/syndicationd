@@ -3,7 +3,7 @@ use synd_domain::feed::FeedUrl;
 
 use crate::{
     crawl::{blob::BlobRef, job::CrawlJobId},
-    event::FeedFetchedEvent,
+    journal::FeedFetchedEvent,
 };
 
 /// Accepted crawl body used to derive the current feed state.

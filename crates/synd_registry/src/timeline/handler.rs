@@ -11,8 +11,8 @@ use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
     cel::{CelCompiler, FilterCompileError},
     command::DeleteTimelineCommand,
-    event::{RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent},
     handler::{CommandHandler, HandledCommand},
+    journal::{RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent},
     sqlite::Db,
 };
 

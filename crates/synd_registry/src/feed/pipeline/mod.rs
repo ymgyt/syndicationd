@@ -2,8 +2,8 @@
 mod stages;
 
 use crate::{
-    event::{Event, ProcessorResult},
     feed::{Feed, FeedSource},
+    journal::{Event, ProcessorResult},
     sqlite::Transaction,
 };
 use stages::{

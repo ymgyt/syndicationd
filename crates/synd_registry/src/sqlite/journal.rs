@@ -6,7 +6,7 @@ use tracing::error;
 use super::{Transaction, model};
 use crate::{
     RegistryDbError, RegistryDbResult,
-    event::{
+    journal::{
         Event, EventCursor, EventEncoding, EventEncodingResult, EventInterests, EventJournal,
         EventReadBatch, EventType, JournaledEvent, ProcessorId, RecordedEvents,
     },

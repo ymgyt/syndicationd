@@ -29,12 +29,12 @@ use crate::{
         worker::{CrawlWorker, CrawlWorkerPool},
     },
     error::FeedRegistryError,
-    event::{
+    feed::{FeedId, FeedProj, FeedResolver},
+    handler::CommandHandler,
+    journal::{
         EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
         ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
     },
-    feed::{FeedId, FeedProj, FeedResolver},
-    handler::CommandHandler,
     query::{
         FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
         TimelineChangesQuery, TimelineEntries, TimelineEntriesQuery, Timelines, TimelinesQuery,

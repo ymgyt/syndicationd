@@ -9,11 +9,11 @@ use crate::{
     crawl::request::{
         CrawlRequestAcceptor, CrawlRequestError, CrawlRequestInput, CrawlRequestKind,
     },
-    event::{
+    feed::FeedResolver,
+    journal::{
         Event, EventInput, EventType, FeedDiscoveredEvent, Processor, ProcessorError, ProcessorId,
         ProcessorResult, Projector, RegistryEvent, SubscriptionRequestedEvent,
     },
-    feed::FeedResolver,
     sqlite::Transaction,
 };
 
