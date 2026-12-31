@@ -23,7 +23,6 @@ tracing        = { workspace = true }
 
 [features]
 color = ["dep:supports-color"]
-conf = []
 humantime = ["dep:humantime"]
 mock = ["dep:mockall"]
 

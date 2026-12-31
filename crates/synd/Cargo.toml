@@ -20,7 +20,7 @@ synd-mcp         = { workspace = true }
 synd-o11y        = { workspace = true }
 synd-registry    = { workspace = true }
 synd-runtime     = { workspace = true }
-synd-support     = { workspace = true, features = ["conf", "humantime"] }
+synd-support     = { workspace = true, features = ["humantime"] }
 synd-term        = { workspace = true }
 
 anyhow             = { workspace = true }

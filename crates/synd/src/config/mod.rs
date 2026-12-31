@@ -2,6 +2,9 @@ use std::path::PathBuf;
 
 use synd_support::dirs::SyndicationdDirs;
 
+mod entry;
+use entry::Entry;
+
 mod file;
 pub use file::INIT_CONFIG;
 

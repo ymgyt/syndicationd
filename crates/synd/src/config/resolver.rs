@@ -4,17 +4,14 @@ use std::{
     time::Duration,
 };
 
-use synd_support::{
-    conf::Entry,
-    fs::{FileSystem, fsimpl},
-};
+use synd_support::fs::{FileSystem, fsimpl};
 use thiserror::Error;
 use tracing::debug;
 
 use crate::{
     cli::{self, ApiOptions, BackendOptions, DaemonOptions, FeedOptions, GhOptions},
     config::{
-        self,
+        self, Entry,
         file::{ConfigFile, ConfigFileError},
     },
 };
