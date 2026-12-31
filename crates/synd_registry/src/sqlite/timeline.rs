@@ -11,7 +11,6 @@ use super::{
 use crate::{
     FeedRegistryError, RegistryDbError, RegistryDbResult,
     cel::FilterContext,
-    subscription::SubscriberId,
     timeline::{
         self, EntryMemberships, FilterContexts, MembershipChange, SelectionEntries, TimelineId,
     },
@@ -253,13 +252,13 @@ impl Transaction<'_> {
     pub(crate) async fn apply_feed_unsubscribed(
         &mut self,
         feed_id: FeedId,
-    ) -> RegistryDbResult<Vec<(SubscriberId, TimelineId)>> {
+    ) -> RegistryDbResult<Vec<TimelineId>> {
         let timelines = Timeline::active()
-            .select((Timeline::fields().subscriber_id(), Timeline::fields().id()))
+            .select(Timeline::fields().id())
             .exec(&mut self.inner)
             .await?;
         let mut changed = Vec::new();
-        for (subscriber_id, timeline) in timelines {
+        for timeline in timelines {
             let ids = TimelineEntry::filter_by_timeline_id(timeline)
                 .filter(TimelineEntry::fields().deleted().eq(false))
                 .filter(
@@ -289,7 +288,7 @@ impl Transaction<'_> {
                     .collect::<Vec<_>>();
                 toasty::batch(updates).exec(&mut self.inner).await?;
             }
-            changed.push((subscriber_id.into(), id));
+            changed.push(id);
         }
         Ok(changed)
     }

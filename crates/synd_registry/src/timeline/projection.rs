@@ -150,7 +150,7 @@ impl TimelineProj {
         let changed = tx
             .with_savepoint(async |tx| tx.apply_feed_unsubscribed(feed_id).await)
             .await?;
-        for (_, timeline_id) in changed {
+        for timeline_id in changed {
             invalidations.mark(timeline_id);
         }
         Ok(())
