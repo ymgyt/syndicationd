@@ -3,6 +3,35 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use thiserror::Error;
 
+/// An identifier supplied by the publisher, such as an Atom id or RSS guid.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OriginalEntryId(String);
+
+impl TryFrom<String> for OriginalEntryId {
+    type Error = EmptyOriginalEntryId;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            return Err(EmptyOriginalEntryId);
+        }
+        if trimmed.len() == value.len() {
+            return Ok(Self(value));
+        }
+        Ok(Self(trimmed.to_owned()))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("original entry ID must contain non-whitespace text")]
+pub struct EmptyOriginalEntryId;
+
+impl OriginalEntryId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// Identifies an article within its feed using a feed-specific SHA-256 digest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntryId([u8; 32]);

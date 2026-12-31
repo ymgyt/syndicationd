@@ -8,7 +8,7 @@ use crate::entity::Update;
 
 mod id;
 
-pub use id::{EntryId, InvalidEntryId};
+pub use id::{EmptyOriginalEntryId, EntryId, InvalidEntryId, OriginalEntryId};
 
 /// An article with a stable position determined when first observed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,6 +22,7 @@ pub struct Entry {
 pub struct EntryInner {
     pub id: EntryId,
     pub feed_id: FeedId,
+    pub original_id: Option<OriginalEntryId>,
     pub title: Option<Title>,
     pub published_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
@@ -94,6 +95,10 @@ impl Entry {
 
     pub fn feed_id(&self) -> FeedId {
         self.inner.feed_id
+    }
+
+    pub fn original_id(&self) -> Option<&OriginalEntryId> {
+        self.inner.original_id.as_ref()
     }
 
     pub fn order_time(&self) -> Timestamp {
