@@ -53,6 +53,10 @@ tokio      = { workspace = true, features = ["io-util", "net", "process"] }
 [lints]
 workspace = true
 
+# Run once for the workspace, using the version selected by cargo-release.
+[package.metadata.release]
+pre-release-hook = ["nu", "../../etc/scripts/changelog.nu", "{{version}}"]
+
 [package.metadata.dist]
 dist    = true
 formula = "synd"

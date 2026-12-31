@@ -147,13 +147,10 @@ Edit [feeds.json](etc/demo/feeds.json) to change subscriptions and `play_demo` i
 
 ### Release Flow
 
-To perform a release, run `just synd <package> release (patch|minor|major) [--execute]`.
-For example, to release version v0.2.0 of `synd-api` when it is currently at version v0.1.0, run `just synd api release minor`.
+`just release <patch|minor|major> [--execute]`
 
-This task will be executed in dry-run mode, allowing you to review the CHANGELOG generation and replacement processing. Once you have confirmed that there are no issues, return the command with the `--execute` flag.  
-
-This process will publish the package to crates.io and push the git tag.  
-The git tag will trigger the release workflow, which will create a GitHub release.
+- Omit `--execute` for a dry run.
+- `--execute` generates the changelog (requires `GITHUB_TOKEN`), publishes the workspace crates, and pushes the release tag.
 
 ### Update rust version
 

@@ -13,6 +13,11 @@ const release_range = 'synd-term-v0.3.2..HEAD'
 def main [
   spec: string # unreleased | version label | major | minor | patch
 ] {
+  # cargo-release also runs hooks during a dry run.
+  if $env.DRY_RUN? == "true" {
+    return
+  }
+
   if "GITHUB_TOKEN" not-in ($env | columns) {
     error make { msg: "GITHUB_TOKEN is required to generate the changelog" }
   }

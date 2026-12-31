@@ -32,6 +32,12 @@ clean:
 changelog target:
     nu "{{justfile_directory() / 'etc/scripts/changelog.nu'}}" "{{target}}"
 
+# Preview a workspace release or publish with --execute
+[arg("level", pattern="patch|minor|major")]
+[arg("mode", pattern="(--execute)?")]
+release level mode="":
+    cargo release --workspace {{level}} {{mode}}
+
 # Browse the API schema without starting the daemon
 graphiql:
     cargo run -p synd-api --features introspection --example graphiql

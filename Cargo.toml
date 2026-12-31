@@ -121,7 +121,6 @@ name = "synd"
 
 [workspace.metadata.release]
 allow-branch            = ["main"]
-rate-limit.new-packages = 7
 shared-version          = true
 tag-name                = "v{{version}}"
 
