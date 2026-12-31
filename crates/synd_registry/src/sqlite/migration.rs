@@ -50,7 +50,7 @@ impl From<MigrationError> for RegistryDbError {
     }
 }
 
-static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
+static MIGRATOR: Migrator = sqlx::migrate!("./db/legacy");
 
 struct SqlxMigration {
     version: i64,
