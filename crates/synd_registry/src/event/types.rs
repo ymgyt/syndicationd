@@ -13,7 +13,7 @@ use crate::{
         request::CrawlRequestId,
     },
     feed::FeedId,
-    subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
+    subscription::{SubscriberId, SubscriptionKey},
     timeline::{Filter, TimelineId},
 };
 
@@ -171,16 +171,15 @@ impl From<&Subscription> for SubscribedEvent {
 /// An active subscription was updated without ending the subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionChangedEvent {
-    /// The subscription relation whose registry-owned attributes changed.
-    pub subscription: SubscriptionKey,
-    pub attrs: FeedSubscriptionAttrs,
+    pub subscription_id: SubscriptionId,
+    pub feed_id: FeedId,
 }
 
-impl SubscriptionChangedEvent {
-    pub fn new(subscription: SubscriptionKey, attrs: FeedSubscriptionAttrs) -> Self {
+impl From<&Subscription> for SubscriptionChangedEvent {
+    fn from(subscription: &Subscription) -> Self {
         Self {
-            subscription,
-            attrs,
+            subscription_id: subscription.id,
+            feed_id: subscription.feed_id,
         }
     }
 }
