@@ -2,15 +2,13 @@ use synd_domain::timeline::{CelSrc, Filter, TimelineName};
 
 use super::{Timeline, TimelineId};
 use crate::{
-    SubscriberId,
     cel::{FilterCompileError, FilterCompiler},
     event::TimelineCreatedEvent,
 };
 
-/// Subscriber, name, and membership rule for a new timeline.
+/// Name and membership rule for a new timeline.
 #[derive(Debug, Clone)]
 pub struct CreateParams {
-    pub subscriber_id: SubscriberId,
     pub name: TimelineName,
     pub filter_expression: CelSrc,
 }
@@ -23,7 +21,6 @@ impl Timeline {
         let filter = Filter::compile(params.filter_expression, compiler).await?;
         let timeline = Self {
             id: TimelineId::generate(),
-            subscriber_id: params.subscriber_id,
             name: params.name,
             filter,
             last_seq: 0,

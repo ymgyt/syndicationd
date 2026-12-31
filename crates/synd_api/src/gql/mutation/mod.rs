@@ -56,7 +56,6 @@ impl MutationRoot {
     ) -> async_graphql::Result<Gql<CreateTimelineOutput>> {
         let output = registry(cx)
             .create_timeline(CreateTimelineCommand {
-                subscriber_id: local_subscriber_id(),
                 name: input.name.0,
                 filter_expression: input.filter_expression.into(),
             })

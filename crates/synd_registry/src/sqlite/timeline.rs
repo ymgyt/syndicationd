@@ -30,7 +30,6 @@ impl Transaction<'_> {
     ) -> Result<(), FeedRegistryError> {
         Timeline::create()
             .id(timeline.id.as_db())
-            .subscriber_id(timeline.subscriber_id.as_db())
             .name(timeline.name.as_db())
             .filter_expression(timeline.filter.expression().as_str())
             .last_seq(timeline.last_seq)
@@ -55,16 +54,14 @@ impl Transaction<'_> {
     }
 
     pub(crate) async fn all_timelines(&mut self) -> RegistryDbResult<Vec<timeline::Timeline>> {
-        let active = Timeline::active()
-            .order_by(Timeline::fields().subscriber_id().asc())
-            .order_by(Timeline::fields().id().asc());
+        let active = Timeline::active().order_by(Timeline::fields().id().asc());
         match active.clone().exec(&mut self.inner).await {
             Ok(rows) => return Ok(rows.into_iter().map(Into::into).collect()),
             Err(error) if error.is_type_conversion() => {}
             Err(error) => return Err(error.into()),
         }
 
-        // Isolate a malformed stored timeline so other subscribers still receive updates.
+        // Isolate a malformed stored timeline so other timelines still receive updates.
         let mut timelines = Vec::new();
         for offset in 0.. {
             match active

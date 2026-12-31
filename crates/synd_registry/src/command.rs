@@ -19,7 +19,7 @@ pub struct CreateTimelineOutput {
     pub timeline_id: TimelineId,
 }
 
-/// Edits the supplied fields of a subscriber's timeline.
+/// Edits the supplied fields of a timeline.
 #[derive(Debug, Clone)]
 pub struct UpdateTimelineCommand {
     pub timeline_id: TimelineId,

@@ -12,7 +12,7 @@ fn sqlite_extended_error_code(err: &toasty::Error) -> Option<i32> {
 
 impl FeedRegistryError {
     pub(super) fn from_timeline_write(err: toasty::Error, name: &TimelineName) -> Self {
-        // (subscriber_id, name) is the timeline table's only UNIQUE constraint.
+        // Only the active timeline name index can raise SQLITE_CONSTRAINT_UNIQUE.
         if sqlite_extended_error_code(&err) == Some(rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE) {
             Self::TimelineNameAlreadyExists { name: name.clone() }
         } else {

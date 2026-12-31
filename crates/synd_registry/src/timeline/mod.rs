@@ -10,17 +10,16 @@ mod selection;
 mod update;
 
 pub use crate::command::UpdateTimelineCommand;
-use crate::{SubscriberId, event::TimelineDeletedEvent};
+use crate::event::TimelineDeletedEvent;
 pub use create::CreateParams;
 pub(crate) use handler::TimelineHandler;
 pub use projection::{TimelineProj, TimelineProjInput};
 pub use selection::{EntryMemberships, FilterContexts, MembershipChange, SelectionEntries};
 
-/// A subscriber's named timeline and the filter that determines its entries.
+/// A named timeline and the filter that determines its entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timeline {
     pub id: TimelineId,
-    pub subscriber_id: SubscriberId,
     pub name: TimelineName,
     /// Latest committed change to the entries on this timeline.
     pub last_seq: i64,

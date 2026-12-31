@@ -7,7 +7,7 @@ use toasty::{
 };
 use uuid::Uuid;
 
-use super::{AsDb, Entry, SubscriberId};
+use super::{AsDb, Entry};
 use crate::{
     RegistryDbError, RegistryDbResult,
     query::{TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineEntryCursor},
@@ -43,14 +43,13 @@ impl AsDb for synd_domain::timeline::TimelineName {
     }
 }
 
-/// A subscriber's named timeline and its membership rule.
+/// A named timeline and its membership rule.
 #[derive(Debug, Model)]
 #[table = "timeline"]
 pub(crate) struct Timeline {
     #[key]
     #[column("timeline_id")]
     id: TimelineId,
-    subscriber_id: SubscriberId,
     name: TimelineName,
     #[default(0)]
     last_seq: i64,
@@ -88,7 +87,6 @@ impl From<Timeline> for timeline::Timeline {
     fn from(row: Timeline) -> Self {
         Self {
             id: row.id.into(),
-            subscriber_id: row.subscriber_id.into(),
             name: row.name.0.into(),
             last_seq: row.last_seq,
             deleted_at: row.deleted_at,
