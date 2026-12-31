@@ -16,6 +16,10 @@ enum MigrationError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Timestamp(#[from] jiff::Error),
+    #[error(transparent)]
     Inspect(#[from] rusqlite::Error),
     #[error(transparent)]
     Task(#[from] task::JoinError),
