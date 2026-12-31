@@ -76,31 +76,6 @@ impl async_graphql::ScalarType for Category<'_> {
     }
 }
 
-#[cfg(feature = "sqlx")]
-impl sqlx::Type<sqlx::Sqlite> for Category<'static> {
-    fn type_info() -> sqlx::sqlite::SqliteTypeInfo {
-        <String as sqlx::Type<sqlx::Sqlite>>::type_info()
-    }
-}
-
-#[cfg(feature = "sqlx")]
-impl sqlx::Encode<'_, sqlx::Sqlite> for Category<'static> {
-    fn encode_by_ref(
-        &self,
-        buf: &mut <sqlx::Sqlite as sqlx::Database>::ArgumentBuffer,
-    ) -> Result<sqlx::encode::IsNull, Box<dyn std::error::Error + Send + Sync>> {
-        self.to_string().encode_by_ref(buf)
-    }
-}
-
-#[cfg(feature = "sqlx")]
-impl<'r> sqlx::Decode<'r, sqlx::Sqlite> for Category<'static> {
-    fn decode(value: sqlx::sqlite::SqliteValueRef<'r>) -> Result<Self, sqlx::error::BoxDynError> {
-        let s = <String as sqlx::Decode<sqlx::Sqlite>>::decode(value)?;
-        Self::new(Cow::Owned(s)).map_err(Into::into)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

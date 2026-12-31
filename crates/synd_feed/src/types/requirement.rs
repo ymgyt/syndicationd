@@ -9,8 +9,6 @@ use std::{
     str::FromStr,
 };
 
-use crate::macros::impl_sqlx_encode_decode;
-
 /// `Requirement` expresses how important the feed is
 /// using an analogy to [RFC2119](https://datatracker.ietf.org/doc/html/rfc2119)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,8 +79,6 @@ impl Requirement {
         }
     }
 }
-
-impl_sqlx_encode_decode!(Requirement as String);
 
 #[cfg(test)]
 mod tests {

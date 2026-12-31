@@ -1,32 +1,16 @@
 use std::{path::Path, time::Duration};
 
-use sqlx::{ConnectOptions as _, sqlite::SqliteConnectOptions};
 use toasty::models;
 use toasty_driver_sqlite::{JournalMode, Sqlite};
 use tracing::debug;
 
 use super::Db;
-use crate::{RegistryDbError, RegistryDbResult};
+use crate::RegistryDbResult;
 
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 const SQLITE_MAX_CONNECTIONS: usize = 1;
 
 impl Db {
-    /// Checks that an existing database has a readable SQLite schema.
-    pub async fn check_readable(path: &Path) -> Result<(), RegistryDbError> {
-        let mut connection = SqliteConnectOptions::new()
-            .filename(path)
-            .read_only(true)
-            .connect()
-            .await
-            .map_err(RegistryDbError::retryable)?;
-        sqlx::query("PRAGMA schema_version")
-            .fetch_one(&mut connection)
-            .await
-            .map_err(RegistryDbError::retryable)?;
-        Ok(())
-    }
-
     pub(super) async fn connect(path: &Path) -> RegistryDbResult<Self> {
         use super::model::{
             Blob, CrawlJobCrawlRequest, CrawlRequest, CrawlResult, CrawlState, CrawlTarget, Entry,

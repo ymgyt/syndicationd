@@ -28,7 +28,6 @@ rusqlite    = { workspace = true, features = ["backup"] }
 serde       = { workspace = true }
 serde_json  = { workspace = true }
 sha2        = { workspace = true }
-sqlx        = { workspace = true, features = ["runtime-tokio", "sqlite", "migrate", "macros", "uuid"] }
 strum       = { workspace = true }
 tempfile    = { workspace = true }
 thiserror   = { workspace = true }

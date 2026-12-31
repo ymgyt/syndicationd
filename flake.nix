@@ -58,7 +58,6 @@
           [
             cargo-dist
             cargo-insta
-            sqlx-cli
             typos
             opentelemetry-collector-contrib
             git-cliff
@@ -107,9 +106,6 @@
           checks = self.checks.${system};
           packages = dev_packages;
           shellHook = ''
-            # export DATABASE_URL="sqlite://$(pwd)/crates/synd_api/synd.db"
-            export SQLX_OFFLINE=true
-
             exec nu
           '';
         };

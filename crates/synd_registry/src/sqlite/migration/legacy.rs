@@ -1,9 +1,16 @@
 use rusqlite::Connection;
-use sqlx::migrate::Migrator;
+use sha2::{Digest, Sha384};
 
 use super::{MigrationError, MigrationState};
 
-static LEGACY_MIGRATIONS: Migrator = sqlx::migrate!("./db/legacy");
+// SQLx recorded the SHA-384 digest of each migration's exact SQL text.
+const LEGACY_MIGRATIONS: [(i64, &str); 5] = [
+    (1, include_str!("../../../db/legacy/0001_feed.sql")),
+    (2, include_str!("../../../db/legacy/0002_crawl.sql")),
+    (3, include_str!("../../../db/legacy/0003_content.sql")),
+    (4, include_str!("../../../db/legacy/0004_timeline.sql")),
+    (5, include_str!("../../../db/legacy/0005_event.sql")),
+];
 
 impl MigrationState {
     /// Only v0.4.0's five migrations and a single subscriber are supported.
@@ -11,11 +18,11 @@ impl MigrationState {
         let mut statement =
             db.prepare("SELECT version, success, checksum FROM _sqlx_migrations ORDER BY version")?;
         let mut rows = statement.query([])?;
-        for migration in LEGACY_MIGRATIONS.iter().take_while(|m| m.version <= 5) {
+        for (version, sql) in LEGACY_MIGRATIONS {
             let row = rows.next()?.ok_or(MigrationError::UnsupportedSqlx)?;
-            if row.get::<_, i64>(0)? != migration.version
+            if row.get::<_, i64>(0)? != version
                 || row.get::<_, i64>(1)? != 1
-                || row.get::<_, Vec<u8>>(2)? != migration.checksum.as_ref()
+                || row.get::<_, Vec<u8>>(2)? != Sha384::digest(sql).as_slice()
             {
                 return Err(MigrationError::UnsupportedSqlx);
             }
@@ -534,7 +541,7 @@ mod tests {
     use std::path::Path;
 
     use rusqlite::Connection;
-    use sqlx::{ConnectOptions as _, sqlite::SqliteConnectOptions};
+    use sha2::{Digest, Sha384};
     use tempfile::tempdir;
 
     use super::{LEGACY_MIGRATIONS, MigrationError, MigrationState, import::Import};
@@ -550,7 +557,7 @@ mod tests {
         let dir = tempdir()?;
         let source = dir.path().join("legacy.db");
         let target = dir.path().join("toasty.db");
-        create_legacy_db(&source).await?;
+        create_legacy_db(&source)?;
         let body = b"opaque legacy body";
         let compressed = zstd::bulk::compress(body, 1)?;
         {
@@ -664,7 +671,7 @@ mod tests {
 
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
-        create_legacy_db(&path).await?;
+        create_legacy_db(&path)?;
         let body = br#"<feed xmlns="http://www.w3.org/2005/Atom">
             <id>https://example.org/a</id><title>Example</title>
             <updated>2026-12-01T00:00:00Z</updated>
@@ -779,11 +786,11 @@ mod tests {
         Ok(id.parse()?)
     }
 
-    #[tokio::test]
-    async fn failed_import_rolls_back_the_entire_copy() -> anyhow::Result<()> {
+    #[test]
+    fn failed_import_rolls_back_the_entire_copy() -> anyhow::Result<()> {
         let dir = tempdir()?;
         let source = dir.path().join("legacy.db");
-        create_legacy_db(&source).await?;
+        create_legacy_db(&source)?;
         let mut legacy = Connection::open(source)?;
         legacy.execute_batch(
             "INSERT INTO timeline VALUES ('a', 5);
@@ -804,22 +811,28 @@ mod tests {
         Ok(())
     }
 
-    async fn create_legacy_db(path: &Path) -> anyhow::Result<()> {
-        let mut legacy = SqliteConnectOptions::new()
-            .filename(path)
-            .create_if_missing(true)
-            .connect()
-            .await?;
-        LEGACY_MIGRATIONS.run_to(5, &mut legacy).await?;
-        sqlx::Connection::close(legacy).await?;
+    fn create_legacy_db(path: &Path) -> rusqlite::Result<()> {
+        let db = Connection::open(path)?;
+        db.execute_batch(
+            "CREATE TABLE _sqlx_migrations (
+                version INTEGER PRIMARY KEY, success BOOLEAN NOT NULL, checksum BLOB NOT NULL
+            )",
+        )?;
+        for (version, sql) in LEGACY_MIGRATIONS {
+            db.execute_batch(sql)?;
+            db.execute(
+                "INSERT INTO _sqlx_migrations (version, success, checksum) VALUES (?, TRUE, ?)",
+                (version, Sha384::digest(sql).as_slice()),
+            )?;
+        }
         Ok(())
     }
 
-    #[tokio::test]
-    async fn rejects_changed_migration_history() -> anyhow::Result<()> {
+    #[test]
+    fn rejects_changed_migration_history() -> anyhow::Result<()> {
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
-        create_legacy_db(&path).await?;
+        create_legacy_db(&path)?;
         let db = Connection::open(path)?;
         db.execute(
             "UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = 5",
@@ -836,7 +849,7 @@ mod tests {
     async fn backs_up_legacy_wal_and_switches_once() -> anyhow::Result<()> {
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
-        create_legacy_db(&path).await?;
+        create_legacy_db(&path)?;
         let old = Connection::open(&path)?;
         old.pragma_update(None, "journal_mode", "wal")?;
         old.execute("INSERT INTO timeline VALUES ('a', 42)", [])?;
@@ -871,7 +884,7 @@ mod tests {
 
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
-        create_legacy_db(&path).await?;
+        create_legacy_db(&path)?;
         let staging = tempdir()?;
         drop(Db::migrate_and_open(&staging.path().join("synd.db")).await?);
         let staged = StagedImport::copy(path.clone(), staging)?;
@@ -890,7 +903,7 @@ mod tests {
     async fn failed_startup_preserves_the_legacy_database() -> anyhow::Result<()> {
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
-        create_legacy_db(&path).await?;
+        create_legacy_db(&path)?;
         Connection::open(&path)?.execute_batch(
             "INSERT INTO feed VALUES (1, 'https://example.org/');
              INSERT INTO blob VALUES (1, x'00', 'zstd', 1, x'00', '2026-12-01T00:00:00Z');
@@ -909,11 +922,11 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
-    async fn checks_subscribers_across_timelines_and_subscriptions() -> anyhow::Result<()> {
+    #[test]
+    fn checks_subscribers_across_timelines_and_subscriptions() -> anyhow::Result<()> {
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");
-        create_legacy_db(&path).await?;
+        create_legacy_db(&path)?;
         let db = Connection::open(path)?;
         db.execute_batch(
             "INSERT INTO timeline (subscriber_id) VALUES ('a');

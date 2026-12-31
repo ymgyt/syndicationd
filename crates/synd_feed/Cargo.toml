@@ -25,14 +25,12 @@ reqwest       = { workspace = true, features = ["stream"] }
 schemars      = { workspace = true, optional = true, features = ["derive", "url2"] }
 serde         = { workspace = true }
 serde_json    = { workspace = true }
-sqlx          = { workspace = true, optional = true, features = ["sqlite"] }
 thiserror     = { workspace = true }
 url           = { workspace = true, features = ["serde"] }
 
 [features]
 graphql    = ["dep:async-graphql"]
 jsonschema = ["dep:schemars", "synd-domain/jsonschema"]
-sqlx       = ["dep:sqlx"]
 
 [lints]
 workspace = true

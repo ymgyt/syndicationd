@@ -3,8 +3,6 @@ use std::{fmt, str::FromStr};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use thiserror::Error;
 
-use crate::macros::impl_sqlx_encode_decode;
-
 const PREFIX: &str = "synd:entry:v1:";
 const DIGEST_HEX_LEN: usize = 64;
 
@@ -78,8 +76,6 @@ impl<'de> Deserialize<'de> for EntryId {
         Self::parse(value).map_err(de::Error::custom)
     }
 }
-
-impl_sqlx_encode_decode!(EntryId as String);
 
 fn validate(value: &str) -> Result<(), EntryIdError> {
     let Some(digest) = value.strip_prefix(PREFIX) else {

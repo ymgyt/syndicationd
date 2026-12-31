@@ -95,6 +95,19 @@ impl MigrationState {
 }
 
 impl Db {
+    /// Check the SQLite schema without creating the file or running migrations.
+    pub async fn check_readable(path: &Path) -> Result<(), RegistryDbError> {
+        let path = path.to_owned();
+        task::spawn_blocking(move || {
+            let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            db.pragma_query_value(None, "schema_version", |_| Ok(()))
+        })
+        .await
+        .map_err(MigrationError::from)?
+        .map_err(MigrationError::from)?;
+        Ok(())
+    }
+
     /// Applies pending Toasty migrations before any registry worker starts.
     pub async fn migrate_and_open(path: &Path) -> Result<Self, RegistryDbError> {
         if matches!(MigrationState::detect(path).await?, MigrationState::V0_4_0) {
@@ -196,6 +209,21 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{Db, MIGRATIONS};
+
+    #[tokio::test]
+    async fn checks_readability_without_creating_or_migrating() -> anyhow::Result<()> {
+        let dir = tempdir()?;
+        let path = dir.path().join("synd.db");
+        assert!(Db::check_readable(&path).await.is_err());
+        assert!(!path.exists());
+        Connection::open(&path)?.execute("CREATE TABLE example (id INTEGER)", [])?;
+        let before = std::fs::read(&path)?;
+        Db::check_readable(&path).await?;
+        assert_eq!(std::fs::read(&path)?, before);
+        std::fs::write(&path, b"invalid SQLite database")?;
+        assert!(Db::check_readable(&path).await.is_err());
+        Ok(())
+    }
 
     #[tokio::test]
     async fn applies_migrations_once_across_restarts() -> anyhow::Result<()> {
