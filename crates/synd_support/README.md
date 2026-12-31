@@ -1,3 +1,3 @@
 # synd-support
 
-Shared filesystem, terminal color, and time utilities for syndicationd.
+Shared filesystem and time utilities for syndicationd.
