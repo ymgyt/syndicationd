@@ -26,7 +26,13 @@ define_uuid_id! {
 /// A registered feed with its latest successfully parsed fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Feed {
-    pub id: FeedId,
+    id: FeedId,
+    inner: FeedInner,
+}
+
+/// Feed fields available from a single observation before registration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedInner {
     pub url: FeedUrl,
     pub feed_type: FeedType,
     pub title: Option<Title>,
@@ -40,16 +46,60 @@ pub struct Feed {
 }
 
 impl Feed {
+    pub fn new(id: FeedId, inner: FeedInner) -> Self {
+        Self { id, inner }
+    }
+
+    pub fn id(&self) -> FeedId {
+        self.id
+    }
+
+    pub fn url(&self) -> &FeedUrl {
+        &self.inner.url
+    }
+
+    pub fn feed_type(&self) -> FeedType {
+        self.inner.feed_type
+    }
+
+    pub fn title(&self) -> Option<&Title> {
+        self.inner.title.as_ref()
+    }
+
+    pub fn updated_at(&self) -> Option<Timestamp> {
+        self.inner.updated_at
+    }
+
+    pub fn published_at(&self) -> Option<Timestamp> {
+        self.inner.published_at
+    }
+
+    pub fn authors(&self) -> &[Person] {
+        &self.inner.authors
+    }
+
+    pub fn description(&self) -> Option<&str> {
+        self.inner.description.as_deref()
+    }
+
+    pub fn links(&self) -> &[Link] {
+        &self.inner.links
+    }
+
+    pub fn generator(&self) -> Option<&Generator> {
+        self.inner.generator.as_ref()
+    }
+
     /// Falls back to publication time when the feed omits its update time.
     pub fn last_modified_at(&self) -> Option<Timestamp> {
-        self.updated_at.or(self.published_at)
+        self.updated_at().or(self.published_at())
     }
 
     /// Returns the first HTTP or HTTPS website URL matching the feed format.
     pub fn website_url(&self) -> Option<Url> {
-        self.links.iter().find_map(|link| {
+        self.links().iter().find_map(|link| {
             let url = Url::parse(&link.href).ok().filter(url::is_http)?;
-            let website = match self.feed_type {
+            let website = match self.feed_type() {
                 FeedType::Atom => link.rel.as_deref() == Some("alternate"),
                 FeedType::Json => !Path::new(url.path())
                     .extension()
