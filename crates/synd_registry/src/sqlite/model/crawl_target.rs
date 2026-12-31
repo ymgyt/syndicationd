@@ -1,7 +1,6 @@
-use synd_domain::subscription::CrawlPolicy;
-use toasty::{Deferred, Embed, Json, Model};
+use toasty::{Deferred, Embed, Model};
 
-use super::{Feed, FeedId};
+use super::{Feed, FeedId, PollingPolicy};
 
 /// A feed's subscription-derived crawl policy.
 #[derive(Debug, Model)]
@@ -12,8 +11,7 @@ pub(crate) struct CrawlTarget {
     #[belongs_to(key = feed_id, references = id)]
     pub(crate) feed: Deferred<Feed>,
     pub(crate) state: CrawlTargetState,
-    #[column("effective_policy_json", type = text)]
-    pub(crate) effective_policy: Option<Json<CrawlPolicy>>,
+    pub(crate) effective_policy: Option<PollingPolicy>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]

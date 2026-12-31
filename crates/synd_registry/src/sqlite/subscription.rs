@@ -16,13 +16,12 @@ impl Transaction<'_> {
         url: &FeedUrl,
     ) -> RegistryDbResult<Option<synd_domain::Subscription>> {
         let fields = model::Subscription::fields();
-        Ok(
-            model::Subscription::filter(fields.feed().url().eq(url.as_str()))
-                .first()
-                .exec(&mut self.inner)
-                .await?
-                .map(synd_domain::Subscription::from),
-        )
+        model::Subscription::filter(fields.feed().url().eq(url.as_str()))
+            .first()
+            .exec(&mut self.inner)
+            .await?
+            .map(synd_domain::Subscription::try_from)
+            .transpose()
     }
 
     pub(crate) async fn insert_subscription(
@@ -33,7 +32,7 @@ impl Transaction<'_> {
             .id(subscription.id.as_uuid())
             .feed_id(subscription.feed_id.as_db())
             .labels(Json(subscription.attrs.labels.clone()))
-            .crawl_policy(Json(subscription.attrs.crawl_policy))
+            .polling(model::PollingPolicy::from(subscription.attrs.crawl_policy))
             .subscribed_at(subscription.subscribed_at)
             .exec(&mut self.inner)
             .await?;
@@ -71,7 +70,8 @@ impl Transaction<'_> {
         model::SubscriptionRequest::create()
             .id(request.id.as_db())
             .url(request.feed_url.as_str())
-            .attrs(Json(request.attrs.clone()))
+            .labels(Json(request.attrs.labels.clone()))
+            .polling(model::PollingPolicy::from(request.attrs.crawl_policy))
             .requested_at(request.requested_at)
             .state(model::RequestState::Pending)
             .exec(&mut self.inner)

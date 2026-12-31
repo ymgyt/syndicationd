@@ -60,7 +60,7 @@ impl Db {
             for ids in ids.chunks(CHUNK_SIZE) {
                 let rows = query(ids).exec(&mut tx.inner).await?;
                 for row in rows {
-                    let subscription = Subscription::from(row);
+                    let subscription = Subscription::try_from(row)?;
                     subscriptions.insert(key(&subscription), subscription);
                 }
             }
@@ -78,7 +78,7 @@ impl Db {
                 .exec(&mut tx.inner)
                 .await?
                 .into_iter()
-                .map(|row| Ok(Subscription::from(row)))
+                .map(Subscription::try_from)
                 .collect_connection(query.pagination.first)
         })
         .await

@@ -1,9 +1,9 @@
 use jiff::Timestamp;
-use synd_domain::subscription::SubscriptionAttrs;
+use synd_domain::{labels::Labels, subscription::SubscriptionAttrs};
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
 
-use super::{AsDb, FeedId, crawl_request::CrawlRequestId};
+use super::{AsDb, FeedId, PollingPolicy, crawl_request::CrawlRequestId};
 use crate::{RegistryDbError, subscription};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Embed)]
@@ -38,8 +38,9 @@ pub(crate) struct SubscriptionRequest {
     #[key]
     id: SubscriptionRequestId,
     url: String,
-    #[column("attrs_json", type = text)]
-    attrs: Json<SubscriptionAttrs>,
+    #[column(type = text)]
+    labels: Json<Labels>,
+    polling: PollingPolicy,
     requested_at: Timestamp,
     state: RequestState,
     feed_id: Option<FeedId>,
@@ -57,7 +58,10 @@ impl TryFrom<SubscriptionRequest> for subscription::SubscriptionRequest {
         Ok(Self {
             id: row.id.into(),
             feed_url: row.url.parse().map_err(RegistryDbError::permanent)?,
-            attrs: row.attrs.0,
+            attrs: SubscriptionAttrs {
+                labels: row.labels.0,
+                crawl_policy: row.polling.try_into()?,
+            },
             requested_at: row.requested_at,
         })
     }

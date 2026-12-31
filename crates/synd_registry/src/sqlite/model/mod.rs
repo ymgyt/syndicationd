@@ -13,6 +13,7 @@ mod entry;
 mod event_cursor;
 mod event_journal;
 mod feed;
+mod polling;
 mod subscription;
 mod subscription_request;
 mod timeline;
@@ -26,6 +27,7 @@ pub(crate) use entry::{Entry, FeedEntry};
 pub(crate) use event_cursor::EventCursor;
 pub(crate) use event_journal::EventJournal;
 pub(crate) use feed::{Feed, FeedId};
+pub(crate) use polling::PollingPolicy;
 pub(crate) use subscription::Subscription;
 pub(crate) use subscription_request::{
     RequestState, SubscriptionRequest, SubscriptionRequestCrawl,

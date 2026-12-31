@@ -1,5 +1,5 @@
 use synd_domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
-use toasty::{Json, stmt::IntoExpr};
+use toasty::stmt::IntoExpr;
 
 use super::{
     Transaction,
@@ -67,9 +67,9 @@ impl Transaction<'_> {
                 fields.target().effective_policy(),
                 fields
                     .subscription()
-                    .crawl_policy()
+                    .polling()
                     .into_expr()
-                    .cast::<Option<Json<CrawlPolicy>>>(),
+                    .cast::<Option<model::PollingPolicy>>(),
             ))
             .one()
             .exec(&mut self.inner)
@@ -78,7 +78,11 @@ impl Transaction<'_> {
         let previous = state
             .map(|state| decode_target_state(state, effective_policy))
             .transpose()?;
-        Ok((url, previous, policy.map(|policy| policy.0)))
+        Ok((
+            url,
+            previous,
+            policy.map(CrawlPolicy::try_from).transpose()?,
+        ))
     }
 
     pub(crate) async fn save_crawl_target_state(
@@ -89,7 +93,7 @@ impl Transaction<'_> {
         let (state, policy) = match state {
             CrawlTargetState::Active { effective_policy } => (
                 model::CrawlTargetState::Active,
-                Some(Json(*effective_policy)),
+                Some((*effective_policy).into()),
             ),
             CrawlTargetState::Inactive => (model::CrawlTargetState::Inactive, None),
         };
@@ -102,7 +106,11 @@ impl Transaction<'_> {
     }
 }
 
-type CrawlTargetRow = (String, model::CrawlTargetState, Option<Json<CrawlPolicy>>);
+type CrawlTargetRow = (
+    String,
+    model::CrawlTargetState,
+    Option<model::PollingPolicy>,
+);
 
 impl TryFrom<CrawlTargetRow> for target_list::CrawlTarget {
     type Error = RegistryDbError;
@@ -117,11 +125,11 @@ impl TryFrom<CrawlTargetRow> for target_list::CrawlTarget {
 
 fn decode_target_state(
     state: model::CrawlTargetState,
-    policy: Option<Json<CrawlPolicy>>,
+    policy: Option<model::PollingPolicy>,
 ) -> RegistryDbResult<CrawlTargetState> {
     match (state, policy) {
         (model::CrawlTargetState::Active, Some(policy)) => Ok(CrawlTargetState::Active {
-            effective_policy: policy.0,
+            effective_policy: policy.try_into()?,
         }),
         (model::CrawlTargetState::Inactive, None) => Ok(CrawlTargetState::Inactive),
         (model::CrawlTargetState::Active, None) => Err(RegistryDbError::invariant(

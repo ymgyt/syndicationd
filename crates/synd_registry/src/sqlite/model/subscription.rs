@@ -1,9 +1,5 @@
 use jiff::Timestamp;
-use synd_domain::{
-    SubscriptionId,
-    labels::Labels,
-    subscription::{CrawlPolicy, SubscriptionAttrs},
-};
+use synd_domain::{SubscriptionId, labels::Labels, subscription::SubscriptionAttrs};
 use toasty::{
     Deferred, Json, Model,
     schema::QueryMany,
@@ -11,8 +7,9 @@ use toasty::{
 };
 use uuid::Uuid;
 
-use super::{AsDb, Feed, FeedId};
+use super::{AsDb, Feed, FeedId, PollingPolicy};
 use crate::{
+    RegistryDbError,
     query::{SubscriptionSortKey, SubscriptionsQuery},
     sqlite::pagination::page_by,
 };
@@ -28,11 +25,9 @@ pub(crate) struct Subscription {
     pub(crate) feed_id: FeedId,
     #[belongs_to(key = feed_id, references = id)]
     pub(crate) feed: Deferred<Feed>,
-    // TODO: In the Toasty migration (#485), rename labels_json to labels and keep the JSON object.
-    #[column("labels_json", type = text)]
+    #[column(type = text)]
     pub(crate) labels: Json<Labels>,
-    #[column("crawl_policy_json", type = text)]
-    pub(crate) crawl_policy: Json<CrawlPolicy>,
+    pub(crate) polling: PollingPolicy,
     pub(crate) subscribed_at: Timestamp,
 }
 
@@ -60,16 +55,18 @@ impl Subscription {
     }
 }
 
-impl From<Subscription> for synd_domain::Subscription {
-    fn from(row: Subscription) -> Self {
-        Self {
+impl TryFrom<Subscription> for synd_domain::Subscription {
+    type Error = RegistryDbError;
+
+    fn try_from(row: Subscription) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: row.id.into(),
             subscribed_at: row.subscribed_at,
             attrs: SubscriptionAttrs {
                 labels: row.labels.0,
-                crawl_policy: row.crawl_policy.0,
+                crawl_policy: row.polling.try_into()?,
             },
             feed_id: row.feed_id.into(),
-        }
+        })
     }
 }
