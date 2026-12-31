@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use synd_feed::types::{FeedUrl, SubscriptionLabels};
 
-use crate::{FeedId, crawl::policy::CrawlPolicy, event::FeedUnsubscribedEvent};
+use crate::{FeedId, crawl::policy::CrawlPolicy, event::UnsubscribedEvent};
 
 mod create;
 pub mod decider;
@@ -106,7 +106,7 @@ impl Subscription {
         }
     }
 
-    fn unsubscribe(self) -> FeedUnsubscribedEvent {
-        FeedUnsubscribedEvent::new(SubscriptionKey::new(self.subscriber_id, self.feed_url))
+    fn unsubscribe(self) -> UnsubscribedEvent {
+        UnsubscribedEvent::new(SubscriptionKey::new(self.subscriber_id, self.feed_url))
     }
 }

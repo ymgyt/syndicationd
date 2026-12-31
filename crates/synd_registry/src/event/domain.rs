@@ -28,13 +28,13 @@ pub enum Event {
     SubscriptionRequested(SubscriptionRequestedEvent),
     #[serde(rename = "sub.feed.subscribed")]
     #[strum_discriminants(strum(serialize = "sub.feed.subscribed"))]
-    FeedSubscribed(FeedSubscribedEvent),
+    Subscribed(SubscribedEvent),
     #[serde(rename = "sub.subscription.changed")]
     #[strum_discriminants(strum(serialize = "sub.subscription.changed"))]
     SubscriptionChanged(SubscriptionChangedEvent),
     #[serde(rename = "sub.feed.unsubscribed")]
     #[strum_discriminants(strum(serialize = "sub.feed.unsubscribed"))]
-    FeedUnsubscribed(FeedUnsubscribedEvent),
+    Unsubscribed(UnsubscribedEvent),
     #[serde(rename = "crawl.target.activated")]
     #[strum_discriminants(strum(serialize = "crawl.target.activated"))]
     CrawlTargetActivated(CrawlTargetActivatedEvent),
@@ -129,11 +129,11 @@ impl EventInterests {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubEvent {
     /// The subscriber started subscribing to the feed.
-    Subscribed(FeedSubscribedEvent),
+    Subscribed(SubscribedEvent),
     /// An active subscription changed its registry-owned attributes.
     Changed(SubscriptionChangedEvent),
     /// The subscriber stopped subscribing to the feed.
-    Unsubscribed(FeedUnsubscribedEvent),
+    Unsubscribed(UnsubscribedEvent),
 }
 
 impl SubEvent {
@@ -152,7 +152,7 @@ impl SubEvent {
 
 /// A subscription relation was created and became active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FeedSubscribedEvent {
+pub struct SubscribedEvent {
     pub feed_id: FeedId,
     /// The subscription relation that was created.
     pub subscription: SubscriptionKey,
@@ -160,7 +160,7 @@ pub struct FeedSubscribedEvent {
     pub subscribed_at: Timestamp,
 }
 
-impl FeedSubscribedEvent {
+impl SubscribedEvent {
     pub fn new(
         feed_id: FeedId,
         subscription: SubscriptionKey,
@@ -195,12 +195,12 @@ impl SubscriptionChangedEvent {
 
 /// A subscription relation was ended and is no longer active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FeedUnsubscribedEvent {
+pub struct UnsubscribedEvent {
     /// The subscription relation that ended.
     pub subscription: SubscriptionKey,
 }
 
-impl FeedUnsubscribedEvent {
+impl UnsubscribedEvent {
     pub fn new(subscription: SubscriptionKey) -> Self {
         Self { subscription }
     }
@@ -385,16 +385,16 @@ impl RegistryEvent for SubscriptionRequestedEvent {
     const TYPE: EventType = EventType::SubscriptionRequested;
 }
 
-impl RegistryEvent for FeedSubscribedEvent {
-    const TYPE: EventType = EventType::FeedSubscribed;
+impl RegistryEvent for SubscribedEvent {
+    const TYPE: EventType = EventType::Subscribed;
 }
 
 impl RegistryEvent for SubscriptionChangedEvent {
     const TYPE: EventType = EventType::SubscriptionChanged;
 }
 
-impl RegistryEvent for FeedUnsubscribedEvent {
-    const TYPE: EventType = EventType::FeedUnsubscribed;
+impl RegistryEvent for UnsubscribedEvent {
+    const TYPE: EventType = EventType::Unsubscribed;
 }
 
 impl RegistryEvent for CrawlTargetActivatedEvent {
@@ -461,5 +461,4 @@ impl RegistryEvent for TimelineDeletedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionRequestedEvent {
     pub request_id: crate::subscription::SubscriptionRequestId,
-    pub subscription: SubscriptionKey,
 }

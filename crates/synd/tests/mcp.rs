@@ -213,9 +213,6 @@ async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Res
         let response = peer.tool("subscribe_feed", json!({"url": url})).await?;
         assert_eq!(response, json!({"url": url, "disposition": "requested"}));
         assert!(matches!(events.next_event().await?,
-            FeedEvent::SubscriptionStateChanged { feed_url, state: SubscriptionState::Requested { .. } }
-            if feed_url.as_str() == url));
-        assert!(matches!(events.next_event().await?,
             FeedEvent::CrawlJobQueued { feed_url } if feed_url.as_str() == url));
         assert!(matches!(events.next_event().await?,
             FeedEvent::SubscriptionStateChanged { feed_url, state: SubscriptionState::Subscribed { .. } }

@@ -4,8 +4,8 @@ use synd_feed::types::FeedUrl;
 
 use crate::{
     event::{
-        CrawlJobQueuedEvent, Event, EventInput, EventType, FeedSubscribedEvent, ProcessorError,
-        ProcessorResult, RegistryEvent, SubscriptionRequestedEvent, TimelineChangedEvent,
+        CrawlJobQueuedEvent, Event, EventInput, EventType, ProcessorError, ProcessorResult,
+        RegistryEvent, SubscribedEvent, TimelineChangedEvent,
     },
     subscription::SubscriberId,
     timeline::TimelineId,
@@ -32,8 +32,7 @@ impl ApiEvent {
 impl EventInput for ApiEvent {
     const INTERESTS: &'static [EventType] = &[
         TimelineChangedEvent::TYPE,
-        SubscriptionRequestedEvent::TYPE,
-        FeedSubscribedEvent::TYPE,
+        SubscribedEvent::TYPE,
         CrawlJobQueuedEvent::TYPE,
     ];
 
@@ -45,16 +44,7 @@ impl EventInput for ApiEvent {
                 event.affected_feeds,
                 event.affected_timeline_ids,
             ))),
-            Event::SubscriptionRequested(event) => Ok(Self::SubscriptionStateChanged(
-                ApiSubscriptionStateChanged {
-                    subscriber_id: event.subscription.subscriber_id,
-                    feed_url: event.subscription.feed_url,
-                    state: SubscriptionState::Requested {
-                        requested_at: occurred_at,
-                    },
-                },
-            )),
-            Event::FeedSubscribed(event) => Ok(Self::SubscriptionStateChanged(
+            Event::Subscribed(event) => Ok(Self::SubscriptionStateChanged(
                 ApiSubscriptionStateChanged {
                     subscriber_id: event.subscription.subscriber_id,
                     feed_url: event.subscription.feed_url,
@@ -81,7 +71,6 @@ pub struct ApiSubscriptionStateChanged {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionState {
-    Requested { requested_at: Timestamp },
     Subscribed { subscribed_at: Timestamp },
 }
 

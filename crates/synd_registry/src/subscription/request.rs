@@ -43,10 +43,7 @@ impl SubscriptionRequest {
             attrs,
             requested_at,
         };
-        let event = SubscriptionRequestedEvent {
-            request_id: id,
-            feed_url: request.feed_url.clone(),
-        };
+        let event = SubscriptionRequestedEvent { request_id: id };
         (request, event)
     }
 

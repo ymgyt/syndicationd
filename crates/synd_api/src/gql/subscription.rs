@@ -41,28 +41,17 @@ impl Gql<ApiSubscriptionStateChanged> {
 
 #[derive(Union)]
 enum SubscriptionState {
-    SubscriptionRequested(SubscriptionRequested),
     Subscribed(Subscribed),
 }
 
 impl From<&api::SubscriptionState> for SubscriptionState {
     fn from(state: &api::SubscriptionState) -> Self {
         match state {
-            api::SubscriptionState::Requested { requested_at } => {
-                Self::SubscriptionRequested(SubscriptionRequested {
-                    requested_at: Gql(*requested_at),
-                })
-            }
             api::SubscriptionState::Subscribed { subscribed_at } => Self::Subscribed(Subscribed {
                 subscribed_at: Gql(*subscribed_at),
             }),
         }
     }
-}
-
-#[derive(SimpleObject)]
-struct SubscriptionRequested {
-    requested_at: Gql<Time>,
 }
 
 #[derive(SimpleObject)]

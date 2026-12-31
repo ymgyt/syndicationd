@@ -10,9 +10,9 @@ pub use domain::{
     CrawlJobFinishedEvent, CrawlJobQueuedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
     EntryDiscoveredEvent, Event, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
-    FeedFetchedEvent, FeedSubscribedEvent, FeedUnsubscribedEvent, RegistryEvent, SubEvent,
-    SubscriptionChangedEvent, SubscriptionRequestedEvent, TimelineChangedEvent,
-    TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
+    FeedFetchedEvent, RegistryEvent, SubEvent, SubscribedEvent, SubscriptionChangedEvent,
+    SubscriptionRequestedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
+    TimelineUpdatedEvent, UnsubscribedEvent,
 };
 pub use journal::{
     EventCursor, EventCursorPos, EventJournal, EventReadBatch, InvalidCursorPosition,

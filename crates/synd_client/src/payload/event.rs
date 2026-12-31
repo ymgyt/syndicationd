@@ -18,13 +18,7 @@ pub enum FeedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "__typename", rename_all_fields = "camelCase")]
 pub enum SubscriptionState {
-    #[serde(rename = "SubscriptionRequested")]
-    Requested {
-        requested_at: Time,
-    },
-    Subscribed {
-        subscribed_at: Time,
-    },
+    Subscribed { subscribed_at: Time },
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -6,9 +6,9 @@ use crate::{
     crawl::policy::{CrawlPolicy, PollingInterval, PollingPolicy},
     event::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
-        Event, EventInput, EventType, FeedSubscribedEvent, FeedUnsubscribedEvent, Processor,
-        ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent, SubEvent,
-        SubscriptionChangedEvent,
+        Event, EventInput, EventType, Processor, ProcessorError, ProcessorId, ProcessorResult,
+        Projector, RegistryEvent, SubEvent, SubscribedEvent, SubscriptionChangedEvent,
+        UnsubscribedEvent,
     },
     sqlite::Transaction,
 };
@@ -124,20 +124,18 @@ impl CrawlTargetProjInput {
 
 impl EventInput for CrawlTargetProjInput {
     const INTERESTS: &'static [EventType] = &[
-        FeedSubscribedEvent::TYPE,
+        SubscribedEvent::TYPE,
         SubscriptionChangedEvent::TYPE,
-        FeedUnsubscribedEvent::TYPE,
+        UnsubscribedEvent::TYPE,
     ];
 
     fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
-            Event::FeedSubscribed(event) => Ok(Self::new(SubEvent::Subscribed(event), occurred_at)),
+            Event::Subscribed(event) => Ok(Self::new(SubEvent::Subscribed(event), occurred_at)),
             Event::SubscriptionChanged(event) => {
                 Ok(Self::new(SubEvent::Changed(event), occurred_at))
             }
-            Event::FeedUnsubscribed(event) => {
-                Ok(Self::new(SubEvent::Unsubscribed(event), occurred_at))
-            }
+            Event::Unsubscribed(event) => Ok(Self::new(SubEvent::Unsubscribed(event), occurred_at)),
             event => Err(ProcessorError::unexpected_input(
                 "crawl target projection event",
                 &event,

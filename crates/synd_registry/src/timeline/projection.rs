@@ -11,10 +11,10 @@ use super::{
 };
 use crate::{
     event::{
-        EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, FeedSubscribedEvent,
-        FeedUnsubscribedEvent, InputBatch, Processor, ProcessorError, ProcessorId, ProcessorResult,
-        Projector, RegistryEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
-        TimelineUpdatedEvent,
+        EntryChangedEvent, EntryDiscoveredEvent, Event, EventInput, EventType, InputBatch,
+        Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
+        SubscribedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
+        TimelineUpdatedEvent, UnsubscribedEvent,
     },
     sqlite::Transaction,
     subscription::{SubscriberId, SubscriptionKey},
@@ -26,8 +26,8 @@ pub enum TimelineProjInput {
     TimelineCreated(TimelineCreatedEvent),
     TimelineUpdated(TimelineUpdatedEvent),
     TimelineDeleted(TimelineDeletedEvent),
-    FeedSubscribed(FeedSubscribedEvent),
-    FeedUnsubscribed(FeedUnsubscribedEvent),
+    Subscribed(SubscribedEvent),
+    Unsubscribed(UnsubscribedEvent),
     EntryDiscovered(EntryDiscoveredEvent),
     EntryChanged(EntryChangedEvent),
 }
@@ -37,8 +37,8 @@ impl EventInput for TimelineProjInput {
         TimelineCreatedEvent::TYPE,
         TimelineUpdatedEvent::TYPE,
         TimelineDeletedEvent::TYPE,
-        FeedSubscribedEvent::TYPE,
-        FeedUnsubscribedEvent::TYPE,
+        SubscribedEvent::TYPE,
+        UnsubscribedEvent::TYPE,
         EntryDiscoveredEvent::TYPE,
         EntryChangedEvent::TYPE,
     ];
@@ -48,8 +48,8 @@ impl EventInput for TimelineProjInput {
             Event::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
             Event::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
             Event::TimelineDeleted(event) => Ok(Self::TimelineDeleted(event)),
-            Event::FeedSubscribed(event) => Ok(Self::FeedSubscribed(event)),
-            Event::FeedUnsubscribed(event) => Ok(Self::FeedUnsubscribed(event)),
+            Event::Subscribed(event) => Ok(Self::Subscribed(event)),
+            Event::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
             Event::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
             Event::EntryChanged(event) => Ok(Self::EntryChanged(event)),
             event => Err(ProcessorError::unexpected_input(
@@ -295,10 +295,10 @@ impl Projector for TimelineProj {
                     tx.hard_delete_timeline(timeline_id).await?;
                     Ok(())
                 }
-                MembershipUpdate::FeedSubscribed(sub) => {
+                MembershipUpdate::Subscribed(sub) => {
                     self.catchup_subscription(tx, sub, &mut invalidations).await
                 }
-                MembershipUpdate::FeedUnsubscribed(sub) => {
+                MembershipUpdate::Unsubscribed(sub) => {
                     Self::remove_unsubscribed_entries(tx, sub, &mut invalidations).await
                 }
             };
@@ -316,8 +316,8 @@ enum MembershipUpdate<'a> {
     Entries(Vec<EntrySelection<'a>>),
     ReevaluateTimeline(TimelineId),
     HardDeleteTimeline(TimelineId),
-    FeedSubscribed(&'a SubscriptionKey),
-    FeedUnsubscribed(&'a SubscriptionKey),
+    Subscribed(&'a SubscriptionKey),
+    Unsubscribed(&'a SubscriptionKey),
 }
 
 impl<'a> MembershipUpdate<'a> {
@@ -341,12 +341,12 @@ impl<'a> MembershipUpdate<'a> {
                     updates.push(Self::HardDeleteTimeline(event.timeline_id));
                     continue;
                 }
-                TimelineProjInput::FeedSubscribed(event) => {
-                    updates.push(Self::FeedSubscribed(&event.subscription));
+                TimelineProjInput::Subscribed(event) => {
+                    updates.push(Self::Subscribed(&event.subscription));
                     continue;
                 }
-                TimelineProjInput::FeedUnsubscribed(event) => {
-                    updates.push(Self::FeedUnsubscribed(&event.subscription));
+                TimelineProjInput::Unsubscribed(event) => {
+                    updates.push(Self::Unsubscribed(&event.subscription));
                     continue;
                 }
             };

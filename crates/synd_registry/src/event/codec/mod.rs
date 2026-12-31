@@ -59,7 +59,7 @@ mod tests {
     use super::*;
     use crate::{
         crawl::policy::{CrawlPolicy, PollingInterval},
-        event::FeedSubscribedEvent,
+        event::SubscribedEvent,
         subscription::{FeedSubscriptionAttrs, SubscriberId, SubscriptionKey},
     };
     use jiff::Timestamp;
@@ -90,7 +90,7 @@ mod tests {
     #[test]
     fn event_encoding_roundtrips_tagged_event() {
         let feed_id = crate::FeedId::generate();
-        let event = Event::from(FeedSubscribedEvent::new(
+        let event = Event::from(SubscribedEvent::new(
             feed_id,
             SubscriptionKey::new(
                 SubscriberId::new("reader"),
@@ -106,7 +106,7 @@ mod tests {
         ));
 
         let encoded = event.encode().unwrap();
-        assert_eq!(encoded.event_type, EventType::FeedSubscribed);
+        assert_eq!(encoded.event_type, EventType::Subscribed);
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&encoded.payload_json).unwrap(),
             serde_json::json!({

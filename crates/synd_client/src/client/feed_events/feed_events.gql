@@ -10,9 +10,6 @@ subscription FeedEvents {
       feedUrl
       state {
         __typename
-        ... on SubscriptionRequested {
-          requestedAt
-        }
         ... on Subscribed {
           subscribedAt
         }
