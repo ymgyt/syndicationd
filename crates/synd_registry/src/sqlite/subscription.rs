@@ -55,21 +55,6 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    pub(crate) async fn save_subscription(
-        &mut self,
-        subscription: &Subscription,
-    ) -> RegistryDbResult<()> {
-        model::Subscription::update_by_subscriber_id_and_feed_id(
-            subscription.subscriber_id.as_str(),
-            subscription.feed_id.as_db(),
-        )
-        .labels(Json(subscription.labels.clone()))
-        .crawl_policy(Json(subscription.crawl_policy))
-        .exec(&mut self.inner)
-        .await?;
-        Ok(())
-    }
-
     pub(crate) async fn delete_subscription(
         &mut self,
         key: &SubscriptionKey,
@@ -107,17 +92,6 @@ impl Transaction<'_> {
             .attrs(Json(request.attrs.clone()))
             .requested_at(request.requested_at)
             .state(model::RequestState::Pending)
-            .exec(&mut self.inner)
-            .await?;
-        Ok(())
-    }
-
-    pub(crate) async fn update_subscription_request(
-        &mut self,
-        request: &SubscriptionRequest,
-    ) -> RegistryDbResult<()> {
-        model::SubscriptionRequest::update_by_id(request.id.as_db())
-            .attrs(Json(request.attrs.clone()))
             .exec(&mut self.inner)
             .await?;
         Ok(())

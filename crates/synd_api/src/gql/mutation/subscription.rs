@@ -85,7 +85,6 @@ impl Gql<SubscribeFeedOutput> {
     async fn disposition(&self) -> SubscribeDisposition {
         match self.0.outcome {
             SubscribeOutcome::Requested { .. } => SubscribeDisposition::Requested,
-            SubscribeOutcome::Changed => SubscribeDisposition::Changed,
             SubscribeOutcome::Unchanged => SubscribeDisposition::Unchanged,
         }
     }
@@ -94,7 +93,7 @@ impl Gql<SubscribeFeedOutput> {
     async fn requested_at(&self) -> Option<Gql<Time>> {
         match self.0.outcome {
             SubscribeOutcome::Requested { requested_at } => Some(Gql(requested_at)),
-            SubscribeOutcome::Changed | SubscribeOutcome::Unchanged => None,
+            SubscribeOutcome::Unchanged => None,
         }
     }
 }
@@ -102,7 +101,6 @@ impl Gql<SubscribeFeedOutput> {
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
 enum SubscribeDisposition {
     Requested,
-    Changed,
     Unchanged,
 }
 

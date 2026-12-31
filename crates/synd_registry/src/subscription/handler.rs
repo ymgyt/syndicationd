@@ -5,7 +5,6 @@ use synd_support::time::Clock;
 
 use super::{
     SubReject, SubscribeOutcome, SubscriptionKey, SubscriptionRequest, UnsubscribeOutcome,
-    request::SubscriptionRequestUpdate, update::SubscriptionUpdate,
 };
 use crate::{
     FeedRegistryError,
@@ -51,40 +50,31 @@ impl CommandHandler<SubscribeCommand> for SubHandler {
         let (outcome, recorded_events) = self
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
-                let current = tx.find_subscription_by_feed_url(&feed_url).await?;
-                match current {
-                    None => {
-                        if let Some(mut request) =
-                            tx.pending_subscription_request(&feed_url).await?
-                        {
-                            if let SubscriptionRequestUpdate::Changed = request.update(attrs) {
-                                tx.update_subscription_request(&request).await?;
-                            }
-                            return Ok((
-                                SubscribeOutcome::Requested {
-                                    requested_at: request.requested_at,
-                                },
-                                RecordedEvents::empty(),
-                            ));
-                        }
-                        let requested_at = self.clock.now();
-                        let (request, event) =
-                            SubscriptionRequest::create(feed_url.clone(), attrs, requested_at);
-                        tx.insert_subscription_request(&request).await?;
-                        let recorded = tx.record_event(event, requested_at).await?;
-                        Ok((SubscribeOutcome::Requested { requested_at }, recorded))
+                if let Some(subscription) = tx.find_subscription_by_feed_url(&feed_url).await? {
+                    if subscription.attrs != attrs {
+                        return Err(SubReject::Conflict(feed_url.clone()).into());
                     }
-                    Some(mut subscription) => match subscription.update(attrs) {
-                        SubscriptionUpdate::Unchanged => {
-                            Ok((SubscribeOutcome::Unchanged, RecordedEvents::empty()))
-                        }
-                        SubscriptionUpdate::Changed(event) => {
-                            tx.save_subscription(&subscription).await?;
-                            let recorded = tx.record_event(event, self.clock.now()).await?;
-                            Ok((SubscribeOutcome::Changed, recorded))
-                        }
-                    },
+                    return Ok((SubscribeOutcome::Unchanged, RecordedEvents::empty()));
                 }
+
+                if let Some(request) = tx.pending_subscription_request(&feed_url).await? {
+                    if request.attrs != attrs {
+                        return Err(SubReject::Conflict(feed_url.clone()).into());
+                    }
+                    return Ok((
+                        SubscribeOutcome::Requested {
+                            requested_at: request.requested_at,
+                        },
+                        RecordedEvents::empty(),
+                    ));
+                }
+
+                let requested_at = self.clock.now();
+                let (request, event) =
+                    SubscriptionRequest::create(feed_url.clone(), attrs, requested_at);
+                tx.insert_subscription_request(&request).await?;
+                let recorded = tx.record_event(event, requested_at).await?;
+                Ok((SubscribeOutcome::Requested { requested_at }, recorded))
             })
             .await?;
         Ok(HandledCommand {

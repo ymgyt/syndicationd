@@ -14,7 +14,6 @@ mod handler;
 mod projection;
 pub mod query;
 mod request;
-mod update;
 
 pub use decider::SubReject;
 pub(crate) use handler::SubHandler;
@@ -72,7 +71,6 @@ pub struct FeedSubscriptionAttrs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
     Requested { requested_at: Timestamp },
-    Changed,
     Unchanged,
 }
 

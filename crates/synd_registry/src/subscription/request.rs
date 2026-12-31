@@ -24,12 +24,6 @@ pub(crate) struct SubscriptionRequest {
     pub requested_at: Timestamp,
 }
 
-/// Result of applying new terms to a pending request.
-pub(super) enum SubscriptionRequestUpdate {
-    Unchanged,
-    Changed,
-}
-
 impl SubscriptionRequest {
     pub(super) fn create(
         feed_url: FeedUrl,
@@ -45,13 +39,5 @@ impl SubscriptionRequest {
         };
         let event = SubscriptionRequestedEvent { request_id: id };
         (request, event)
-    }
-
-    pub(super) fn update(&mut self, attrs: SubscriptionAttrs) -> SubscriptionRequestUpdate {
-        if self.attrs == attrs {
-            return SubscriptionRequestUpdate::Unchanged;
-        }
-        self.attrs = attrs;
-        SubscriptionRequestUpdate::Changed
     }
 }

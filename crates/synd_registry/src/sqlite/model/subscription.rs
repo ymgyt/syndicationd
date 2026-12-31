@@ -1,5 +1,9 @@
 use jiff::Timestamp;
-use synd_domain::{SubscriptionId, labels::Labels, subscription::CrawlPolicy};
+use synd_domain::{
+    SubscriptionId,
+    labels::Labels,
+    subscription::{CrawlPolicy, SubscriptionAttrs},
+};
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 use uuid::Uuid;
 
@@ -36,8 +40,10 @@ impl From<Subscription> for synd_domain::Subscription {
         Self {
             id: row.id.into(),
             subscribed_at: row.subscribed_at,
-            labels: row.labels.0,
-            crawl_policy: row.crawl_policy.0,
+            attrs: SubscriptionAttrs {
+                labels: row.labels.0,
+                crawl_policy: row.crawl_policy.0,
+            },
             feed_id: row.feed_id.into(),
         }
     }

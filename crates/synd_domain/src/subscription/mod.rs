@@ -11,8 +11,7 @@ use crate::{feed::FeedId, labels::Labels, macros::define_uuid_id};
 pub struct Subscription {
     pub id: SubscriptionId,
     pub subscribed_at: Timestamp,
-    pub labels: Labels,
-    pub crawl_policy: CrawlPolicy,
+    pub attrs: SubscriptionAttrs,
     pub feed_id: FeedId,
 }
 

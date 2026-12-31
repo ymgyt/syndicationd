@@ -47,11 +47,11 @@ impl Gql<Subscription> {
     }
 
     async fn labels(&self) -> Json<&Labels> {
-        Json(&self.0.labels)
+        Json(&self.0.attrs.labels)
     }
 
     async fn crawl_policy(&self) -> Gql<CrawlPolicy> {
-        Gql(self.0.crawl_policy)
+        Gql(self.0.attrs.crawl_policy)
     }
 
     async fn feed(&self, cx: &Context<'_>) -> Result<Gql<Feed>> {
