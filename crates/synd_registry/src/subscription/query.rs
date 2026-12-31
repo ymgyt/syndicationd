@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use synd_domain::subscription::{Subscription, SubscriptionId};
 use thiserror::Error;
 
-use crate::query::{Page, Pagination};
+use crate::query::{Page, Query};
 
 /// Key for ordering established subscriptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -46,10 +46,7 @@ impl From<&Subscription> for SubscriptionCursor {
 }
 
 /// Query for current subscriptions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct SubscriptionsQuery {
-    pub pagination: Pagination<SubscriptionSortKey, SubscriptionCursor>,
-}
+pub type SubscriptionsQuery = Query<SubscriptionSortKey, SubscriptionCursor>;
 
 /// Page of current subscriptions returned by a subscription query.
 pub type Subscriptions = Page<Subscription, SubscriptionCursor>;

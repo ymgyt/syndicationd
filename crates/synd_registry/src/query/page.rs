@@ -1,11 +1,10 @@
-use super::Sort;
+use std::num::NonZeroUsize;
 
-/// Ordering, exclusive cursor, and maximum number of nodes to return.
+/// Exclusive cursor and maximum number of nodes to return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Pagination<K, C> {
-    pub sort: Sort<K>,
+pub struct Pagination<C> {
     pub after: Option<C>,
-    pub first: usize,
+    pub first: NonZeroUsize,
 }
 
 /// A page of nodes in cursor order.

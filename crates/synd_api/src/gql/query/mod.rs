@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use async_graphql::{Context, ID, Object, Result, connection::Connection, dataloader::DataLoader};
 use synd_domain::subscription::{Subscription, SubscriptionId};
 use synd_domain::timeline::{Timeline, TimelineId};
@@ -7,6 +9,9 @@ use crate::gql::{RegistryLoader, adaptor::Gql, loader::ListTimelines};
 
 mod subscription;
 use subscription::SubscriptionSortInput;
+
+const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(20).unwrap();
+const MAX_FIRST: NonZeroUsize = NonZeroUsize::new(100).unwrap();
 
 pub(crate) struct QueryRoot;
 
@@ -36,7 +41,7 @@ impl FeedRegistry {
         cx: &Context<'_>,
         sort: SubscriptionSortInput,
         after: Option<String>,
-        #[graphql(default = 20)] first: Option<i32>,
+        #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
     ) -> Result<Connection<String, Gql<Subscription>>> {
         let after = after
             .as_deref()
@@ -45,11 +50,12 @@ impl FeedRegistry {
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let page = loader
             .load_one(SubscriptionsQuery {
+                sort: sort.into(),
                 pagination: Pagination {
-                    sort: sort.into(),
                     after,
-                    first: usize::try_from(first.unwrap_or(20).clamp(0, 100)).unwrap_or(0),
+                    first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
                 },
+                condition: (),
             })
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing subscriptions page"))??;
