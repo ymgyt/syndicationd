@@ -34,30 +34,30 @@ type FeedEntriesConnection = Connection<
 impl Gql<Feed> {
     /// Feed Id
     async fn id(&self) -> ID {
-        ID(self.0.id.to_string())
+        ID(self.0.id().to_string())
     }
 
     /// Feed format
     async fn r#type(&self) -> FeedType {
-        self.0.feed_type.into()
+        self.0.feed_type().into()
     }
 
     /// Feed title
     async fn title(&self) -> Option<&str> {
-        self.0.title.as_ref().map(feed::Title::as_str)
+        self.0.title().map(feed::Title::as_str)
     }
 
     /// Feed URL
     async fn url(&self) -> Gql<FeedUrl> {
-        Gql(self.0.url.clone())
+        Gql(self.0.url().clone())
     }
 
     async fn updated_at(&self) -> Option<Gql<types::Time>> {
-        self.0.updated_at.map(Gql)
+        self.0.updated_at().map(Gql)
     }
 
     async fn published_at(&self) -> Option<Gql<types::Time>> {
-        self.0.published_at.map(Gql)
+        self.0.published_at().map(Gql)
     }
 
     async fn last_modified_at(&self) -> Option<Gql<types::Time>> {
@@ -73,7 +73,7 @@ impl Gql<Feed> {
         let first = usize::try_from(first.unwrap_or(5)).unwrap_or(0);
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let page = loader
-            .load_one((self.0.id, first))
+            .load_one((self.0.id(), first))
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed entries page"))??;
         let mut connection = Connection::new(false, page.has_next_page);
@@ -87,16 +87,16 @@ impl Gql<Feed> {
     }
 
     async fn authors(&self) -> Vec<Gql<&feed::Person>> {
-        self.0.authors.iter().map(Gql).collect()
+        self.0.authors().iter().map(Gql).collect()
     }
 
     /// Description of feed
     async fn description(&self) -> Option<&str> {
-        self.0.description.as_deref()
+        self.0.description()
     }
 
     async fn links(&self) -> Vec<Gql<&feed::Link>> {
-        self.0.links.iter().map(Gql).collect()
+        self.0.links().iter().map(Gql).collect()
     }
 
     async fn website_url(&self) -> Option<String> {
@@ -104,7 +104,7 @@ impl Gql<Feed> {
     }
 
     async fn generator(&self) -> Option<Gql<&feed::Generator>> {
-        self.0.generator.as_ref().map(Gql)
+        self.0.generator().map(Gql)
     }
 
     #[expect(
