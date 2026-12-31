@@ -7,7 +7,6 @@ use crate::{
         CrawlJobQueuedEvent, Event, EventInput, EventType, ProcessorError, ProcessorResult,
         RegistryEvent, SubscribedEvent, TimelineChangedEvent,
     },
-    subscription::SubscriberId,
     timeline::TimelineId,
 };
 
@@ -29,7 +28,6 @@ impl EventInput for ApiEvent {
     fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
             Event::TimelineChanged(event) => Ok(Self::TimelineChanged(ApiTimelineChanged::new(
-                event.subscriber_id,
                 occurred_at,
                 event.affected_feeds,
                 event.affected_timeline_ids,
@@ -77,7 +75,6 @@ pub struct ApiCrawlJobQueued {
 /// API stream payload emitted when a timeline's visible contents change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiTimelineChanged {
-    pub subscriber_id: SubscriberId,
     pub changed_at: Timestamp,
     pub affected_feeds: Vec<FeedUrl>,
     #[serde(default)]
@@ -86,13 +83,11 @@ pub struct ApiTimelineChanged {
 
 impl ApiTimelineChanged {
     pub fn new(
-        subscriber_id: SubscriberId,
         changed_at: Timestamp,
         affected_feeds: Vec<FeedUrl>,
         affected_timeline_ids: Vec<TimelineId>,
     ) -> Self {
         Self {
-            subscriber_id,
             changed_at,
             affected_feeds,
             affected_timeline_ids,
