@@ -1,19 +1,20 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::{FeedId, SubscriptionId, event::CrawlJobQueued, feed::FeedUrl};
+use synd_domain::{
+    FeedId, SubscriptionId,
+    event::{CrawlJobQueued, TimelineChanged},
+    feed::FeedUrl,
+};
 
-use crate::{
-    journal::{
-        CrawlJobQueuedEvent, Event, EventInput, EventType, ProcessorError, ProcessorResult,
-        RegistryEvent, SubscribedEvent, TimelineChangedEvent,
-    },
-    timeline::TimelineId,
+use crate::journal::{
+    CrawlJobQueuedEvent, Event, EventInput, EventType, ProcessorError, ProcessorResult,
+    RegistryEvent, SubscribedEvent, TimelineChangedEvent,
 };
 
 /// Public event contract exposed through the API stream.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ApiEvent {
-    TimelineChanged(ApiTimelineChanged),
+    TimelineChanged(TimelineChanged),
     SubscriptionStateChanged(ApiSubscriptionStateChanged),
     CrawlJobQueued(CrawlJobQueued),
 }
@@ -27,7 +28,7 @@ impl EventInput for ApiEvent {
 
     fn from_event(event: Event, occurred_at: Timestamp) -> ProcessorResult<Self> {
         match event {
-            Event::TimelineChanged(event) => Ok(Self::TimelineChanged(ApiTimelineChanged::new(
+            Event::TimelineChanged(event) => Ok(Self::TimelineChanged(TimelineChanged::new(
                 occurred_at,
                 event.affected_timeline_ids,
             ))),
@@ -63,21 +64,4 @@ pub enum SubscriptionState {
         feed_id: FeedId,
         subscribed_at: Timestamp,
     },
-}
-
-/// API stream payload emitted when a timeline's visible contents change.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ApiTimelineChanged {
-    pub changed_at: Timestamp,
-    #[serde(default)]
-    pub affected_timeline_ids: Vec<TimelineId>,
-}
-
-impl ApiTimelineChanged {
-    pub fn new(changed_at: Timestamp, affected_timeline_ids: Vec<TimelineId>) -> Self {
-        Self {
-            changed_at,
-            affected_timeline_ids,
-        }
-    }
 }
