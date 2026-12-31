@@ -4,7 +4,7 @@ use synd_domain::subscription::{CrawlPolicy, SubscriptionAttrs};
 use synd_support::time::Clock;
 
 use super::{
-    SubReject, SubscribeOutcome, SubscriptionKey, SubscriptionRequest, UnsubscribeOutcome,
+    SubscribeOutcome, SubscriptionKey, SubscriptionReject, SubscriptionRequest, UnsubscribeOutcome,
 };
 use crate::{
     FeedRegistryError,
@@ -18,13 +18,13 @@ use crate::{
 
 /// Handles subscription commands and journals committed changes.
 #[derive(Clone)]
-pub(crate) struct SubHandler {
+pub(crate) struct SubscriptionHandler {
     db: Db,
     default_crawl_policy: CrawlPolicy,
     clock: Arc<dyn Clock>,
 }
 
-impl SubHandler {
+impl SubscriptionHandler {
     pub(crate) fn new(db: Db, default_crawl_policy: CrawlPolicy, clock: Arc<dyn Clock>) -> Self {
         Self {
             db,
@@ -34,7 +34,7 @@ impl SubHandler {
     }
 }
 
-impl CommandHandler<SubscribeCommand> for SubHandler {
+impl CommandHandler<SubscribeCommand> for SubscriptionHandler {
     type Output = SubscribeFeedOutput;
     type Error = FeedRegistryError;
 
@@ -52,14 +52,14 @@ impl CommandHandler<SubscribeCommand> for SubHandler {
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 if let Some(subscription) = tx.find_subscription_by_feed_url(&feed_url).await? {
                     if subscription.attrs != attrs {
-                        return Err(SubReject::Conflict(feed_url.clone()).into());
+                        return Err(SubscriptionReject::Conflict(feed_url.clone()).into());
                     }
                     return Ok((SubscribeOutcome::Unchanged, RecordedEvents::empty()));
                 }
 
                 if let Some(request) = tx.pending_subscription_request(&feed_url).await? {
                     if request.attrs != attrs {
-                        return Err(SubReject::Conflict(feed_url.clone()).into());
+                        return Err(SubscriptionReject::Conflict(feed_url.clone()).into());
                     }
                     return Ok((
                         SubscribeOutcome::Requested {
@@ -84,7 +84,7 @@ impl CommandHandler<SubscribeCommand> for SubHandler {
     }
 }
 
-impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
+impl CommandHandler<UnsubscribeFeedCommand> for SubscriptionHandler {
     type Output = UnsubscribeFeedOutput;
     type Error = FeedRegistryError;
 
@@ -99,7 +99,7 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubHandler {
                 let subscription = tx
                     .find_subscription_by_feed_url(&key)
                     .await?
-                    .ok_or_else(|| SubReject::NotSubscribed(key.clone()))?;
+                    .ok_or_else(|| SubscriptionReject::NotSubscribed(key.clone()))?;
                 let event = subscription.unsubscribe();
                 tx.delete_subscription(&key).await?;
                 Ok(tx.record_event(event, self.clock.now()).await?)

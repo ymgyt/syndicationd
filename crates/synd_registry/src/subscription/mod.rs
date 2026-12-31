@@ -15,8 +15,8 @@ mod projection;
 pub mod query;
 mod request;
 
-pub use decider::SubReject;
-pub(crate) use handler::SubHandler;
+pub use decider::SubscriptionReject;
+pub(crate) use handler::SubscriptionHandler;
 pub(crate) use projection::SubscriptionProj;
 pub(crate) use request::SubscriptionRequest;
 pub use request::SubscriptionRequestId;

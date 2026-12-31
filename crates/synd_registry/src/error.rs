@@ -53,7 +53,7 @@ pub enum FeedRegistryError {
     #[error(transparent)]
     Db(#[from] RegistryDbError),
     #[error(transparent)]
-    Rejected(#[from] crate::subscription::SubReject),
+    Rejected(#[from] crate::subscription::SubscriptionReject),
     #[error(transparent)]
     CrawlRequestRejected(#[from] crate::crawl::request::CrawlRequestReject),
 }

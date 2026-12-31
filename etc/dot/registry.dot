@@ -11,7 +11,7 @@ digraph {
     ];
     edge [color="#333333", fontname="Noto Sans, Noto Sans CJK JP, sans-serif", fontsize=11, arrowsize=0.7];
 
-    SubHandler [label=<<B>SubHandler</B><BR/>Subscribe, edit or unsubscribe>];
+    SubscriptionHandler [label=<<B>SubscriptionHandler</B><BR/>Subscribe, edit or unsubscribe>];
     CrawlTargetProj [label=<<B>CrawlTargetProj</B><BR/>Update the crawl target using<BR/>all subscriptions for this feed>];
     CrawlRequestHandler [label=<<B>CrawlRequestHandler</B><BR/>Request a manual crawl>];
     CrawlDispatcher [label=<<B>CrawlDispatcher</B><BR/>Check for due or requested crawls<BR/>on wake or poll>];
@@ -24,7 +24,7 @@ digraph {
     ApiEventPublisher [label=<<B>ApiEventPublisher</B><BR/>Notify the affected subscriber>];
 
     node [shape=ellipse, fillcolor=white, height=0.36];
-    SubHandler -> { FeedSubscribed SubscriptionChanged FeedUnsubscribed };
+    SubscriptionHandler -> { FeedSubscribed SubscriptionChanged FeedUnsubscribed };
     { FeedSubscribed SubscriptionChanged FeedUnsubscribed } -> CrawlTargetProj;
 
     CrawlTargetProj -> { CrawlTargetActivated CrawlTargetPolicyChanged CrawlTargetDeactivated };

@@ -39,7 +39,7 @@ use crate::{
         TimelineChangesQuery, TimelineEntriesPage, TimelineEntriesQuery,
     },
     sqlite::Db,
-    subscription::{SubHandler, SubscriberId, SubscriptionProj},
+    subscription::{SubscriberId, SubscriptionHandler, SubscriptionProj},
     timeline::{FilterCompiler, TimelineHandler, TimelineProj},
 };
 
@@ -75,7 +75,7 @@ impl FeedRegistryBuilder {
 
     fn build(self) -> FeedRegistry {
         let handlers = RegistryHandlers {
-            subscriptions: SubHandler::new(
+            subscriptions: SubscriptionHandler::new(
                 self.db.clone(),
                 self.config.default_crawl_policy,
                 Arc::clone(&self.clock),
@@ -99,7 +99,7 @@ impl FeedRegistryBuilder {
 /// Command handlers owned by the registry facade.
 #[derive(Clone)]
 pub(crate) struct RegistryHandlers {
-    subscriptions: SubHandler,
+    subscriptions: SubscriptionHandler,
     crawl_requests: CrawlRequestHandler,
     timelines: TimelineHandler,
 }
