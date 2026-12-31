@@ -1,6 +1,7 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, hash::Hash};
 
 use synd_domain::{Entry, Feed, Subscription, SubscriptionId, Timeline, TimelineId, feed::FeedUrl};
+use toasty::schema::QueryMany;
 
 use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
@@ -31,15 +32,36 @@ impl Db {
         &self,
         ids: &[SubscriptionId],
     ) -> RegistryDbResult<HashMap<SubscriptionId, Subscription>> {
+        self.load_subscriptions(ids, model::Subscription::for_ids, |sub| sub.id)
+            .await
+    }
+
+    pub(crate) async fn batch_get_subscriptions_by_feed_id(
+        &self,
+        feed_ids: &[FeedId],
+    ) -> RegistryDbResult<HashMap<FeedId, Subscription>> {
+        self.load_subscriptions(feed_ids, model::Subscription::for_feed_ids, |sub| {
+            sub.feed_id
+        })
+        .await
+    }
+
+    async fn load_subscriptions<K: Eq + Hash>(
+        &self,
+        ids: &[K],
+        query: fn(&[K]) -> QueryMany<model::Subscription>,
+        key: fn(&Subscription) -> K,
+    ) -> RegistryDbResult<HashMap<K, Subscription>> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
         self.with_read_tx(async |tx| {
             let mut subscriptions = HashMap::with_capacity(ids.len());
             for ids in ids.chunks(CHUNK_SIZE) {
-                let rows = model::Subscription::for_ids(ids)
-                    .exec(&mut tx.inner)
-                    .await?;
+                let rows = query(ids).exec(&mut tx.inner).await?;
                 for row in rows {
                     let subscription = Subscription::from(row);
-                    subscriptions.insert(subscription.id, subscription);
+                    subscriptions.insert(key(&subscription), subscription);
                 }
             }
             Ok(subscriptions)

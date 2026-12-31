@@ -17,6 +17,7 @@ use synd_registry::query::{
 use crate::gql::{
     RegistryLoader,
     adaptor::Gql,
+    loader::SubscriptionByFeedId,
     query::{EntrySortInput, MAX_FIRST},
 };
 
@@ -121,14 +122,13 @@ impl Gql<Feed> {
         self.0.generator().map(Gql)
     }
 
-    #[expect(
-        clippy::unused_async,
-        reason = "async-graphql requires an async resolver"
-    )]
-    async fn subscription(&self) -> async_graphql::Result<Option<Gql<Subscription>>> {
-        Err(async_graphql::Error::new(
-            "Subscription lookup by feed ID is not implemented",
-        ))
+    async fn subscription(
+        &self,
+        cx: &Context<'_>,
+    ) -> async_graphql::Result<Option<Gql<Subscription>>> {
+        let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let key = SubscriptionByFeedId(self.0.id());
+        Ok(loader.load_one(key).await?.map(Gql))
     }
 }
 

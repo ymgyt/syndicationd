@@ -27,6 +27,30 @@ impl Loader<SubscriptionId> for RegistryLoader {
     }
 }
 
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+pub(super) struct SubscriptionByFeedId(pub(super) FeedId);
+
+impl Loader<SubscriptionByFeedId> for RegistryLoader {
+    type Value = Subscription;
+    type Error = Error;
+
+    async fn load(
+        &self,
+        keys: &[SubscriptionByFeedId],
+    ) -> Result<HashMap<SubscriptionByFeedId, Subscription>> {
+        let ids = keys.iter().map(|key| key.0).collect::<Vec<_>>();
+        let subscriptions = self
+            .0
+            .batch_get_subscriptions_by_feed_id(&ids)
+            .await
+            .map_err(|_| Error::new("Failed to load subscriptions by feed ID"))?;
+        Ok(subscriptions
+            .into_iter()
+            .map(|(id, subscription)| (SubscriptionByFeedId(id), subscription))
+            .collect())
+    }
+}
+
 impl Loader<SubscriptionsQuery> for RegistryLoader {
     type Value = Result<Subscriptions>;
     type Error = Error;

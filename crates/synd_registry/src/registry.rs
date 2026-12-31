@@ -176,10 +176,15 @@ impl FeedRegistry {
         &self,
         ids: &[SubscriptionId],
     ) -> Result<HashMap<SubscriptionId, Subscription>, FeedRegistryError> {
-        if ids.is_empty() {
-            return Ok(HashMap::new());
-        }
         Ok(self.db.batch_get_subscriptions(ids).await?)
+    }
+
+    /// Returns current subscriptions keyed by feed ID, omitting unsubscribed feeds.
+    pub async fn batch_get_subscriptions_by_feed_id(
+        &self,
+        feed_ids: &[FeedId],
+    ) -> Result<HashMap<FeedId, Subscription>, FeedRegistryError> {
+        Ok(self.db.batch_get_subscriptions_by_feed_id(feed_ids).await?)
     }
 
     pub async fn list_subscriptions(

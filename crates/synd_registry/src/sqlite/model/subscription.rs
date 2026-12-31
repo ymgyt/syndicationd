@@ -11,7 +11,7 @@ use toasty::{
 };
 use uuid::Uuid;
 
-use super::{Feed, FeedId};
+use super::{AsDb, Feed, FeedId};
 use crate::{
     query::{SubscriptionSortKey, SubscriptionsQuery},
     sqlite::pagination::page_by,
@@ -52,6 +52,11 @@ impl Subscription {
     pub(crate) fn for_ids(ids: &[SubscriptionId]) -> QueryMany<Self> {
         let ids = ids.iter().map(SubscriptionId::as_uuid).collect::<Vec<_>>();
         Self::filter(in_list(Self::fields().id(), ids))
+    }
+
+    pub(crate) fn for_feed_ids(ids: &[synd_domain::FeedId]) -> QueryMany<Self> {
+        let ids = ids.iter().map(AsDb::as_db).collect::<Vec<_>>();
+        Self::filter(in_list(Self::fields().feed_id(), ids))
     }
 }
 
