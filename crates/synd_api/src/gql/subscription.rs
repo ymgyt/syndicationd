@@ -1,10 +1,9 @@
 use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Union};
 use futures_util::{Stream, StreamExt as _, stream};
-use synd_domain::feed::FeedUrl;
+use synd_domain::{event::CrawlJobQueued, feed::FeedUrl};
 use synd_feed::types::Time;
 use synd_registry::journal::publish::{
-    self, ApiCrawlJobQueued, ApiEvent, ApiEventRecvError, ApiSubscriptionStateChanged,
-    ApiTimelineChanged,
+    self, ApiEvent, ApiEventRecvError, ApiSubscriptionStateChanged, ApiTimelineChanged,
 };
 
 use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
@@ -16,7 +15,7 @@ enum FeedEvent {
     FeedEventsReady(FeedEventsReady),
     TimelineChanged(Gql<ApiTimelineChanged>),
     SubscriptionStateChanged(SubscriptionStateChanged),
-    CrawlJobQueued(Gql<ApiCrawlJobQueued>),
+    CrawlJobQueued(Gql<CrawlJobQueued>),
 }
 
 impl From<ApiEvent> for FeedEvent {
@@ -80,7 +79,7 @@ struct Subscribed {
 
 /// A crawl was queued for this URL. All subscribers receive this event.
 #[Object(name = "CrawlJobQueued")]
-impl Gql<ApiCrawlJobQueued> {
+impl Gql<CrawlJobQueued> {
     async fn feed_url(&self) -> Gql<FeedUrl> {
         Gql(self.0.feed_url.clone())
     }

@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::{FeedId, SubscriptionId, feed::FeedUrl};
+use synd_domain::{FeedId, SubscriptionId, event::CrawlJobQueued, feed::FeedUrl};
 
 use crate::{
     journal::{
@@ -15,7 +15,7 @@ use crate::{
 pub enum ApiEvent {
     TimelineChanged(ApiTimelineChanged),
     SubscriptionStateChanged(ApiSubscriptionStateChanged),
-    CrawlJobQueued(ApiCrawlJobQueued),
+    CrawlJobQueued(CrawlJobQueued),
 }
 
 impl EventInput for ApiEvent {
@@ -41,7 +41,7 @@ impl EventInput for ApiEvent {
                     },
                 },
             )),
-            Event::CrawlJobQueued(event) => Ok(Self::CrawlJobQueued(ApiCrawlJobQueued {
+            Event::CrawlJobQueued(event) => Ok(Self::CrawlJobQueued(CrawlJobQueued {
                 feed_url: event.feed_url,
             })),
             event => Err(ProcessorError::unexpected_input("api event", &event)),
@@ -63,12 +63,6 @@ pub enum SubscriptionState {
         feed_id: FeedId,
         subscribed_at: Timestamp,
     },
-}
-
-/// Queue progress is visible to all subscribers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ApiCrawlJobQueued {
-    pub feed_url: FeedUrl,
 }
 
 /// API stream payload emitted when a timeline's visible contents change.

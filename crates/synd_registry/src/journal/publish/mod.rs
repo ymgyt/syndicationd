@@ -3,7 +3,5 @@
 mod event;
 mod publisher;
 
-pub use event::{
-    ApiCrawlJobQueued, ApiEvent, ApiSubscriptionStateChanged, ApiTimelineChanged, SubscriptionState,
-};
+pub use event::{ApiEvent, ApiSubscriptionStateChanged, ApiTimelineChanged, SubscriptionState};
 pub use publisher::{ApiEventPublisher, ApiEventRecvError, ApiEventSubscriber};
