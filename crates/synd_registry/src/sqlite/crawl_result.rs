@@ -1,5 +1,3 @@
-use toasty::Json;
-
 use super::{
     CHUNK_SIZE, Transaction,
     model::{self, AsDb, CrawlJobCrawlRequest},
@@ -36,9 +34,9 @@ impl Transaction<'_> {
             .finished_at(result.finished_at)
             .if_none_match(result.conditional.etag)
             .if_modified_since(result.conditional.last_modified)
-            .response(response.map(Json))
+            .response(response.map(Into::into))
             .body_blob_pk(body_blob_pk)
-            .failure(failure.map(Json))
+            .failure(failure.map(Into::into))
             .exec(&mut self.inner)
             .await?;
 

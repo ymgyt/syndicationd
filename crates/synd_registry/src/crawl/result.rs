@@ -1,5 +1,4 @@
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
 use synd_domain::feed::FeedUrl;
 use synd_feed::feed::service::{
     FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus,
@@ -55,7 +54,7 @@ impl CrawlOutcome {
 pub(crate) struct InvalidCrawlOutcome;
 
 /// Response facts retained across the handoff to completion processing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CrawlResponse {
     pub response_url: FeedUrl,
     pub status: FeedHttpStatus,

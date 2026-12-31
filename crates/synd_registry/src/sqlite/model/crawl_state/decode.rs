@@ -1,5 +1,6 @@
-use synd_feed::feed::service::{FeedFetchFailureKind, FeedHttpStatus, FeedParseErrorKind};
+use synd_feed::feed::service::{FeedHttpStatus, FeedParseErrorKind};
 
+use super::super::decode_fetch_failure_kind;
 use crate::{
     RegistryDbError,
     crawl::state::{CrawlHealth, CrawlHttpErrorKind, CrawlStateError, FailureStreak},
@@ -44,14 +45,13 @@ pub(super) fn decode_error(
     value: Option<&str>,
 ) -> Result<Option<CrawlStateError>, InvalidCrawlState> {
     let Some(value) = value else { return Ok(None) };
+    if let Some(kind) = value.strip_prefix("fetch_") {
+        return decode_fetch_failure_kind(kind)
+            .map(CrawlStateError::fetch)
+            .map(Some)
+            .map_err(|_| InvalidCrawlState::ErrorKind(value.to_owned()));
+    }
     Ok(Some(match value {
-        "fetch_connect" => CrawlStateError::fetch(FeedFetchFailureKind::Connect),
-        "fetch_timeout" => CrawlStateError::fetch(FeedFetchFailureKind::Timeout),
-        "fetch_request" => CrawlStateError::fetch(FeedFetchFailureKind::Request),
-        "fetch_body" => CrawlStateError::fetch(FeedFetchFailureKind::Body),
-        "fetch_too_large" => CrawlStateError::fetch(FeedFetchFailureKind::TooLarge),
-        "fetch_unsupported" => CrawlStateError::fetch(FeedFetchFailureKind::Unsupported),
-        "fetch_other" => CrawlStateError::fetch(FeedFetchFailureKind::Other),
         "http_rate_limited" => CrawlStateError::http(CrawlHttpErrorKind::RateLimited),
         "http_unavailable" => CrawlStateError::http(CrawlHttpErrorKind::Unavailable),
         "http_not_found" => CrawlStateError::http(CrawlHttpErrorKind::NotFound),
