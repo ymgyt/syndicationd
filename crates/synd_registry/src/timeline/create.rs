@@ -31,7 +31,6 @@ impl Timeline {
         };
         let event = TimelineCreatedEvent {
             timeline_id: timeline.id,
-            subscriber_id: timeline.subscriber_id.clone(),
             name: timeline.name.clone(),
             filter: timeline.filter.clone(),
         };

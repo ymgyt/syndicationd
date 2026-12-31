@@ -33,7 +33,6 @@ impl Timeline {
         self.deleted_at = Some(deleted_at);
         TimelineDeletedEvent {
             timeline_id: self.id,
-            subscriber_id: self.subscriber_id.clone(),
         }
     }
 }

@@ -39,7 +39,6 @@ impl Timeline {
         }
         Ok(TimelineUpdate::Changed(TimelineUpdatedEvent {
             timeline_id: self.id,
-            subscriber_id: self.subscriber_id.clone(),
             name,
             filter,
         }))

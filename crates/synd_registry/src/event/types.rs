@@ -314,7 +314,6 @@ impl EntryChangedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineCreatedEvent {
     pub timeline_id: TimelineId,
-    pub subscriber_id: SubscriberId,
     pub name: TimelineName,
     // Timelines created before filters were introduced included every entry.
     #[serde(default = "Filter::match_all")]
@@ -325,7 +324,6 @@ pub struct TimelineCreatedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineUpdatedEvent {
     pub timeline_id: TimelineId,
-    pub subscriber_id: SubscriberId,
     pub name: Option<TimelineName>,
     pub filter: Option<Filter>,
 }
@@ -334,7 +332,6 @@ pub struct TimelineUpdatedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineDeletedEvent {
     pub timeline_id: TimelineId,
-    pub subscriber_id: SubscriberId,
 }
 
 /// Timeline membership changed for a subscriber.
