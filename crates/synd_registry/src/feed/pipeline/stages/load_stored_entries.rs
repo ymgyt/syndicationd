@@ -1,6 +1,4 @@
-use synd_feed::entry::Entry;
-
-use super::EntryWithPrevious;
+use super::{EntryWithPrevious, IdentifiedEntry};
 use crate::{
     event::ProcessorResult,
     feed::pipeline::{Ctx, EntryBatch, Stage},
@@ -9,7 +7,7 @@ use crate::{
 pub(in crate::feed::pipeline) struct LoadStoredEntries;
 
 impl Stage for LoadStoredEntries {
-    type Input = EntryBatch<Entry>;
+    type Input = EntryBatch<IdentifiedEntry>;
     type Output = EntryBatch<EntryWithPrevious>;
 
     async fn run(
@@ -17,17 +15,13 @@ impl Stage for LoadStoredEntries {
         batch: Self::Input,
         ctx: &mut Ctx<'_, '_>,
     ) -> ProcessorResult<Self::Output> {
-        let ids: Vec<_> = batch
-            .entries
-            .iter()
-            .map(|entry| entry.id().clone())
-            .collect();
+        let ids: Vec<_> = batch.entries.iter().map(|entry| entry.id).collect();
         let mut stored = ctx.tx.find_entries(&ids).await?;
         let entries = batch
             .entries
             .into_iter()
             .map(|observed| EntryWithPrevious {
-                previous: stored.remove(observed.id()),
+                previous: stored.remove(&observed.id),
                 observed,
             })
             .collect();
