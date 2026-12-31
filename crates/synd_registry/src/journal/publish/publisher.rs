@@ -3,10 +3,8 @@ use std::fmt;
 use tokio::sync::broadcast;
 use tracing::debug;
 
-use crate::{
-    api::ApiEvent,
-    journal::{Processor, ProcessorId, Sink},
-};
+use super::ApiEvent;
+use crate::journal::{Processor, ProcessorId, Sink};
 
 /// Broadcasts committed API events to all listeners.
 #[derive(Clone)]

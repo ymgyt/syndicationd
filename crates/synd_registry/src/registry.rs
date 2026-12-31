@@ -10,7 +10,6 @@ use synd_stdx::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    api::{ApiEventPublisher, ApiEventSubscriber},
     cel::CelCompiler,
     command::{
         CreateTimelineCommand, CreateTimelineOutput, DeleteTimelineCommand, RequestCrawlCommand,
@@ -34,6 +33,7 @@ use crate::{
     journal::{
         EventLoop, EventWakePublisher, JournalWorker, PostCommitWorker, Projector,
         ReconcilerWorker, Sink, WorkerHandle, WorkerSet,
+        publish::{ApiEventPublisher, ApiEventSubscriber},
     },
     query::{
         FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,

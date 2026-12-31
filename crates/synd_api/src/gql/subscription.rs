@@ -2,7 +2,7 @@ use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Uni
 use futures_util::{Stream, StreamExt as _, stream};
 use synd_domain::feed::FeedUrl;
 use synd_feed::types::Time;
-use synd_registry::api::{
+use synd_registry::journal::publish::{
     self, ApiCrawlJobQueued, ApiEvent, ApiEventRecvError, ApiSubscriptionStateChanged,
     ApiTimelineChanged,
 };
@@ -51,10 +51,10 @@ enum SubscriptionState {
     Subscribed(Subscribed),
 }
 
-impl From<api::SubscriptionState> for SubscriptionState {
-    fn from(state: api::SubscriptionState) -> Self {
+impl From<publish::SubscriptionState> for SubscriptionState {
+    fn from(state: publish::SubscriptionState) -> Self {
         match state {
-            api::SubscriptionState::Subscribed {
+            publish::SubscriptionState::Subscribed {
                 subscription_id,
                 feed_id,
                 subscribed_at,

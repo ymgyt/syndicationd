@@ -1,5 +1,6 @@
 mod codec;
 mod processor;
+pub mod publish;
 mod reconcile;
 mod types;
 mod worker;
