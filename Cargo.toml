@@ -69,7 +69,7 @@ thiserror            = { version = "2.0.24" }
 toasty               = { version = "0.12.0", git = "https://github.com/tokio-rs/toasty", rev = "0e1ac9d9b436467f3ba1b4c6dad7f8044039a235", default-features = false }
 toasty-core          = { version = "0.12.0", git = "https://github.com/tokio-rs/toasty", rev = "0e1ac9d9b436467f3ba1b4c6dad7f8044039a235", default-features = false }
 toasty-driver-sqlite  = { version = "0.12.0", git = "https://github.com/tokio-rs/toasty", rev = "0e1ac9d9b436467f3ba1b4c6dad7f8044039a235" }
-tokio                = { version = "1.54.2", default-features = false }
+tokio                = { version = "1.55.1", default-features = false }
 tokio-util           = { version = "0.7.20" }
 toml                 = { version = "1.2.3" }
 tracing              = { version = "0.1.45" }
