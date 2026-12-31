@@ -186,13 +186,16 @@ impl From<&Subscription> for SubscriptionChangedEvent {
 /// A subscription relation was ended and is no longer active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnsubscribedEvent {
-    /// The subscription relation that ended.
-    pub subscription: SubscriptionKey,
+    pub subscription_id: SubscriptionId,
+    pub feed_id: FeedId,
 }
 
-impl UnsubscribedEvent {
-    pub fn new(subscription: SubscriptionKey) -> Self {
-        Self { subscription }
+impl From<&Subscription> for UnsubscribedEvent {
+    fn from(subscription: &Subscription) -> Self {
+        Self {
+            subscription_id: subscription.id,
+            feed_id: subscription.feed_id,
+        }
     }
 }
 
