@@ -2,6 +2,7 @@ use std::path::Path;
 
 use ::url::Url;
 use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use crate::{entity::Update, macros::define_uuid_id};
 
@@ -31,7 +32,7 @@ pub struct Feed {
 }
 
 /// Feed fields available from a single observation before registration.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedInner {
     pub url: FeedUrl,
     pub feed_type: FeedType,
@@ -121,7 +122,7 @@ impl Feed {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FeedType {
     Atom,
     Json,

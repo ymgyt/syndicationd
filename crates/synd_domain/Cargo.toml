@@ -13,7 +13,7 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-jiff       = { workspace = true, features = ["std"] }
+jiff       = { workspace = true, features = ["serde", "std"] }
 schemars   = { workspace = true, optional = true, features = ["url2"] }
 serde      = { workspace = true }
 serde_json = { workspace = true }

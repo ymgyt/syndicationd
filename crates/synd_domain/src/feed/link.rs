@@ -1,5 +1,7 @@
+use serde::{Deserialize, Serialize};
+
 /// A link declared by a feed or entry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Link {
     pub href: String,
     pub target: Option<LinkTarget>,
@@ -10,7 +12,7 @@ pub struct Link {
     pub length: Option<u64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LinkTarget {
     Comments,
     CommentsFeed,
