@@ -22,9 +22,11 @@ impl Stage for BuildFeedUpdate {
             .into_iter()
             .filter_map(|change| change.into_write(batch.source.seen_at))
             .collect();
+        let (feed_id, inner) = batch.feed.into_parts();
         Ok(FeedUpdate {
             source: batch.source,
-            feed: batch.feed,
+            feed_id,
+            inner,
             membership,
             preserve_membership: std::mem::take(&mut ctx.conflicting_ids),
             entry_changes: changes,
