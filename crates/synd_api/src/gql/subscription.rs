@@ -71,6 +71,10 @@ impl From<api::SubscriptionState> for SubscriptionState {
 struct Subscribed {
     subscription_id: ID,
     feed_id: ID,
+    #[expect(
+        clippy::struct_field_names,
+        reason = "Keep the GraphQL field subscribedAt"
+    )]
     subscribed_at: Gql<Time>,
 }
 

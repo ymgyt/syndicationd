@@ -128,7 +128,7 @@ struct SubscriptionChange {
 }
 
 impl SubscriptionChange {
-    fn new(status: ResponseStatus, url: FeedUrl, disposition: String) -> Result<Self, ToolError> {
+    fn new(status: ResponseStatus, url: &FeedUrl, disposition: String) -> Result<Self, ToolError> {
         if status.code != ResponseCode::Ok {
             return Err(ToolError::SubscriptionFailed(status.code));
         }
@@ -149,7 +149,7 @@ impl TryFrom<SubscribeFeedPayload> for SubscriptionChange {
             SubscribeOutcome::Unchanged => "unchanged".into(),
             SubscribeOutcome::Other(value) => value,
         };
-        Self::new(response.status, response.url, disposition)
+        Self::new(response.status, &response.url, disposition)
     }
 }
 
@@ -161,6 +161,6 @@ impl TryFrom<UnsubscribeFeedPayload> for SubscriptionChange {
             UnsubscribeDisposition::Unsubscribed => "unsubscribed".into(),
             UnsubscribeDisposition::Other(value) => value,
         };
-        Self::new(response.status, response.url, disposition)
+        Self::new(response.status, &response.url, disposition)
     }
 }

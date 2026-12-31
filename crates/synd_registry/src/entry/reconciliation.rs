@@ -114,6 +114,8 @@ impl<'a> IntoIterator for &'a Changes {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     fn observation() -> EntryInner {
@@ -126,7 +128,7 @@ mod tests {
             links: vec![],
             summary: None,
             content: None,
-            categories: Default::default(),
+            categories: BTreeSet::new(),
         }
     }
 

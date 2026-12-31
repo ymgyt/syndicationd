@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn no_timeline_changes_emit_no_events() {
-        assert!(TimelineInvalidations::default().into_events().is_empty());
+        assert_eq!(TimelineInvalidations::default().into_events(), []);
     }
 
     #[test]
