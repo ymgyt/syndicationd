@@ -95,7 +95,7 @@ pub(crate) fn schema_builder() -> SchemaBuilder<QueryRoot, MutationRoot, Subscri
         schema
             .disable_introspection()
             .limit_depth(10)
-            .limit_complexity(80)
+            .limit_complexity(100)
     } else {
         schema.limit_depth(20).limit_complexity(300)
     }
