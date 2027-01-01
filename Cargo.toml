@@ -46,7 +46,7 @@ http                 = { version = "1.6.0" }
 indexmap             = { version = "2.15.0" }
 insta                = { version = "1.49.0" }
 itertools            = { version = "0.16.0", default-features = false, features = ["use_std"] }
-jiff                 = { version = "1.1.0", default-features = false }
+jiff                 = { version = "1.2.0", default-features = false }
 mockall              = { version = "0.15.0" }
 moka                 = { version = "0.12.16", features = ["future"] }
 octocrab             = { version = "0.55.7", features = ["rustls-webpki-tokio"] }
