@@ -28,7 +28,6 @@ stdx     = { package = "synd-stdx", path = "crates/synd_stdx", version = "=0.4.0
 term     = { package = "synd-term", path = "crates/synd_term", version = "=0.4.0" }
 
 anyhow               = { version = "1.0.106", default-features = false, features = ["std"] }
-assert_cmd           = { version = "2.2.2" }
 async-graphql        = { version = "7.2.1" }
 axum                 = { version = "0.8.9", default-features = false }
 bon                  = { version = "3.11.0" }
@@ -42,7 +41,6 @@ either               = { version = "1.19.0" }
 feed-rs              = { version = "3.1.1", default-features = false }
 futures-util         = { version = "0.3.34", default-features = false }
 graphql_client       = { version = "0.16.1", default-features = false }
-http                 = { version = "1.6.0" }
 indexmap             = { version = "2.15.0" }
 insta                = { version = "1.49.0" }
 itertools            = { version = "0.16.0", default-features = false, features = ["use_std"] }

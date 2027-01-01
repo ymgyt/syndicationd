@@ -50,13 +50,10 @@ url                  = { workspace = true }
 integration = ["dep:tokio-stream"]
 
 [dev-dependencies]
-axum        = { workspace = true, features = ["http1", "tokio"] }
 criterion   = { workspace = true }
-http        = { workspace = true }
 pprof       = { workspace = true }
 proptest    = { workspace = true }
 tempfile    = { workspace = true }
-tower       = { version = "0.5.3", features = ["util"] }
 
 [[bench]]
 harness = false
