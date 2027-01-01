@@ -38,6 +38,12 @@ pub struct CrawlPolicy {
     pub polling: PollingPolicy,
 }
 
+impl CrawlPolicy {
+    pub fn new(polling: PollingPolicy) -> Self {
+        Self { polling }
+    }
+}
+
 /// How often the subscribed feed is polled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PollingPolicy {
