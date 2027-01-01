@@ -23,7 +23,8 @@ url        = { workspace = true, features = ["serde"] }
 uuid       = { workspace = true, features = ["serde", "v4", "v7"] }
 
 [features]
-jsonschema = ["dep:schemars"]
+jsonschema   = ["dep:schemars"]
+test-support = []
 
 [lints]
 workspace = true

@@ -122,3 +122,26 @@ impl<'de> Deserialize<'de> for EntryId {
             .map_err(serde::de::Error::custom)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{EntryId, EntryInner, FeedId, OriginalEntryId};
+    use crate::test_support::{alternate_link, empty_entry};
+
+    #[test]
+    fn respect_original_id() {
+        let feed_id = FeedId::generate();
+        let mut entry = EntryInner {
+            original_id: Some(OriginalEntryId::try_from("abc".to_owned()).unwrap()),
+            title: Some("Rust guide".parse().unwrap()),
+            links: vec![alternate_link("https://example.org/old")],
+            ..empty_entry()
+        };
+        let id = EntryId::generate(feed_id, &entry).unwrap();
+
+        entry.links = vec![alternate_link("https://example.org/new")];
+        entry.title = Some("Revised Rust guide".parse().unwrap());
+
+        assert_eq!(EntryId::generate(feed_id, &entry).unwrap(), id);
+    }
+}
