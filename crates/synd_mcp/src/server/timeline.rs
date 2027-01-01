@@ -16,7 +16,7 @@ impl McpServer {
         description = "List timelines with their IDs and names. Use an ID with list_timeline_entries.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
-    async fn list_timelines(&self) -> Result<Json<TimelineList>, ToolError> {
+    async fn list_timelines(&self) -> Result<Json<ListTimelinesOutput>, ToolError> {
         let timelines = self.session.client().await?.list_timelines().await?;
         Ok(Json(timelines.into()))
     }
@@ -27,10 +27,10 @@ impl McpServer {
     )]
     async fn list_timeline_entries(
         &self,
-        Parameters(params): Parameters<TimelineEntriesParams>,
+        Parameters(input): Parameters<ListTimelineEntriesInput>,
     ) -> Result<Json<Connection<TimelineEntry>>, ToolError> {
-        let generator = DefaultExcerptGenerator::new(params.max_unicode_width.unwrap_or(200));
-        let request = TimelineEntriesRequest::from(params);
+        let generator = DefaultExcerptGenerator::new(input.max_unicode_width.unwrap_or(200));
+        let request = TimelineEntriesRequest::from(input);
         let entries = self
             .session
             .client()
@@ -44,11 +44,11 @@ impl McpServer {
 }
 
 #[derive(Serialize, JsonSchema)]
-struct TimelineList {
+struct ListTimelinesOutput {
     items: Vec<Timeline>,
 }
 
-impl From<Vec<payload::Timeline>> for TimelineList {
+impl From<Vec<payload::Timeline>> for ListTimelinesOutput {
     fn from(timelines: Vec<payload::Timeline>) -> Self {
         Self {
             items: timelines.into_iter().map(Timeline::from).collect(),
@@ -72,7 +72,7 @@ impl From<payload::Timeline> for Timeline {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct TimelineEntriesParams {
+struct ListTimelineEntriesInput {
     /// ID returned by `list_timelines`.
     timeline_id: TimelineId,
     /// Include entries with `orderTime` at or after this RFC 3339 timestamp.
@@ -88,13 +88,13 @@ struct TimelineEntriesParams {
     pagination: Pagination,
 }
 
-impl From<TimelineEntriesParams> for TimelineEntriesRequest {
-    fn from(params: TimelineEntriesParams) -> Self {
+impl From<ListTimelineEntriesInput> for TimelineEntriesRequest {
+    fn from(input: ListTimelineEntriesInput) -> Self {
         Self::builder()
-            .timeline_id(params.timeline_id)
-            .pagination(params.pagination)
-            .maybe_since(params.since)
-            .maybe_until(params.until)
+            .timeline_id(input.timeline_id)
+            .pagination(input.pagination)
+            .maybe_since(input.since)
+            .maybe_until(input.until)
             .build()
     }
 }

@@ -3,7 +3,7 @@ use client::{
     payload::{
         self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput,
         SubscribeFeedPayload, SubscribeOutcome, SubscriptionId, SubscriptionSortKey,
-        SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
+        SubscriptionsRequest,
     },
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
@@ -44,24 +44,29 @@ impl McpServer {
     )]
     async fn subscribe_feed(
         &self,
-        Parameters(feed): Parameters<FeedParams>,
-    ) -> Result<Json<SubscriptionChange>, ToolError> {
-        let input = SubscribeFeedInput::try_from(feed)?;
-        let response = self.session.client().await?.subscribe_feed(input).await?;
+        Parameters(input): Parameters<SubscribeInput>,
+    ) -> Result<Json<SubscribeOutput>, ToolError> {
+        let request = SubscribeFeedInput::try_from(input)?;
+        let response = self.session.client().await?.subscribe_feed(request).await?;
         Ok(Json(response.into()))
     }
 
     #[tool(
-        description = "Unsubscribe from a feed by URL.",
+        description = "Unsubscribe using the subscription ID returned by list_subscriptions.",
         annotations(destructive_hint = true, open_world_hint = false)
     )]
     async fn unsubscribe_feed(
         &self,
-        Parameters(feed): Parameters<FeedParams>,
-    ) -> Result<Json<SubscriptionChange>, ToolError> {
-        let url = FeedUrl::try_from(feed)?;
-        let response = self.session.client().await?.unsubscribe_feed(url).await?;
-        Ok(Json(response.into()))
+        Parameters(input): Parameters<UnsubscribeInput>,
+    ) -> Result<Json<UnsubscribeOutput>, ToolError> {
+        self.session
+            .client()
+            .await?
+            .unsubscribe(input.subscription_id)
+            .await?;
+        Ok(Json(UnsubscribeOutput {
+            subscription_id: input.subscription_id,
+        }))
     }
 }
 
@@ -84,39 +89,31 @@ impl From<payload::Subscription> for Subscription {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct FeedParams {
+struct SubscribeInput {
     /// RSS or Atom feed URL.
     url: String,
 }
 
-impl TryFrom<FeedParams> for FeedUrl {
+impl TryFrom<SubscribeInput> for SubscribeFeedInput {
     type Error = ToolError;
 
-    fn try_from(params: FeedParams) -> Result<Self, Self::Error> {
-        Ok(Self::parse(&params.url)?)
-    }
-}
-
-impl TryFrom<FeedParams> for SubscribeFeedInput {
-    type Error = ToolError;
-
-    fn try_from(params: FeedParams) -> Result<Self, Self::Error> {
+    fn try_from(input: SubscribeInput) -> Result<Self, Self::Error> {
         Ok(Self {
-            url: params.try_into()?,
+            url: FeedUrl::parse(&input.url)?,
             labels: SubscriptionLabels::default(),
             crawl_policy: None,
         })
     }
 }
 
-// Reports the outcome of a successful subscribe or unsubscribe, including unfamiliar dispositions.
+// Reports the outcome of a successful subscribe, including unfamiliar dispositions.
 #[derive(Serialize, JsonSchema)]
-struct SubscriptionChange {
+struct SubscribeOutput {
     url: String,
     disposition: String,
 }
 
-impl From<SubscribeFeedPayload> for SubscriptionChange {
+impl From<SubscribeFeedPayload> for SubscribeOutput {
     fn from(response: SubscribeFeedPayload) -> Self {
         let disposition = match response.outcome {
             SubscribeOutcome::Requested { .. } => "requested".into(),
@@ -131,15 +128,14 @@ impl From<SubscribeFeedPayload> for SubscriptionChange {
     }
 }
 
-impl From<UnsubscribeFeedPayload> for SubscriptionChange {
-    fn from(response: UnsubscribeFeedPayload) -> Self {
-        let disposition = match response.disposition {
-            UnsubscribeDisposition::Unsubscribed => "unsubscribed".into(),
-            UnsubscribeDisposition::Other(value) => value,
-        };
-        Self {
-            url: response.url.to_string(),
-            disposition,
-        }
-    }
+#[derive(Deserialize, JsonSchema)]
+struct UnsubscribeInput {
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    subscription_id: SubscriptionId,
+}
+
+#[derive(Serialize, JsonSchema)]
+struct UnsubscribeOutput {
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    subscription_id: SubscriptionId,
 }

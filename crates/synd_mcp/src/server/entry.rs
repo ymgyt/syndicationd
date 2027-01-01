@@ -8,20 +8,20 @@ use super::McpServer;
 use crate::error::ToolError;
 
 #[derive(Deserialize, JsonSchema)]
-struct FetchEntryBodyParams {
+struct FetchEntryBodyInput {
     /// HTTP or HTTPS URL of the entry page.
     url: Url,
 }
 
 #[derive(Serialize, JsonSchema)]
-struct EntryBody {
+struct FetchEntryBodyOutput {
     /// URL of the page after redirects.
     url: Url,
     /// Markdown body extracted by the Reader.
     body: String,
 }
 
-impl From<FetchedArticle> for EntryBody {
+impl From<FetchedArticle> for FetchEntryBodyOutput {
     fn from(fetched: FetchedArticle) -> Self {
         Self {
             url: fetched.url,
@@ -38,9 +38,9 @@ impl McpServer {
     )]
     async fn fetch_entry_body(
         &self,
-        Parameters(params): Parameters<FetchEntryBodyParams>,
-    ) -> Result<Json<EntryBody>, ToolError> {
-        let fetched = self.article_fetcher.fetch(params.url).await?;
+        Parameters(input): Parameters<FetchEntryBodyInput>,
+    ) -> Result<Json<FetchEntryBodyOutput>, ToolError> {
+        let fetched = self.article_fetcher.fetch(input.url).await?;
         Ok(Json(fetched.into()))
     }
 }

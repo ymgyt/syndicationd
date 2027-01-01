@@ -279,26 +279,24 @@ expression: "McpServer::tool_router().list_all()"
       - disposition
     type: object
 - name: unsubscribe_feed
-  description: Unsubscribe from a feed by URL.
+  description: Unsubscribe using the subscription ID returned by list_subscriptions.
   inputSchema:
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
-      url:
-        description: RSS or Atom feed URL.
+      subscription_id:
+        format: uuid
         type: string
     required:
-      - url
+      - subscription_id
     type: object
   outputSchema:
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
-      disposition:
-        type: string
-      url:
+      subscription_id:
+        format: uuid
         type: string
     required:
-      - url
-      - disposition
+      - subscription_id
     type: object
   annotations:
     destructiveHint: true
