@@ -1,8 +1,8 @@
+use ::feed::feed::service::FeedFetchFailureKind;
 use serde::{
     Deserialize,
     de::value::{Error, StrDeserializer},
 };
-use synd_feed::feed::service::FeedFetchFailureKind;
 
 mod blob;
 mod crawl_request;

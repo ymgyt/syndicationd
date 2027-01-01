@@ -1,4 +1,4 @@
-use synd_client::{FeedUrl, payload};
+use client::{FeedUrl, payload};
 use url::Url;
 
 use crate::{

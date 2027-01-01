@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, future, sync::Mutex};
 
+use client::{FeedUrl, SyndApiError, payload};
 use futures_util::{FutureExt as _, future::BoxFuture};
-use synd_client::{FeedUrl, SyndApiError, payload};
 
 use super::{FeedApi, FeedEventWatch};
 
@@ -26,7 +26,7 @@ pub enum MockFeedApiResponse {
         payload::TimelineId,
         Result<payload::TimelineChangesPayload, SyndApiError>,
     ),
-    FeedEvents(Result<Vec<synd_client::Event>, SyndApiError>),
+    FeedEvents(Result<Vec<client::Event>, SyndApiError>),
 }
 
 /// In-memory `FeedApi` implementation for terminal workflow tests.
@@ -35,11 +35,11 @@ pub struct MockFeedApi {
 }
 
 struct MockFeedEventWatch {
-    events: VecDeque<synd_client::Event>,
+    events: VecDeque<client::Event>,
 }
 
 impl FeedEventWatch for MockFeedEventWatch {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<synd_client::Event, SyndApiError>> {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<client::Event, SyndApiError>> {
         match self.events.pop_front() {
             Some(event) => future::ready(Ok(event)).boxed(),
             None => future::pending().boxed(),

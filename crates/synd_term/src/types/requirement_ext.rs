@@ -1,5 +1,5 @@
+use feed::types::Requirement;
 use ratatui::{style::Style, text::Span};
-use synd_feed::types::Requirement;
 
 use crate::ui::theme::RequirementLabelTheme;
 

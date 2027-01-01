@@ -3,7 +3,7 @@ use std::{collections::HashMap, io, path::PathBuf, time::Duration};
 use serde::Deserialize;
 use thiserror::Error;
 
-use synd_term::{config::CategoryConfig, keymap::KeymapConfig, ui::theme::ThemeBackground};
+use term::{config::CategoryConfig, keymap::KeymapConfig, ui::theme::ThemeBackground};
 
 use crate::cli::Palette;
 
@@ -39,7 +39,7 @@ pub struct FeedBrowserEntry {
 pub struct ApiEntry {
     #[serde(
         default,
-        deserialize_with = "synd_stdx::time::humantime::de::parse_duration_opt"
+        deserialize_with = "stdx::time::humantime::de::parse_duration_opt"
     )]
     pub(super) timeout: Option<Duration>,
 }
@@ -49,12 +49,12 @@ pub struct DaemonEntry {
     pub(super) runtime_root: Option<PathBuf>,
     #[serde(
         default,
-        deserialize_with = "synd_stdx::time::humantime::de::parse_duration_opt"
+        deserialize_with = "stdx::time::humantime::de::parse_duration_opt"
     )]
     pub(super) session_lease_duration: Option<Duration>,
     #[serde(
         default,
-        deserialize_with = "synd_stdx::time::humantime::de::parse_duration_opt"
+        deserialize_with = "stdx::time::humantime::de::parse_duration_opt"
     )]
     pub(super) session_idle_shutdown_grace: Option<Duration>,
 }

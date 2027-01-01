@@ -1,9 +1,9 @@
+use html::Article;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
     widgets::{Paragraph, Widget as _, Wrap},
 };
-use synd_html::Article;
 
 use super::Scroll;
 

@@ -2,9 +2,9 @@ use std::{path::PathBuf, time::Duration};
 
 use clap::{Parser, Subcommand};
 use serde::{Deserialize, Serialize};
-use synd_stdx::time::humantime::parse_duration;
+use stdx::time::humantime::parse_duration;
 
-use synd_term::ui::theme;
+use term::ui::theme;
 
 use crate::config::{self, ConfigResolver, ConfigResolverBuilder};
 

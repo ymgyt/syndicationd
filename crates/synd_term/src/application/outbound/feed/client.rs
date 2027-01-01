@@ -1,9 +1,9 @@
+use client::{Client, FeedEventWatch as ClientFeedEventWatch, FeedUrl, SyndApiError, payload};
 use futures_util::{FutureExt as _, future::BoxFuture};
-use synd_client::{Client, FeedEventWatch as ClientFeedEventWatch, FeedUrl, SyndApiError, payload};
 
 use super::{FeedApi, FeedEventWatch};
 
-/// Production `FeedApi` adapter backed by `synd_client::Client`.
+/// Production `FeedApi` adapter backed by `client::Client`.
 pub struct FeedClient {
     client: Client,
 }
@@ -15,7 +15,7 @@ impl FeedClient {
 }
 
 impl FeedEventWatch for ClientFeedEventWatch {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<synd_client::Event, SyndApiError>> {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<client::Event, SyndApiError>> {
         async move { ClientFeedEventWatch::next_event(self).await }.boxed()
     }
 }

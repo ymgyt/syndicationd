@@ -7,7 +7,7 @@ use std::{
 #[cfg(unix)]
 use std::os::unix::fs::FileTypeExt;
 
-use synd_protocol::session::{OpenSessionErrorCode, OpenSessionErrorResponse, OpenSessionRequest};
+use protocol::session::{OpenSessionErrorCode, OpenSessionErrorResponse, OpenSessionRequest};
 use tokio::time::sleep;
 use tracing::{debug, info};
 
@@ -433,11 +433,11 @@ impl std::fmt::Debug for SessionAttempt {
 enum SessionOpenFailure {
     MissingEndpoint(Incompatible),
     Rejected(SessionOpenRejection),
-    Client(synd_client::SyndApiError),
+    Client(client::SyndApiError),
 }
 
 impl SessionOpenFailure {
-    fn from_error(placement: PlacementSpec, error: synd_client::SyndApiError) -> Self {
+    fn from_error(placement: PlacementSpec, error: client::SyndApiError) -> Self {
         if session_endpoint_missing(&error) {
             debug!(
                 runtime_endpoint = %placement.endpoint().path().display(),
@@ -447,12 +447,10 @@ impl SessionOpenFailure {
         }
 
         match error {
-            synd_client::SyndApiError::OpenSession(response) => {
-                Self::Rejected(SessionOpenRejection {
-                    placement,
-                    response,
-                })
-            }
+            client::SyndApiError::OpenSession(response) => Self::Rejected(SessionOpenRejection {
+                placement,
+                response,
+            }),
             error => Self::Client(error),
         }
     }
@@ -593,10 +591,10 @@ impl UnsupportedStartup {
 }
 
 #[cfg(unix)]
-fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<synd_client::Client> {
-    Ok(synd_client::Client::new_unix(
+fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<client::Client> {
+    Ok(client::Client::new_unix(
         placement.endpoint().path(),
-        synd_client::ClientOptions::new(
+        client::ClientOptions::new(
             config.client().request_timeout(),
             config.client().user_agent(),
         ),
@@ -604,7 +602,7 @@ fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<sy
 }
 
 #[cfg(not(unix))]
-fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<synd_client::Client> {
+fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<client::Client> {
     let _ = (config, placement);
 
     Err(Error::UnsupportedTransport {
@@ -711,10 +709,10 @@ async fn wait_stopped(placement: PlacementSpec, timeout: Duration) -> Result<Sto
     }
 }
 
-fn session_endpoint_missing(error: &synd_client::SyndApiError) -> bool {
+fn session_endpoint_missing(error: &client::SyndApiError) -> bool {
     matches!(
         error,
-        synd_client::SyndApiError::HttpStatus {
+        client::SyndApiError::HttpStatus {
             status,
             url: Some(url),
         } if status.as_u16() == 404 && url.path() == "/session/open"
@@ -821,7 +819,7 @@ mod tests {
     mod session_endpoint_missing {
         #[test]
         fn detects_open_404() {
-            let error = synd_client::SyndApiError::HttpStatus {
+            let error = client::SyndApiError::HttpStatus {
                 status: 404.try_into().unwrap(),
                 url: Some(url::Url::parse("http://localhost/session/open").unwrap()),
             };

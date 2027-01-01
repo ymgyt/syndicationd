@@ -4,8 +4,8 @@ use domain::{
     feed::FeedUrl,
     subscription::SubscriptionRequestId,
 };
+use feed::types::Time;
 use serde::Deserialize;
-use synd_feed::types::Time;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(from = "GraphqlEvent")]

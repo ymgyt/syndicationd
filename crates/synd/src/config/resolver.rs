@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use synd_stdx::fs::{FileSystem, fsimpl};
+use stdx::fs::{FileSystem, fsimpl};
 use thiserror::Error;
 use tracing::debug;
 
@@ -15,8 +15,8 @@ use crate::{
         file::{ConfigFile, ConfigFileError},
     },
 };
-use synd_term::keymap::{CompiledKeymaps, KeymapError};
-use synd_term::{
+use term::keymap::{CompiledKeymaps, KeymapError};
+use term::{
     config::Categories,
     ui::theme::{Palette, ThemeBackground},
 };

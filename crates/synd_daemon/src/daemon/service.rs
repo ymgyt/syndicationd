@@ -10,16 +10,16 @@ use std::{
 };
 
 #[cfg(test)]
-use synd_api::session::DaemonSessionLeasePolicy;
+use api::session::DaemonSessionLeasePolicy;
 #[cfg(unix)]
-use synd_api::session::{DaemonSessions, SessionIdIssuer};
-use synd_api::{
+use api::session::{DaemonSessions, SessionIdIssuer};
+use api::{
     serve::{self},
     session::DaemonSessionConfig,
     shutdown::Shutdown,
 };
 #[cfg(unix)]
-use synd_protocol::capability;
+use protocol::capability;
 
 #[cfg(unix)]
 use tokio::net::UnixListener;
@@ -117,7 +117,7 @@ impl Daemon {
         info!(
             reason = shutdown_status
                 .reason()
-                .map_or("unknown", synd_api::shutdown::ShutdownReason::as_str),
+                .map_or("unknown", api::shutdown::ShutdownReason::as_str),
             uptime_ms = started_at.elapsed().as_millis(),
             "Daemon stopped"
         );
@@ -316,8 +316,8 @@ mod tests {
         time::{Duration, Instant},
     };
 
-    use synd_api::session::DaemonSessionLeasePolicy;
-    use synd_protocol::session::SessionId;
+    use api::session::DaemonSessionLeasePolicy;
+    use protocol::session::SessionId;
     use tokio::sync::mpsc;
 
     use crate::{
@@ -546,7 +546,7 @@ mod tests {
                 let session = daemon.probe.runtime.acquire_session().await?;
                 assert_eq!(
                     session.available_capabilities(),
-                    &synd_protocol::capability::local_api_capabilities()
+                    &protocol::capability::local_api_capabilities()
                 );
                 session.close().await?;
 
@@ -561,7 +561,7 @@ mod tests {
             #[tokio::test]
             async fn rejects_missing() -> crate::Result<()> {
                 let tmp = tempfile::tempdir()?;
-                let missing_capabilities = synd_protocol::CapabilitySet::new(["test.missing"]);
+                let missing_capabilities = protocol::CapabilitySet::new(["test.missing"]);
                 let mut daemon = StartedDaemon::spawn_with_config(
                     tmp.path(),
                     StartedDaemonConfig::default().with_session_requirements(

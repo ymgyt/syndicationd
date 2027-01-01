@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use anyhow::Context as _;
-use synd_client::Client;
-use synd_daemon::{
+use client::Client;
+use daemon::{
     DaemonLaunchConfig, DaemonStatus, Runtime, RuntimeConfig, RuntimeDatabase, Session,
     ShutdownResult,
 };

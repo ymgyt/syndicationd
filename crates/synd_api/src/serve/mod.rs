@@ -69,7 +69,7 @@ pub async fn serve_unix(
         .route("/session/open", post(session::open))
         .route("/session/renew", post(session::renew))
         .route("/session/close", post(session::close))
-        .route(synd_protocol::daemon::STATUS_PATH, get(control::status))
+        .route(protocol::daemon::STATUS_PATH, get(control::status))
         .route("/daemon/shutdown", post(control::shutdown))
         .layer(Extension(sessions))
         .layer(Extension(shutdown));
@@ -139,7 +139,7 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> Router {
 
 mod control {
     use axum::{Extension, Json, http::StatusCode};
-    use synd_protocol::daemon::DaemonStatusResponse;
+    use protocol::daemon::DaemonStatusResponse;
 
     use crate::session::DaemonSessions;
     use crate::shutdown::{Shutdown, ShutdownReason};

@@ -1,12 +1,12 @@
 use std::{fmt::Display, ops::Deref, str::FromStr};
 
+use feed::types::Category;
 use octocrab::models::{self, activity::Subject};
 use ratatui::{
     style::{Color, Stylize},
     text::Span,
 };
 use serde::{Deserialize, Serialize};
-use synd_feed::types::Category;
 use tracing::warn;
 use url::Url;
 

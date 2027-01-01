@@ -1,5 +1,5 @@
 use crate::application::{ComponentId, component::Components};
-use synd_feed::types::Category;
+use feed::types::Category;
 use tuiframework::KeyAction;
 
 use crate::command::{Command, FilterCommand, FilterTarget, PromptAction};

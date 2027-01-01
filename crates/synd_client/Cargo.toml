@@ -13,11 +13,11 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-domain        = { workspace = true }
-synd-feed     = { workspace = true }
-synd-o11y     = { workspace = true }
-synd-protocol = { workspace = true }
-synd-registry = { workspace = true }
+domain   = { workspace = true }
+feed     = { workspace = true }
+o11y     = { workspace = true }
+protocol = { workspace = true }
+registry = { workspace = true }
 
 bon               = { workspace = true }
 futures-util      = { workspace = true, features = ["sink"] }
@@ -36,7 +36,7 @@ uuid              = { workspace = true, features = ["serde"] }
 webpki-roots      = { workspace = true }
 
 [features]
-jsonschema = ["dep:schemars", "synd-feed/jsonschema"]
+jsonschema = ["dep:schemars", "feed/jsonschema"]
 
 [lints]
 workspace = true

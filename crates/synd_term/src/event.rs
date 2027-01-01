@@ -4,10 +4,10 @@ use std::{
 };
 
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
-use synd_client::{FeedUrl, payload};
-use synd_feed::types::SubscriptionLabels;
-use synd_feed::types::{Category, Requirement};
-use synd_html::Article;
+use client::{FeedUrl, payload};
+use feed::types::SubscriptionLabels;
+use feed::types::{Category, Requirement};
+use html::Article;
 use url::Url;
 
 use crate::{
@@ -24,7 +24,7 @@ pub(crate) enum FeedsEvent {
         event: FeedRequestEvent,
     },
     Push {
-        event: synd_client::Event,
+        event: client::Event,
     },
 }
 

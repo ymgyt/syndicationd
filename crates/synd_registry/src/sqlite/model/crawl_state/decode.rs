@@ -1,4 +1,4 @@
-use synd_feed::feed::service::{FeedHttpStatus, FeedParseErrorKind};
+use feed::feed::service::{FeedHttpStatus, FeedParseErrorKind};
 
 use super::super::decode_fetch_failure_kind;
 use crate::{

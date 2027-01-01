@@ -14,7 +14,7 @@ use tokio::{task::JoinHandle, time::sleep};
 mod daemon_session {
     mod two_clients {
         use crate::DaemonSessionHarness;
-        use synd_protocol::{
+        use protocol::{
             capability,
             session::{CloseSessionRequest, OpenSessionRequest, RenewSessionRequest},
         };

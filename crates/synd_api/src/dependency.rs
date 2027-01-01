@@ -1,4 +1,4 @@
-pub use synd_registry::FeedRegistry as LiveFeedRegistry;
+pub use registry::FeedRegistry as LiveFeedRegistry;
 
 use crate::{monitor::Monitors, serve::ServeOptions};
 

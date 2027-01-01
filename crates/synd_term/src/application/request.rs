@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
+use client::{FeedUrl, SyndApiError, payload};
 use itertools::Itertools;
-use synd_client::{FeedUrl, SyndApiError, payload};
 
 use crate::{
     client::gh::GhError,

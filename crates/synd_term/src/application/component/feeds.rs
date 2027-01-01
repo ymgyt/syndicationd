@@ -1,4 +1,4 @@
-use synd_client::{FeedUrl, payload};
+use client::{FeedUrl, payload};
 use tuiframework::Component;
 
 use super::{Components, RenderContext, parse_website_url};
@@ -168,10 +168,10 @@ impl Component<Components> for FeedsComponent {
                     .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
             Event::Feeds(FeedsEvent::Push {
-                event: synd_client::Event::CrawlJobQueued { feed_url },
+                event: client::Event::CrawlJobQueued { feed_url },
             }) => self.subscription.mark_crawl_queued(feed_url),
             Event::Feeds(FeedsEvent::Push {
-                event: synd_client::Event::SubscriptionStateChanged(change),
+                event: client::Event::SubscriptionStateChanged(change),
             }) => match change.state {
                 payload::SubscriptionState::Subscribed { request_id, .. } => {
                     effects.operation(Operation::GetSubscription {

@@ -1,7 +1,7 @@
 use std::future::Future;
 
+use feed::feed::service::FeedParseError;
 use jiff::Timestamp;
-use synd_feed::feed::service::FeedParseError;
 use thiserror::Error;
 use tracing::warn;
 

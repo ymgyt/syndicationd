@@ -666,8 +666,8 @@ mod tests {
     #[tokio::test]
     async fn imported_publisher_id_matches_the_next_crawl() -> anyhow::Result<()> {
         use domain::{EntryId, FeedId, feed::FeedUrl};
+        use feed::feed::service::FeedService;
         use rusqlite::params;
-        use synd_feed::feed::service::FeedService;
 
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");

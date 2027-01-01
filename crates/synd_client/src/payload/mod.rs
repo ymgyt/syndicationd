@@ -14,6 +14,7 @@ pub use domain::{
 };
 pub use event::TimelineChangeEvent;
 pub use page::{Connection, PageInfo};
+pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, FeedDetails, GraphqlFeedType, InvalidPollingInterval,
     PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, ResponseCode, ResponseStatus,
@@ -21,7 +22,6 @@ pub use subscription::{
     SubscriptionConnection, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     UnsupportedFeedType,
 };
-pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use timeline::{
     CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta,
     SubscriptionMeta, Timeline, TimelineChange, TimelineChangesPayload, TimelineEntriesRequest,

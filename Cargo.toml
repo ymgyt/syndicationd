@@ -14,18 +14,18 @@ repository  = "https://github.com/ymgyt/syndicationd"
 version     = "0.4.0"
 
 [workspace.dependencies]
-domain        = { package = "synd-domain", path = "crates/synd_domain", version = "=0.4.0" }
-synd-api      = { path = "crates/synd_api", version = "=0.4.0" }
-synd-client   = { path = "crates/synd_client", version = "=0.4.0" }
-synd-daemon   = { path = "crates/synd_daemon", version = "=0.4.0" }
-synd-feed     = { path = "crates/synd_feed", version = "=0.4.0" }
-synd-html     = { path = "crates/synd_html", version = "=0.4.0" }
-synd-mcp      = { path = "crates/synd_mcp", version = "=0.4.0" }
-synd-o11y     = { path = "crates/synd_o11y", version = "=0.4.0" }
-synd-protocol = { path = "crates/synd_protocol", version = "=0.4.0" }
-synd-registry = { path = "crates/synd_registry", version = "=0.4.0" }
-synd-stdx     = { path = "crates/synd_stdx", version = "=0.4.0" }
-synd-term     = { path = "crates/synd_term", version = "=0.4.0" }
+api      = { package = "synd-api", path = "crates/synd_api", version = "=0.4.0" }
+client   = { package = "synd-client", path = "crates/synd_client", version = "=0.4.0" }
+daemon   = { package = "synd-daemon", path = "crates/synd_daemon", version = "=0.4.0" }
+domain   = { package = "synd-domain", path = "crates/synd_domain", version = "=0.4.0" }
+feed     = { package = "synd-feed", path = "crates/synd_feed", version = "=0.4.0" }
+html     = { package = "synd-html", path = "crates/synd_html", version = "=0.4.0" }
+mcp      = { package = "synd-mcp", path = "crates/synd_mcp", version = "=0.4.0" }
+o11y     = { package = "synd-o11y", path = "crates/synd_o11y", version = "=0.4.0" }
+protocol = { package = "synd-protocol", path = "crates/synd_protocol", version = "=0.4.0" }
+registry = { package = "synd-registry", path = "crates/synd_registry", version = "=0.4.0" }
+stdx     = { package = "synd-stdx", path = "crates/synd_stdx", version = "=0.4.0" }
+term     = { package = "synd-term", path = "crates/synd_term", version = "=0.4.0" }
 
 anyhow               = { version = "1.0.105", default-features = false, features = ["std"] }
 assert_cmd           = { version = "2.2.2" }

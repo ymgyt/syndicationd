@@ -1,7 +1,7 @@
 use graphql_client::Response;
+use o11y::opentelemetry::extension::OpenTelemetrySpanExt as _;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
-use synd_o11y::opentelemetry::extension::OpenTelemetrySpanExt as _;
 use tracing::{Span, debug};
 
 use super::Client;
@@ -65,10 +65,10 @@ impl Client {
             .build()
             .map_err(SyndApiError::BuildRequest)?;
 
-        synd_o11y::opentelemetry::http::inject_with_baggage(
+        o11y::opentelemetry::http::inject_with_baggage(
             &Span::current().context(),
             request.headers_mut(),
-            std::iter::once(synd_o11y::request_id_key_value()),
+            std::iter::once(o11y::request_id_key_value()),
         );
 
         debug!(url = request.url().as_str(), "Send request");

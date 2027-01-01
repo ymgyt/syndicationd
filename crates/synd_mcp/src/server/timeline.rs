@@ -1,10 +1,10 @@
-use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use synd_client::{
+use client::{
     Rfc3339Time,
     payload::{self, EntryId, Feed, TimelineEntriesRequest, TimelineId},
 };
+use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use super::{
     McpServer,

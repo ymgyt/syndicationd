@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use synd_protocol::{
+use protocol::{
     CapabilitySet,
     daemon::{DaemonIdleShutdownStatus, DaemonSessionStatus},
     session::{
@@ -349,7 +349,7 @@ mod tests {
         time::{Duration, Instant},
     };
 
-    use synd_protocol::{
+    use protocol::{
         CapabilitySet, capability,
         session::{
             CloseSessionErrorCode, CloseSessionRequest, OpenSessionRequest, RenewSessionErrorCode,

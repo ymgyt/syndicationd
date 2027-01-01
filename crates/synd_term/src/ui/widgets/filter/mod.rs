@@ -1,5 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
+use ::feed::types::{Category, Requirement};
 use itertools::Itertools;
 use ratatui::{
     buffer::Buffer,
@@ -8,7 +9,6 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, Padding, Widget},
 };
-use synd_feed::types::{Category, Requirement};
 
 use crate::{
     application::{Direction, Populate},

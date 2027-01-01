@@ -1,5 +1,10 @@
 use std::{borrow::Cow, ops::ControlFlow};
 
+use client::{
+    FeedUrl,
+    payload::{self, SubscriptionConnection},
+};
+use feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
 use indexmap::IndexMap;
 use itertools::Itertools;
 use ratatui::{
@@ -8,11 +13,6 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Cell, Padding, Row, Table as RatatuiTable, Widget},
 };
-use synd_client::{
-    FeedUrl,
-    payload::{self, SubscriptionConnection},
-};
-use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
 
 use crate::{
     application::Populate,

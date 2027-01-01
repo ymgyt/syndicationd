@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::Context as _;
+use html::{DefaultHtmlConverter, fetch::ArticleFetcher};
 use rmcp::{
     ServerHandler, ServiceExt as _,
     handler::server::router::tool::ToolRouter,
@@ -9,7 +10,6 @@ use rmcp::{
     tool_handler,
     transport::stdio,
 };
-use synd_html::{DefaultHtmlConverter, fetch::ArticleFetcher};
 
 use crate::session::McpSession;
 

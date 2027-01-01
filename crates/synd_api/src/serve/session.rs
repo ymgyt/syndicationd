@@ -3,7 +3,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use synd_protocol::session::{CloseSessionRequest, OpenSessionRequest, RenewSessionRequest};
+use protocol::session::{CloseSessionRequest, OpenSessionRequest, RenewSessionRequest};
 
 use crate::session::DaemonSessions;
 

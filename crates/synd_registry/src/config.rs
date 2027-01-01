@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use domain::subscription::{CrawlPolicy, PollingInterval, PollingPolicy};
-use synd_feed::feed::DEFAULT_POLLING_INTERVAL;
+use feed::feed::DEFAULT_POLLING_INTERVAL;
 
 use crate::crawl::worker::CrawlWorkerPoolConfig;
 

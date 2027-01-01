@@ -3,9 +3,9 @@ use domain::{
     feed::{FeedUrl, Generator, Link, Person},
     subscription::{SubscriptionId, SubscriptionRequestId},
 };
+use feed::types::{FeedType, SubscriptionLabels, Time};
+use registry::query::{Sort, SubscriptionSortKey};
 use serde::{Deserialize, Deserializer, Serialize};
-use synd_feed::types::{FeedType, SubscriptionLabels, Time};
-use synd_registry::query::{Sort, SubscriptionSortKey};
 
 use super::Connection;
 

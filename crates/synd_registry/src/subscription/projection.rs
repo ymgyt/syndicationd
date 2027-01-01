@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use synd_stdx::time::Clock;
+use stdx::time::Clock;
 
 use super::SubscriptionRequest;
 use crate::{

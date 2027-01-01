@@ -1,13 +1,13 @@
 use std::io;
 
 use clap::Args;
-use schemars::JsonSchema;
-use serde::Serialize;
-use synd_client::{
+use client::{
     Client, SyndApiError,
     payload::{PageInfo, Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
 };
-use synd_term::types::ExportedFeed;
+use schemars::JsonSchema;
+use serde::Serialize;
+use term::types::ExportedFeed;
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
 

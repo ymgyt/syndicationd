@@ -14,10 +14,10 @@ name    = "synd-term"
 version.workspace = true
 
 [dependencies]
-synd-client  = { workspace = true }
-synd-feed    = { workspace = true, features = ["jsonschema"] }
-synd-html    = { workspace = true }
-synd-stdx    = { workspace = true, features = ["humantime"] }
+client = { workspace = true }
+feed   = { workspace = true, features = ["jsonschema"] }
+html   = { workspace = true }
+stdx   = { workspace = true, features = ["humantime"] }
 
 anyhow               = { workspace = true }
 edit                 = "0.1.5"

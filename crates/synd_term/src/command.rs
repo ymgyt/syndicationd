@@ -1,6 +1,6 @@
+use client::{FeedUrl, payload};
+use feed::types::Category;
 use std::fmt::Display;
-use synd_client::{FeedUrl, payload};
-use synd_feed::types::Category;
 
 use crate::{
     application::{ComponentId, Direction},

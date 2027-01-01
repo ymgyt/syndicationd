@@ -1,11 +1,11 @@
 use std::io::{self, Write as _};
 
 use clap::{Args, Subcommand};
-use synd_client::{
+use client::{
     FeedUrl,
     payload::{SubscribeFeedInput, SubscribeOutcome, UnsubscribeDisposition},
 };
-use synd_feed::types::{Category, Requirement, SubscriptionLabels};
+use feed::types::{Category, Requirement, SubscriptionLabels};
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
 

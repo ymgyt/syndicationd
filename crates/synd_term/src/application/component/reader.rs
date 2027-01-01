@@ -2,12 +2,12 @@ use super::Components;
 use std::{cell::RefCell, sync::Arc};
 use tuiframework::Component;
 
+use html::Article;
 use ratatui::{
     layout::{Constraint, Layout},
     text::Line,
     widgets::{Paragraph, Widget as _, Wrap},
 };
-use synd_html::Article;
 use url::Url;
 
 use super::RenderContext;

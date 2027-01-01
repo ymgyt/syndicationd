@@ -1,11 +1,11 @@
-use synd_o11y::health_check::Health;
-use synd_protocol::daemon::DaemonStatusResponse;
+use o11y::health_check::Health;
+use protocol::daemon::DaemonStatusResponse;
 
 use super::Client;
 use crate::SyndApiError;
 
 const HEALTH_CHECK_PATH: &str = "/health";
-const DAEMON_STATUS_PATH: &str = synd_protocol::daemon::STATUS_PATH;
+const DAEMON_STATUS_PATH: &str = protocol::daemon::STATUS_PATH;
 const DAEMON_SHUTDOWN_PATH: &str = "/daemon/shutdown";
 
 impl Client {

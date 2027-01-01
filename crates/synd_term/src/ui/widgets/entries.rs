@@ -1,15 +1,15 @@
 use std::borrow::Cow;
 
+use client::{
+    FeedUrl,
+    payload::{self, EntryCategory},
+};
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
     style::Stylize,
     text::{Line, Span, Text},
     widgets::{Block, BorderType, Borders, Cell, Padding, Paragraph, Row, Widget, Wrap},
-};
-use synd_client::{
-    FeedUrl,
-    payload::{self, EntryCategory},
 };
 
 use crate::{

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use synd_protocol::daemon::DaemonSessionStatus;
+use protocol::daemon::DaemonSessionStatus;
 
 use crate::placement::PlacementSpec;
 

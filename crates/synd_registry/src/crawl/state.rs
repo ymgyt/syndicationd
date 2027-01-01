@@ -1,10 +1,10 @@
 use std::fmt;
 
 use domain::feed::FeedUrl;
-use jiff::Timestamp;
-use synd_feed::feed::service::{
+use feed::feed::service::{
     FeedConditionalFetch, FeedFetchFailureKind, FeedHttpStatus, FeedParseErrorKind,
 };
+use jiff::Timestamp;
 
 /// Observation: what crawling has learned about one URL — the summary of
 /// the last crawl plus the conditional-fetch context for the next one.

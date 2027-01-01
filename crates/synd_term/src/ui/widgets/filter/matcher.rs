@@ -1,4 +1,4 @@
-use synd_client::payload;
+use client::payload;
 
 use crate::{
     matcher::Matcher,

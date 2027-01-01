@@ -1,6 +1,6 @@
 use std::{path::PathBuf, process::ExitStatus};
 
-use synd_protocol::CapabilitySet;
+use protocol::CapabilitySet;
 
 use thiserror::Error;
 
@@ -14,13 +14,13 @@ pub enum Error {
     Io(#[from] std::io::Error),
 
     #[error(transparent)]
-    RegistryDb(#[from] synd_registry::RegistryDbError),
+    RegistryDb(#[from] registry::RegistryDbError),
 
     #[error(transparent)]
-    Api(Box<synd_client::SyndApiError>),
+    Api(Box<client::SyndApiError>),
 
     #[error(transparent)]
-    RuntimeApi(Box<synd_api::Error>),
+    RuntimeApi(Box<api::Error>),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
@@ -91,7 +91,7 @@ pub enum Error {
         endpoint: PathBuf,
         suggestion: String,
         #[source]
-        source: Box<synd_client::SyndApiError>,
+        source: Box<client::SyndApiError>,
     },
 
     #[error("timed out stopping incompatible runtime daemon at {}; {suggestion}", endpoint.display())]
@@ -101,14 +101,14 @@ pub enum Error {
     },
 }
 
-impl From<synd_client::SyndApiError> for Error {
-    fn from(source: synd_client::SyndApiError) -> Self {
+impl From<client::SyndApiError> for Error {
+    fn from(source: client::SyndApiError) -> Self {
         Self::Api(Box::new(source))
     }
 }
 
-impl From<synd_api::Error> for Error {
-    fn from(source: synd_api::Error) -> Self {
+impl From<api::Error> for Error {
+    fn from(source: api::Error) -> Self {
         Self::RuntimeApi(Box::new(source))
     }
 }

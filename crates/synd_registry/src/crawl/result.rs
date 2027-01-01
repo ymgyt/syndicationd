@@ -1,8 +1,8 @@
 use domain::feed::FeedUrl;
-use jiff::Timestamp;
-use synd_feed::feed::service::{
+use feed::feed::service::{
     FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus,
 };
+use jiff::Timestamp;
 
 use super::{blob::BlobRef, job::CrawlJobId};
 

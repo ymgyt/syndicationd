@@ -1,5 +1,5 @@
+use feed::feed::service::FeedConditionalFetch;
 use jiff::Timestamp;
-use synd_feed::feed::service::FeedConditionalFetch;
 use toasty::{Model, schema::QueryMany, stmt::in_list};
 
 use self::decode::{decode_error, decode_health, decode_http_status};

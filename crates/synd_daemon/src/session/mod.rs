@@ -1,25 +1,25 @@
 use std::time::Duration;
 
 use crate::{CapabilitySet, Result};
-#[cfg(test)]
-pub(crate) use renewal::SessionRenewalObserver;
-use renewal::{SessionLeaseRenewal, SessionLeaseRenewalHandle, SessionRenewalSchedule};
-use synd_protocol::{
+use protocol::{
     capability,
     session::{CloseSessionRequest, RenewSessionRequest, SessionId, SessionLease},
 };
+#[cfg(test)]
+pub(crate) use renewal::SessionRenewalObserver;
+use renewal::{SessionLeaseRenewal, SessionLeaseRenewalHandle, SessionRenewalSchedule};
 
 mod renewal;
 
 pub struct Session {
-    client: synd_client::Client,
+    client: client::Client,
     available_capabilities: CapabilitySet,
     handle: Handle,
 }
 
 impl Session {
     pub fn new(
-        client: synd_client::Client,
+        client: client::Client,
         available_capabilities: CapabilitySet,
         handle: Handle,
     ) -> Self {
@@ -30,7 +30,7 @@ impl Session {
         }
     }
 
-    pub fn client(&self) -> &synd_client::Client {
+    pub fn client(&self) -> &client::Client {
         &self.client
     }
 
@@ -73,7 +73,7 @@ impl Handle {
 
     #[cfg(not(test))]
     pub(crate) fn daemon(
-        client: synd_client::Client,
+        client: client::Client,
         session_id: SessionId,
         lease: SessionLease,
     ) -> Self {
@@ -86,7 +86,7 @@ impl Handle {
 
     #[cfg(test)]
     pub(crate) fn daemon(
-        client: synd_client::Client,
+        client: client::Client,
         session_id: SessionId,
         lease: SessionLease,
         renewal_observer: Option<SessionRenewalObserver>,
@@ -111,14 +111,14 @@ impl Handle {
 
 /// Client-side handle used to close an accepted daemon session.
 struct DaemonSessionHandle {
-    client: synd_client::Client,
+    client: client::Client,
     session_id: SessionId,
     renewal: SessionLeaseRenewalHandle,
 }
 
 impl DaemonSessionHandle {
     #[cfg(not(test))]
-    fn new(client: synd_client::Client, session_id: SessionId, lease: SessionLease) -> Self {
+    fn new(client: client::Client, session_id: SessionId, lease: SessionLease) -> Self {
         let renewal = {
             let schedule = SessionRenewalSchedule::from_lease(lease);
             SessionLeaseRenewal::new(client.clone(), session_id.clone(), schedule).spawn()
@@ -133,7 +133,7 @@ impl DaemonSessionHandle {
 
     #[cfg(test)]
     fn new(
-        client: synd_client::Client,
+        client: client::Client,
         session_id: SessionId,
         lease: SessionLease,
         renewal_observer: Option<SessionRenewalObserver>,

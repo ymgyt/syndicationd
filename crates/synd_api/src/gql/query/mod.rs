@@ -7,10 +7,10 @@ use async_graphql::{
 };
 use domain::subscription::{Subscription, SubscriptionId};
 use domain::timeline::{Timeline, TimelineId};
-use serde::{Serialize, de::DeserializeOwned};
-use synd_registry::query::{
+use registry::query::{
     Pagination, SubscriptionCursor, SubscriptionsQuery, TimelineCursor, TimelinesQuery,
 };
+use serde::{Serialize, de::DeserializeOwned};
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 

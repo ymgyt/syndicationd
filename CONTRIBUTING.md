@@ -29,13 +29,13 @@ lock, starts or replaces the singleton daemon when needed, connects over the
 platform runtime endpoint, and opens/closes protocol sessions. Platform-specific
 placement and transport details should stay behind the `Runtime`/`Session` API.
 
-A successful session gives the application a configured `synd_client::Client`.
+A successful session gives the application a configured `client::Client`.
 The TUI and runtime-backed CLI commands use that client to talk to the local API;
 they should not start local API services or manage runtime sessions directly.
 
 `synd_api` owns the daemon's API surface. It implements session endpoints and the
 GraphQL/local API used by `synd_client`. Registry behavior stays in
-`synd_registry`, with SQLite storage implemented in `synd_registry::sqlite`.
+`synd_registry`, with SQLite storage implemented in `registry::sqlite`.
 
 `synd_protocol` owns the small wire contracts shared by the client, API server,
 and runtime daemon. Put session-open/session-close payloads, capability
@@ -43,6 +43,10 @@ negotiation, and other cross-process protocol contracts here instead of in
 `synd_client` or `synd_api`.
 
 ### Workspace Packages
+
+Workspace dependencies omit the `synd-` prefix in Rust paths. For example,
+`synd-client` is imported as `client`. If a local module has the same name,
+use an absolute path such as `::feed::types` for the dependency.
 
 | Package             | Description                                                       |
 | ---                 | ---                                                               |

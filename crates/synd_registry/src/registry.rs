@@ -5,8 +5,8 @@ use domain::{
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
-use synd_feed::feed::service::FeedService;
-use synd_stdx::time::{Clock, SystemClock};
+use feed::feed::service::FeedService;
+use stdx::time::{Clock, SystemClock};
 use tokio_util::sync::CancellationToken;
 
 use crate::{

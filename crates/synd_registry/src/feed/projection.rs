@@ -1,6 +1,6 @@
 use domain::entity::Update;
+use feed::feed::service::FeedService;
 use jiff::Timestamp;
-use synd_feed::feed::service::FeedService;
 
 use crate::{
     journal::{

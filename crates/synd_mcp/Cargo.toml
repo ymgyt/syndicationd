@@ -13,9 +13,9 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-synd-client  = { workspace = true, features = ["jsonschema"] }
-synd-daemon  = { workspace = true }
-synd-html    = { workspace = true }
+client = { workspace = true, features = ["jsonschema"] }
+daemon = { workspace = true }
+html   = { workspace = true }
 
 anyhow    = { workspace = true }
 rmcp      = { workspace = true }

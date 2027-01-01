@@ -1,5 +1,5 @@
+use client::payload;
 use itertools::Itertools;
-use synd_client::payload;
 use tracing::debug;
 use tuiframework::Component;
 use url::Url;
@@ -252,7 +252,7 @@ impl Component<Components> for EntriesComponent {
         match event {
             Event::ApiAccessReady => effects.operation(self.open_initial_timeline()),
             Event::Feeds(FeedsEvent::Push {
-                event: synd_client::Event::EventsReady,
+                event: client::Event::EventsReady,
             }) => effects.operations(self.refresh_timeline()),
             Event::FeedFilterChanged {
                 requirement,
@@ -265,7 +265,7 @@ impl Component<Components> for EntriesComponent {
                 self.apply_feed_request(event, effects);
             }
             Event::Feeds(FeedsEvent::Push {
-                event: synd_client::Event::TimelineChanged(event),
+                event: client::Event::TimelineChanged(event),
             }) => {
                 debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline changed");
                 if let (Some(active), Some(ids)) =

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use domain::subscription::{CrawlPolicy, SubscriptionAttrs};
-use synd_stdx::time::Clock;
+use stdx::time::Clock;
 
 use super::{SubscribeOutcome, SubscriptionReject, SubscriptionRequest};
 use crate::{

@@ -1,5 +1,6 @@
 use std::num::NonZeroUsize;
 
+use ::feed::types;
 use async_graphql::{
     Context, Enum, ID, Object,
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields, OpaqueCursor},
@@ -9,8 +10,7 @@ use domain::{
     feed::{self, Feed, FeedUrl, entry::Entry},
     subscription::Subscription,
 };
-use synd_feed::types;
-use synd_registry::query::{
+use registry::query::{
     EntryCursor, FeedEntries, FeedEntriesCondition, FeedEntriesQuery, Pagination,
 };
 
@@ -236,7 +236,7 @@ mod tests {
         Entry, EntryId, FeedId,
         feed::entry::{EntryContext, EntryInner, OrderTime},
     };
-    use synd_registry::query::{EntryCursor, FeedEntries, TimelineEntries};
+    use registry::query::{EntryCursor, FeedEntries, TimelineEntries};
 
     use super::{FeedEntriesConnection, Gql, decode_cursor};
 

@@ -1,6 +1,6 @@
+use client::payload::{Connection, PageInfo};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use synd_client::payload::{Connection, PageInfo};
 
 use crate::error::ToolError;
 

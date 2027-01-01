@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures_util::Stream;
-use synd_html::HtmlConverter;
+use html::HtmlConverter;
 use tuiframework::{Driver, DriverContext, driver::DriverMessage};
 
 use crate::{

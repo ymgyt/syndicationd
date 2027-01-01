@@ -1,7 +1,7 @@
 use std::io::{self, IsTerminal as _};
 
 use anyhow::{Context as _, ensure};
-use synd_term::{
+use term::{
     application::{Application, ApplicationBuilder, Cache, Config, Features, FeedClient},
     client::gh::GhClient,
     config::Categories,

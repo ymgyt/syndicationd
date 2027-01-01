@@ -1,15 +1,15 @@
 use async_graphql::{Enum, InputObject};
-use synd_registry::query::Sort;
+use registry::query::Sort;
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "synd_registry::query::SortDirection")]
+#[graphql(remote = "registry::query::SortDirection")]
 enum SortDirection {
     Asc,
     Desc,
 }
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "synd_registry::query::SubscriptionSortKey")]
+#[graphql(remote = "registry::query::SubscriptionSortKey")]
 enum SubscriptionSortKey {
     SubscribedAt,
 }
@@ -20,7 +20,7 @@ pub(super) struct SubscriptionSortInput {
     direction: SortDirection,
 }
 
-impl From<SubscriptionSortInput> for Sort<synd_registry::query::SubscriptionSortKey> {
+impl From<SubscriptionSortInput> for Sort<registry::query::SubscriptionSortKey> {
     fn from(input: SubscriptionSortInput) -> Self {
         Self {
             key: input.key.into(),
@@ -30,7 +30,7 @@ impl From<SubscriptionSortInput> for Sort<synd_registry::query::SubscriptionSort
 }
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "synd_registry::query::EntrySortKey")]
+#[graphql(remote = "registry::query::EntrySortKey")]
 enum EntrySortKey {
     OrderTime,
 }
@@ -41,7 +41,7 @@ pub(in crate::gql) struct EntrySortInput {
     direction: SortDirection,
 }
 
-impl From<EntrySortInput> for Sort<synd_registry::query::EntrySortKey> {
+impl From<EntrySortInput> for Sort<registry::query::EntrySortKey> {
     fn from(input: EntrySortInput) -> Self {
         Self {
             key: input.key.into(),
@@ -51,7 +51,7 @@ impl From<EntrySortInput> for Sort<synd_registry::query::EntrySortKey> {
 }
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "synd_registry::query::TimelineSortKey")]
+#[graphql(remote = "registry::query::TimelineSortKey")]
 enum TimelineSortKey {
     Name,
 }
@@ -62,7 +62,7 @@ pub(super) struct TimelineSortInput {
     direction: SortDirection,
 }
 
-impl From<TimelineSortInput> for Sort<synd_registry::query::TimelineSortKey> {
+impl From<TimelineSortInput> for Sort<registry::query::TimelineSortKey> {
     fn from(input: TimelineSortInput) -> Self {
         Self {
             key: input.key.into(),

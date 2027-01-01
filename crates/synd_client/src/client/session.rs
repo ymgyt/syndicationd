@@ -1,12 +1,12 @@
 use std::fmt::Debug;
 
-use reqwest::StatusCode;
-use serde::{Serialize, de::DeserializeOwned};
-use synd_protocol::session::{
+use protocol::session::{
     CloseSessionErrorResponse, CloseSessionRequest, CloseSessionResponse, OpenSessionErrorResponse,
     OpenSessionRequest, OpenSessionResponse, RenewSessionErrorResponse, RenewSessionRequest,
     RenewSessionResponse,
 };
+use reqwest::StatusCode;
+use serde::{Serialize, de::DeserializeOwned};
 
 use super::Client;
 use crate::SyndApiError;

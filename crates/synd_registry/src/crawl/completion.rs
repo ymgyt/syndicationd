@@ -1,7 +1,7 @@
 use std::time::Duration;
 
+use feed::feed::service::{FeedConditionalFetch, FeedService};
 use jiff::{Timestamp, fmt::rfc2822};
-use synd_feed::feed::service::{FeedConditionalFetch, FeedService};
 
 use super::{
     result::{CrawlOutcome, CrawlResponse, CrawlResult},

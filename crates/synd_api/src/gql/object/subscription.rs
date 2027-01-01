@@ -8,8 +8,8 @@ use domain::{
     labels::Labels,
     subscription::{CrawlPolicy, PollingPolicy, Subscription},
 };
-use synd_feed::types::Time;
-use synd_registry::query::{SubscriptionCursor, Subscriptions};
+use feed::types::Time;
+use registry::query::{SubscriptionCursor, Subscriptions};
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 

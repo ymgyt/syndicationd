@@ -1,7 +1,7 @@
 use std::{future::Future, sync::Arc};
 
 use jiff::Timestamp;
-use synd_stdx::time::Clock;
+use stdx::time::Clock;
 
 use crate::journal::{EventInterests, EventWorker, Reaction, Trigger, WorkerId, WorkerResult};
 

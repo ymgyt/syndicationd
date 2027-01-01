@@ -5,7 +5,7 @@ use std::{
 };
 
 use serde::{Serialize, de::DeserializeOwned};
-use synd_stdx::fs::{FileSystem, fsimpl};
+use stdx::fs::{FileSystem, fsimpl};
 use thiserror::Error;
 
 use crate::{config, ui::widgets::gh_notifications::GhNotificationFilterOptions};

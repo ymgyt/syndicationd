@@ -1,5 +1,5 @@
+use feed::feed::service::{FeedConditionalFetch, FeedFetchFailure, FeedHttpStatus};
 use jiff::Timestamp;
-use synd_feed::feed::service::{FeedConditionalFetch, FeedFetchFailure, FeedHttpStatus};
 use toasty::{Deferred, Embed, Model};
 
 use super::{crawl_request::CrawlRequestId, decode_fetch_failure_kind};

@@ -1,7 +1,7 @@
 use jiff::tz::TimeZone;
 use jiff_humanize::Humanizer;
 
-pub type Time = synd_feed::types::Time;
+pub type Time = feed::types::Time;
 
 pub trait TimeExt {
     fn local_ymd(&self) -> String;

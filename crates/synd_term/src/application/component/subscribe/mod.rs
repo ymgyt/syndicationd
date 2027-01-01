@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use synd_client::FeedUrl;
+use client::FeedUrl;
 use tuiframework::Component;
 
 use super::{Components, RenderContext};

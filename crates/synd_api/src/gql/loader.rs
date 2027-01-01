@@ -6,7 +6,7 @@ use domain::{
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
-use synd_registry::query::{
+use registry::query::{
     FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
     TimelineEntriesQuery, Timelines, TimelinesQuery,
 };

@@ -1,9 +1,9 @@
+use ::feed::types::Time;
 use async_graphql::{Context, ID, Object, Result, dataloader::DataLoader};
 use domain::feed::{
     self, Feed,
     entry::{Category, Content, Entry},
 };
-use synd_feed::types::Time;
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 

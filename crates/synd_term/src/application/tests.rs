@@ -5,8 +5,8 @@ use crate::{
     types::Time,
     ui::theme::Theme,
 };
+use client::payload::SubscriptionId;
 use std::sync::Arc;
-use synd_client::payload::SubscriptionId;
 
 type Compositor = tuiframework::testing::TestScreen<Components>;
 fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
@@ -62,14 +62,14 @@ fn rotating_the_palette_preserves_the_transparent_background() {
 
 #[test]
 fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
-    use synd_client::payload::{TimelineChangeEvent, TimelineId};
+    use client::payload::{TimelineChangeEvent, TimelineId};
 
     let mut compositor = new_compositor(Config::default());
     let active = TimelineId::from_u128(1);
     let other = TimelineId::from_u128(2);
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Push {
-            event: synd_client::Event::TimelineChanged(TimelineChangeEvent {
+            event: client::Event::TimelineChanged(TimelineChangeEvent {
                 changed_at: Time::UNIX_EPOCH,
                 affected_timeline_ids: ids,
             }),
@@ -119,7 +119,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
 
     // A reconnect while catching up must check once more for changes missed in the gap.
     let ready = Event::Feeds(FeedsEvent::Push {
-        event: synd_client::Event::EventsReady,
+        event: client::Event::EventsReady,
     });
     assert!(compositor.apply_event(&ready).operations.is_empty());
     assert!(matches!(
@@ -624,7 +624,7 @@ fn only_the_current_subscription_failure_reaches_the_activity_line() {
             request_id,
             kind,
             result: Err(RequestError::SyndApi(
-                synd_client::SyndApiError::UnexpectedResponse {
+                client::SyndApiError::UnexpectedResponse {
                     context: "page failed",
                 },
             )),
@@ -789,7 +789,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
         2,
         input.url.clone(),
         Err(RequestError::SyndApi(
-            synd_client::SyndApiError::UnexpectedResponse {
+            client::SyndApiError::UnexpectedResponse {
                 context: "try again",
             },
         )),
@@ -873,8 +873,8 @@ fn narrow_subscribe_keeps_the_invalid_label_and_its_error_together() {
 #[test]
 fn edit_removes_category_and_preserves_other_labels_and_manual_polling() {
     use crate::test_support::screen::Screen;
+    use client::payload::{CrawlPolicyInput, PollingPolicyInput};
     use ratatui::{Terminal, backend::TestBackend};
-    use synd_client::payload::{CrawlPolicyInput, PollingPolicyInput};
 
     let mut compositor = new_compositor(Config::default());
     let fetch = compositor.apply_terminal_event(&key!(tab)).operations;
@@ -973,7 +973,7 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
         4,
         original,
         Err(crate::application::RequestError::SyndApi(
-            synd_client::SyndApiError::UnexpectedResponse {
+            client::SyndApiError::UnexpectedResponse {
                 context: "try again",
             },
         )),

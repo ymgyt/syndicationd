@@ -2,7 +2,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use synd_protocol::session::{RenewSessionRequest, SessionId, SessionLease};
+use protocol::session::{RenewSessionRequest, SessionId, SessionLease};
 #[cfg(test)]
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -12,7 +12,7 @@ const MIN_RENEWAL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Client-side controller that keeps a daemon session lease alive.
 pub(super) struct SessionLeaseRenewal {
-    client: synd_client::Client,
+    client: client::Client,
     session_id: SessionId,
     schedule: SessionRenewalSchedule,
     #[cfg(test)]
@@ -22,7 +22,7 @@ pub(super) struct SessionLeaseRenewal {
 impl SessionLeaseRenewal {
     #[cfg(not(test))]
     pub(super) fn new(
-        client: synd_client::Client,
+        client: client::Client,
         session_id: SessionId,
         schedule: SessionRenewalSchedule,
     ) -> Self {
@@ -35,7 +35,7 @@ impl SessionLeaseRenewal {
 
     #[cfg(test)]
     pub(super) fn new(
-        client: synd_client::Client,
+        client: client::Client,
         session_id: SessionId,
         schedule: SessionRenewalSchedule,
         observer: Option<SessionRenewalObserver>,
@@ -174,7 +174,7 @@ impl SessionRenewalSchedule {
 mod tests {
     use std::time::Duration;
 
-    use synd_protocol::session::SessionLease;
+    use protocol::session::SessionLease;
 
     use super::{MIN_RENEWAL_INTERVAL, SessionRenewalSchedule};
 

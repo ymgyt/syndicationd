@@ -11,14 +11,14 @@ use std::{
 
 use anyhow::Context as _;
 use clap::Args;
-use either::Either;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use synd_client::{
+use client::{
     Client, SyndApiError,
     payload::{SubscribeFeedInput, SubscribeFeedPayload},
 };
-use synd_term::{types::ExportedFeed, ui};
+use either::Either;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use term::{types::ExportedFeed, ui};
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
 
@@ -170,8 +170,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use synd_client::FeedUrl;
-    use synd_feed::types::SubscriptionLabels;
+    use client::FeedUrl;
+    use feed::types::SubscriptionLabels;
 
     #[tokio::test]
     async fn import_feeds_reports_success_and_failure() {
@@ -226,23 +226,23 @@ mod tests {
             prev = Some(now);
             match input.url.as_str() {
                 "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
-                    status: synd_client::payload::ResponseStatus {
-                        code: synd_client::payload::ResponseCode::Ok,
+                    status: client::payload::ResponseStatus {
+                        code: client::payload::ResponseCode::Ok,
                     },
                     url: url_ok1.clone(),
-                    outcome: synd_client::payload::SubscribeOutcome::Requested {
-                        request_id: synd_client::payload::SubscriptionRequestId::generate(),
-                        requested_at: synd_feed::types::Time::UNIX_EPOCH,
+                    outcome: client::payload::SubscribeOutcome::Requested {
+                        request_id: client::payload::SubscriptionRequestId::generate(),
+                        requested_at: feed::types::Time::UNIX_EPOCH,
                     },
                 }),
                 "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
-                    status: synd_client::payload::ResponseStatus {
-                        code: synd_client::payload::ResponseCode::Ok,
+                    status: client::payload::ResponseStatus {
+                        code: client::payload::ResponseCode::Ok,
                     },
                     url: url_ok2.clone(),
-                    outcome: synd_client::payload::SubscribeOutcome::Requested {
-                        request_id: synd_client::payload::SubscriptionRequestId::generate(),
-                        requested_at: synd_feed::types::Time::UNIX_EPOCH,
+                    outcome: client::payload::SubscribeOutcome::Requested {
+                        request_id: client::payload::SubscriptionRequestId::generate(),
+                        requested_at: feed::types::Time::UNIX_EPOCH,
                     },
                 }),
                 "https://err_unavailable.ymgyt.io/feed.xml" => {

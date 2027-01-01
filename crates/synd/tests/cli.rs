@@ -26,7 +26,7 @@ fn redirected_terminal_leaves_the_database_runtime_and_filter_cache_untouched() 
     let runtime = root.join("daemon");
     std::fs::write(&config, "").unwrap();
     std::fs::create_dir(&cache).unwrap();
-    let settings = cache.join(synd_term::config::cache::GH_NOTIFICATION_FILTER_OPTION_FILE);
+    let settings = cache.join(term::config::cache::GH_NOTIFICATION_FILTER_OPTION_FILE);
     std::fs::write(&settings, "preserve the original contents").unwrap();
 
     let output = command(root)

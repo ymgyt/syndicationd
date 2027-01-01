@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use synd_client::payload;
-use synd_feed::types::Category;
+use client::payload;
+use feed::types::Category;
 
 use crate::{
     application::Populate,

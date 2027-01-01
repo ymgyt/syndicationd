@@ -14,14 +14,14 @@ name    = "synd"
 version.workspace = true
 
 [dependencies]
-synd-client      = { workspace = true }
-synd-daemon      = { workspace = true }
-synd-feed        = { workspace = true }
-synd-mcp         = { workspace = true }
-synd-o11y        = { workspace = true }
-synd-registry    = { workspace = true }
-synd-stdx        = { workspace = true, features = ["humantime"] }
-synd-term        = { workspace = true }
+client   = { workspace = true }
+daemon   = { workspace = true }
+feed     = { workspace = true }
+mcp      = { workspace = true }
+o11y     = { workspace = true }
+registry = { workspace = true }
+stdx     = { workspace = true, features = ["humantime"] }
+term     = { workspace = true }
 
 anyhow             = { workspace = true }
 clap               = { workspace = true, features = ["derive", "string", "color", "suggestions", "wrap_help", "env", "std"] }
@@ -40,7 +40,7 @@ tracing-subscriber = { workspace = true }
 update-informer    = { version = "1.4.0", default-features = false, features = ["crates", "reqwest", "rustls"] }
 
 [features]
-integration = ["synd-term/integration"]
+integration = ["term/integration"]
 
 [dev-dependencies]
 assert_cmd = { workspace = true }

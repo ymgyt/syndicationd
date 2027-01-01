@@ -143,7 +143,7 @@ fn retry_backoff(failure_streak: u64) -> Duration {
 mod tests {
     use std::time::Duration;
 
-    use synd_feed::feed::service::{FeedConditionalFetch, FeedParseErrorKind};
+    use feed::feed::service::{FeedConditionalFetch, FeedParseErrorKind};
 
     use super::*;
     use crate::crawl::state::{CrawlHealth, CrawlStateError, FailureStreak, LastCrawlResult};

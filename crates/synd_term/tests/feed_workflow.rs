@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
+use client::{SyndApiError, payload};
+use html::HtmlConverter;
 use serde_json::json;
-use synd_client::{SyndApiError, payload};
-use synd_html::HtmlConverter;
 use synd_term::{
     application::{
         Application, Cache, Config, Features,
@@ -106,7 +106,7 @@ async fn reader_passes_the_final_url_to_the_converter_and_displays_its_error() {
         response::{Html, Redirect},
         routing::get,
     };
-    use synd_html::{Article, ArticleRequest, HtmlConvError};
+    use html::{Article, ArticleRequest, HtmlConvError};
     use tokio::net::TcpListener;
 
     struct FailingConverter;

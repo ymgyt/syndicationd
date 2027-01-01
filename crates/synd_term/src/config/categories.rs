@@ -1,9 +1,9 @@
 use std::{collections::HashMap, path::Path};
 
 use anyhow::Context;
+use feed::types::Category;
 use ratatui::style::Color;
 use serde::{Deserialize, Serialize};
-use synd_feed::types::Category;
 
 #[derive(Clone, Deserialize, Debug)]
 pub struct Categories {

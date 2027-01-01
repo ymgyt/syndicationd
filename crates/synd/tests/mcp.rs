@@ -3,12 +3,12 @@
 use std::{path::Path, process::Stdio, time::Duration};
 
 use anyhow::{Context as _, ensure};
-use serde_json::{Value, json};
-use synd_client::{
+use client::{
     Client, Event,
     payload::{CreateTimelineInput, TimelineChange, TimelineEntriesRequest, TimelineId},
 };
-use synd_daemon::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
+use daemon::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
+use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines},
     net::TcpListener,

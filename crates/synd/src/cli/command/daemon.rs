@@ -1,12 +1,12 @@
 use std::{io, path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
-use serde::Serialize;
-use synd_daemon::{
+use daemon::{
     Daemon, DaemonConfig, DaemonIdleShutdownStatus, DaemonSessionStatus, DaemonState, DaemonStatus,
     RuntimeDatabase,
 };
-use synd_stdx::time::humantime::{HumanDuration, parse_duration};
+use serde::Serialize;
+use stdx::time::humantime::{HumanDuration, parse_duration};
 
 use crate::{
     cli::OutputFormat,

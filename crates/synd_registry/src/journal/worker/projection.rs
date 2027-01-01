@@ -1,6 +1,6 @@
 use std::{future::Future, sync::Arc};
 
-use synd_stdx::time::Clock;
+use stdx::time::Clock;
 use tracing::debug;
 
 use super::{EventWorker, ReadInputBatch, Trigger, WorkerId, WorkerResult};

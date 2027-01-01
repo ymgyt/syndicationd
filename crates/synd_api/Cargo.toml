@@ -13,11 +13,11 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-domain        = { workspace = true }
-synd-feed        = { workspace = true, features = ["graphql"] }
-synd-o11y        = { workspace = true }
-synd-protocol    = { workspace = true }
-synd-registry    = { workspace = true }
+domain   = { workspace = true }
+feed     = { workspace = true, features = ["graphql"] }
+o11y     = { workspace = true }
+protocol = { workspace = true }
+registry = { workspace = true }
 
 async-graphql      = { workspace = true, features = ["dataloader", "tracing"] }
 async-graphql-axum = { version = "7.2.1" }
@@ -39,7 +39,7 @@ thiserror          = { workspace = true }
 integration = []
 # Enable graphql introspection
 introspection        = []
-opentelemetry-stdout = ["synd-o11y/opentelemetry-stdout"]
+opentelemetry-stdout = ["o11y/opentelemetry-stdout"]
 
 [dev-dependencies]
 insta              = { workspace = true, features = ["yaml", "redactions"] }

@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use synd_protocol::session::SessionId;
+use protocol::session::SessionId;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::shutdown::{Shutdown, ShutdownReason};

@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use synd_api::{dependency::Dependency, serve::ServeOptions, shutdown::Shutdown};
-use synd_registry::{FeedRegistry, FeedRegistryConfig, journal::WorkerSet, sqlite::Db};
+use api::{dependency::Dependency, serve::ServeOptions, shutdown::Shutdown};
+use registry::{FeedRegistry, FeedRegistryConfig, journal::WorkerSet, sqlite::Db};
 
 use crate::{Result, RuntimeDatabase};
 

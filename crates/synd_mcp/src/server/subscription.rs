@@ -1,7 +1,4 @@
-use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use synd_client::{
+use client::{
     FeedUrl, SubscriptionLabels,
     payload::{
         self, ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
@@ -9,6 +6,9 @@ use synd_client::{
         SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
+use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use super::{
     McpServer,

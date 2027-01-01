@@ -10,7 +10,7 @@ fn stack<const N: usize>(layers: [Layer; N]) -> LayerStack {
 }
 
 use crate::command::FilterTarget;
-use synd_feed::types::Category;
+use feed::types::Category;
 
 use super::{default::default_keymap_config, *};
 

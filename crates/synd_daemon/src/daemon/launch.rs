@@ -6,8 +6,8 @@ use std::{
     time::Duration,
 };
 
-use synd_api::session::DaemonSessionConfig;
-use synd_stdx::time::humantime::HumanDuration;
+use api::session::DaemonSessionConfig;
+use stdx::time::humantime::HumanDuration;
 use tracing::{debug, warn};
 
 use crate::{
@@ -355,7 +355,7 @@ impl DaemonHandle {
 mod tests {
     use std::{ffi::OsString, path::Path, time::Duration};
 
-    use synd_api::session::{DaemonSessionConfig, DaemonSessionLeasePolicy};
+    use api::session::{DaemonSessionConfig, DaemonSessionLeasePolicy};
 
     use super::{
         DaemonExecutable, DaemonLaunchEnvironment, DaemonLaunchLog, ResolvedDaemonLaunchCommand,

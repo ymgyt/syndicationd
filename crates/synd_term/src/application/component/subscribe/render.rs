@@ -1,4 +1,5 @@
 use crate::command::SubscriptionMode;
+use feed::feed::DEFAULT_POLLING_INTERVAL;
 use ratatui::{
     Frame,
     buffer::Buffer,
@@ -7,7 +8,6 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Paragraph, Widget as _, Wrap},
 };
-use synd_feed::feed::DEFAULT_POLLING_INTERVAL;
 
 use super::{Field, FormState, RenderContext, SubscriptionForm, draft::interval_text};
 use crate::ui::{

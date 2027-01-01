@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use synd_client::{Client, ClientOptions};
+use client::{Client, ClientOptions};
 use synd_term::{
     application::{Application, Cache, Config, FeedClient},
     config::Categories,

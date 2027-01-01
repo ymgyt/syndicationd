@@ -1,6 +1,6 @@
 use std::{io::IsTerminal as _, process::ExitCode};
 
-use synd_stdx::fs::fsimpl::FileSystem;
+use stdx::fs::fsimpl::FileSystem;
 use tracing_appender::non_blocking::WorkerGuard;
 
 use crate::config::ConfigResolver;
@@ -14,7 +14,7 @@ fn init_tracing(
     config: &ConfigResolver,
     command: &cli::Command,
 ) -> anyhow::Result<Option<WorkerGuard>> {
-    use synd_o11y::{
+    use o11y::{
         opentelemetry::init_propagation, tracing_subscriber::otel_metrics::metrics_event_filter,
     };
     use tracing_subscriber::{

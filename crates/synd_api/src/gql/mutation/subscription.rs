@@ -4,8 +4,8 @@ use domain::{
     labels::Labels,
     subscription::{CrawlPolicy, PollingInterval, PollingPolicy},
 };
-use synd_feed::types::Time;
-use synd_registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
+use feed::types::Time;
+use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
 
 use super::ResponseStatus;
 use crate::gql::adaptor::Gql;

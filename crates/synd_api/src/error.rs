@@ -8,5 +8,5 @@ pub enum Error {
     Io(#[from] std::io::Error),
 
     #[error(transparent)]
-    RegistryDb(#[from] synd_registry::RegistryDbError),
+    RegistryDb(#[from] registry::RegistryDbError),
 }

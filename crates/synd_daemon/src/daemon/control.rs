@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
+use protocol::daemon::DaemonStatusResponse;
 #[cfg(unix)]
 use rustix::process::Signal;
-use synd_protocol::daemon::DaemonStatusResponse;
 use tokio::time::sleep;
 
 #[cfg(unix)]
@@ -359,15 +359,15 @@ impl From<DaemonControlContext> for DaemonShutdownDecision {
 
 /// Sends daemon control requests over the resolved runtime endpoint.
 struct DaemonControlClient {
-    client: synd_client::Client,
+    client: client::Client,
 }
 
 impl DaemonControlClient {
     #[cfg(unix)]
     fn new(runtime: &Runtime, placement: &PlacementSpec) -> Result<Self> {
-        let client = synd_client::Client::new_unix(
+        let client = client::Client::new_unix(
             placement.endpoint().path(),
-            synd_client::ClientOptions::new(
+            client::ClientOptions::new(
                 runtime.config().client().request_timeout(),
                 runtime.config().client().user_agent(),
             ),
@@ -390,18 +390,18 @@ impl DaemonControlClient {
         Ok(())
     }
 
-    async fn status(&self) -> std::result::Result<DaemonStatusResponse, synd_client::SyndApiError> {
+    async fn status(&self) -> std::result::Result<DaemonStatusResponse, client::SyndApiError> {
         self.client.daemon_status().await
     }
 }
 
-fn daemon_status_endpoint_missing(error: &synd_client::SyndApiError) -> bool {
+fn daemon_status_endpoint_missing(error: &client::SyndApiError) -> bool {
     matches!(
         error,
-        synd_client::SyndApiError::HttpStatus {
+        client::SyndApiError::HttpStatus {
             status,
             url: Some(url),
-        } if status.as_u16() == 404 && url.path() == synd_protocol::daemon::STATUS_PATH
+        } if status.as_u16() == 404 && url.path() == protocol::daemon::STATUS_PATH
     )
 }
 

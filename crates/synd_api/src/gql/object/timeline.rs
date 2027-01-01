@@ -7,8 +7,8 @@ use async_graphql::{
 };
 use domain::feed::entry::Entry;
 use domain::timeline::{Timeline, TimelineName};
-use synd_feed::types::Time;
-use synd_registry::query::{
+use feed::types::Time;
+use registry::query::{
     self, EntryCursor, Pagination, TimelineChangesQuery, TimelineCursor, TimelineEntries,
     TimelineEntriesCondition, TimelineEntriesQuery, Timelines,
 };

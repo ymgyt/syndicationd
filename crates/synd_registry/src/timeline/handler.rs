@@ -5,7 +5,7 @@ use domain::{
     entity::{FieldPatch, Update},
     timeline::{CelSrc, Filter, TimelineAttrs, TimelinePatch},
 };
-use synd_stdx::time::Clock;
+use stdx::time::Clock;
 
 use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,

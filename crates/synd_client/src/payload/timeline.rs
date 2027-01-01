@@ -3,8 +3,8 @@ use domain::{
     feed::FeedUrl,
     timeline::{CelSrc, TimelineName},
 };
+use feed::types::{SubscriptionLabels, Time};
 use serde::{Deserialize, Serialize};
-use synd_feed::types::{SubscriptionLabels, Time};
 
 use super::{Connection, EntryCategory, EntryId};
 

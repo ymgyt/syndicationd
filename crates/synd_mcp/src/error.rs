@@ -1,7 +1,7 @@
+use client::{FeedUrlError, SyndApiError, payload::ResponseCode};
+use daemon::Error as RuntimeError;
+use html::fetch::ArticleFetchError;
 use rmcp::model::{ContentBlock, IntoContents};
-use synd_client::{FeedUrlError, SyndApiError, payload::ResponseCode};
-use synd_daemon::Error as RuntimeError;
-use synd_html::fetch::ArticleFetchError;
 use thiserror::Error;
 
 /// Failures reported to the MCP client as tool errors.

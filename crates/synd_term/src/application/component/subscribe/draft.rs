@@ -1,13 +1,13 @@
 use crate::{config::Categories, ui::widgets::prompt::Prompt};
-use serde_json::Value;
-use synd_client::{
+use client::{
     FeedUrl,
     payload::{
         CrawlPolicyInput, PollingIntervalSeconds, PollingPolicy, PollingPolicyInput,
         SubscribeFeedInput,
     },
 };
-use synd_feed::types::{Category, SubscriptionLabels};
+use feed::types::{Category, SubscriptionLabels};
+use serde_json::Value;
 
 use super::Field;
 
@@ -121,7 +121,7 @@ pub(super) fn interval_text(seconds: u64) -> String {
 }
 
 fn polling_interval(text: &str) -> Option<PollingIntervalSeconds> {
-    let duration = synd_stdx::time::humantime::parse_duration(text).ok()?;
+    let duration = stdx::time::humantime::parse_duration(text).ok()?;
     if duration.subsec_nanos() != 0 {
         return None;
     }

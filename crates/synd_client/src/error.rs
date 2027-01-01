@@ -1,7 +1,7 @@
-use reqwest::StatusCode;
-use synd_protocol::session::{
+use protocol::session::{
     CloseSessionErrorResponse, OpenSessionErrorResponse, RenewSessionErrorResponse,
 };
+use reqwest::StatusCode;
 use thiserror::Error;
 use tokio_tungstenite::tungstenite;
 use url::Url;

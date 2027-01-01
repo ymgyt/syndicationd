@@ -1,5 +1,5 @@
-use synd_client::payload;
-use synd_feed::types::Requirement;
+use client::payload;
+use feed::types::Requirement;
 
 use crate::{
     types::EntryExt,

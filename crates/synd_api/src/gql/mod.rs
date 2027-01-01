@@ -14,7 +14,7 @@ mod subscription;
 pub(crate) use subscription::SubscriptionRoot;
 
 use crate::dependency::LiveFeedRegistry;
-use synd_registry::SubscriberId;
+use registry::SubscriberId;
 
 pub(crate) mod object;
 mod scalar;
@@ -25,7 +25,7 @@ pub(crate) mod handler {
     use async_graphql::http::GraphiQLSource;
     use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
     use axum::{Extension, extract::WebSocketUpgrade, response::IntoResponse};
-    use synd_o11y::audit_span;
+    use o11y::audit_span;
     use tokio_metrics::TaskMonitor;
     use tracing::{Instrument, warn};
 

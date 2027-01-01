@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use synd_protocol::session::SessionId;
+use protocol::session::SessionId;
 
 /// Issues session IDs for one daemon run.
 #[derive(Debug)]

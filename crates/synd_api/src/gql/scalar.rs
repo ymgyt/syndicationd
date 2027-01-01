@@ -1,6 +1,6 @@
 use async_graphql::{InputValueError, Scalar, ScalarType, Value};
 use domain::{feed::FeedUrl, timeline::TimelineName};
-use synd_feed::types::Time;
+use feed::types::Time;
 
 use super::adaptor::Gql;
 

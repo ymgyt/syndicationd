@@ -1,8 +1,8 @@
 use std::{str::FromStr, sync::OnceLock};
 use tuiframework::TerminalFocus;
 
+use feed::types::{Category, Requirement};
 use ratatui::style::{Color, Modifier, Style};
-use synd_feed::types::{Category, Requirement};
 
 use crate::{
     config::{Categories, Icon, IconColor},

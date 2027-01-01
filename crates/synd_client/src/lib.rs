@@ -8,6 +8,6 @@ mod scalar;
 pub use client::{Client, ClientOptions, FeedEventWatch};
 pub use domain::Entry;
 pub use error::{Retryability, SyndApiError};
+pub use feed::types::SubscriptionLabels;
 pub use payload::event::Event;
 pub use scalar::{FeedUrl, FeedUrlError, Rfc3339Time};
-pub use synd_feed::types::SubscriptionLabels;

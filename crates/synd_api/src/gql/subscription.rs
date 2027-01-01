@@ -3,10 +3,10 @@ use domain::{
     event::{self, CrawlJobQueued, TimelineChanged},
     feed::FeedUrl,
 };
+use feed::types::Time;
 use futures_util::{Stream, StreamExt as _, stream};
-use synd_feed::types::Time;
-use synd_protocol::event::EventsReady;
-use synd_registry::journal::publish::ApiEventRecvError;
+use protocol::event::EventsReady;
+use registry::journal::publish::ApiEventRecvError;
 
 use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
 

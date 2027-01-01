@@ -1,8 +1,8 @@
+use client::{Entry, FeedUrl, payload};
+use feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
+use html::DefaultHtmlConverter;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use synd_client::{Entry, FeedUrl, payload};
-use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
-use synd_html::DefaultHtmlConverter;
 
 use crate::ui;
 
@@ -10,7 +10,7 @@ mod time;
 pub(crate) use time::format_local;
 pub use time::{Time, TimeExt};
 
-pub use synd_client::payload::{Link, PageInfo};
+pub use client::payload::{Link, PageInfo};
 
 mod requirement_ext;
 pub use requirement_ext::RequirementExt;
@@ -222,7 +222,7 @@ impl From<payload::Subscription> for ExportedFeed {
     }
 }
 
-impl TryFrom<ExportedFeed> for synd_client::payload::SubscribeFeedInput {
+impl TryFrom<ExportedFeed> for client::payload::SubscribeFeedInput {
     type Error = ExportedPollingPolicyError;
 
     fn try_from(feed: ExportedFeed) -> Result<Self, Self::Error> {

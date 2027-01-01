@@ -13,9 +13,9 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-domain    = { workspace = true }
-synd-feed    = { workspace = true }
-synd-stdx    = { workspace = true }
+domain = { workspace = true }
+feed   = { workspace = true }
+stdx   = { workspace = true }
 
 bon         = { workspace = true }
 cel         = { workspace = true }
