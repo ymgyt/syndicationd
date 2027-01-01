@@ -1,4 +1,4 @@
-use client::{FeedUrlError, SyndApiError, payload::ResponseCode};
+use client::{FeedUrlError, SyndApiError};
 use daemon::Error as RuntimeError;
 use html::fetch::ArticleFetchError;
 use rmcp::model::{ContentBlock, IntoContents};
@@ -11,8 +11,6 @@ pub(crate) enum ToolError {
     FetchEntryBody(#[from] ArticleFetchError),
     #[error(transparent)]
     InvalidFeedUrl(#[from] FeedUrlError),
-    #[error("Subscription change failed: {0:?}")]
-    SubscriptionFailed(ResponseCode),
     #[error(transparent)]
     Api(#[from] SyndApiError),
     #[error("MCP session is closed")]

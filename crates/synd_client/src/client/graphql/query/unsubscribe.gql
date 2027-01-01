@@ -1,5 +1,5 @@
 mutation Unsubscribe($subscriptionId: ID!) {
   output: unsubscribe(input: { subscriptionId: $subscriptionId }) {
-    status { code }
+    subscriptionId
   }
 }

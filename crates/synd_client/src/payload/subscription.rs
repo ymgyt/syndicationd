@@ -196,7 +196,6 @@ enum PollingPolicyInputKind {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(try_from = "SubscribeFeedResponse")]
 pub struct SubscribeFeedPayload {
-    pub status: ResponseStatus,
     pub url: FeedUrl,
     pub outcome: SubscribeOutcome,
 }
@@ -215,7 +214,6 @@ pub enum SubscribeOutcome {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SubscribeFeedResponse {
-    status: ResponseStatus,
     url: FeedUrl,
     disposition: String,
     request_id: Option<SubscriptionRequestId>,
@@ -240,7 +238,6 @@ impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {
             _ => SubscribeOutcome::Other(response.disposition),
         };
         Ok(Self {
-            status: response.status,
             url: response.url,
             outcome,
         })
@@ -250,7 +247,6 @@ impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UnsubscribeFeedPayload {
-    pub status: ResponseStatus,
     pub url: FeedUrl,
     pub disposition: UnsubscribeDisposition,
 }
@@ -269,38 +265,6 @@ impl<'de> Deserialize<'de> for UnsubscribeDisposition {
         let value = String::deserialize(deserializer)?;
         Ok(match value.as_str() {
             "UNSUBSCRIBED" => Self::Unsubscribed,
-            _ => Self::Other(value),
-        })
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct ResponseStatus {
-    pub code: ResponseCode,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ResponseCode {
-    Ok,
-    Unauthorized,
-    InvalidFeedUrl,
-    FeedUnavailable,
-    InternalError,
-    Other(String),
-}
-
-impl<'de> Deserialize<'de> for ResponseCode {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = String::deserialize(deserializer)?;
-        Ok(match value.as_str() {
-            "OK" => Self::Ok,
-            "UNAUTHORIZED" => Self::Unauthorized,
-            "INVALID_FEED_URL" => Self::InvalidFeedUrl,
-            "FEED_UNAVAILABLE" => Self::FeedUnavailable,
-            "INTERNAL_ERROR" => Self::InternalError,
             _ => Self::Other(value),
         })
     }

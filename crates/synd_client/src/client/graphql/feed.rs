@@ -5,8 +5,8 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        ResponseCode, ResponseStatus, SubscribeFeedInput, SubscribeFeedPayload, Subscription,
-        SubscriptionConnection, SubscriptionsRequest, UnsubscribeFeedPayload,
+        SubscribeFeedInput, SubscribeFeedPayload, Subscription, SubscriptionConnection,
+        SubscriptionsRequest, UnsubscribeFeedPayload,
     },
 };
 
@@ -27,9 +27,9 @@ struct SubscriptionData<T> {
     output: T,
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct SubscriptionIdVariables {
+struct SubscriptionIdFields {
     subscription_id: SubscriptionId,
 }
 
@@ -58,11 +58,6 @@ impl From<SubscribeFeedData> for SubscribeFeedPayload {
     fn from(data: SubscribeFeedData) -> Self {
         data.subscribe_feed
     }
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct UnsubscribeOutput {
-    status: ResponseStatus,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -97,7 +92,7 @@ impl Client {
         let data: SubscriptionData<GetSubscriptionOutput> = self
             .execute_graphql(&GraphqlRequest::new(
                 GET_SUBSCRIPTION_QUERY,
-                SubscriptionIdVariables { subscription_id },
+                SubscriptionIdFields { subscription_id },
             ))
             .await?;
         Ok(data.output.subscription)
@@ -128,19 +123,16 @@ impl Client {
         Ok(data.into())
     }
 
-    /// Removes the specified subscription and returns success when the server reports OK.
+    /// Removes the specified subscription.
     #[instrument(skip(self))]
     pub async fn unsubscribe(&self, subscription_id: SubscriptionId) -> Result<(), SyndApiError> {
-        let data: SubscriptionData<UnsubscribeOutput> = self
+        let _: SubscriptionData<SubscriptionIdFields> = self
             .execute_graphql(&GraphqlRequest::new(
                 UNSUBSCRIBE_MUTATION,
-                SubscriptionIdVariables { subscription_id },
+                SubscriptionIdFields { subscription_id },
             ))
             .await?;
-        match data.output.status.code {
-            ResponseCode::Ok => Ok(()),
-            code => Err(SyndApiError::UnsubscribeFailed(code)),
-        }
+        Ok(())
     }
 
     #[instrument(skip(self))]

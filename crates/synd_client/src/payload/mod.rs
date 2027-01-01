@@ -17,10 +17,9 @@ pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, FeedDetails, GraphqlFeedType, InvalidPollingInterval,
-    PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, ResponseCode, ResponseStatus,
-    SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome, Subscription,
-    SubscriptionConnection, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
-    UnsupportedFeedType,
+    PollingIntervalSeconds, PollingPolicy, PollingPolicyInput, SubscribeFeedInput,
+    SubscribeFeedPayload, SubscribeOutcome, Subscription, SubscriptionConnection,
+    SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use timeline::{
     CreateTimelineInput, CreateTimelinePayload, Entry, Feed, FeedMeta, SubscriptionMeta, Timeline,

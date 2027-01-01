@@ -1,6 +1,5 @@
 mutation SubscribeFeed($input: SubscribeInput!) {
   subscribeFeed: subscribe(input: $input) {
-    status { code }
     url
     disposition
     requestId

@@ -226,9 +226,6 @@ mod tests {
             prev = Some(now);
             match input.url.as_str() {
                 "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
-                    status: client::payload::ResponseStatus {
-                        code: client::payload::ResponseCode::Ok,
-                    },
                     url: url_ok1.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),
@@ -236,9 +233,6 @@ mod tests {
                     },
                 }),
                 "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
-                    status: client::payload::ResponseStatus {
-                        code: client::payload::ResponseCode::Ok,
-                    },
                     url: url_ok2.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),

@@ -1,9 +1,9 @@
 use client::{
     FeedUrl, SubscriptionLabels,
     payload::{
-        self, Connection, Pagination, ResponseCode, ResponseStatus, Sort, SortDirection,
-        SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome, SubscriptionId,
-        SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
+        self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput,
+        SubscribeFeedPayload, SubscribeOutcome, SubscriptionId, SubscriptionSortKey,
+        SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
@@ -48,7 +48,7 @@ impl McpServer {
     ) -> Result<Json<SubscriptionChange>, ToolError> {
         let input = SubscribeFeedInput::try_from(feed)?;
         let response = self.session.client().await?.subscribe_feed(input).await?;
-        Ok(Json(response.try_into()?))
+        Ok(Json(response.into()))
     }
 
     #[tool(
@@ -61,7 +61,7 @@ impl McpServer {
     ) -> Result<Json<SubscriptionChange>, ToolError> {
         let url = FeedUrl::try_from(feed)?;
         let response = self.session.client().await?.unsubscribe_feed(url).await?;
-        Ok(Json(response.try_into()?))
+        Ok(Json(response.into()))
     }
 }
 
@@ -116,40 +116,30 @@ struct SubscriptionChange {
     disposition: String,
 }
 
-impl SubscriptionChange {
-    fn new(status: ResponseStatus, url: &FeedUrl, disposition: String) -> Result<Self, ToolError> {
-        if status.code != ResponseCode::Ok {
-            return Err(ToolError::SubscriptionFailed(status.code));
-        }
-        Ok(Self {
-            url: url.to_string(),
-            disposition,
-        })
-    }
-}
-
-impl TryFrom<SubscribeFeedPayload> for SubscriptionChange {
-    type Error = ToolError;
-
-    fn try_from(response: SubscribeFeedPayload) -> Result<Self, Self::Error> {
+impl From<SubscribeFeedPayload> for SubscriptionChange {
+    fn from(response: SubscribeFeedPayload) -> Self {
         let disposition = match response.outcome {
             SubscribeOutcome::Requested { .. } => "requested".into(),
             SubscribeOutcome::Changed => "changed".into(),
             SubscribeOutcome::Unchanged => "unchanged".into(),
             SubscribeOutcome::Other(value) => value,
         };
-        Self::new(response.status, &response.url, disposition)
+        Self {
+            url: response.url.to_string(),
+            disposition,
+        }
     }
 }
 
-impl TryFrom<UnsubscribeFeedPayload> for SubscriptionChange {
-    type Error = ToolError;
-
-    fn try_from(response: UnsubscribeFeedPayload) -> Result<Self, Self::Error> {
+impl From<UnsubscribeFeedPayload> for SubscriptionChange {
+    fn from(response: UnsubscribeFeedPayload) -> Self {
         let disposition = match response.disposition {
             UnsubscribeDisposition::Unsubscribed => "unsubscribed".into(),
             UnsubscribeDisposition::Other(value) => value,
         };
-        Self::new(response.status, &response.url, disposition)
+        Self {
+            url: response.url.to_string(),
+            disposition,
+        }
     }
 }

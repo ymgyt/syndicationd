@@ -7,7 +7,6 @@ use domain::{
 use feed::types::Time;
 use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
 
-use super::ResponseStatus;
 use crate::gql::{adaptor::Gql, error::invalid_input};
 
 #[derive(InputObject)]
@@ -70,10 +69,6 @@ impl PollingPolicyInput {
 
 #[Object(name = "SubscribeOutput")]
 impl Gql<SubscribeFeedOutput> {
-    async fn status(&self) -> ResponseStatus {
-        ResponseStatus::ok()
-    }
-
     async fn url(&self) -> Gql<FeedUrl> {
         Gql(self.0.feed_url.clone())
     }
@@ -115,10 +110,6 @@ pub(super) struct UnsubscribeInput {
 
 #[Object(name = "UnsubscribeOutput")]
 impl Gql<UnsubscribeFeedOutput> {
-    async fn status(&self) -> ResponseStatus {
-        ResponseStatus::ok()
-    }
-
     async fn subscription_id(&self) -> ID {
         ID(self.0.subscription_id.to_string())
     }

@@ -1,6 +1,5 @@
 mutation UnsubscribeFeed($input: UnsubscribeInput!) {
   unsubscribeFeed: unsubscribe(input: $input) {
-    status { code }
     url
     disposition
   }

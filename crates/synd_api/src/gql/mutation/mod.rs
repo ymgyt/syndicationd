@@ -1,4 +1,4 @@
-use async_graphql::{Context, Enum, ID, InputObject, Object, SimpleObject};
+use async_graphql::{Context, ID, InputObject, Object};
 use domain::timeline::TimelineName;
 use registry::{
     CreateTimelineCommand, CreateTimelineOutput, SubscribeCommand, SubscribeFeedOutput,
@@ -9,28 +9,6 @@ use crate::gql::{adaptor::Gql, error::registry_error, registry, scalar::parse_su
 
 mod subscription;
 use subscription::{CrawlPolicyInput, SubscribeInput, UnsubscribeInput};
-
-#[derive(Enum, Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum ResponseCode {
-    Ok,
-    Unauthorized,
-    InvalidFeedUrl,
-    FeedUnavailable,
-    InternalError,
-}
-
-#[derive(SimpleObject, Clone, PartialEq, Eq, Debug)]
-pub(crate) struct ResponseStatus {
-    code: ResponseCode,
-}
-
-impl ResponseStatus {
-    pub(crate) fn ok() -> Self {
-        ResponseStatus {
-            code: ResponseCode::Ok,
-        }
-    }
-}
 
 #[derive(InputObject)]
 struct CreateTimelineInput {
