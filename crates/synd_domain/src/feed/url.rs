@@ -67,15 +67,12 @@ mod tests {
     use super::FeedUrl;
 
     #[test]
-    fn feed_url_round_trips_as_a_string() {
+    fn serde() {
         let url = FeedUrl::parse("https://example.org/feed").unwrap();
         let json = serde_json::to_string(&url).unwrap();
         assert_eq!(json, r#""https://example.org/feed""#);
         assert_eq!(serde_json::from_str::<FeedUrl>(&json).unwrap(), url);
-    }
 
-    #[test]
-    fn deserialization_rejects_non_http_urls() {
         assert!(serde_json::from_str::<FeedUrl>(r#""file:///feed""#).is_err());
     }
 }
