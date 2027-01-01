@@ -1,7 +1,9 @@
-use protocol::session::{
-    CloseSessionErrorResponse, OpenSessionErrorResponse, RenewSessionErrorResponse,
+use protocol::{
+    graphql::ErrorExtensions,
+    session::{CloseSessionErrorResponse, OpenSessionErrorResponse, RenewSessionErrorResponse},
 };
 use reqwest::StatusCode;
+use serde::{Deserialize, de::value::MapDeserializer};
 use thiserror::Error;
 use tokio_tungstenite::tungstenite;
 use url::Url;
@@ -64,6 +66,8 @@ pub enum SyndApiError {
 }
 
 impl SyndApiError {
+    /// Classifies whether the failure may be temporary. The caller must still
+    /// decide whether the operation is safe to repeat.
     pub fn retryability(&self) -> Retryability {
         match self {
             Self::SendRequest(error) if Self::request_error_is_retryable(error) => {
@@ -77,6 +81,11 @@ impl SyndApiError {
             }
             Self::HttpStatus { status, .. }
                 if status.is_server_error() || matches!(status.as_u16(), 408 | 425 | 429) =>
+            {
+                Retryability::Retryable
+            }
+            Self::Graphql { errors }
+                if !errors.is_empty() && errors.iter().all(Self::graphql_error_is_retryable) =>
             {
                 Retryability::Retryable
             }
@@ -126,6 +135,15 @@ impl SyndApiError {
             },
             None => Self::from_send_error(error),
         }
+    }
+
+    fn graphql_error_is_retryable(error: &graphql_client::Error) -> bool {
+        let Some(extensions) = &error.extensions else {
+            return false;
+        };
+        let fields = extensions.iter().map(|(key, value)| (key.as_str(), value));
+        ErrorExtensions::deserialize(MapDeserializer::new(fields))
+            .is_ok_and(|extensions| extensions.retryable)
     }
 
     fn websocket_error_is_retryable(error: &tungstenite::Error) -> bool {
