@@ -212,9 +212,22 @@ async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Res
         assert_eq!(response, json!({"url": url, "disposition": "requested"}));
         assert!(matches!(events.next_event().await?,
             FeedEvent::CrawlJobQueued { feed_url } if feed_url.as_str() == url));
-        assert!(matches!(events.next_event().await?,
-            FeedEvent::SubscriptionStateChanged { feed_url, state: SubscriptionState::Subscribed { .. } }
-            if feed_url.as_str() == url));
+        let FeedEvent::SubscriptionStateChanged {
+            feed_url,
+            state: SubscriptionState::Subscribed {
+                subscription_id, ..
+            },
+        } = events.next_event().await?
+        else {
+            anyhow::bail!("expected a subscription confirmation");
+        };
+        assert_eq!(feed_url.as_str(), url);
+        let subscription = client
+            .get_subscription(subscription_id)
+            .await?
+            .context("confirmed subscription missing")?;
+        assert_eq!(subscription.id, subscription_id);
+        assert_eq!(subscription.feed.url, feed_url);
     }
     server.abort();
     let page = peer.tool("list_subscriptions", json!({"first": 1})).await?;

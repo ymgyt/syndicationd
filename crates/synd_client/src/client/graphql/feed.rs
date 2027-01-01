@@ -1,4 +1,4 @@
-use synd_domain::feed::FeedUrl;
+use synd_domain::{feed::FeedUrl, subscription::SubscriptionId};
 use tracing::instrument;
 
 use super::GraphqlRequest;
@@ -27,8 +27,9 @@ struct SubscriptionQueryData<T> {
 }
 
 #[derive(Debug, serde::Serialize)]
-struct GetSubscriptionVariables<'a> {
-    url: &'a FeedUrl,
+#[serde(rename_all = "camelCase")]
+struct GetSubscriptionVariables {
+    subscription_id: SubscriptionId,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -76,16 +77,16 @@ impl From<UnsubscribeFeedData> for UnsubscribeFeedPayload {
 }
 
 impl Client {
-    /// Returns the established subscription, or `None` if absent or still pending.
-    #[instrument(skip(self, url))]
+    /// Returns the established subscription, or `None` if it no longer exists.
+    #[instrument(skip(self))]
     pub async fn get_subscription(
         &self,
-        url: &FeedUrl,
+        subscription_id: SubscriptionId,
     ) -> Result<Option<SubscribedFeed>, SyndApiError> {
         let data: SubscriptionQueryData<GetSubscriptionOutput> = self
             .execute_graphql(&GraphqlRequest::new(
                 GET_SUBSCRIPTION_QUERY,
-                GetSubscriptionVariables { url },
+                GetSubscriptionVariables { subscription_id },
             ))
             .await?
             .require_complete()?;

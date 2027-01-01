@@ -168,11 +168,14 @@ impl Component<Components> for FeedsComponent {
             Event::Feeds(FeedsEvent::Push {
                 event:
                     payload::FeedEvent::SubscriptionStateChanged {
-                        feed_url,
-                        state: payload::SubscriptionState::Subscribed { .. },
+                        state:
+                            payload::SubscriptionState::Subscribed {
+                                subscription_id, ..
+                            },
+                        ..
                     },
             }) => effects.operation(Operation::GetSubscription {
-                url: feed_url.clone(),
+                subscription_id: *subscription_id,
             }),
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);

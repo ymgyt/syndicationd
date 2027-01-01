@@ -10,6 +10,7 @@ subscription FeedEvents {
       state {
         __typename
         ... on Subscribed {
+          subscriptionId
           subscribedAt
         }
       }

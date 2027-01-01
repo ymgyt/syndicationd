@@ -91,8 +91,10 @@ impl Driver for Drivers {
             Operation::UnsubscribeFeed { url } => {
                 Self::register_request(context, |cx| self.feed.unsubscribe_feed(cx, url));
             }
-            Operation::GetSubscription { url } => {
-                Self::register_request(context, |cx| self.feed.get_subscription(cx, url));
+            Operation::GetSubscription { subscription_id } => {
+                Self::register_request(context, |cx| {
+                    self.feed.get_subscription(cx, subscription_id)
+                });
             }
             Operation::FetchSubscription {
                 generation,

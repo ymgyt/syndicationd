@@ -7,7 +7,7 @@ use super::{FeedApi, FeedEventWatch};
 
 pub enum MockFeedApiResponse {
     GetSubscription(
-        FeedUrl,
+        payload::SubscriptionId,
         Result<Option<Box<payload::SubscribedFeed>>, SyndApiError>,
     ),
     Subscription(Result<payload::SubscriptionPayload, SyndApiError>),
@@ -90,10 +90,10 @@ impl MockFeedApi {
 impl FeedApi for MockFeedApi {
     fn get_subscription(
         &self,
-        url: FeedUrl,
+        subscription_id: payload::SubscriptionId,
     ) -> BoxFuture<'static, Result<Option<payload::SubscribedFeed>, SyndApiError>> {
         let result = match self.pop_response(|response| {
-            matches!(response, MockFeedApiResponse::GetSubscription(key, _) if key == &url)
+            matches!(response, MockFeedApiResponse::GetSubscription(key, _) if key == &subscription_id)
         }) {
             Ok(MockFeedApiResponse::GetSubscription(_, result)) => result.map(|feed| feed.map(|feed| *feed)),
             Ok(_) => Err(Self::mismatch()),

@@ -23,10 +23,10 @@ impl FeedEventWatch for ClientFeedEventWatch {
 impl FeedApi for FeedClient {
     fn get_subscription(
         &self,
-        url: FeedUrl,
+        subscription_id: payload::SubscriptionId,
     ) -> BoxFuture<'static, Result<Option<payload::SubscribedFeed>, SyndApiError>> {
         let client = self.client.clone();
-        async move { client.get_subscription(&url).await }.boxed()
+        async move { client.get_subscription(subscription_id).await }.boxed()
     }
 
     fn list_subscriptions(

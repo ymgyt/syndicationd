@@ -87,14 +87,14 @@ impl FeedDriver {
     pub(super) fn get_subscription(
         &self,
         context: RequestContext,
-        url: FeedUrl,
+        subscription_id: payload::SubscriptionId,
     ) -> (RequestKind, RequestFuture) {
         let api = self.api.clone();
         (
             RequestKind::GetSubscription,
             async move {
                 if let Some(feed) = api
-                    .get_subscription(url)
+                    .get_subscription(subscription_id)
                     .await
                     .map_err(RequestError::SyndApi)?
                 {

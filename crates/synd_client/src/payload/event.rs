@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use synd_domain::feed::FeedUrl;
+use synd_domain::{feed::FeedUrl, subscription::SubscriptionId};
 use synd_feed::types::Time;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -19,7 +19,10 @@ pub enum FeedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "__typename", rename_all_fields = "camelCase")]
 pub enum SubscriptionState {
-    Subscribed { subscribed_at: Time },
+    Subscribed {
+        subscription_id: SubscriptionId,
+        subscribed_at: Time,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize)]

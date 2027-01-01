@@ -14,7 +14,7 @@ pub trait FeedEventWatch: Send {
 pub trait FeedApi: Send + Sync + 'static {
     fn get_subscription(
         &self,
-        url: FeedUrl,
+        subscription_id: payload::SubscriptionId,
     ) -> BoxFuture<'static, Result<Option<payload::SubscribedFeed>, SyndApiError>>;
 
     fn list_subscriptions(
