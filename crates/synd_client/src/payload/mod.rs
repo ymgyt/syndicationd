@@ -19,6 +19,6 @@ pub use subscription::{
     SubscriptionPayload, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
 };
 pub use timeline::{
-    CreateTimelineInput, CreateTimelineOutput, Entry, Feed, FeedMeta, SubscriptionMeta,
-    TimelineChange, TimelineChangesPayload, TimelineEntriesRequest, TimelineEntryConnection,
+    CreateTimelineInput, CreateTimelineOutput, EntryPayload, Feed, TimelineChange,
+    TimelineChangesPayload, TimelineEntriesRequest, TimelineEntryConnection,
 };

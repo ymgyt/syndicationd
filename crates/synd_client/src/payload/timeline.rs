@@ -1,11 +1,11 @@
 use bon::Builder;
 use domain::{
     feed::{FeedUrl, entry::Body},
-    labels::Labels,
+    subscription::{Subscription, SubscriptionAttrs, SubscriptionId},
     timeline::{CelSrc, TimelineName},
 };
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{Connection, EntryId, Pagination, TimelineId};
 
@@ -45,7 +45,7 @@ impl TimelineEntriesRequest {
     }
 }
 
-pub type TimelineEntryConnection = Connection<Entry>;
+pub type TimelineEntryConnection = Connection<EntryPayload>;
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]
@@ -62,31 +62,58 @@ pub struct TimelineChangesPayload {
 pub enum TimelineChange<B = Body> {
     /// Insert or overwrite the entry at its `(order_time, entry.id)` position
     #[serde(rename = "TimelineChangeUpsert")]
-    Upsert { entry: Box<Entry<B>> },
+    Upsert { entry: Box<EntryPayload<B>> },
     /// Remove the entry identified by `entry_id`
     #[serde(rename = "TimelineChangeRemove")]
     Remove { entry_id: EntryId },
 }
 
-/// An article with the feed context selected by the timeline query.
-#[derive(Debug, Clone, Deserialize)]
-pub struct Entry<B = Body> {
-    #[serde(flatten)]
-    pub article: domain::Entry<B>,
-    pub feed: FeedMeta,
+/// A timeline entry with its source feed and the viewer's current subscription, if any.
+#[derive(Debug, Clone)]
+pub struct EntryPayload<B = Body> {
+    pub entry: domain::Entry<B>,
+    pub feed: domain::Feed,
+    pub subscription: Option<Subscription>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub struct FeedMeta {
-    pub title: Option<String>,
-    pub url: FeedUrl,
-    pub subscription: Option<SubscriptionMeta>,
-}
+impl<'de, B: Deserialize<'de>> Deserialize<'de> for EntryPayload<B> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Fields<B> {
+            #[serde(flatten)]
+            entry: domain::Entry<B>,
+            feed: FeedFields,
+        }
 
-/// Subscription details included with an entry’s feed.
-#[derive(Debug, Clone, Deserialize)]
-pub struct SubscriptionMeta {
-    pub labels: Labels,
+        #[derive(Deserialize)]
+        struct FeedFields {
+            #[serde(flatten)]
+            feed: domain::Feed,
+            subscription: Option<SubscriptionFields>,
+        }
+
+        #[derive(Deserialize)]
+        struct SubscriptionFields {
+            id: SubscriptionId,
+            subscribed_at: Timestamp,
+            #[serde(flatten)]
+            attrs: SubscriptionAttrs,
+        }
+
+        let fields = Fields::deserialize(deserializer)?;
+        let FeedFields { feed, subscription } = fields.feed;
+        let subscription = subscription.map(|s| Subscription {
+            id: s.id,
+            subscribed_at: s.subscribed_at,
+            attrs: s.attrs,
+            feed_id: feed.id(),
+        });
+        Ok(Self {
+            entry: fields.entry,
+            feed,
+            subscription,
+        })
+    }
 }
 
 /// Source feed of an entry.
@@ -98,10 +125,11 @@ pub struct Feed {
     pub url: FeedUrl,
 }
 
-impl From<FeedMeta> for Feed {
-    fn from(feed: FeedMeta) -> Self {
+impl From<domain::Feed> for Feed {
+    fn from(feed: domain::Feed) -> Self {
+        let (_, feed) = feed.into_parts();
         Self {
-            title: feed.title,
+            title: feed.title.map(|title| title.as_str().to_owned()),
             url: feed.url,
         }
     }
