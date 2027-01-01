@@ -27,7 +27,7 @@ registry = { package = "synd-registry", path = "crates/synd_registry", version =
 stdx     = { package = "synd-stdx", path = "crates/synd_stdx", version = "=0.4.0" }
 term     = { package = "synd-term", path = "crates/synd_term", version = "=0.4.0" }
 
-anyhow               = { version = "1.0.105", default-features = false, features = ["std"] }
+anyhow               = { version = "1.0.106", default-features = false, features = ["std"] }
 assert_cmd           = { version = "2.2.2" }
 async-graphql        = { version = "7.2.1" }
 axum                 = { version = "0.8.9", default-features = false }
@@ -53,17 +53,17 @@ octocrab             = { version = "0.55.7", features = ["rustls-webpki-tokio"] 
 pprof                = { version = "0.15.0", features = ["flamegraph"] }
 proptest             = { version = "1.12.0" }
 rand                 = { version = "0.10.5" }
-reqwest              = { version = "0.13.5", default-features = false, features = ["rustls", "json"] }
+reqwest              = { version = "0.13.6", default-features = false, features = ["rustls", "json"] }
 rmcp                 = { version = "3.17.1", default-features = false, features = ["macros", "server", "transport-io"] }
 rusqlite             = { version = "0.43.0" }
 rustls               = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 schemars             = { version = "1.2.3", default-features = false, features = ["derive"] }
 serde                = { version = "1.0.230", features = ["derive"] }
-serde_json           = { version = "1.0.157" }
+serde_json           = { version = "1.0.158" }
 sha2                 = { version = "0.11.3" }
 strum                = { version = "0.28.0", features = ["derive"] }
 tempfile             = { version = "3.27.0" }
-thiserror            = { version = "2.0.24" }
+thiserror            = { version = "2.0.30" }
 # tokio-rs/toasty#1273 updates the SQLite driver to rusqlite 0.43.
 toasty               = { version = "0.12.0", git = "https://github.com/tokio-rs/toasty", rev = "0e1ac9d9b436467f3ba1b4c6dad7f8044039a235", default-features = false }
 toasty-core          = { version = "0.12.0", git = "https://github.com/tokio-rs/toasty", rev = "0e1ac9d9b436467f3ba1b4c6dad7f8044039a235", default-features = false }
