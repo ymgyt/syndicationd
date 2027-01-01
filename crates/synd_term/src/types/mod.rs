@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use synd_client::{FeedUrl, payload};
 use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
-use synd_html::{DefaultHtmlConverter, ExcerptRequest, HtmlConverter};
+use synd_html::{DefaultHtmlConverter, Excerpt, ExcerptRequest, HtmlConverter};
 
 use crate::ui;
 
@@ -54,7 +54,7 @@ impl From<payload::EntryMeta> for EntryMeta {
                 DefaultHtmlConverter
                     .excerpt(request)
                     .ok()
-                    .map(|excerpt| excerpt.into_text())
+                    .map(Excerpt::into_text)
             });
         Self {
             title: entry.title,
