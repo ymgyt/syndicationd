@@ -1,8 +1,10 @@
+use std::time::Duration;
+
 use async_graphql::{Enum, ID, InputObject, Json, Object};
 use domain::{
     feed::FeedUrl,
     labels::Labels,
-    subscription::{CrawlPolicy, PollingInterval, PollingPolicy},
+    subscription::{CrawlPolicy, PollingPolicy},
 };
 use feed::types::Time;
 use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
@@ -24,9 +26,7 @@ pub(super) struct CrawlPolicyInput {
 
 impl CrawlPolicyInput {
     pub(super) fn into_policy(self) -> async_graphql::Result<CrawlPolicy> {
-        Ok(CrawlPolicy {
-            polling: self.polling.into_policy()?,
-        })
+        Ok(CrawlPolicy::new(self.polling.into_policy()?))
     }
 }
 
@@ -59,9 +59,11 @@ impl PollingPolicyInput {
                         "intervalSeconds is required when polling policy kind is INTERVAL",
                     )
                 })?;
-                PollingInterval::try_from(seconds)
-                    .map(PollingPolicy::Every)
-                    .map_err(|_| invalid_input("intervalSeconds must be a positive integer"))
+                if seconds <= 0 {
+                    return Err(invalid_input("intervalSeconds must be a positive integer"));
+                }
+                let interval = Duration::from_secs(seconds.cast_unsigned());
+                Ok(PollingPolicy::Every(interval))
             }
         }
     }
