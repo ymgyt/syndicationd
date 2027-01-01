@@ -50,11 +50,6 @@ pub(super) struct PendingSubscription {
     pub(super) url: FeedUrl,
     requested_at: Timestamp,
     labels: Labels,
-    #[expect(
-        dead_code,
-        reason = "Retain the requested policy until subscription details arrive"
-    )]
-    crawl_policy: Option<payload::CrawlPolicyInput>,
     initial_crawl: InitialCrawlState,
 }
 
@@ -138,7 +133,6 @@ impl SubscriptionWidget {
             url: input.url.clone(),
             requested_at,
             labels: input.labels.clone(),
-            crawl_policy: input.crawl_policy.clone(),
             initial_crawl: InitialCrawlState::Awaiting,
         };
         let visible = self.feeds.len();

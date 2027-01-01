@@ -1,7 +1,10 @@
+use std::time::Duration;
+
 use client::{Entry, Excerpt, FeedUrl, payload};
 use domain::feed::FeedType;
 use domain::labels::Labels;
 use domain::legacy::{Category, LabelsExt, Requirement};
+use domain::subscription::{CrawlPolicy, PollingPolicy};
 use html::DefaultExcerptGenerator;
 use jiff::Timestamp;
 use schemars::JsonSchema;
@@ -61,7 +64,7 @@ pub struct Feed {
     pub generator: Option<String>,
     pub entries: Vec<Entry<Excerpt>>,
     pub authors: Vec<String>,
-    pub crawl_policy: payload::CrawlPolicy,
+    pub crawl_policy: CrawlPolicy,
     pub labels: Labels,
 }
 
@@ -176,33 +179,35 @@ pub enum ExportedPollingPolicyError {
     UnexpectedInterval,
     #[error("intervalSeconds is required for an INTERVAL polling policy")]
     MissingInterval,
-    #[error(transparent)]
-    InvalidInterval(#[from] payload::InvalidPollingInterval),
+    #[error("polling interval must be greater than zero")]
+    InvalidInterval,
 }
 
-impl From<payload::CrawlPolicy> for ExportedCrawlPolicy {
-    fn from(value: payload::CrawlPolicy) -> Self {
+impl From<CrawlPolicy> for ExportedCrawlPolicy {
+    fn from(value: CrawlPolicy) -> Self {
         let polling = match value.polling {
-            payload::PollingPolicy::Never => ExportedPollingPolicy {
+            PollingPolicy::Never => ExportedPollingPolicy {
                 kind: ExportedPollingPolicyKind::Manual,
                 interval_seconds: None,
             },
-            payload::PollingPolicy::Every(interval) => ExportedPollingPolicy {
+            PollingPolicy::Every(interval) => ExportedPollingPolicy {
                 kind: ExportedPollingPolicyKind::Interval,
-                interval_seconds: Some(interval.seconds()),
+                interval_seconds: Some(
+                    i64::try_from(interval.as_secs()).expect("API intervals fit in i64"),
+                ),
             },
         };
         Self { polling }
     }
 }
 
-impl TryFrom<ExportedCrawlPolicy> for payload::CrawlPolicyInput {
+impl TryFrom<ExportedCrawlPolicy> for CrawlPolicy {
     type Error = ExportedPollingPolicyError;
 
     fn try_from(value: ExportedCrawlPolicy) -> Result<Self, Self::Error> {
         let polling = match value.polling.kind {
             ExportedPollingPolicyKind::Manual if value.polling.interval_seconds.is_none() => {
-                payload::PollingPolicyInput::Manual {}
+                PollingPolicy::Never
             }
             ExportedPollingPolicyKind::Manual => {
                 return Err(ExportedPollingPolicyError::UnexpectedInterval);
@@ -211,12 +216,14 @@ impl TryFrom<ExportedCrawlPolicy> for payload::CrawlPolicyInput {
                 let seconds = value
                     .polling
                     .interval_seconds
-                    .ok_or(ExportedPollingPolicyError::MissingInterval)?
-                    .try_into()?;
-                payload::PollingPolicyInput::Interval { seconds }
+                    .ok_or(ExportedPollingPolicyError::MissingInterval)?;
+                if seconds <= 0 {
+                    return Err(ExportedPollingPolicyError::InvalidInterval);
+                }
+                PollingPolicy::Every(Duration::from_secs(seconds.cast_unsigned()))
             }
         };
-        Ok(Self { polling })
+        Ok(Self::new(polling))
     }
 }
 
