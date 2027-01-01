@@ -42,7 +42,7 @@ type FeedEntriesConnection = Connection<
     FeedEntryEdgeName,
 >;
 
-#[Object(name = "Feed")]
+#[Object(name = "Feed", rename_fields = "snake_case")]
 impl Gql<Feed> {
     /// Feed Id
     async fn id(&self) -> ID {
@@ -50,7 +50,7 @@ impl Gql<Feed> {
     }
 
     /// Feed format
-    async fn r#type(&self) -> FeedType {
+    async fn feed_type(&self) -> FeedType {
         self.0.feed_type().into()
     }
 
