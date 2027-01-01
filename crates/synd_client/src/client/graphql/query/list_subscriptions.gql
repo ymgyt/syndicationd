@@ -1,6 +1,6 @@
 query ListSubscriptions($sort: SubscriptionSortInput!, $after: String, $first: Int) {
   output: feedRegistry {
-    feeds: subscriptions(sort: $sort, after: $after, first: $first) {
+    subscriptions(sort: $sort, after: $after, first: $first) {
       nodes {
         ...SubscriptionFields
       }

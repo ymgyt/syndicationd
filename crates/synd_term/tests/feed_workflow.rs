@@ -429,37 +429,35 @@ fn app(
     (cache_dir, app)
 }
 
-fn subscription() -> payload::SubscriptionPayload {
+fn subscription() -> payload::SubscriptionConnection {
     serde_json::from_value(json!({
-        "feeds": {
-            "nodes": [{
-                "id": "00000000-0000-0000-0000-000000000001",
-                "subscribedAt": "2026-01-01T00:00:00Z",
-                "labels": { "requirement": "should", "category": "rust" },
-                "crawlPolicy": { "intervalSeconds": 3600 },
-                "feed": {
-                    "url": "https://example.com/feed.xml",
-                    "type": "RSS2",
-                    "title": "Engineering Notes",
-                    "updatedAt": null,
-                    "websiteUrl": "https://example.com",
-                    "description": null,
-                    "generator": null,
-                    "entries": {
-                        "nodes": [],
-                        "pageInfo": {
-                            "hasNextPage": false,
-                            "endCursor": null
-                        }
-                    },
-                    "links": [],
-                    "authors": []
-                }
-            }],
-            "pageInfo": {
-                "hasNextPage": false,
-                "endCursor": null
+        "nodes": [{
+            "id": "00000000-0000-0000-0000-000000000001",
+            "subscribedAt": "2026-01-01T00:00:00Z",
+            "labels": { "requirement": "should", "category": "rust" },
+            "crawlPolicy": { "intervalSeconds": 3600 },
+            "feed": {
+                "url": "https://example.com/feed.xml",
+                "type": "RSS2",
+                "title": "Engineering Notes",
+                "updatedAt": null,
+                "websiteUrl": "https://example.com",
+                "description": null,
+                "generator": null,
+                "entries": {
+                    "nodes": [],
+                    "pageInfo": {
+                        "hasNextPage": false,
+                        "endCursor": null
+                    }
+                },
+                "links": [],
+                "authors": []
             }
+        }],
+        "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
         }
     }))
     .expect("subscription fixture")

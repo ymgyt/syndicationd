@@ -33,7 +33,7 @@ impl FeedApi for FeedClient {
         &self,
         after: Option<String>,
         first: Option<i64>,
-    ) -> BoxFuture<'static, Result<payload::SubscriptionPayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>> {
         let client = self.client.clone();
         let request = payload::SubscriptionsRequest {
             sort: payload::Sort {

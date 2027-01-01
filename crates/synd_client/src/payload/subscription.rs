@@ -17,13 +17,8 @@ pub struct SubscriptionsRequest {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct SubscriptionPayload {
-    pub feeds: FeedConnection,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FeedConnection {
+pub struct SubscriptionConnection {
     pub nodes: Vec<Subscription>,
     pub page_info: PageInfo,
 }

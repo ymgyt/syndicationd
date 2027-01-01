@@ -58,8 +58,7 @@ impl Export {
                     after,
                     first: Some(50),
                 })
-                .await?
-                .feeds;
+                .await?;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));
             match page.page_info {
                 PageInfo::Complete { .. } => break,

@@ -5,7 +5,7 @@ use synd_client::{
     FeedUrl, SubscriptionLabels,
     payload::{
         self, ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
-        SubscribeFeedPayload, SubscribeOutcome, SubscriptionId, SubscriptionPayload,
+        SubscribeFeedPayload, SubscribeOutcome, SubscriptionConnection, SubscriptionId,
         SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
@@ -87,10 +87,9 @@ impl From<payload::Subscription> for Subscription {
     }
 }
 
-impl From<SubscriptionPayload> for Page<Subscription> {
-    fn from(subscription: SubscriptionPayload) -> Self {
-        let feeds = subscription.feeds;
-        Self::from_nodes(feeds.nodes, feeds.page_info)
+impl From<SubscriptionConnection> for Page<Subscription> {
+    fn from(subscriptions: SubscriptionConnection) -> Self {
+        Self::from_nodes(subscriptions.nodes, subscriptions.page_info)
     }
 }
 

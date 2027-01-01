@@ -10,7 +10,7 @@ use ratatui::{
 };
 use synd_client::{
     FeedUrl,
-    payload::{self, SubscriptionPayload},
+    payload::{self, SubscriptionConnection},
 };
 use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
 
@@ -177,10 +177,9 @@ impl SubscriptionWidget {
     pub(crate) fn update_subscription(
         &mut self,
         populate: Populate,
-        subscription: SubscriptionPayload,
+        subscriptions: SubscriptionConnection,
     ) {
-        let mut page: IndexMap<_, _> = subscription
-            .feeds
+        let mut page: IndexMap<_, _> = subscriptions
             .nodes
             .into_iter()
             .map(|subscription| (subscription.feed.url.clone(), subscription))

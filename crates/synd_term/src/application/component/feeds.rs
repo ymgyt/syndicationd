@@ -78,13 +78,13 @@ impl FeedsComponent {
                 populate,
                 subscription,
             } if *generation == self.subscription_generation => {
-                let next = match &subscription.feeds.page_info {
+                let next = match &subscription.page_info {
                     payload::PageInfo::Complete { .. } => None,
                     payload::PageInfo::More { next_cursor } => Some(Operation::FetchSubscription {
                         generation: *generation,
                         populate: Populate::Append,
                         after: Some(next_cursor.clone()),
-                        first: subscription.feeds.nodes.len().try_into().unwrap_or(0),
+                        first: subscription.nodes.len().try_into().unwrap_or(0),
                     }),
                 };
                 self.subscription
