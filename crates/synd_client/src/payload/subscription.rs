@@ -34,7 +34,6 @@ pub struct SubscriptionPayload {
 impl<'de> Deserialize<'de> for SubscriptionPayload {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
         struct Fields {
             id: SubscriptionId,
             subscribed_at: Timestamp,

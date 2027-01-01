@@ -13,7 +13,7 @@ use registry::query::{SubscriptionCursor, Subscriptions};
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
-#[Object(name = "Subscription")]
+#[Object(name = "Subscription", rename_fields = "snake_case")]
 impl Gql<Subscription> {
     async fn id(&self) -> ID {
         ID(self.0.id.to_string())
