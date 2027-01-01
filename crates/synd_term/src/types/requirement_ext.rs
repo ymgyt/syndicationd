@@ -1,4 +1,4 @@
-use feed::types::Requirement;
+use domain::legacy::Requirement;
 use ratatui::{style::Style, text::Span};
 
 use crate::ui::theme::RequirementLabelTheme;

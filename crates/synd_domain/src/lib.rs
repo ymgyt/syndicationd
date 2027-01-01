@@ -6,6 +6,7 @@ pub mod entity;
 pub mod event;
 pub mod feed;
 pub mod labels;
+pub mod legacy;
 mod macros;
 pub mod subscription;
 pub mod timeline;

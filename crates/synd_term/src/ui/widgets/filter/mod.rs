@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use ::feed::types::{Category, Requirement};
+use domain::legacy::{Category, Requirement};
 use itertools::Itertools;
 use ratatui::{
     buffer::Buffer,

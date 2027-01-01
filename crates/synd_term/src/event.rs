@@ -5,8 +5,8 @@ use std::{
 
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
 use client::{Excerpt, FeedUrl, payload};
+use domain::legacy::{Category, Requirement};
 use feed::types::SubscriptionLabels;
-use feed::types::{Category, Requirement};
 use html::Article;
 use url::Url;
 

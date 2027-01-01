@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::Path};
 
 use anyhow::Context;
-use feed::types::Category;
+use domain::legacy::Category;
 use ratatui::style::Color;
 use serde::{Deserialize, Serialize};
 

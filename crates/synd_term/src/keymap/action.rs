@@ -1,5 +1,5 @@
 use crate::application::{ComponentId, component::Components};
-use feed::types::Category;
+use domain::legacy::Category;
 use tuiframework::KeyAction;
 
 use crate::command::{Command, FilterCommand, FilterTarget, PromptAction};

@@ -1,5 +1,6 @@
 use client::{Entry, Excerpt, FeedUrl, payload};
-use feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
+use domain::legacy::{Category, Requirement};
+use feed::types::{FeedType, SubscriptionLabels};
 use html::DefaultExcerptGenerator;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

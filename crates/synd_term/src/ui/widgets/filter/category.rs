@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use client::{Excerpt, payload};
-use feed::types::Category;
+use domain::legacy::Category;
 
 use crate::{
     application::Populate,

@@ -1,5 +1,5 @@
 use client::{Excerpt, payload};
-use feed::types::Requirement;
+use domain::legacy::Requirement;
 
 use crate::{
     types::EntryExt,

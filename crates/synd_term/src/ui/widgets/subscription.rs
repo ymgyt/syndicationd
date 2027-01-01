@@ -4,7 +4,8 @@ use client::{
     FeedUrl,
     payload::{self, SubscriptionConnection},
 };
-use feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
+use domain::legacy::{Category, Requirement};
+use feed::types::{FeedType, SubscriptionLabels};
 use indexmap::IndexMap;
 use itertools::Itertools;
 use ratatui::{

@@ -1,5 +1,5 @@
 use client::{FeedUrl, payload};
-use feed::types::Category;
+use domain::legacy::Category;
 use std::fmt::Display;
 
 use crate::{

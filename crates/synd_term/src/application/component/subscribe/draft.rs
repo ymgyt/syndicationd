@@ -6,7 +6,8 @@ use client::{
         SubscribeFeedInput,
     },
 };
-use feed::types::{Category, SubscriptionLabels};
+use domain::legacy::Category;
+use feed::types::SubscriptionLabels;
 use serde_json::Value;
 
 use super::Field;

@@ -1,9 +1,10 @@
-pub use domain::labels::Labels;
+use domain::{
+    labels::Labels,
+    legacy::{Category, Requirement},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-use super::{Category, Requirement};
 
 /// Labels a subscriber assigns to a feed subscription.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

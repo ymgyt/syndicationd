@@ -5,7 +5,8 @@ use client::{
     FeedUrl,
     payload::{SubscribeFeedInput, SubscribeOutcome, UnsubscribeDisposition},
 };
-use feed::types::{Category, Requirement, SubscriptionLabels};
+use domain::legacy::{Category, Requirement};
+use feed::types::SubscriptionLabels;
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
 

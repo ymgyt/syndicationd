@@ -1,6 +1,6 @@
 use std::{fmt::Display, ops::Deref, str::FromStr};
 
-use feed::types::Category;
+use domain::legacy::Category;
 use octocrab::models::{self, activity::Subject};
 use ratatui::{
     style::{Color, Stylize},
