@@ -6,6 +6,7 @@ use thiserror::Error;
 /// A nonempty title trimmed of surrounding whitespace.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String")]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Title(String);
 
 impl Title {

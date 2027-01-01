@@ -12,7 +12,8 @@ mod id;
 pub use id::{EmptyOriginalEntryId, EntryId, EntryIdError, InvalidEntryId, OriginalEntryId};
 
 /// An article with a stable position determined when first observed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Entry<B = Body> {
     #[serde(flatten)]
     ctx: EntryContext,
@@ -21,15 +22,18 @@ pub struct Entry<B = Body> {
 }
 
 /// Identity and ordering assigned by synd when the article is first observed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct EntryContext {
+    #[cfg_attr(feature = "jsonschema", schemars(with = "String"))]
     pub id: EntryId,
     pub feed_id: FeedId,
+    #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
     pub order_time: OrderTime,
 }
 
 /// The timestamp that fixes an article's position when first observed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct OrderTime(Timestamp);
 
 impl OrderTime {
@@ -51,10 +55,13 @@ impl OrderTime {
 
 /// Article fields available from a single feed observation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct EntryInner<B = Body> {
     pub original_id: Option<OriginalEntryId>,
     pub title: Option<Title>,
+    #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
     pub published_at: Option<Timestamp>,
+    #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
     pub updated_at: Option<Timestamp>,
     pub authors: Vec<Person>,
     pub links: Vec<Link>,
@@ -83,7 +90,8 @@ impl Body {
 }
 
 /// Plain text for display, absent when neither source contains readable text.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Excerpt {
     pub excerpt: Option<String>,
 }
@@ -104,6 +112,7 @@ pub trait ExcerptGenerator {
 
 /// A category assigned to an article by its publisher.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Category {
     #[serde(deserialize_with = "Category::deserialize_term")]
     term: String,

@@ -21,6 +21,7 @@ pub use url::{FeedUrl, FeedUrlError};
 
 define_uuid_id! {
     /// Stable identity of a registered feed across subscriptions.
+    #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
     pub struct FeedId;
 }
 

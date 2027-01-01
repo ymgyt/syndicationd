@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 /// A link declared by a feed or entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Link {
     pub href: String,
     pub target: Option<LinkTarget>,
@@ -13,6 +14,7 @@ pub struct Link {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub enum LinkTarget {
     Comments,
     CommentsFeed,

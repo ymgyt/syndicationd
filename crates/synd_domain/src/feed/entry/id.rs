@@ -9,6 +9,7 @@ use super::{EntryInner, FeedId, Title};
 /// An identifier supplied by the publisher, such as an Atom id or RSS guid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String")]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct OriginalEntryId(String);
 
 impl TryFrom<String> for OriginalEntryId {
