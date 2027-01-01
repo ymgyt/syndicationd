@@ -1,7 +1,8 @@
 # Working on syndicationd
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md) for development commands, checks,
-and commit conventions.
+and commit conventions. When adding or renaming operations or types, follow
+the [API naming conventions](CONTRIBUTING.md#api-naming).
 
 ## Changes
 

@@ -62,6 +62,25 @@ use an absolute path such as `::feed::feed::service` for the dependency.
 | `synd_daemon`      | Runtime session acquisition and singleton daemon lifecycle        |
 | `synd_term`        | TUI application and event loop                                    |
 
+### API Naming
+
+* Use the same operation names across the registry, GraphQL, client, and MCP
+  (e.g. `subscribe` and `unsubscribe`).
+* Use `get_` for a single item (e.g. `get_subscription`).
+* Use `list_` for a collection (e.g. `list_subscriptions`), even when
+  requesting only one page.
+* Derive operation-specific type names from the full method name.
+  * In the registry, use `Command` and `Output` (e.g. `SubscribeCommand`
+    and `SubscribeOutput`).
+  * In the client, use `Input` and `Output` (e.g. `ListSubscriptionsInput`
+    and `ListSubscriptionsOutput`).
+* In the client, reserve `Payload` for a combination of domain types.
+  For example, `EntryPayload` contains an entry, its feed, and an optional
+  subscription.
+* Use `Fields` for internal client types that mirror the response during
+  deserialization. Keep them local to `deserialize` when only that function
+  needs them.
+
 ### Running Locally
 
 The normal development path uses the local daemon-backed runtime:
