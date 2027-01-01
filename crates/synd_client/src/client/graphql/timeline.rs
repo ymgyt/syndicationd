@@ -9,22 +9,20 @@ use crate::{
     },
 };
 
-const TIMELINE_CHANGES_QUERY: &str = concat!(
-    include_str!("query/timeline_changes.gql"),
-    include_str!("query/timeline_entry.gql")
+const TIMELINE_CHANGES_QUERY: &str = graphql!(
+    operation: "timeline_changes",
+    fragments: ["timeline_entry"],
 );
-const TIMELINE_ENTRIES_QUERY: &str = concat!(
-    include_str!("query/timeline_entries.gql"),
-    include_str!("query/timeline_entries_page.gql"),
-    include_str!("query/timeline_entry.gql"),
+const TIMELINE_ENTRIES_QUERY: &str = graphql!(
+    operation: "timeline_entries",
+    fragments: ["timeline_entries_page", "timeline_entry"],
 );
-const TIMELINE_ENTRIES_IN_RANGE_QUERY: &str = concat!(
-    include_str!("query/timeline_entries_in_range.gql"),
-    include_str!("query/timeline_entries_page.gql"),
-    include_str!("query/timeline_entry.gql"),
+const TIMELINE_ENTRIES_IN_RANGE_QUERY: &str = graphql!(
+    operation: "timeline_entries_in_range",
+    fragments: ["timeline_entries_page", "timeline_entry"],
 );
-const LIST_TIMELINES_QUERY: &str = include_str!("query/list_timelines.gql");
-const CREATE_TIMELINE_MUTATION: &str = include_str!("query/create_timeline.gql");
+const LIST_TIMELINES_QUERY: &str = graphql!(operation: "list_timelines");
+const CREATE_TIMELINE_MUTATION: &str = graphql!(operation: "create_timeline");
 
 #[derive(Debug, serde::Serialize)]
 struct ListTimelinesVariables {

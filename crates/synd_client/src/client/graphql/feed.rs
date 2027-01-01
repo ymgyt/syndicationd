@@ -10,16 +10,16 @@ use crate::{
     },
 };
 
-const GET_SUBSCRIPTION_QUERY: &str = concat!(
-    include_str!("query/get_subscription.gql"),
-    include_str!("query/subscribed_feed.gql"),
+const GET_SUBSCRIPTION_QUERY: &str = graphql!(
+    operation: "get_subscription",
+    fragments: ["subscribed_feed"],
 );
-const LIST_SUBSCRIPTIONS_QUERY: &str = concat!(
-    include_str!("query/list_subscriptions.gql"),
-    include_str!("query/subscribed_feed.gql"),
+const LIST_SUBSCRIPTIONS_QUERY: &str = graphql!(
+    operation: "list_subscriptions",
+    fragments: ["subscribed_feed"],
 );
-const SUBSCRIBE_FEED_MUTATION: &str = include_str!("query/subscribe_feed.gql");
-const UNSUBSCRIBE_FEED_MUTATION: &str = include_str!("query/unsubscribe_feed.gql");
+const SUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "subscribe_feed");
+const UNSUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "unsubscribe_feed");
 
 #[derive(Debug, serde::Deserialize)]
 struct SubscriptionQueryData<T> {

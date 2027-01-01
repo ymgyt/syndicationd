@@ -9,6 +9,18 @@ use tracing::{Span, debug};
 use super::Client;
 use crate::SyndApiError;
 
+macro_rules! graphql {
+    (operation: $operation:literal $(,)?) => {
+        include_str!(concat!("query/", $operation, ".gql"))
+    };
+    (operation: $operation:literal, fragments: [$($fragment:literal),+ $(,)?] $(,)?) => {
+        concat!(
+            graphql!(operation: $operation),
+            $(include_str!(concat!("fragment/", $fragment, ".gql")),)+
+        )
+    };
+}
+
 mod feed;
 mod timeline;
 
