@@ -160,9 +160,13 @@ in
     coverage = craneLib.cargoLlvmCov (
       commonArgs
       // {
-        # cargo-llvm-cov rebuilds dependencies with instrumentation in a separate
-        # target directory, so skip the regular dependency build.
-        cargoArtifacts = null;
+        inherit cargoArtifacts;
+        # cargo-llvm-cov instruments workspace crates, so it can reuse most
+        # dependencies if we point it at the target directory Crane restores.
+        # Each derivation gets its own copy, so coverage builds cannot affect nextest.
+        preBuild = ''
+          export CARGO_LLVM_COV_TARGET_DIR="$PWD/target"
+        '';
         cargoLlvmCovExtraArgs = "--lcov --all-features --output-path $out  --ignore-filename-regex '(client/generated/.*.rs)'";
       }
     );
