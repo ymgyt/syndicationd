@@ -332,7 +332,6 @@ expression: "McpServer::tool_router().list_all()"
       SubscribeOutcome:
         oneOf:
           - enum:
-              - changed
               - unchanged
             type: string
           - additionalProperties: false

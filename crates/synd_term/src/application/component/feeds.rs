@@ -63,9 +63,7 @@ impl FeedsComponent {
                     self.subscription
                         .add_request(input, *request_id, *requested_at);
                 }
-                payload::SubscribeOutcome::Changed
-                | payload::SubscribeOutcome::Unchanged
-                | payload::SubscribeOutcome::Other(_) => {
+                payload::SubscribeOutcome::Unchanged | payload::SubscribeOutcome::Other(_) => {
                     effects.operation(self.reload_subscription());
                 }
             },

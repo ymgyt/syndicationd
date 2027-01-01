@@ -221,7 +221,6 @@ pub enum SubscribeOutcome {
         #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
         requested_at: Time,
     },
-    Changed,
     Unchanged,
     Other(String),
 }
@@ -248,7 +247,6 @@ impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {
                     .requested_at
                     .ok_or("missing requestedAt for REQUESTED")?,
             },
-            "CHANGED" => SubscribeOutcome::Changed,
             "UNCHANGED" => SubscribeOutcome::Unchanged,
             _ => SubscribeOutcome::Other(response.disposition),
         };

@@ -61,10 +61,9 @@ impl SubscribeCommand {
         let mut stdout = io::stdout().lock();
         match response.outcome {
             SubscribeOutcome::Requested { .. } => writeln!(stdout, "{url} subscription requested."),
-            SubscribeOutcome::Changed => writeln!(stdout, "{url} subscription updated."),
             SubscribeOutcome::Unchanged => writeln!(stdout, "{url} subscription unchanged."),
             SubscribeOutcome::Other(disposition) => {
-                writeln!(stdout, "{url} subscription updated ({disposition}).")
+                writeln!(stdout, "{url} subscription outcome: {disposition}.")
             }
         }?;
         Ok(())
