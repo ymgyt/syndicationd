@@ -12,7 +12,7 @@ use url::Url;
 
 use super::protocol::FeedEventConnection;
 use crate::client::{Client, FeedEventTransport};
-use crate::{SyndApiError, payload::FeedEvent};
+use crate::{Event, SyndApiError};
 
 const FEED_EVENTS_PATH: &str = "/graphql/ws";
 
@@ -28,7 +28,7 @@ enum FeedEventWatchConnection {
 }
 
 impl FeedEventWatch {
-    pub async fn next_event(&mut self) -> Result<FeedEvent, SyndApiError> {
+    pub async fn next_event(&mut self) -> Result<Event, SyndApiError> {
         match &mut self.connection {
             FeedEventWatchConnection::Tcp(connection) => connection.next_event().await,
             #[cfg(unix)]

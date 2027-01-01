@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::{WebSocketStream, tungstenite::Message};
 
-use crate::{SyndApiError, payload::FeedEvent};
+use crate::{Event, SyndApiError};
 
 const FEED_EVENTS_OPERATION_ID: &str = "feedEvents";
 const FEED_EVENTS_SUBSCRIPTION: &str = include_str!("feed_events.gql");
@@ -111,7 +111,7 @@ where
         })
     }
 
-    pub(super) async fn next_event(&mut self) -> Result<FeedEvent, SyndApiError> {
+    pub(super) async fn next_event(&mut self) -> Result<Event, SyndApiError> {
         loop {
             match self.socket.receive().await? {
                 GraphqlWsMessage::Next {
@@ -227,7 +227,7 @@ struct FeedEventPayload {
     data: Option<FeedEventData>,
 }
 
-impl TryFrom<FeedEventPayload> for FeedEvent {
+impl TryFrom<FeedEventPayload> for Event {
     type Error = SyndApiError;
 
     fn try_from(payload: FeedEventPayload) -> Result<Self, Self::Error> {
@@ -248,5 +248,5 @@ impl TryFrom<FeedEventPayload> for FeedEvent {
 #[derive(Deserialize)]
 struct FeedEventData {
     #[serde(rename = "feedEvents")]
-    feed_event: Option<FeedEvent>,
+    feed_event: Option<Event>,
 }

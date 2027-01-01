@@ -1,9 +1,9 @@
-mod event;
+pub(crate) mod event;
 mod page;
 mod subscription;
 mod timeline;
 
-pub use event::{FeedEvent, SubscriptionState, TimelineChangeEvent};
+pub use event::{SubscriptionState, TimelineChangeEvent};
 pub use page::PageInfo;
 pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection, FeedConnection, FeedDetails,
