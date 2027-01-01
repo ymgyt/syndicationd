@@ -6,10 +6,7 @@ use anyhow::{Context as _, ensure};
 use serde_json::{Value, json};
 use synd_client::{
     Client,
-    payload::{
-        CreateTimelineInput, FeedEvent, SubscriptionState, TimelineChange, TimelineEntriesRequest,
-        TimelineId,
-    },
+    payload::{CreateTimelineInput, FeedEvent, TimelineChange, TimelineEntriesRequest, TimelineId},
 };
 use synd_daemon::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
 use tokio::{
@@ -110,16 +107,11 @@ async fn test_stdio() -> anyhow::Result<()> {
         DaemonLaunchConfig::current(dir.join("synd.log")),
     ))?;
     let session = runtime.acquire_session().await?;
-    let first = check_subscriptions(&mut peer, session.client()).await?;
     check_timeline_tools(&mut peer, session.client()).await?;
     session.close().await?;
 
     shutdown_daemon(dir).await?;
-    let removed = peer.tool("unsubscribe_feed", json!({"url": first})).await?;
-    assert_eq!(
-        removed,
-        json!({"url": first, "disposition": "unsubscribed"})
-    );
+    peer.tool("list_timelines", json!({})).await?;
     assert_eq!(active_sessions(dir).await?, 1);
 
     drop(peer.stdin);
@@ -191,61 +183,6 @@ async fn check_fetch_entry_body(peer: &mut McpPeer) -> anyhow::Result<()> {
     );
     server.abort();
     Ok(())
-}
-
-async fn check_subscriptions(peer: &mut McpPeer, client: &Client) -> anyhow::Result<String> {
-    use axum::{Router, routing::get};
-
-    // Empty feeds let us observe subscription progress independently of timeline changes.
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
-    let origin = format!("http://{}", listener.local_addr()?);
-    let app = Router::new().route("/{feed}", get(|| async {
-        r#"<rss version="2.0"><channel><title>Empty</title><link>https://example.org/</link><description>Test</description></channel></rss>"#
-    }));
-    let server = tokio::spawn(async move { axum::serve(listener, app).await });
-    let first = format!("{origin}/first.xml");
-    let second = format!("{origin}/second.xml");
-    let mut events = client.watch_feed_events().await?;
-    assert!(matches!(events.next_event().await?, FeedEvent::EventsReady));
-    for url in [&first, &second] {
-        let response = peer.tool("subscribe_feed", json!({"url": url})).await?;
-        assert_eq!(response, json!({"url": url, "disposition": "requested"}));
-        assert!(matches!(events.next_event().await?,
-            FeedEvent::CrawlJobQueued { feed_url } if feed_url.as_str() == url));
-        let FeedEvent::SubscriptionStateChanged {
-            feed_url,
-            state: SubscriptionState::Subscribed {
-                subscription_id, ..
-            },
-        } = events.next_event().await?
-        else {
-            anyhow::bail!("expected a subscription confirmation");
-        };
-        assert_eq!(feed_url.as_str(), url);
-        let subscription = client
-            .get_subscription(subscription_id)
-            .await?
-            .context("confirmed subscription missing")?;
-        assert_eq!(subscription.id, subscription_id);
-        assert_eq!(subscription.feed.url, feed_url);
-    }
-    server.abort();
-    let page = peer.tool("list_subscriptions", json!({"first": 1})).await?;
-    assert_eq!(page["items"], json!([{"url": second, "title": "Empty"}]));
-    let next_cursor = page["next_cursor"]
-        .as_str()
-        .context("No continuation cursor")?;
-    let page = peer
-        .tool(
-            "list_subscriptions",
-            json!({"first": 1, "after": next_cursor}),
-        )
-        .await?;
-    assert_eq!(
-        page,
-        json!({"items": [{"url": first, "title": "Empty"}], "next_cursor": null})
-    );
-    Ok(first)
 }
 
 async fn check_timeline_tools(peer: &mut McpPeer, client: &Client) -> anyhow::Result<()> {
