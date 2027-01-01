@@ -39,7 +39,9 @@ impl OriginalEntryId {
 
 /// Identifies an article within its feed using a feed-specific SHA-256 digest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct EntryId([u8; 32]);
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "jsonschema", schemars(extend("pattern" = "^[0-9a-f]{64}$")))]
+pub struct EntryId(#[cfg_attr(feature = "jsonschema", schemars(with = "String"))] [u8; 32]);
 
 impl EntryId {
     /// Prefer the publisher's ID, then the article URL, title, content and summary.

@@ -25,16 +25,16 @@ pub struct Entry<B = Body> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct EntryContext {
-    #[cfg_attr(feature = "jsonschema", schemars(with = "String"))]
     pub id: EntryId,
     pub feed_id: FeedId,
-    #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
     pub order_time: OrderTime,
 }
 
 /// The timestamp that fixes an article's position when first observed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct OrderTime(Timestamp);
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "jsonschema", schemars(extend("format" = "date-time")))]
+pub struct OrderTime(#[cfg_attr(feature = "jsonschema", schemars(with = "String"))] Timestamp);
 
 impl OrderTime {
     /// Prefer publication time, then update time, then the first observation.
