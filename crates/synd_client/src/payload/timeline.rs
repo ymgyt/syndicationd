@@ -1,9 +1,10 @@
 use bon::Builder;
 use domain::{
     feed::{FeedUrl, entry::Body},
+    labels::Labels,
     timeline::{CelSrc, TimelineName},
 };
-use feed::types::{SubscriptionLabels, Time};
+use feed::types::Time;
 use serde::{Deserialize, Serialize};
 
 use super::{Connection, EntryId, Pagination, TimelineId};
@@ -89,7 +90,7 @@ pub struct FeedMeta {
 /// Subscription details included with an entry’s feed.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SubscriptionMeta {
-    pub labels: SubscriptionLabels,
+    pub labels: Labels,
 }
 
 /// Source feed of an entry.

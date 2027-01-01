@@ -752,7 +752,10 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
     let [Operation::SubscribeFeed { input }] = submit.operations.as_slice() else {
         panic!("expected a subscription");
     };
-    assert_eq!(input.labels.category().unwrap().as_str(), "kubernetes");
+    assert_eq!(
+        input.labels.get("category"),
+        Some(&serde_json::json!("kubernetes"))
+    );
 
     let finish = |compositor: &mut Compositor, id, url, result| {
         let request_id = RequestId::new(id);

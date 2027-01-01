@@ -9,6 +9,37 @@ use std::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::labels::Labels;
+
+/// Interprets the category and requirement keys used by existing subscriptions.
+pub trait LabelsExt {
+    fn set_requirement(&mut self, requirement: Requirement);
+    fn set_category(&mut self, category: Category<'_>);
+    fn requirement(&self) -> Option<Requirement>;
+    fn category(&self) -> Option<Category<'static>>;
+}
+
+impl LabelsExt for Labels {
+    fn set_requirement(&mut self, requirement: Requirement) {
+        self.insert(
+            "requirement",
+            requirement.to_string().to_ascii_lowercase().into(),
+        );
+    }
+
+    fn set_category(&mut self, category: Category<'_>) {
+        self.insert("category", category.into_inner().into_owned().into());
+    }
+
+    fn requirement(&self) -> Option<Requirement> {
+        self.get("requirement")?.as_str()?.parse().ok()
+    }
+
+    fn category(&self) -> Option<Category<'static>> {
+        Category::new(self.get("category")?.as_str()?.to_owned()).ok()
+    }
+}
+
 #[derive(Error, Debug, PartialEq, Eq)]
 pub enum CategoryError {
     #[error("not empty validation is violated")]

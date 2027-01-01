@@ -15,6 +15,7 @@ use client::{
     Client, SyndApiError,
     payload::{SubscribeFeedInput, SubscribeFeedPayload},
 };
+use domain::legacy::LabelsExt;
 use either::Either;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -171,14 +172,14 @@ mod tests {
 
     use super::*;
     use client::FeedUrl;
-    use feed::types::SubscriptionLabels;
+    use domain::labels::Labels;
 
     #[tokio::test]
     async fn import_feeds_reports_success_and_failure() {
         let url_ok1 = FeedUrl::parse("https://ok1.ymgyt.io/feed.xml").unwrap();
         let url_ok2 = FeedUrl::parse("https://ok2.ymgyt.io/feed.xml").unwrap();
         let url_unavailable = FeedUrl::parse("https://err_unavailable.ymgyt.io/feed.xml").unwrap();
-        let rust: SubscriptionLabels =
+        let rust: Labels =
             serde_json::from_str(r#"{"category":"rust","requirement":"must"}"#).unwrap();
         let long =
             serde_json::from_str(r#"{"category":"longcategory","requirement":"should"}"#).unwrap();

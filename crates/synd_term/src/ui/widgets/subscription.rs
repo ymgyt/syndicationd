@@ -4,8 +4,9 @@ use client::{
     FeedUrl,
     payload::{self, SubscriptionConnection},
 };
-use domain::legacy::{Category, Requirement};
-use feed::types::{FeedType, SubscriptionLabels};
+use domain::labels::Labels;
+use domain::legacy::{Category, LabelsExt, Requirement};
+use feed::types::FeedType;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use ratatui::{
@@ -47,7 +48,7 @@ pub(super) struct PendingSubscription {
     request_id: payload::SubscriptionRequestId,
     pub(super) url: FeedUrl,
     requested_at: Time,
-    labels: SubscriptionLabels,
+    labels: Labels,
     #[expect(
         dead_code,
         reason = "Retain the requested policy until subscription details arrive"
@@ -70,7 +71,7 @@ impl Subscription {
         }
     }
 
-    fn labels(&self) -> &SubscriptionLabels {
+    fn labels(&self) -> &Labels {
         match self {
             Self::Requested(request) => &request.labels,
             Self::Subscribed(feed) => &feed.labels,
@@ -505,7 +506,7 @@ impl SubscriptionWidget {
 
 #[cfg(test)]
 pub(super) fn test_feed(url: &str) -> Feed {
-    let mut labels = SubscriptionLabels::default();
+    let mut labels = Labels::default();
     labels.set_requirement(Requirement::May);
     Feed {
         subscription_id: payload::SubscriptionId::generate(),

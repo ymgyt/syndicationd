@@ -5,8 +5,8 @@ use std::{
 
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
 use client::{Excerpt, FeedUrl, payload};
+use domain::labels::Labels;
 use domain::legacy::{Category, Requirement};
-use feed::types::SubscriptionLabels;
 use html::Article;
 use url::Url;
 
@@ -140,7 +140,7 @@ pub(crate) enum Event {
     SubscriptionEditRequested {
         url: FeedUrl,
         polling: payload::PollingPolicy,
-        labels: SubscriptionLabels,
+        labels: Labels,
     },
 
     OperationFailed {

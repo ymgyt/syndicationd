@@ -1,6 +1,7 @@
 use client::{Entry, Excerpt, FeedUrl, payload};
-use domain::legacy::{Category, Requirement};
-use feed::types::{FeedType, SubscriptionLabels};
+use domain::labels::Labels;
+use domain::legacy::{Category, LabelsExt, Requirement};
+use feed::types::FeedType;
 use html::DefaultExcerptGenerator;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -60,7 +61,7 @@ pub struct Feed {
     pub entries: Vec<Entry<Excerpt>>,
     pub authors: Vec<String>,
     pub crawl_policy: payload::CrawlPolicy,
-    pub labels: SubscriptionLabels,
+    pub labels: Labels,
 }
 
 impl Feed {
@@ -99,7 +100,7 @@ impl From<payload::SubscriptionPayload> for Feed {
                 .filter_map(|author| author.name)
                 .collect(),
             crawl_policy: subscription.attrs.crawl_policy,
-            labels: subscription.attrs.labels.into(),
+            labels: subscription.attrs.labels,
         }
     }
 }
@@ -111,7 +112,7 @@ pub struct ExportedFeed {
     pub title: Option<String>,
     pub url: FeedUrl,
     #[serde(default)]
-    pub labels: SubscriptionLabels,
+    pub labels: Labels,
     #[serde(default)]
     pub crawl_policy: Option<ExportedCrawlPolicy>,
 }
@@ -121,7 +122,7 @@ pub struct ExportedFeed {
 struct ImportedFeed {
     title: Option<String>,
     url: FeedUrl,
-    labels: Option<SubscriptionLabels>,
+    labels: Option<Labels>,
     category: Option<Category<'static>>,
     requirement: Option<Requirement>,
     crawl_policy: Option<ExportedCrawlPolicy>,
@@ -130,7 +131,7 @@ struct ImportedFeed {
 impl From<ImportedFeed> for ExportedFeed {
     fn from(feed: ImportedFeed) -> Self {
         let labels = feed.labels.unwrap_or_else(|| {
-            let mut labels = SubscriptionLabels::default();
+            let mut labels = Labels::default();
             if let Some(category) = feed.category {
                 labels.set_category(category);
             }
@@ -224,7 +225,7 @@ impl From<payload::SubscriptionPayload> for ExportedFeed {
         Self {
             title: feed.title,
             url: feed.url,
-            labels: subscription.attrs.labels.into(),
+            labels: subscription.attrs.labels,
             crawl_policy: Some(subscription.attrs.crawl_policy.into()),
         }
     }

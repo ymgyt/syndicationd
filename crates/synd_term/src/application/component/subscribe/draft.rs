@@ -6,8 +6,8 @@ use client::{
         SubscribeFeedInput,
     },
 };
+use domain::labels::Labels;
 use domain::legacy::Category;
-use feed::types::SubscriptionLabels;
 use serde_json::Value;
 
 use super::Field;
@@ -130,11 +130,7 @@ fn polling_interval(text: &str) -> Option<PollingIntervalSeconds> {
 }
 
 impl Draft {
-    pub(super) fn edit(
-        url: &FeedUrl,
-        polling: &PollingPolicy,
-        labels: &SubscriptionLabels,
-    ) -> Self {
+    pub(super) fn edit(url: &FeedUrl, polling: &PollingPolicy, labels: &Labels) -> Self {
         let interval = match polling {
             PollingPolicy::Never => "manual".into(),
             PollingPolicy::Every(interval) => interval_text(interval.seconds().cast_unsigned()),
@@ -170,7 +166,7 @@ impl Draft {
             )
         })?;
         let crawl_policy = self.crawl_policy()?;
-        let mut labels = SubscriptionLabels::default();
+        let mut labels = Labels::default();
         for (i, row) in self.labels.iter().enumerate() {
             if let Some((key, value)) = row.entry(i, categories)?
                 && labels.insert(key, value).is_some()
@@ -216,7 +212,7 @@ mod tests {
     fn changing_category_preserves_the_existing_interval_and_json_labels() {
         let url = FeedUrl::parse("https://example.org/feed").unwrap();
         let seconds = PollingIntervalSeconds::try_from(7_200).unwrap();
-        let mut labels: SubscriptionLabels = serde_json::from_value(json!({
+        let mut labels: Labels = serde_json::from_value(json!({
             "category": "rust", "active": false, "id": "123", "tags": ["rust"], " legacy ": null
         }))
         .unwrap();
