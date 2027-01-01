@@ -45,7 +45,6 @@ struct CreateTimelineVariables {
 }
 
 #[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct CreateTimelineData {
     create_timeline: CreateTimelineOutput,
 }

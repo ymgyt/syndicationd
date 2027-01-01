@@ -11,12 +11,13 @@ mod subscription;
 use subscription::{SubscribeInput, UnsubscribeInput};
 
 #[derive(InputObject)]
+#[graphql(rename_fields = "snake_case")]
 struct CreateTimelineInput {
     name: Gql<TimelineName>,
     filter_expression: String,
 }
 
-#[Object(name = "CreateTimelinePayload")]
+#[Object(name = "CreateTimelinePayload", rename_fields = "snake_case")]
 impl Gql<CreateTimelineOutput> {
     async fn timeline_id(&self) -> ID {
         ID(self.0.timeline_id.to_string())
@@ -25,7 +26,7 @@ impl Gql<CreateTimelineOutput> {
 
 pub(crate) struct MutationRoot;
 
-#[Object]
+#[Object(rename_fields = "snake_case", rename_args = "snake_case")]
 impl MutationRoot {
     async fn create_timeline(
         &self,

@@ -1,5 +1,5 @@
-mutation Unsubscribe($subscriptionId: ID!) {
-  output: unsubscribe(input: { subscriptionId: $subscriptionId }) {
-    subscriptionId
+mutation Unsubscribe($subscription_id: ID!) {
+  output: unsubscribe(input: { subscription_id: $subscription_id }) {
+    subscription_id
   }
 }

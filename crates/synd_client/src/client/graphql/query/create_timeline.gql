@@ -1,5 +1,5 @@
 mutation CreateTimeline($input: CreateTimelineInput!) {
-  createTimeline(input: $input) {
-    timelineId
+  create_timeline(input: $input) {
+    timeline_id
   }
 }

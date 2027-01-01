@@ -10,14 +10,12 @@ use serde::{Deserialize, Serialize};
 use super::{Connection, EntryId, Pagination, TimelineId};
 
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct CreateTimelineInput {
     pub name: TimelineName,
     pub filter_expression: CelSrc,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct CreateTimelineOutput {
     pub timeline_id: TimelineId,
 }

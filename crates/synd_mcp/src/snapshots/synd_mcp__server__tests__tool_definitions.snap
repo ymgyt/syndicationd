@@ -287,7 +287,7 @@ expression: "McpServer::tool_router().list_all()"
     readOnlyHint: true
     openWorldHint: false
 - name: subscribe_feed
-  description: "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
+  description: "Request a feed subscription. Omit labels for an empty set and crawl_policy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
   inputSchema:
     $defs:
       CrawlPolicy:
@@ -346,7 +346,7 @@ expression: "McpServer::tool_router().list_all()"
     $schema: "https://json-schema.org/draft/2020-12/schema"
     additionalProperties: false
     properties:
-      crawlPolicy:
+      crawl_policy:
         anyOf:
           - $ref: "#/$defs/CrawlPolicy"
           - type: "null"
@@ -377,15 +377,15 @@ expression: "McpServer::tool_router().list_all()"
             properties:
               requested:
                 properties:
-                  requestId:
+                  request_id:
                     format: uuid
                     type: string
-                  requestedAt:
+                  requested_at:
                     format: date-time
                     type: string
                 required:
-                  - requestId
-                  - requestedAt
+                  - request_id
+                  - requested_at
                 type: object
             required:
               - requested

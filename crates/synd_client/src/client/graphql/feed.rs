@@ -28,7 +28,6 @@ struct SubscriptionData<T> {
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct SubscriptionIdFields {
     subscription_id: SubscriptionId,
 }
@@ -49,10 +48,9 @@ struct SubscribeFeedVariables {
 }
 
 #[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct SubscribeFeedData {
     #[serde(deserialize_with = "SubscribeFeedOutput::deserialize_graphql")]
-    subscribe_feed: SubscribeFeedOutput,
+    subscribe: SubscribeFeedOutput,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -115,7 +113,7 @@ impl Client {
                 SubscribeFeedVariables { input },
             ))
             .await?;
-        Ok(data.subscribe_feed)
+        Ok(data.subscribe)
     }
 
     /// Removes the specified subscription.

@@ -69,7 +69,7 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct SubscribeFeedInput {
     /// HTTP or HTTPS feed URL.
     pub url: FeedUrl,
@@ -91,7 +91,7 @@ where
     // Serde also accepts positional arrays for structs and adjacently tagged enums.
     if !policy.is_object() || !policy["polling"].is_object() {
         return Err(D::Error::custom(
-            "crawlPolicy and crawlPolicy.polling must be objects",
+            "crawl_policy and crawl_policy.polling must be objects",
         ));
     }
     CrawlPolicy::deserialize(policy)
@@ -119,7 +119,7 @@ impl SubscribeFeedOutput {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "snake_case")]
 pub enum SubscribeOutcome {
     Requested {
         #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "uuid")))]
@@ -132,7 +132,6 @@ pub enum SubscribeOutcome {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct SubscribeFeedResponse {
     url: FeedUrl,
     disposition: String,
@@ -148,10 +147,10 @@ impl TryFrom<SubscribeFeedResponse> for SubscribeFeedOutput {
             "REQUESTED" => SubscribeOutcome::Requested {
                 request_id: response
                     .request_id
-                    .ok_or("missing requestId for REQUESTED")?,
+                    .ok_or("missing request_id for REQUESTED")?,
                 requested_at: response
                     .requested_at
-                    .ok_or("missing requestedAt for REQUESTED")?,
+                    .ok_or("missing requested_at for REQUESTED")?,
             },
             "UNCHANGED" => SubscribeOutcome::Unchanged,
             _ => SubscribeOutcome::Other(response.disposition),

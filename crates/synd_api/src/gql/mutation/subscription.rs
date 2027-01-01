@@ -10,6 +10,7 @@ use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
 use crate::gql::{adaptor::Gql, error::invalid_input};
 
 #[derive(InputObject)]
+#[graphql(rename_fields = "snake_case")]
 pub(super) struct SubscribeInput {
     pub(super) url: Gql<FeedUrl>,
     /// Subscription labels as a JSON object. Defaults to an empty object.
@@ -37,7 +38,7 @@ impl SubscribeInput {
     }
 }
 
-#[Object(name = "SubscribeOutput")]
+#[Object(name = "SubscribeOutput", rename_fields = "snake_case")]
 impl Gql<SubscribeFeedOutput> {
     async fn url(&self) -> Gql<FeedUrl> {
         Gql(self.0.feed_url.clone())
@@ -74,11 +75,12 @@ enum SubscribeDisposition {
 }
 
 #[derive(InputObject)]
+#[graphql(rename_fields = "snake_case")]
 pub(super) struct UnsubscribeInput {
     pub(super) subscription_id: ID,
 }
 
-#[Object(name = "UnsubscribeOutput")]
+#[Object(name = "UnsubscribeOutput", rename_fields = "snake_case")]
 impl Gql<UnsubscribeFeedOutput> {
     async fn subscription_id(&self) -> ID {
         ID(self.0.subscription_id.to_string())

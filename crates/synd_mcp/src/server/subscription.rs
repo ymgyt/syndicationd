@@ -36,7 +36,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
+        description = "Request a feed subscription. Omit labels for an empty set and crawl_policy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
     )]
     async fn subscribe_feed(
         &self,

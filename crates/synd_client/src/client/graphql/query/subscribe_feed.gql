@@ -1,8 +1,8 @@
 mutation SubscribeFeed($input: SubscribeInput!) {
-  subscribeFeed: subscribe(input: $input) {
+  subscribe(input: $input) {
     url
     disposition
-    requestId
-    requestedAt
+    request_id
+    requested_at
   }
 }
