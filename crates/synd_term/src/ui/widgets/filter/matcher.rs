@@ -22,7 +22,7 @@ impl Filterable<payload::Entry> for MatcherFilterer {
     fn filter(&self, entry: &payload::Entry) -> super::FilterResult {
         if self
             .matcher
-            .r#match(entry.title.as_deref().unwrap_or_default())
+            .r#match(entry.article.title().map_or("", |title| title.as_str()))
             || self
                 .matcher
                 .r#match(entry.feed.title.as_deref().unwrap_or_default())

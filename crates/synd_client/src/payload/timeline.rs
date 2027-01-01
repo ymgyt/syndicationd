@@ -6,7 +6,7 @@ use domain::{
 use feed::types::{SubscriptionLabels, Time};
 use serde::{Deserialize, Serialize};
 
-use super::{Connection, EntryCategory, EntryId};
+use super::{Connection, EntryId};
 
 pub use uuid::Uuid as TimelineId;
 
@@ -88,23 +88,12 @@ pub enum TimelineChange {
     Remove { entry_id: EntryId },
 }
 
+/// An article with the feed context selected by the timeline query.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Entry {
-    pub id: EntryId,
-    pub order_time: Time,
-    pub title: Option<String>,
-    pub published_at: Option<Time>,
-    pub updated_at: Option<Time>,
-    pub website_url: Option<String>,
-    pub excerpt: Option<EntryExcerpt>,
-    /// Categories declared by the publisher of this entry.
-    pub categories: Vec<EntryCategory>,
+    #[serde(flatten)]
+    pub article: domain::Entry,
     pub feed: FeedMeta,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct EntryExcerpt {
-    pub text: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

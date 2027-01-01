@@ -4,6 +4,7 @@ use client::{
     FeedUrl,
     payload::{self, EntryCategory},
 };
+use html::DefaultHtmlConverter;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
@@ -55,10 +56,12 @@ impl EntriesWidget {
             match change {
                 payload::TimelineChange::Upsert { entry } => {
                     self.entries
-                        .upsert_sorted(*entry, Self::display_order, |a, b| a.id == b.id);
+                        .upsert_sorted(*entry, Self::display_order, |a, b| {
+                            a.article.id() == b.article.id()
+                        });
                 }
                 payload::TimelineChange::Remove { entry_id } => {
-                    self.entries.retain(|entry| entry.id != entry_id);
+                    self.entries.retain(|entry| *entry.article.id() != entry_id);
                 }
             }
         }
@@ -67,9 +70,8 @@ impl EntriesWidget {
 
     /// Timeline display order: `(order_time, entry.id)` descending.
     fn display_order(a: &payload::Entry, b: &payload::Entry) -> std::cmp::Ordering {
-        b.order_time
-            .cmp(&a.order_time)
-            .then_with(|| b.id.cmp(&a.id))
+        let key = |entry: &payload::Entry| (entry.article.order_time(), *entry.article.id());
+        key(b).cmp(&key(a))
     }
 
     pub(crate) fn update_filterer(&mut self, filterer: FeedFilterer) {
@@ -174,7 +176,10 @@ impl EntriesWidget {
         ];
 
         let row = |(entry, selected): (&'a payload::Entry, bool)| {
-            let title = entry.title.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
+            let article = &entry.article;
+            let title = article
+                .title()
+                .map_or(ui::UNKNOWN_SYMBOL, |title| title.as_str());
             let category = entry.category();
             let icon = cx
                 .categories
@@ -192,7 +197,10 @@ impl EntriesWidget {
                 ),
                 Cell::from(Span::from(feed_title)),
                 table::relative_time_cell(
-                    entry.published_at.as_ref().or(entry.updated_at.as_ref()),
+                    article
+                        .published_at()
+                        .or_else(|| article.updated_at())
+                        .as_ref(),
                     cx.now,
                 ),
             ])
@@ -222,12 +230,13 @@ impl EntriesWidget {
             return;
         }
 
+        let article = &entry.article;
         let mut metadata = Line::default().dim();
-        if let Some(time) = entry.published_at.as_ref().or(entry.updated_at.as_ref()) {
+        if let Some(time) = article.published_at().or_else(|| article.updated_at()) {
             metadata.push_span(concat!(icon!(calendar), " "));
             metadata.push_span(time.local_ymd_hm());
         }
-        if let Some(url) = entry.website_url.as_deref().filter(|url| !url.is_empty()) {
+        if let Some(url) = article.website_url() {
             if !metadata.spans.is_empty() {
                 metadata.push_span("  ");
             }
@@ -235,7 +244,7 @@ impl EntriesWidget {
             metadata.push_span(url);
         }
 
-        let has_categories = !entry.categories.is_empty();
+        let has_categories = !article.categories().is_empty();
         let show_metadata =
             !metadata.spans.is_empty() && inner.height > 1 + u16::from(has_categories);
         let [body, footer] = Layout::vertical([
@@ -244,13 +253,15 @@ impl EntriesWidget {
         ])
         .areas(inner);
 
-        let summary = summary_paragraph(entry).style(cx.theme.entries.summary);
+        let excerpt = article.excerpt(&DefaultHtmlConverter, 200);
+        let summary =
+            summary_paragraph(article, excerpt.as_deref()).style(cx.theme.entries.summary);
         if has_categories {
             let lines = u16::try_from(summary.line_count(body.width)).unwrap_or(u16::MAX);
             let [summary_area, category_area] =
                 Layout::vertical([Constraint::Length(lines), Constraint::Min(1)]).areas(body);
             summary.render(summary_area, buf);
-            render_categories(&entry.categories, category_area, buf);
+            render_categories(article.categories(), category_area, buf);
         } else {
             summary.render(body, buf);
         }
@@ -270,14 +281,14 @@ impl EntriesWidget {
     }
 }
 
-fn summary_paragraph(entry: &payload::Entry) -> Paragraph<'_> {
-    let (label, content) = match &entry.excerpt {
-        Some(excerpt) if !excerpt.text.trim().is_empty() => {
-            (concat!(icon!(summary), " "), excerpt.text.as_str())
-        }
+fn summary_paragraph<'a>(entry: &'a client::Entry, excerpt: Option<&'a str>) -> Paragraph<'a> {
+    let (label, content) = match excerpt {
+        Some(excerpt) if !excerpt.trim().is_empty() => (concat!(icon!(summary), " "), excerpt),
         _ => (
             concat!(icon!(entry), " Entry  "),
-            entry.title.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL),
+            entry
+                .title()
+                .map_or(ui::UNKNOWN_SYMBOL, |title| title.as_str()),
         ),
     };
     let mut text = Text::from(content.trim_matches('\n'));
@@ -287,8 +298,12 @@ fn summary_paragraph(entry: &payload::Entry) -> Paragraph<'_> {
     Paragraph::new(text).wrap(Wrap { trim: false })
 }
 
-fn render_categories(categories: &[EntryCategory], area: Rect, buf: &mut Buffer) {
-    let terms: Vec<_> = categories.iter().map(display_category_term).collect();
+fn render_categories<'a>(
+    categories: impl IntoIterator<Item = &'a EntryCategory>,
+    area: Rect,
+    buf: &mut Buffer,
+) {
+    let terms: Vec<_> = categories.into_iter().map(display_category_term).collect();
     let paragraph = |visible: usize| {
         let mut line = Line::from(icon!(tag));
         for term in &terms[..visible] {

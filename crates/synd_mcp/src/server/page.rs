@@ -35,12 +35,18 @@ pub(super) struct Page<T> {
 
 impl<N, T: From<N>> From<Connection<N>> for Page<T> {
     fn from(connection: Connection<N>) -> Self {
+        Self::from_connection(connection, T::from)
+    }
+}
+
+impl<T> Page<T> {
+    pub(super) fn from_connection<N>(connection: Connection<N>, map: impl FnMut(N) -> T) -> Self {
         let next_cursor = match connection.page_info {
             PageInfo::Complete { .. } => None,
             PageInfo::More { next_cursor } => Some(next_cursor),
         };
         Self {
-            items: connection.nodes.into_iter().map(T::from).collect(),
+            items: connection.nodes.into_iter().map(map).collect(),
             next_cursor,
         }
     }

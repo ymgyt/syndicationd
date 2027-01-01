@@ -94,7 +94,7 @@ impl EntriesComponent {
     }
 
     fn entry_url(entry: &payload::Entry) -> Option<Url> {
-        parse_website_url(entry.website_url.as_deref()?, "entry")
+        parse_website_url(entry.article.website_url()?, "entry")
     }
 
     fn open_initial_timeline(&mut self) -> Operation {

@@ -2,6 +2,7 @@ use client::{
     Rfc3339Time,
     payload::{self, EntryId, Feed, TimelineEntriesRequest, TimelineId},
 };
+use html::DefaultHtmlConverter;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -31,7 +32,7 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<TimelineEntriesParams>,
     ) -> Result<Json<Page<TimelineEntry>>, ToolError> {
-        let _width = params.max_unicode_width.unwrap_or(200);
+        let width = params.max_unicode_width.unwrap_or(200);
         let request = TimelineEntriesRequest::try_from(params)?;
         let entries = self
             .session
@@ -39,7 +40,9 @@ impl McpServer {
             .await?
             .fetch_timeline_entries(request)
             .await?;
-        Ok(Json(entries.into()))
+        Ok(Json(Page::from_connection(entries, |entry| {
+            TimelineEntry::new(entry, width)
+        })))
     }
 }
 
@@ -123,16 +126,17 @@ struct TimelineEntry {
     order_time: Rfc3339Time,
 }
 
-impl From<payload::Entry> for TimelineEntry {
-    fn from(entry: payload::Entry) -> Self {
+impl TimelineEntry {
+    fn new(entry: payload::Entry, width: usize) -> Self {
+        let payload::Entry { article, feed } = entry;
         Self {
-            id: entry.id,
-            title: entry.title,
-            excerpt: entry.excerpt.map(|excerpt| excerpt.text),
-            url: entry.website_url,
-            feed: entry.feed.into(),
-            published: entry.published_at,
-            order_time: entry.order_time,
+            id: *article.id(),
+            title: article.title().map(|title| title.as_str().to_owned()),
+            excerpt: article.excerpt(&DefaultHtmlConverter, width),
+            url: article.website_url().map(str::to_owned),
+            feed: feed.into(),
+            published: article.published_at(),
+            order_time: article.order_time(),
         }
     }
 }

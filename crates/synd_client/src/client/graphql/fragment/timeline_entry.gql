@@ -1,6 +1,5 @@
 fragment TimelineEntryFields on Entry {
   ...EntryFields
-  website_url
   feed {
     title
     url

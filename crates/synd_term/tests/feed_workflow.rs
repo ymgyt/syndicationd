@@ -59,7 +59,7 @@ async fn space_reads_the_selected_article_url_and_escape_returns_to_the_entry() 
     );
     let server = tokio::spawn(async move { axum::serve(listener, publisher).await.unwrap() });
     let mut entries = timeline_entries();
-    entries.nodes[1].website_url = Some(article_url);
+    entries["nodes"][1]["links"][0]["href"] = json!(article_url);
     let (_cache_dir, mut app) = start_app_with_entries(entries, None);
     let tx = app.input();
     app.wait_until_jobs_completed().await;
@@ -122,7 +122,8 @@ async fn reader_passes_the_final_url_to_the_converter_and_displays_its_error() {
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let mut entries = timeline_entries();
-    entries.nodes[1].website_url = Some(format!("http://{}/link", listener.local_addr().unwrap()));
+    entries["nodes"][1]["links"][0]["href"] =
+        json!(format!("http://{}/link", listener.local_addr().unwrap()));
     let publisher = Router::new()
         .route(
             "/link",
@@ -201,11 +202,8 @@ mod bootstrapped_app {
     #[tokio::test]
     async fn entry_preview_reserves_one_category_row_and_uses_space_left_by_the_excerpt() {
         let mut entries = timeline_entries();
-        let [short, long] = entries.nodes.as_mut_slice() else {
-            unreachable!()
-        };
-        long.categories.clone_from(&short.categories);
-        long.excerpt.as_mut().unwrap().text = "More about this entry.\n".repeat(20);
+        entries["nodes"][1]["categories"] = entries["nodes"][0]["categories"].clone();
+        entries["nodes"][1]["summary"]["body"] = json!("More about this entry.\n".repeat(20));
         let (_cache_dir, mut app) = start_app_with_entries(entries, None);
         let tx = app.input();
         app.wait_until_jobs_completed().await;
@@ -355,7 +353,7 @@ fn start_app() -> (TempDir, TestApplication) {
 }
 
 fn start_app_with_entries(
-    entries: payload::TimelineEntryConnection,
+    entries: serde_json::Value,
     converter: Option<Arc<dyn HtmlConverter>>,
 ) -> (TempDir, TestApplication) {
     let timeline_id = payload::TimelineId::from_u128(1);
@@ -367,7 +365,10 @@ fn start_app_with_entries(
             "all".into(),
             Ok(payload::CreateTimelinePayload { timeline_id }),
         ),
-        MockFeedApiResponse::TimelineEntries(timeline_id, Ok(entries)),
+        MockFeedApiResponse::TimelineEntries(
+            timeline_id,
+            Ok(serde_json::from_value(entries).expect("timeline entries fixture")),
+        ),
         MockFeedApiResponse::TimelineChanges(
             timeline_id,
             Ok(payload::TimelineChangesPayload {
@@ -458,8 +459,8 @@ fn subscription() -> payload::SubscriptionConnection {
     .expect("subscription fixture")
 }
 
-fn timeline_entries() -> payload::TimelineEntryConnection {
-    serde_json::from_value(json!({
+fn timeline_entries() -> serde_json::Value {
+    json!({
         "nodes": [
             {
                 "order_time": "2026-06-02T00:00:00Z",
@@ -467,8 +468,11 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
                 "title": "Rust feed architecture",
                 "published_at": null,
                 "updated_at": null,
-                "website_url": "https://example.com/rust-feed-architecture",
-                "excerpt": { "text": "A note about feed architecture." },
+                "feed_id": "00000000-0000-0000-0000-000000000001",
+                "authors": [],
+                "links": [{ "href": "https://example.com/rust-feed-architecture", "rel": "alternate" }],
+                "summary": { "content_type": "text/plain", "body": "A note about feed architecture." },
+                "content": null,
                 "categories": [
                     { "term": "architecture:event-sourcing" },
                     { "term": "programming:languages/rust" },
@@ -487,8 +491,11 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
                 "title": "Async GraphQL testing",
                 "published_at": null,
                 "updated_at": null,
-                "website_url": "https://example.com/async-graphql-testing",
-                "excerpt": { "text": "Testing a GraphQL Result<T>." },
+                "feed_id": "00000000-0000-0000-0000-000000000001",
+                "authors": [],
+                "links": [{ "href": "https://example.com/async-graphql-testing", "rel": "alternate" }],
+                "summary": { "content_type": "text/plain", "body": "Testing a GraphQL Result<T>." },
+                "content": null,
                 "categories": [],
                 "feed": {
                     "title": "Engineering Notes",
@@ -501,6 +508,5 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
             "hasNextPage": false,
             "endCursor": null
         }
-    }))
-    .expect("timeline entries fixture")
+    })
 }

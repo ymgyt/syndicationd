@@ -23,7 +23,7 @@ pub use subscription::{
     UnsupportedFeedType,
 };
 pub use timeline::{
-    CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta,
-    SubscriptionMeta, Timeline, TimelineChange, TimelineChangesPayload, TimelineEntriesRequest,
-    TimelineEntryConnection, TimelineId,
+    CreateTimelineInput, CreateTimelinePayload, Entry, Feed, FeedMeta, SubscriptionMeta, Timeline,
+    TimelineChange, TimelineChangesPayload, TimelineEntriesRequest, TimelineEntryConnection,
+    TimelineId,
 };
