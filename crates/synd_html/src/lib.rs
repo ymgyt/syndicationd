@@ -5,66 +5,27 @@ use std::error::Error;
 use bon::Builder;
 use dom_query::Document;
 use dom_smoothie::Readability;
+use synd_domain::feed::entry::{Content, ExcerptGenerator};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 use url::Url;
 
 pub mod fetch;
 
-/// Synchronous conversion of a feed fragment or a fetched publisher page.
+/// Extracts readable articles from fetched publisher pages.
 pub trait HtmlConverter: Send + Sync {
-    /// Return a plain-text prefix bounded by Unicode display width. A readable input
-    /// can yield an empty excerpt if the first grapheme exceeds the requested width.
-    fn excerpt(&self, request: ExcerptRequest<'_>) -> Result<Excerpt, HtmlConvError>;
-
     /// Extract the publisher's article title and Markdown, resolving links against the final URL.
     fn extract_article(&self, request: ArticleRequest<'_>) -> Result<Article, HtmlConvError>;
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum HtmlConvError {
-    /// The input contains no readable text, independently of any excerpt width limit.
+    /// The article contains no readable text.
     #[error("no readable text")]
     NoReadableText,
     /// The underlying converter failed. Its error is available via `Error::source`.
     #[error("could not convert HTML")]
     Conversion(#[source] Box<dyn Error + Send + Sync>),
-}
-
-#[derive(Debug, Builder)]
-pub struct ExcerptRequest<'a> {
-    content: &'a str,
-    media_type: &'a str,
-    max_unicode_width: usize,
-}
-
-impl<'a> ExcerptRequest<'a> {
-    pub fn content(&self) -> &'a str {
-        self.content
-    }
-
-    pub fn media_type(&self) -> &'a str {
-        self.media_type
-    }
-
-    pub fn max_unicode_width(&self) -> usize {
-        self.max_unicode_width
-    }
-}
-
-#[derive(Debug)]
-pub struct Excerpt {
-    text: String,
-}
-
-impl Excerpt {
-    pub fn new(text: String) -> Self {
-        Self { text }
-    }
-
-    pub fn into_text(self) -> String {
-        self.text
-    }
 }
 
 #[derive(Debug, Builder)]
@@ -111,33 +72,36 @@ impl Article {
 #[derive(Debug, Default)]
 pub struct DefaultHtmlConverter;
 
-impl HtmlConverter for DefaultHtmlConverter {
-    fn excerpt(&self, request: ExcerptRequest<'_>) -> Result<Excerpt, HtmlConvError> {
-        let media_type = request
-            .media_type
+impl ExcerptGenerator for DefaultHtmlConverter {
+    fn generate(&self, content: &Content, max_unicode_width: usize) -> Option<String> {
+        let body = content.body.as_deref()?;
+        let media_type = content
+            .content_type
             .split(';')
-            .next()
-            .unwrap_or_default()
-            .trim();
+            .next()?
+            .trim()
+            .parse::<mime::Mime>()
+            .ok()?;
         let formatted;
-        let text = if ["text/html", "application/xhtml", "application/xhtml+xml"]
-            .iter()
-            .any(|html| media_type.eq_ignore_ascii_case(html))
-        {
-            let document = Document::fragment(request.content);
-            document.select("head, script, style, template").remove();
-            formatted = document.formatted_text();
-            formatted.as_ref()
-        } else {
-            request.content
+        let text = match media_type.essence_str() {
+            "text/html" | "application/xhtml" | "application/xhtml+xml" => {
+                let document = Document::fragment(body);
+                document.select("head, script, style, template").remove();
+                formatted = document.formatted_text();
+                formatted.as_ref()
+            }
+            _ if media_type.type_() == mime::TEXT => body,
+            _ => return None,
         };
         if text.trim().is_empty() {
-            return Err(HtmlConvError::NoReadableText);
+            return None;
         }
-        let text = prefix_with_width(text.trim_matches(['\r', '\n']), request.max_unicode_width);
-        Ok(Excerpt::new(text.to_owned()))
+        let text = prefix_with_width(text.trim_matches(['\r', '\n']), max_unicode_width);
+        Some(text.to_owned())
     }
+}
 
+impl HtmlConverter for DefaultHtmlConverter {
     fn extract_article(&self, request: ArticleRequest<'_>) -> Result<Article, HtmlConvError> {
         let base_url = request.base_url.as_str();
         let article = Readability::new(request.html, Some(base_url), None)
@@ -177,19 +141,19 @@ mod tests {
 
     #[test]
     fn keeps_graphemes_and_measures_ligatures_across_grapheme_boundaries() {
-        for (content, width, expected) in [
+        for (body, width, expected) in [
             ("か\u{3099}👩‍💻!", 3, "か\u{3099}"),
             ("لا!", 1, "لا"),
             ("あ", 0, ""),
         ] {
-            let request = ExcerptRequest::builder()
-                .content(content)
-                .media_type("text/plain")
-                .max_unicode_width(width)
-                .build();
+            let content = Content {
+                content_type: "text/plain".into(),
+                body: Some(body.into()),
+                src: None,
+            };
             assert_eq!(
-                DefaultHtmlConverter.excerpt(request).unwrap().into_text(),
-                expected
+                DefaultHtmlConverter.generate(&content, width).as_deref(),
+                Some(expected)
             );
         }
     }

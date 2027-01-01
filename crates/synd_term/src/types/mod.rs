@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use synd_client::{Entry, FeedUrl, payload};
 use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
-use synd_html::{DefaultHtmlConverter, Excerpt, ExcerptRequest, HtmlConverter};
+use synd_html::DefaultHtmlConverter;
 
 use crate::ui;
 
@@ -34,34 +34,7 @@ impl EntryPreview {
 
 impl From<Entry> for EntryPreview {
     fn from(entry: Entry) -> Self {
-        let excerpt = [entry.summary(), entry.content()]
-            .into_iter()
-            .flatten()
-            .find_map(|content| {
-                let media_type = content
-                    .content_type
-                    .split(';')
-                    .next()?
-                    .trim()
-                    .to_ascii_lowercase();
-                if !media_type.starts_with("text/")
-                    && !matches!(
-                        media_type.as_str(),
-                        "application/xhtml" | "application/xhtml+xml"
-                    )
-                {
-                    return None;
-                }
-                let request = ExcerptRequest::builder()
-                    .content(content.body.as_deref()?)
-                    .media_type(&media_type)
-                    .max_unicode_width(200)
-                    .build();
-                DefaultHtmlConverter
-                    .excerpt(request)
-                    .ok()
-                    .map(Excerpt::into_text)
-            });
+        let excerpt = entry.excerpt(&DefaultHtmlConverter, 200);
         Self { entry, excerpt }
     }
 }

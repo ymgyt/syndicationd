@@ -72,6 +72,12 @@ pub struct Content {
     pub src: Option<Link>,
 }
 
+/// Converts one inline body to plain text, returning None if it has no readable text.
+pub trait ExcerptGenerator {
+    /// A readable body yields an empty string if its first grapheme exceeds the width.
+    fn generate(&self, content: &Content, max_unicode_width: usize) -> Option<String>;
+}
+
 /// A category assigned to an article by its publisher.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Category {
@@ -182,6 +188,18 @@ impl Entry {
 
     pub fn content(&self) -> Option<&Content> {
         self.inner.content.as_ref()
+    }
+
+    /// Prefer the publisher's summary, falling back to the article body.
+    pub fn excerpt(
+        &self,
+        generator: &impl ExcerptGenerator,
+        max_unicode_width: usize,
+    ) -> Option<String> {
+        [self.summary(), self.content()]
+            .into_iter()
+            .flatten()
+            .find_map(|part| generator.generate(part, max_unicode_width))
     }
 
     pub fn categories(&self) -> &BTreeSet<Category> {

@@ -6562,6 +6562,7 @@ dependencies = [
  "encoding_rs",
  "mime",
  "reqwest",
+ "synd-domain",
  "thiserror 2.0.24",
  "tokio",
  "unicode-segmentation",

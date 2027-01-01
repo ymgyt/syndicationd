@@ -106,15 +106,11 @@ async fn reader_passes_the_final_url_to_the_converter_and_displays_its_error() {
         response::{Html, Redirect},
         routing::get,
     };
-    use synd_html::{Article, ArticleRequest, Excerpt, ExcerptRequest, HtmlConvError};
+    use synd_html::{Article, ArticleRequest, HtmlConvError};
     use tokio::net::TcpListener;
 
     struct FailingConverter;
     impl HtmlConverter for FailingConverter {
-        fn excerpt(&self, _: ExcerptRequest<'_>) -> Result<Excerpt, HtmlConvError> {
-            unreachable!()
-        }
-
         fn extract_article(&self, request: ArticleRequest<'_>) -> Result<Article, HtmlConvError> {
             assert_eq!(request.base_url().path(), "/articles/final");
             assert_eq!(request.html(), "<p>Publisher body</p>");
