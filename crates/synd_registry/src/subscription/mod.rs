@@ -16,7 +16,7 @@ pub use decider::SubscriptionReject;
 pub(crate) use handler::SubscriptionHandler;
 pub(crate) use projection::SubscriptionProj;
 pub(crate) use request::SubscriptionRequest;
-pub use request::SubscriptionRequestId;
+pub use synd_domain::subscription::SubscriptionRequestId;
 
 /// Identifies a subscriber in the registry.
 ///

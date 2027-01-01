@@ -1,21 +1,10 @@
 use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
 use synd_domain::{
     FeedId, Subscription, SubscriptionId, feed::FeedUrl, subscription::SubscriptionAttrs,
 };
-use uuid::Uuid;
 
+use super::SubscriptionRequestId;
 use crate::journal::{SubscribedEvent, SubscriptionRequestedEvent};
-
-/// Identifies one request independently of the eventual feed and subscription.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, derive_more::From)]
-pub struct SubscriptionRequestId(Uuid);
-
-impl SubscriptionRequestId {
-    pub(crate) fn as_uuid(&self) -> Uuid {
-        self.0
-    }
-}
 
 /// A pending request to follow a feed.
 #[derive(Debug)]
@@ -32,7 +21,7 @@ impl SubscriptionRequest {
         attrs: SubscriptionAttrs,
         requested_at: Timestamp,
     ) -> (Self, SubscriptionRequestedEvent) {
-        let id = SubscriptionRequestId(Uuid::now_v7());
+        let id = SubscriptionRequestId::generate();
         let request = Self {
             id,
             feed_url,

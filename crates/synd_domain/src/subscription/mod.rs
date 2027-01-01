@@ -21,6 +21,11 @@ define_uuid_id! {
     pub struct SubscriptionId;
 }
 
+define_uuid_id! {
+    /// Identifies one request independently of the eventual feed and subscription.
+    pub struct SubscriptionRequestId;
+}
+
 /// Attributes supplied when requesting or updating a subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionAttrs {
