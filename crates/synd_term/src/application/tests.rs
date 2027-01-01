@@ -527,6 +527,7 @@ fn deliver_subscription_page(
             "labels": {"category": "rust", "issue": "3"},
             "crawlPolicy": { "intervalSeconds": null },
             "feed": {
+                "id": "00000000-0000-4000-8000-000000000001",
                 "url": url, "type": "RSS2",
                 "entries": { "nodes": [], "pageInfo": { "hasNextPage": false } },
                 "links": [], "authors": []

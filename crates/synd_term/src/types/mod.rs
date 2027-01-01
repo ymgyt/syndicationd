@@ -79,8 +79,8 @@ impl Feed {
 }
 
 impl From<payload::SubscriptionPayload> for Feed {
-    fn from(subscription: payload::SubscriptionPayload) -> Self {
-        let feed = subscription.feed;
+    fn from(payload: payload::SubscriptionPayload) -> Self {
+        let payload::SubscriptionPayload { subscription, feed } = payload;
         Self {
             subscription_id: subscription.id,
             feed_type: feed.feed_type.try_into().ok(),
@@ -97,8 +97,8 @@ impl From<payload::SubscriptionPayload> for Feed {
                 .into_iter()
                 .filter_map(|author| author.name)
                 .collect(),
-            crawl_policy: subscription.crawl_policy,
-            labels: subscription.labels,
+            crawl_policy: subscription.attrs.crawl_policy,
+            labels: subscription.attrs.labels.into(),
         }
     }
 }
@@ -180,13 +180,13 @@ pub enum ExportedPollingPolicyError {
 impl From<payload::CrawlPolicy> for ExportedCrawlPolicy {
     fn from(value: payload::CrawlPolicy) -> Self {
         let polling = match value.polling {
-            payload::PollingPolicy::Manual => ExportedPollingPolicy {
+            payload::PollingPolicy::Never => ExportedPollingPolicy {
                 kind: ExportedPollingPolicyKind::Manual,
                 interval_seconds: None,
             },
-            payload::PollingPolicy::Interval { seconds } => ExportedPollingPolicy {
+            payload::PollingPolicy::Every(interval) => ExportedPollingPolicy {
                 kind: ExportedPollingPolicyKind::Interval,
-                interval_seconds: Some(seconds.get()),
+                interval_seconds: Some(interval.seconds()),
             },
         };
         Self { polling }
@@ -218,12 +218,13 @@ impl TryFrom<ExportedCrawlPolicy> for payload::CrawlPolicyInput {
 }
 
 impl From<payload::SubscriptionPayload> for ExportedFeed {
-    fn from(subscription: payload::SubscriptionPayload) -> Self {
+    fn from(payload: payload::SubscriptionPayload) -> Self {
+        let payload::SubscriptionPayload { subscription, feed } = payload;
         Self {
-            title: subscription.feed.title,
-            url: subscription.feed.url,
-            labels: subscription.labels,
-            crawl_policy: Some(subscription.crawl_policy.into()),
+            title: feed.title,
+            url: feed.url,
+            labels: subscription.attrs.labels.into(),
+            crawl_policy: Some(subscription.attrs.crawl_policy.into()),
         }
     }
 }

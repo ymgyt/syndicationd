@@ -4,6 +4,7 @@ fragment SubscriptionFields on Subscription {
   labels
   crawlPolicy { intervalSeconds }
   feed {
+    id
     url
     type
     title

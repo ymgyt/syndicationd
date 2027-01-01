@@ -74,11 +74,11 @@ struct Subscription {
 }
 
 impl From<payload::SubscriptionPayload> for Subscription {
-    fn from(subscription: payload::SubscriptionPayload) -> Self {
+    fn from(payload: payload::SubscriptionPayload) -> Self {
         Self {
-            id: subscription.id,
-            url: subscription.feed.url.to_string(),
-            title: subscription.feed.title,
+            id: payload.subscription.id,
+            url: payload.feed.url.to_string(),
+            title: payload.feed.title,
         }
     }
 }

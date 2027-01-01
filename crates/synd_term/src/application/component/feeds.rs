@@ -104,7 +104,7 @@ impl Component<Components> for FeedsComponent {
                 if let Some(feed) = self.subscription.selected_feed() {
                     effects.emit(Event::SubscriptionEditRequested {
                         url: feed.url.clone(),
-                        polling: feed.crawl_policy.polling.clone(),
+                        polling: feed.crawl_policy.polling,
                         labels: feed.labels.clone(),
                     });
                 }

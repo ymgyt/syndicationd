@@ -158,18 +158,18 @@ impl SubscriptionWidget {
     pub(crate) fn upsert_subscribed_feed(
         &mut self,
         request_id: payload::SubscriptionRequestId,
-        subscription: payload::SubscriptionPayload,
+        payload: payload::SubscriptionPayload,
     ) {
         self.feeds.update_items(|rows| {
             let existing = rows.iter_mut().find(|row| match row {
                 Subscription::Requested(request) => request.request_id == request_id,
-                Subscription::Subscribed(feed) => feed.subscription_id == subscription.id,
+                Subscription::Subscribed(feed) => feed.subscription_id == payload.subscription.id,
             });
             if let Some(row) = existing {
-                *row = Subscription::from(subscription);
-            } else if !rows.iter().any(|row| row.url() == &subscription.feed.url) {
+                *row = Subscription::from(payload);
+            } else if !rows.iter().any(|row| row.url() == &payload.feed.url) {
                 // The notification can arrive before the subscribe response.
-                rows.insert(0, Subscription::from(subscription));
+                rows.insert(0, Subscription::from(payload));
             }
         });
     }
@@ -511,7 +511,7 @@ pub(super) fn test_feed(url: &str) -> Feed {
         url: FeedUrl::parse(url).unwrap(),
         labels,
         crawl_policy: payload::CrawlPolicy {
-            polling: payload::PollingPolicy::Manual,
+            polling: payload::PollingPolicy::Never,
         },
         feed_type: None,
         title: None,

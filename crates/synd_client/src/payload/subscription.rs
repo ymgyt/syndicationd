@@ -1,7 +1,11 @@
 use domain::{
     Entry,
-    feed::{FeedUrl, Generator, Link, Person},
-    subscription::{SubscriptionId, SubscriptionRequestId},
+    feed::{FeedId, FeedUrl, Generator, Link, Person},
+    labels::Labels,
+    subscription::{
+        CrawlPolicy, PollingInterval, PollingPolicy, Subscription, SubscriptionAttrs,
+        SubscriptionId, SubscriptionRequestId,
+    },
 };
 use feed::types::{FeedType, SubscriptionLabels, Time};
 use registry::query::{Sort, SubscriptionSortKey};
@@ -21,42 +25,56 @@ pub struct SubscriptionsRequest {
 pub type SubscriptionConnection = Connection<SubscriptionPayload>;
 
 /// A subscription with its feed details and a page of recent entries.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct SubscriptionPayload {
-    pub id: SubscriptionId,
-    pub subscribed_at: Time,
-    pub labels: SubscriptionLabels,
-    pub crawl_policy: CrawlPolicy,
+    pub subscription: Subscription,
     pub feed: FeedDetails,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CrawlPolicy {
-    #[serde(rename = "intervalSeconds")]
-    pub polling: PollingPolicy,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(from = "Option<PollingIntervalSeconds>")]
-pub enum PollingPolicy {
-    Manual,
-    Interval { seconds: PollingIntervalSeconds },
-}
-
-impl From<Option<PollingIntervalSeconds>> for PollingPolicy {
-    fn from(interval: Option<PollingIntervalSeconds>) -> Self {
-        match interval {
-            Some(seconds) => Self::Interval { seconds },
-            None => Self::Manual,
+impl<'de> Deserialize<'de> for SubscriptionPayload {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Fields {
+            id: SubscriptionId,
+            subscribed_at: Time,
+            labels: Labels,
+            crawl_policy: CrawlPolicyFields,
+            feed: FeedDetails,
         }
+
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct CrawlPolicyFields {
+            interval_seconds: Option<i64>,
+        }
+
+        let fields = Fields::deserialize(deserializer)?;
+        let polling = match fields.crawl_policy.interval_seconds {
+            None => PollingPolicy::Never,
+            Some(seconds) => {
+                PollingPolicy::Every(PollingInterval::try_from(seconds).map_err(D::Error::custom)?)
+            }
+        };
+        Ok(Self {
+            subscription: Subscription {
+                id: fields.id,
+                subscribed_at: fields.subscribed_at,
+                attrs: SubscriptionAttrs {
+                    labels: fields.labels,
+                    crawl_policy: CrawlPolicy { polling },
+                },
+                feed_id: fields.feed.id,
+            },
+            feed: fields.feed,
+        })
     }
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedDetails {
+    pub id: FeedId,
     pub url: FeedUrl,
     #[serde(rename = "type")]
     pub feed_type: GraphqlFeedType,

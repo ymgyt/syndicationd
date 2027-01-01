@@ -135,8 +135,8 @@ impl Draft {
         labels: &SubscriptionLabels,
     ) -> Self {
         let interval = match polling {
-            PollingPolicy::Manual => "manual".into(),
-            PollingPolicy::Interval { seconds } => interval_text(seconds.get().cast_unsigned()),
+            PollingPolicy::Never => "manual".into(),
+            PollingPolicy::Every(interval) => interval_text(interval.seconds().cast_unsigned()),
         };
         Self {
             url: url.as_str().into(),
@@ -219,7 +219,11 @@ mod tests {
             "category": "rust", "active": false, "id": "123", "tags": ["rust"], " legacy ": null
         }))
         .unwrap();
-        let mut draft = Draft::edit(&url, &PollingPolicy::Interval { seconds }, &labels);
+        let mut draft = Draft::edit(
+            &url,
+            &PollingPolicy::Every(seconds.get().try_into().unwrap()),
+            &labels,
+        );
         assert_eq!(draft.poll_every.line(), "2h");
         draft
             .labels
