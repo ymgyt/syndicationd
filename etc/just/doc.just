@@ -11,11 +11,12 @@ private:
     cargo doc --open --document-private-items --no-deps
 
 # Build the user guide
-[no-cd]
-build:
-    mdbook build docs/mdbook
+build: (mdbook "build")
 
 # Preview the user guide
+serve: (mdbook "serve")
+
+[private]
 [no-cd]
-serve:
-    mdbook serve docs/mdbook
+mdbook action:
+    $env.MDBOOK_PREPROCESSOR__VARIABLES__VARIABLES__VERSION = (open Cargo.toml | get workspace.package.version); mdbook {{action}} docs/mdbook

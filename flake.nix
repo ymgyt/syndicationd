@@ -65,6 +65,7 @@
             cargo-machete
             cargo-flamegraph
             mdbook
+            mdbook-variables
             oranda
             gnuplot # for rendering with criterion
             graphviz

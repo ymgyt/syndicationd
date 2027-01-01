@@ -3,3 +3,6 @@ authors      = ["ymgyt"]
 language     = "en"
 src          = "src"
 title        = "syndicationd"
+
+[preprocessor.variables]
+variables = {}
