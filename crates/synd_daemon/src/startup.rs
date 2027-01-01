@@ -97,10 +97,6 @@ impl StartupLock {
     fn new(path: StartupLockPath, file: File) -> Self {
         Self { path, file }
     }
-
-    pub(crate) fn path(&self) -> &StartupLockPath {
-        &self.path
-    }
 }
 
 impl Drop for StartupLock {
@@ -118,32 +114,11 @@ impl Drop for StartupLock {
 
 #[cfg(test)]
 mod tests {
-    use crate::{RuntimeDatabase, instance::RuntimeInstance};
-
     use super::*;
 
     mod lock {
         use super::*;
         use core::assert_matches;
-
-        #[test]
-        fn holds_path() {
-            let tmp = tempfile::tempdir().unwrap();
-            let db = tmp.path().join("synd.db");
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
-            let lock_path = StartupLockPath::from_instance_id(tmp.path(), instance.id());
-
-            let lock = match StartupLockAcquirer::new(&lock_path).try_acquire().unwrap() {
-                StartupLockAcquisition::Acquired(lock) => lock,
-                StartupLockAcquisition::AlreadyHeld => panic!("startup lock should be available"),
-                #[cfg(not(unix))]
-                StartupLockAcquisition::UnsupportedTransport => {
-                    panic!("startup lock is unsupported")
-                }
-            };
-
-            assert_eq!(lock.path(), &lock_path);
-        }
 
         #[test]
         fn creates_parent_dir() {
@@ -160,31 +135,21 @@ mod tests {
 
         #[cfg(unix)]
         #[test]
-        fn reports_contention() {
+        fn holds_lock_until_drop() {
+            use StartupLockAcquisition::{Acquired, AlreadyHeld};
+
             let tmp = tempfile::tempdir().unwrap();
             let lock_path = StartupLockPath {
                 path: tmp.path().join("api-test.lock"),
             };
-            let first = StartupLockAcquirer::new(&lock_path).try_acquire().unwrap();
-            let second = StartupLockAcquirer::new(&lock_path).try_acquire().unwrap();
+            let acquirer = StartupLockAcquirer::new(&lock_path);
 
-            assert_matches!(first, StartupLockAcquisition::Acquired(_));
-            assert_matches!(second, StartupLockAcquisition::AlreadyHeld);
-        }
-
-        #[cfg(unix)]
-        #[test]
-        fn allows_reacquisition() {
-            let tmp = tempfile::tempdir().unwrap();
-            let lock_path = StartupLockPath {
-                path: tmp.path().join("api-test.lock"),
-            };
-            let first = StartupLockAcquirer::new(&lock_path).try_acquire().unwrap();
+            let first = acquirer.try_acquire().unwrap();
+            assert_matches!(first, Acquired(_));
+            assert_matches!(acquirer.try_acquire().unwrap(), AlreadyHeld);
 
             drop(first);
-            let second = StartupLockAcquirer::new(&lock_path).try_acquire().unwrap();
-
-            assert_matches!(second, StartupLockAcquisition::Acquired(_));
+            assert_matches!(acquirer.try_acquire().unwrap(), Acquired(_));
         }
     }
 }

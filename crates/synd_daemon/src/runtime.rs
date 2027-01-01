@@ -169,36 +169,3 @@ impl Default for ApiClientConfig {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use crate::{
-        DaemonExecutable, DaemonLaunchConfig, DaemonLaunchLog, Runtime, RuntimeConfig,
-        RuntimeDatabase,
-    };
-
-    mod daemon_launch {
-        use super::*;
-
-        #[test]
-        fn keeps_config() -> crate::Result<()> {
-            let tempdir = tempfile::tempdir()?;
-            let daemon = DaemonLaunchConfig::new(
-                DaemonExecutable::path("/usr/bin/custom-synd"),
-                DaemonLaunchLog::file(tempdir.path().join("daemon.log")),
-            );
-            let config = RuntimeConfig::new(
-                RuntimeDatabase::sqlite(tempdir.path().join("synd.db")),
-                tempdir.path().join("runtime"),
-                daemon.clone(),
-            )
-            .with_api_timeout(Duration::from_secs(5), "synd-daemon-test")
-            .with_session_timeout(Duration::from_secs(5));
-            let runtime = Runtime::try_new(config)?;
-            assert_eq!(runtime.config().daemon(), &daemon);
-            Ok(())
-        }
-    }
-}
