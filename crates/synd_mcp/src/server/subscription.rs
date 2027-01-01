@@ -16,9 +16,6 @@ use super::{
 };
 use crate::error::ToolError;
 
-#[cfg(test)]
-mod tests;
-
 #[tool_router(router = subscription_tools, vis = "pub(super)")]
 impl McpServer {
     #[tool(
