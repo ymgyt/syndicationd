@@ -13,7 +13,7 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-synd-domain = { workspace = true }
+domain = { workspace = true }
 
 async-graphql = { workspace = true, optional = true }
 dom_query     = { workspace = true }
@@ -29,7 +29,7 @@ url           = { workspace = true, features = ["serde"] }
 
 [features]
 graphql    = ["dep:async-graphql"]
-jsonschema = ["dep:schemars", "synd-domain/jsonschema"]
+jsonschema = ["dep:schemars", "domain/jsonschema"]
 
 [lints]
 workspace = true

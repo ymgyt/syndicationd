@@ -1,4 +1,4 @@
-use synd_domain::{Entry, FeedId};
+use domain::{Entry, FeedId};
 
 use crate::query::{Connection, EntryCursor, EntrySortKey, Query};
 

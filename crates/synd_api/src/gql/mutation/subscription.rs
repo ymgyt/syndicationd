@@ -1,5 +1,5 @@
 use async_graphql::{Enum, Error, ID, InputObject, Json, Object};
-use synd_domain::{
+use domain::{
     feed::FeedUrl,
     labels::Labels,
     subscription::{CrawlPolicy, PollingInterval, PollingPolicy},

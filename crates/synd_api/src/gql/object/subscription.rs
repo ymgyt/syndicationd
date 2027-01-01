@@ -3,7 +3,7 @@ use async_graphql::{
     connection::{Connection, Edge, OpaqueCursor},
     dataloader::DataLoader,
 };
-use synd_domain::{
+use domain::{
     feed::Feed,
     labels::Labels,
     subscription::{CrawlPolicy, PollingPolicy, Subscription},

@@ -1,5 +1,5 @@
+use domain::feed::entry::Category;
 use std::collections::BTreeSet;
-use synd_domain::feed::entry::Category;
 
 use super::IdentifiedEntry;
 use crate::{

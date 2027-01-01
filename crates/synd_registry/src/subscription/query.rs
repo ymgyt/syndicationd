@@ -1,6 +1,6 @@
+use domain::subscription::{Subscription, SubscriptionId};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::subscription::{Subscription, SubscriptionId};
 
 use crate::query::{Connection, Query};
 

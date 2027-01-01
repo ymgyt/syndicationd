@@ -6,12 +6,12 @@ use crate::{
     journal::{InternalEvent, ProcessorResult},
     sqlite::Transaction,
 };
+use domain::feed::entry::{EntryId, EntryInner};
 use stages::{
     ApplyFeedUpdate, BuildFeedUpdate, DeduplicateEntries, DetermineEntryChange, IdentifyEntry,
     LoadStoredEntries, RemoveQueryParams, SplitCategories,
 };
 use std::collections::HashSet;
-use synd_domain::feed::entry::{EntryId, EntryInner};
 
 /// Per-run dependencies and decisions shared across stages.
 pub(super) struct Ctx<'a, 'db> {

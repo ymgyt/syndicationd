@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use synd_domain::{
+use domain::{
     feed::{Feed, FeedUrl},
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},

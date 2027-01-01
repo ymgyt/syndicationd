@@ -1,5 +1,5 @@
+use domain::feed::entry::{EntryContext, EntryInner, OrderTime};
 use jiff::Timestamp;
-use synd_domain::feed::entry::{EntryContext, EntryInner, OrderTime};
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
 use super::{Feed, FeedId};
@@ -22,7 +22,7 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
-    pub(crate) fn for_ids(ids: &[synd_domain::EntryId]) -> QueryMany<Self> {
+    pub(crate) fn for_ids(ids: &[domain::EntryId]) -> QueryMany<Self> {
         Self::filter(in_list(
             Self::fields().id(),
             ids.iter().map(ToString::to_string).collect::<Vec<_>>(),
@@ -34,17 +34,17 @@ impl Entry {
         feed_id: FeedId,
         order_time: Timestamp,
         inner: EntryInner,
-    ) -> Result<synd_domain::Entry, RegistryDbError> {
+    ) -> Result<domain::Entry, RegistryDbError> {
         let ctx = EntryContext {
             id: id.parse().map_err(RegistryDbError::permanent)?,
             feed_id: feed_id.into(),
             order_time: OrderTime::new_unchecked(order_time),
         };
-        Ok(synd_domain::Entry::new(ctx, inner))
+        Ok(domain::Entry::new(ctx, inner))
     }
 }
 
-impl TryFrom<Entry> for synd_domain::Entry {
+impl TryFrom<Entry> for domain::Entry {
     type Error = RegistryDbError;
 
     fn try_from(row: Entry) -> Result<Self, Self::Error> {

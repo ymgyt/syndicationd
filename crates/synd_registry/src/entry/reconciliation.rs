@@ -1,11 +1,11 @@
 use std::{iter::FromIterator, slice};
 
-use jiff::Timestamp;
-use synd_domain::{
+use domain::{
     Entry, EntryId, FeedId,
     entity::Update,
     feed::entry::{EntryContext, EntryInner, OrderTime},
 };
+use jiff::Timestamp;
 
 use crate::feed::FeedUpdateError;
 

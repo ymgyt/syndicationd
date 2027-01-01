@@ -1,10 +1,10 @@
-use jiff::Timestamp;
-use serde::{Deserialize, Serialize};
-use synd_domain::{
+use domain::{
     Timeline,
     feed::entry::{Entry, EntryId},
     timeline::TimelineName,
 };
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     query::{Connection, Query},

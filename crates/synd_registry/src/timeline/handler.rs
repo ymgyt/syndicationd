@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use synd_domain::{
+use domain::{
     Timeline,
     entity::{FieldPatch, Update},
     timeline::{CelSrc, Filter, TimelineAttrs, TimelinePatch},

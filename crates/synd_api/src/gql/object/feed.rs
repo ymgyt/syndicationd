@@ -5,7 +5,7 @@ use async_graphql::{
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields, OpaqueCursor},
     dataloader::DataLoader,
 };
-use synd_domain::{
+use domain::{
     feed::{self, Feed, FeedUrl, entry::Entry},
     subscription::Subscription,
 };
@@ -24,7 +24,7 @@ use crate::gql::{
 const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "synd_domain::feed::FeedType")]
+#[graphql(remote = "domain::feed::FeedType")]
 enum FeedType {
     Atom,
     Json,
@@ -175,7 +175,7 @@ impl Gql<&feed::Generator> {
 }
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "synd_domain::feed::LinkTarget", rename_items = "PascalCase")]
+#[graphql(remote = "domain::feed::LinkTarget", rename_items = "PascalCase")]
 enum LinkTarget {
     Comments,
     CommentsFeed,
@@ -232,7 +232,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use async_graphql::connection::{Connection, CursorType, OpaqueCursor};
-    use synd_domain::{
+    use domain::{
         Entry, EntryId, FeedId,
         feed::entry::{EntryContext, EntryInner, OrderTime},
     };

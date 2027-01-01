@@ -1,9 +1,9 @@
 use std::{fmt, sync::Arc};
 
 use bon::Builder;
+use domain::feed::FeedUrl;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::feed::FeedUrl;
 use synd_stdx::time::Clock;
 use thiserror::Error;
 use uuid::Uuid;

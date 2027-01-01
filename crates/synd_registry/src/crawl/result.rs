@@ -1,5 +1,5 @@
+use domain::feed::FeedUrl;
 use jiff::Timestamp;
-use synd_domain::feed::FeedUrl;
 use synd_feed::feed::service::{
     FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus,
 };

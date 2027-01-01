@@ -5,9 +5,9 @@ use async_graphql::{
     connection::{Connection, CursorType, OpaqueCursor},
     dataloader::DataLoader,
 };
+use domain::subscription::{Subscription, SubscriptionId};
+use domain::timeline::{Timeline, TimelineId};
 use serde::{Serialize, de::DeserializeOwned};
-use synd_domain::subscription::{Subscription, SubscriptionId};
-use synd_domain::timeline::{Timeline, TimelineId};
 use synd_registry::query::{
     Pagination, SubscriptionCursor, SubscriptionsQuery, TimelineCursor, TimelinesQuery,
 };

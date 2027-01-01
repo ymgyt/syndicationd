@@ -1,10 +1,10 @@
-use serde::Deserialize;
-use synd_domain::{
+use domain::{
     FeedId, SubscriptionId,
     event::{SubscriptionState, SubscriptionStateChanged},
     feed::FeedUrl,
     subscription::SubscriptionRequestId,
 };
+use serde::Deserialize;
 use synd_feed::types::Time;
 
 #[derive(Debug, Clone, Deserialize)]

@@ -1,4 +1,4 @@
-pub use synd_domain::{Timeline, TimelineId};
+pub use domain::{Timeline, TimelineId};
 
 mod create;
 mod handler;

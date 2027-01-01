@@ -1,4 +1,4 @@
-pub use synd_domain::feed::{Feed, FeedId};
+pub use domain::feed::{Feed, FeedId};
 
 mod pipeline;
 mod projection;

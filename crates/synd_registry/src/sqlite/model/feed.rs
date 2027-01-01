@@ -1,4 +1,4 @@
-use synd_domain::feed::{FeedInner, FeedUrl};
+use domain::feed::{FeedInner, FeedUrl};
 use toasty::{
     Deferred, Json, Model,
     schema::QueryMany,

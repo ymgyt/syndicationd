@@ -1,8 +1,8 @@
-use jiff::Timestamp;
-use synd_domain::{
+use domain::{
     feed::entry,
     timeline::{Filter, TimelineAttrs},
 };
+use jiff::Timestamp;
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
@@ -35,7 +35,7 @@ impl AsDb for timeline::TimelineId {
 #[derive(Debug, Clone, PartialEq, Eq, Embed)]
 pub(crate) struct TimelineName(String);
 
-impl AsDb for synd_domain::timeline::TimelineName {
+impl AsDb for domain::timeline::TimelineName {
     type Db = TimelineName;
 
     fn as_db(&self) -> TimelineName {

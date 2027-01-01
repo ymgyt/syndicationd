@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use dom_query::Document;
-use feed_rs::model as feedrs;
-use synd_domain::feed::{
+use domain::feed::{
     FeedInner, FeedType, FeedUrl, Generator, Link, LinkTarget, Person, Title,
     entry::{Category, Content, EntryInner},
 };
+use feed_rs::model as feedrs;
 
 /// Separates feed fields from articles while the feed format is still available.
 pub(super) fn split_feed(url: FeedUrl, feed: feedrs::Feed) -> (FeedInner, Vec<EntryInner>) {

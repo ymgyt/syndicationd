@@ -1,5 +1,5 @@
 use async_graphql::{Context, ID, Object, Result, dataloader::DataLoader};
-use synd_domain::feed::{
+use domain::feed::{
     self, Feed,
     entry::{Category, Content, Entry},
 };

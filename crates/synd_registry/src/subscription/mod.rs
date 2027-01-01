@@ -2,9 +2,9 @@
 
 use std::fmt;
 
+use domain::feed::FeedUrl;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use synd_domain::feed::FeedUrl;
 
 pub mod decider;
 mod handler;
@@ -13,10 +13,10 @@ pub mod query;
 mod request;
 
 pub use decider::SubscriptionReject;
+pub use domain::subscription::SubscriptionRequestId;
 pub(crate) use handler::SubscriptionHandler;
 pub(crate) use projection::SubscriptionProj;
 pub(crate) use request::SubscriptionRequest;
-pub use synd_domain::subscription::SubscriptionRequestId;
 
 /// Identifies a subscriber in the registry.
 ///

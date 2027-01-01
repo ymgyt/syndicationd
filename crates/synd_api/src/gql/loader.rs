@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use async_graphql::{Error, Result, dataloader::Loader};
-use synd_domain::{
+use domain::{
     feed::{Feed, FeedId},
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},

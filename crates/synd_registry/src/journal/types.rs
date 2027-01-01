@@ -1,13 +1,13 @@
 use derive_more::From;
-use jiff::Timestamp;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
-use synd_domain::{
+use domain::{
     EntryId, Subscription, SubscriptionId, Timeline,
     feed::FeedUrl,
     subscription::{CrawlPolicy, SubscriptionRequestId},
     timeline::{Filter, TimelineId, TimelineName},
 };
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
 
 use crate::{
     crawl::{

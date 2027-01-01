@@ -1,8 +1,8 @@
 use std::fmt;
 
+use domain::feed::FeedUrl;
 use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
-use synd_domain::feed::FeedUrl;
 use synd_feed::feed::service::FeedFetchRequest;
 
 use crate::crawl::{

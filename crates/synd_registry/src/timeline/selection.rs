@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use synd_domain::{Entry, EntryId, feed::FeedUrl};
+use domain::{Entry, EntryId, feed::FeedUrl};
 use tracing::warn;
 
 use super::{Timeline, TimelineId};

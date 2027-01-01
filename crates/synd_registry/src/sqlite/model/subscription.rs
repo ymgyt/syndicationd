@@ -1,5 +1,5 @@
+use domain::{SubscriptionId, labels::Labels, subscription::SubscriptionAttrs};
 use jiff::Timestamp;
-use synd_domain::{SubscriptionId, labels::Labels, subscription::SubscriptionAttrs};
 use toasty::{
     Deferred, Json, Model,
     schema::QueryMany,
@@ -49,13 +49,13 @@ impl Subscription {
         Self::filter(in_list(Self::fields().id(), ids))
     }
 
-    pub(crate) fn for_feed_ids(ids: &[synd_domain::FeedId]) -> QueryMany<Self> {
+    pub(crate) fn for_feed_ids(ids: &[domain::FeedId]) -> QueryMany<Self> {
         let ids = ids.iter().map(AsDb::as_db).collect::<Vec<_>>();
         Self::filter(in_list(Self::fields().feed_id(), ids))
     }
 }
 
-impl TryFrom<Subscription> for synd_domain::Subscription {
+impl TryFrom<Subscription> for domain::Subscription {
     type Error = RegistryDbError;
 
     fn try_from(row: Subscription) -> Result<Self, Self::Error> {

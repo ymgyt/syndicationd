@@ -1,5 +1,5 @@
+use domain::{labels::Labels, subscription::SubscriptionAttrs};
 use jiff::Timestamp;
-use synd_domain::{labels::Labels, subscription::SubscriptionAttrs};
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
 

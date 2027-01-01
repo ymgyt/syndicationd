@@ -1,9 +1,9 @@
 use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Union};
-use futures_util::{Stream, StreamExt as _, stream};
-use synd_domain::{
+use domain::{
     event::{self, CrawlJobQueued, TimelineChanged},
     feed::FeedUrl,
 };
+use futures_util::{Stream, StreamExt as _, stream};
 use synd_feed::types::Time;
 use synd_protocol::event::EventsReady;
 use synd_registry::journal::publish::ApiEventRecvError;

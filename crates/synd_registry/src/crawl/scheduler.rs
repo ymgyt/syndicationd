@@ -133,8 +133,8 @@ impl CrawlScheduler {
 
 #[cfg(test)]
 mod tests {
+    use domain::feed::FeedUrl;
     use std::time::Duration;
-    use synd_domain::feed::FeedUrl;
 
     use super::*;
     use crate::CrawlRequestId;

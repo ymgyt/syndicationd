@@ -1,4 +1,4 @@
-use synd_domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
+use domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
 use toasty::stmt::IntoExpr;
 
 use super::{

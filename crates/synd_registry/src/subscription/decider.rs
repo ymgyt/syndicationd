@@ -1,4 +1,4 @@
-use synd_domain::{SubscriptionId, feed::FeedUrl};
+use domain::{SubscriptionId, feed::FeedUrl};
 use thiserror::Error;
 
 /// Domain rejection returned before any state mutation or journal append.

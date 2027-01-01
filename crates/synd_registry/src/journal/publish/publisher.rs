@@ -1,6 +1,6 @@
 use std::fmt;
 
-use synd_domain::event::Event;
+use domain::event::Event;
 use tokio::sync::broadcast;
 use tracing::debug;
 

@@ -5,7 +5,7 @@ use std::error::Error;
 use bon::Builder;
 use dom_query::Document;
 use dom_smoothie::Readability;
-use synd_domain::feed::entry::{Content, ExcerptGenerator};
+use domain::feed::entry::{Content, ExcerptGenerator};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 use url::Url;

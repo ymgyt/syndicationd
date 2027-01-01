@@ -1,6 +1,6 @@
 use std::{collections::HashMap, hash::Hash};
 
-use synd_domain::{Entry, Feed, Subscription, SubscriptionId, Timeline, TimelineId, feed::FeedUrl};
+use domain::{Entry, Feed, Subscription, SubscriptionId, Timeline, TimelineId, feed::FeedUrl};
 use toasty::schema::QueryMany;
 
 use crate::{

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use synd_domain::subscription::{CrawlPolicy, SubscriptionAttrs};
+use domain::subscription::{CrawlPolicy, SubscriptionAttrs};
 use synd_stdx::time::Clock;
 
 use super::{SubscribeOutcome, SubscriptionReject, SubscriptionRequest};

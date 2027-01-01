@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use synd_domain::{EntryId, feed::FeedUrl};
+use domain::{EntryId, feed::FeedUrl};
 use toasty::{Json, stmt::in_list};
 
 use super::{
@@ -49,12 +49,12 @@ impl Transaction<'_> {
     pub(crate) async fn find_entries(
         &mut self,
         ids: &[EntryId],
-    ) -> RegistryDbResult<HashMap<EntryId, synd_domain::Entry>> {
+    ) -> RegistryDbResult<HashMap<EntryId, domain::Entry>> {
         let mut entries = HashMap::with_capacity(ids.len());
         for ids in ids.chunks(CHUNK_SIZE) {
             let rows = Entry::for_ids(ids).exec(&mut self.inner).await?;
             for row in rows {
-                let entry = synd_domain::Entry::try_from(row)?;
+                let entry = domain::Entry::try_from(row)?;
                 entries.insert(*entry.id(), entry);
             }
         }

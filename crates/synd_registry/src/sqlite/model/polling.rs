@@ -3,7 +3,7 @@
     reason = "Toasty generates an unused receiver for the Every variant accessor"
 )]
 
-use synd_domain::subscription::{self, CrawlPolicy, PollingInterval};
+use domain::subscription::{self, CrawlPolicy, PollingInterval};
 use toasty::Embed;
 
 use crate::RegistryDbError;

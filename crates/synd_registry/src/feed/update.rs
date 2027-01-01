@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use synd_domain::{EntryId, feed::FeedInner};
+use domain::{EntryId, feed::FeedInner};
 use thiserror::Error;
 
 use super::{FeedId, FeedSource};

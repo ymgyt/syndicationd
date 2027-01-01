@@ -1,4 +1,4 @@
-use synd_domain::timeline::{CelSrc, TimelineName};
+use domain::timeline::{CelSrc, TimelineName};
 
 /// Name and membership rule for a new timeline.
 #[derive(Debug, Clone)]

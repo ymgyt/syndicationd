@@ -1,5 +1,5 @@
+use domain::entity::Update;
 use jiff::Timestamp;
-use synd_domain::entity::Update;
 use synd_feed::feed::service::FeedService;
 
 use crate::{

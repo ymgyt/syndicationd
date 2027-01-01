@@ -1,9 +1,9 @@
-use serde::{Deserialize, Deserializer, Serialize};
-use synd_domain::{
+use domain::{
     Entry,
     feed::{FeedUrl, Generator, Link, Person},
     subscription::{SubscriptionId, SubscriptionRequestId},
 };
+use serde::{Deserialize, Deserializer, Serialize};
 use synd_feed::types::{FeedType, SubscriptionLabels, Time};
 use synd_registry::query::{Sort, SubscriptionSortKey};
 

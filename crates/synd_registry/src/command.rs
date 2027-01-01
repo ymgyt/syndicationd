@@ -1,4 +1,4 @@
-use synd_domain::{
+use domain::{
     SubscriptionId,
     feed::FeedUrl,
     labels::Labels,

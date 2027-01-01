@@ -5,8 +5,8 @@ use async_graphql::{
     connection::{Connection, Edge, OpaqueCursor},
     dataloader::DataLoader,
 };
-use synd_domain::feed::entry::Entry;
-use synd_domain::timeline::{Timeline, TimelineName};
+use domain::feed::entry::Entry;
+use domain::timeline::{Timeline, TimelineName};
 use synd_feed::types::Time;
 use synd_registry::query::{
     self, EntryCursor, Pagination, TimelineChangesQuery, TimelineCursor, TimelineEntries,

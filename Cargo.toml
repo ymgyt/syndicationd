@@ -14,10 +14,10 @@ repository  = "https://github.com/ymgyt/syndicationd"
 version     = "0.4.0"
 
 [workspace.dependencies]
+domain        = { package = "synd-domain", path = "crates/synd_domain", version = "=0.4.0" }
 synd-api      = { path = "crates/synd_api", version = "=0.4.0" }
 synd-client   = { path = "crates/synd_client", version = "=0.4.0" }
 synd-daemon   = { path = "crates/synd_daemon", version = "=0.4.0" }
-synd-domain   = { path = "crates/synd_domain", version = "=0.4.0" }
 synd-feed     = { path = "crates/synd_feed", version = "=0.4.0" }
 synd-html     = { path = "crates/synd_html", version = "=0.4.0" }
 synd-mcp      = { path = "crates/synd_mcp", version = "=0.4.0" }

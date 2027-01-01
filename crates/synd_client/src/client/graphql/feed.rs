@@ -1,4 +1,4 @@
-use synd_domain::{feed::FeedUrl, subscription::SubscriptionId};
+use domain::{feed::FeedUrl, subscription::SubscriptionId};
 use tracing::instrument;
 
 use super::GraphqlRequest;

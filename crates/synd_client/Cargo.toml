@@ -13,7 +13,7 @@ readme      = "README.md"
 version.workspace = true
 
 [dependencies]
-synd-domain   = { workspace = true }
+domain        = { workspace = true }
 synd-feed     = { workspace = true }
 synd-o11y     = { workspace = true }
 synd-protocol = { workspace = true }

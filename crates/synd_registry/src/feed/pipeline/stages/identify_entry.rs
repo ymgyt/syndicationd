@@ -1,4 +1,4 @@
-use synd_domain::feed::entry::{EntryId, EntryInner};
+use domain::feed::entry::{EntryId, EntryInner};
 
 use super::IdentifiedEntry;
 use crate::{

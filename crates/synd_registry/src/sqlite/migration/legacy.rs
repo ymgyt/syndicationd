@@ -550,9 +550,9 @@ mod tests {
     #[tokio::test]
     async fn imports_legacy_data_without_replaying_events() -> anyhow::Result<()> {
         use crate::{RegistryDbResult, crawl::blob::BlobRef};
+        use domain::feed::{FeedType, FeedUrl};
         use rusqlite::{OpenFlags, params};
         use sha2::{Digest, Sha256};
-        use synd_domain::feed::{FeedType, FeedUrl};
 
         let dir = tempdir()?;
         let source = dir.path().join("legacy.db");
@@ -646,7 +646,7 @@ mod tests {
             assert_eq!(entry.summary().unwrap().body.as_deref(), Some("Summary"));
             let (_, inner) = entry.into_parts();
             assert_eq!(
-                synd_domain::EntryId::generate(feed.id(), &inner).unwrap(),
+                domain::EntryId::generate(feed.id(), &inner).unwrap(),
                 entry_id
             );
             assert_eq!(feed.feed_type(), FeedType::Rss2);
@@ -665,8 +665,8 @@ mod tests {
 
     #[tokio::test]
     async fn imported_publisher_id_matches_the_next_crawl() -> anyhow::Result<()> {
+        use domain::{EntryId, FeedId, feed::FeedUrl};
         use rusqlite::params;
-        use synd_domain::{EntryId, FeedId, feed::FeedUrl};
         use synd_feed::feed::service::FeedService;
 
         let dir = tempdir()?;
@@ -767,7 +767,7 @@ mod tests {
         )
     }
 
-    fn check_entries(db: &Connection) -> anyhow::Result<synd_domain::EntryId> {
+    fn check_entries(db: &Connection) -> anyhow::Result<domain::EntryId> {
         let id: String = db.query_one(
             "SELECT e.entry_id FROM entry e JOIN feed_entry USING(entry_id)
              JOIN timeline_entry t USING(entry_id) JOIN timeline USING(timeline_id)

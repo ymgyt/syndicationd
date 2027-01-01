@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use cel::{Context, Env, ExecutionError, ParseErrors, Program, Value};
+use domain::timeline::CelSrc;
 use moka::future::Cache;
-use synd_domain::timeline::CelSrc;
 use thiserror::Error;
 
 /// A compiled CEL program and its execution environment.

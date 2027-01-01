@@ -1,7 +1,7 @@
-use jiff::Timestamp;
-use synd_domain::event::{
+use domain::event::{
     CrawlJobQueued, Event, SubscriptionState, SubscriptionStateChanged, TimelineChanged,
 };
+use jiff::Timestamp;
 
 use crate::journal::{
     CrawlJobQueuedEvent, EventInput, EventType, InternalEvent, ProcessorError, ProcessorResult,

@@ -1,7 +1,7 @@
 use std::{fmt, time::Duration};
 
+use domain::{feed::FeedUrl, subscription::PollingPolicy};
 use jiff::Timestamp;
-use synd_domain::{feed::FeedUrl, subscription::PollingPolicy};
 
 use crate::crawl::{
     request::CrawlRequestId,

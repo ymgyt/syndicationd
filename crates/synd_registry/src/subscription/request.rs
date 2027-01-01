@@ -1,7 +1,7 @@
-use jiff::Timestamp;
-use synd_domain::{
+use domain::{
     FeedId, Subscription, SubscriptionId, feed::FeedUrl, subscription::SubscriptionAttrs,
 };
+use jiff::Timestamp;
 
 use super::SubscriptionRequestId;
 use crate::journal::{SubscribedEvent, SubscriptionRequestedEvent};

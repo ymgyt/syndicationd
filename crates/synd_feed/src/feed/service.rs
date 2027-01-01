@@ -1,11 +1,11 @@
 use std::{fmt, sync::Arc, time::Duration};
 
+use domain::feed::{FeedInner, FeedUrl, entry::EntryInner};
 use feed_rs::{
     model::Feed,
     parser::{Builder, ParseFeedError},
 };
 use serde::{Deserialize, Serialize};
-use synd_domain::feed::{FeedInner, FeedUrl, entry::EntryInner};
 
 use super::parse::split_feed;
 use crate::types::Time;
@@ -466,8 +466,8 @@ fn header_value(
 mod tests {
     use super::*;
     use core::assert_matches;
+    use domain::feed::FeedType;
     use feed_rs::parser::ParseErrorKind;
-    use synd_domain::feed::FeedType;
 
     #[test]
     fn from_feed_rs_parse_feed_error() {

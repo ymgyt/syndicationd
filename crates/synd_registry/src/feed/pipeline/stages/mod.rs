@@ -21,7 +21,7 @@ pub(super) use load_stored_entries::LoadStoredEntries;
 pub(super) use remove_query_params::RemoveQueryParams;
 pub(super) use split_categories::SplitCategories;
 
-use synd_domain::feed::entry::{Entry, EntryId, EntryInner};
+use domain::feed::entry::{Entry, EntryId, EntryInner};
 
 /// An observation whose ID was fixed before link and category normalization.
 pub(super) struct IdentifiedEntry {

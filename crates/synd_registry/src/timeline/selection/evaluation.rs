@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use cel::{ExecutionError, SerializationError, Value, objects::ValueType};
+use domain::labels::Labels;
+use domain::{Entry, feed::entry::Category};
 use serde::Serialize;
-use synd_domain::labels::Labels;
-use synd_domain::{Entry, feed::entry::Category};
 use thiserror::Error;
 
 use super::TimelineSelection;
@@ -54,7 +54,7 @@ pub(super) enum EvaluationError {
 mod tests {
     use super::*;
     use crate::cel::CelCompiler;
-    use synd_domain::{
+    use domain::{
         EntryId, FeedId, Timeline,
         feed::entry::{EntryContext, EntryInner, OrderTime},
         timeline::{Filter, TimelineAttrs},

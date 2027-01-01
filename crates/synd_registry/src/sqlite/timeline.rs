@@ -1,7 +1,7 @@
 use std::ops::RangeInclusive;
 
+use domain::{EntryId, FeedId, feed::FeedUrl};
 use jiff::Timestamp;
-use synd_domain::{EntryId, FeedId, feed::FeedUrl};
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::warn;
 

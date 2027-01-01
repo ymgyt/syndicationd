@@ -58,8 +58,8 @@ impl EventEncoding for InternalEvent {
 mod tests {
     use super::*;
     use crate::journal::SubscribedEvent;
+    use domain::{SubscriptionId, subscription::SubscriptionRequestId};
     use jiff::Timestamp;
-    use synd_domain::{SubscriptionId, subscription::SubscriptionRequestId};
 
     #[test]
     fn decodes_timelines_created_before_filters() {

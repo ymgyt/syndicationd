@@ -1,4 +1,4 @@
-use synd_domain::{SubscriptionId, feed::FeedUrl};
+use domain::{SubscriptionId, feed::FeedUrl};
 use toasty::Json;
 
 use super::{
@@ -14,19 +14,19 @@ impl Transaction<'_> {
     pub(crate) async fn find_subscription_by_feed_url(
         &mut self,
         url: &FeedUrl,
-    ) -> RegistryDbResult<Option<synd_domain::Subscription>> {
+    ) -> RegistryDbResult<Option<domain::Subscription>> {
         let fields = model::Subscription::fields();
         model::Subscription::filter(fields.feed().url().eq(url.as_str()))
             .first()
             .exec(&mut self.inner)
             .await?
-            .map(synd_domain::Subscription::try_from)
+            .map(domain::Subscription::try_from)
             .transpose()
     }
 
     pub(crate) async fn insert_subscription(
         &mut self,
-        subscription: &synd_domain::Subscription,
+        subscription: &domain::Subscription,
     ) -> RegistryDbResult<()> {
         model::Subscription::create()
             .id(subscription.id.as_uuid())

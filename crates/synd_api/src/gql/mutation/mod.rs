@@ -1,5 +1,5 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, SimpleObject};
-use synd_domain::timeline::TimelineName;
+use domain::timeline::TimelineName;
 use synd_registry::{
     CreateTimelineCommand, CreateTimelineOutput, SubscribeCommand, SubscribeFeedOutput,
     UnsubscribeFeedCommand, UnsubscribeFeedOutput,
