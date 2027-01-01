@@ -5,7 +5,7 @@ use registry::{
     UnsubscribeFeedCommand, UnsubscribeFeedOutput,
 };
 
-use crate::gql::{adaptor::Gql, error::registry_error, registry};
+use crate::gql::{adaptor::Gql, error::registry_error, registry, scalar::parse_subscription_id};
 
 mod subscription;
 use subscription::{CrawlPolicyInput, SubscribeInput, UnsubscribeInput};
@@ -92,7 +92,7 @@ impl MutationRoot {
     ) -> async_graphql::Result<Gql<UnsubscribeFeedOutput>> {
         let out = registry(cx)
             .unsubscribe(UnsubscribeFeedCommand {
-                subscription_id: input.subscription_id.parse()?,
+                subscription_id: parse_subscription_id(&input.subscription_id)?,
             })
             .await
             .map_err(registry_error)?;

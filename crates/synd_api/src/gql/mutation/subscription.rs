@@ -1,4 +1,4 @@
-use async_graphql::{Enum, Error, ID, InputObject, Json, Object};
+use async_graphql::{Enum, ID, InputObject, Json, Object};
 use domain::{
     feed::FeedUrl,
     labels::Labels,
@@ -8,7 +8,7 @@ use feed::types::Time;
 use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
 
 use super::ResponseStatus;
-use crate::gql::adaptor::Gql;
+use crate::gql::{adaptor::Gql, error::invalid_input};
 
 #[derive(InputObject)]
 pub(super) struct SubscribeInput {
@@ -48,7 +48,7 @@ impl PollingPolicyInput {
         match self.kind {
             PollingPolicyKindInput::Manual => {
                 if self.interval_seconds.is_some() {
-                    return Err(Error::new(
+                    return Err(invalid_input(
                         "intervalSeconds must be omitted when polling policy kind is MANUAL",
                     ));
                 }
@@ -56,11 +56,13 @@ impl PollingPolicyInput {
             }
             PollingPolicyKindInput::Interval => {
                 let seconds = self.interval_seconds.ok_or_else(|| {
-                    Error::new("intervalSeconds is required when polling policy kind is INTERVAL")
+                    invalid_input(
+                        "intervalSeconds is required when polling policy kind is INTERVAL",
+                    )
                 })?;
                 PollingInterval::try_from(seconds)
                     .map(PollingPolicy::Every)
-                    .map_err(|_| Error::new("intervalSeconds must be a positive integer"))
+                    .map_err(|_| invalid_input("intervalSeconds must be a positive integer"))
             }
         }
     }

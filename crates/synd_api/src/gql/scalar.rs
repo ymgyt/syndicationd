@@ -1,16 +1,27 @@
-use async_graphql::{InputValueError, Scalar, ScalarType, Value};
-use domain::{feed::FeedUrl, timeline::TimelineName};
+use async_graphql::{ID, Scalar, ScalarType, Value};
+use domain::{feed::FeedUrl, subscription::SubscriptionId, timeline::TimelineName};
 use feed::types::Time;
 
-use super::adaptor::Gql;
+use super::{
+    adaptor::Gql,
+    error::{invalid_input, invalid_scalar},
+};
+
+pub(super) fn parse_subscription_id(id: &ID) -> async_graphql::Result<SubscriptionId> {
+    id.parse()
+        .map_err(|_| invalid_input("Invalid subscription ID"))
+}
 
 #[Scalar(name = "FeedUrl")]
 impl ScalarType for Gql<FeedUrl> {
     fn parse(value: Value) -> async_graphql::InputValueResult<Self> {
         let Value::String(value) = value else {
-            return Err(InputValueError::expected_type(value));
+            return Err(invalid_scalar("Expected a string"));
         };
-        value.parse().map(Gql).map_err(InputValueError::custom)
+        value
+            .parse()
+            .map(Gql)
+            .map_err(|_| invalid_scalar("Invalid feed URL"))
     }
 
     fn to_value(&self) -> Value {
@@ -22,10 +33,13 @@ impl ScalarType for Gql<FeedUrl> {
 impl ScalarType for Gql<Time> {
     fn parse(value: async_graphql::Value) -> async_graphql::InputValueResult<Self> {
         let Value::String(value) = value else {
-            return Err(InputValueError::expected_type(value));
+            return Err(invalid_scalar("Expected a string"));
         };
 
-        value.parse().map(Gql).map_err(InputValueError::custom)
+        value
+            .parse()
+            .map(Gql)
+            .map_err(|_| invalid_scalar("Invalid timestamp"))
     }
 
     fn to_value(&self) -> async_graphql::Value {
@@ -38,7 +52,7 @@ impl ScalarType for Gql<TimelineName> {
     fn parse(value: Value) -> async_graphql::InputValueResult<Self> {
         match value {
             Value::String(name) => Ok(Gql(name.into())),
-            other => Err(InputValueError::expected_type(other)),
+            _ => Err(invalid_scalar("Expected a string")),
         }
     }
 

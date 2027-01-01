@@ -5,14 +5,16 @@ use async_graphql::{
     connection::{Connection, CursorType, OpaqueCursor},
     dataloader::DataLoader,
 };
-use domain::subscription::{Subscription, SubscriptionId};
+use domain::subscription::Subscription;
 use domain::timeline::{Timeline, TimelineId};
 use registry::query::{
     Pagination, SubscriptionCursor, SubscriptionsQuery, TimelineCursor, TimelinesQuery,
 };
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::gql::{RegistryLoader, adaptor::Gql};
+use crate::gql::{
+    RegistryLoader, adaptor::Gql, error::invalid_input, scalar::parse_subscription_id,
+};
 
 mod sort;
 pub(super) use sort::EntrySortInput;
@@ -24,7 +26,7 @@ pub(super) const MAX_FIRST: NonZeroUsize = NonZeroUsize::new(100).unwrap();
 pub(super) fn decode_cursor<C: Serialize + DeserializeOwned>(value: &str) -> Result<C> {
     OpaqueCursor::<C>::decode_cursor(value)
         .map(|cursor| cursor.0)
-        .map_err(async_graphql::Error::new_with_source)
+        .map_err(|_| invalid_input("Invalid pagination cursor"))
 }
 
 pub(crate) struct QueryRoot;
@@ -45,7 +47,7 @@ impl FeedRegistry {
         cx: &Context<'_>,
         subscription_id: ID,
     ) -> Result<Option<Gql<Subscription>>> {
-        let id = subscription_id.parse::<SubscriptionId>()?;
+        let id = parse_subscription_id(&subscription_id)?;
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         Ok(loader.load_one(id).await?.map(Gql))
     }
@@ -97,7 +99,9 @@ impl FeedRegistry {
     }
 
     async fn timeline(&self, cx: &Context<'_>, timeline_id: ID) -> Result<Option<Gql<Timeline>>> {
-        let id = timeline_id.parse::<TimelineId>()?;
+        let id = timeline_id
+            .parse::<TimelineId>()
+            .map_err(|_| invalid_input("Invalid timeline ID"))?;
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         Ok(loader.load_one(id).await?.map(Gql))
     }
