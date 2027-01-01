@@ -1,4 +1,4 @@
-use client::payload;
+use client::{Excerpt, payload};
 use feed::types::Requirement;
 
 use crate::{
@@ -45,8 +45,8 @@ impl RequirementFilterer {
     }
 }
 
-impl Filterable<payload::Entry> for RequirementFilterer {
-    fn filter(&self, entry: &payload::Entry) -> FilterResult {
+impl Filterable<payload::Entry<Excerpt>> for RequirementFilterer {
+    fn filter(&self, entry: &payload::Entry<Excerpt>) -> FilterResult {
         if entry.requirement().is_satisfied(self.requirement) {
             FilterResult::Use
         } else {

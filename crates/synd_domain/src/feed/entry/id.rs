@@ -50,7 +50,7 @@ impl EntryId {
             .or_else(|| inner.website_url())
             .or_else(|| inner.title.as_ref().map(Title::as_str))
             .or_else(|| {
-                [&inner.content, &inner.summary]
+                [&inner.body.content, &inner.body.summary]
                     .into_iter()
                     .flatten()
                     .filter_map(|content| content.body.as_deref())

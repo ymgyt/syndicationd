@@ -1,6 +1,6 @@
-use client::{Entry, FeedUrl, payload};
+use client::{Entry, Excerpt, FeedUrl, payload};
 use feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
-use html::DefaultHtmlConverter;
+use html::DefaultExcerptGenerator;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -17,26 +17,14 @@ pub use requirement_ext::RequirementExt;
 
 pub(crate) mod gh;
 
-/// Preview shown in the subscription details.
-#[derive(Debug, Clone)]
-pub struct EntryPreview {
-    pub entry: Entry,
-    pub excerpt: Option<String>,
+/// Keep only the plain text used by the subscription and timeline views.
+pub(crate) fn preview(entry: Entry) -> Entry<Excerpt> {
+    const GENERATOR: DefaultExcerptGenerator = DefaultExcerptGenerator::new(200);
+    entry.map_excerpt(&GENERATOR)
 }
 
-impl EntryPreview {
-    pub(crate) fn date(&self) -> Option<Time> {
-        self.entry
-            .published_at()
-            .or_else(|| self.entry.updated_at())
-    }
-}
-
-impl From<Entry> for EntryPreview {
-    fn from(entry: Entry) -> Self {
-        let excerpt = entry.excerpt(&DefaultHtmlConverter, 200);
-        Self { entry, excerpt }
-    }
+pub(crate) fn display_date(entry: &Entry<Excerpt>) -> Option<Time> {
+    entry.published_at().or_else(|| entry.updated_at())
 }
 
 #[derive(Debug, Clone)]
@@ -50,7 +38,7 @@ pub struct Feed {
     pub website_url: Option<String>,
     pub description: Option<String>,
     pub generator: Option<String>,
-    pub entries: Vec<EntryPreview>,
+    pub entries: Vec<Entry<Excerpt>>,
     pub authors: Vec<String>,
     pub crawl_policy: payload::CrawlPolicy,
     pub labels: SubscriptionLabels,
@@ -58,7 +46,7 @@ pub struct Feed {
 
 impl Feed {
     pub(crate) fn updated_at(&self) -> Option<Time> {
-        self.updated.or_else(|| self.entries.first()?.date())
+        self.updated.or_else(|| display_date(self.entries.first()?))
     }
 
     pub fn requirement(&self) -> Requirement {
@@ -85,7 +73,7 @@ impl From<payload::Subscription> for Feed {
             website_url: feed.website_url,
             description: feed.description,
             generator: feed.generator.map(|generator| generator.content),
-            entries: feed.entries.nodes.into_iter().map(Into::into).collect(),
+            entries: feed.entries.nodes.into_iter().map(preview).collect(),
             authors: feed
                 .authors
                 .into_iter()
@@ -239,7 +227,7 @@ pub trait EntryExt {
     fn category(&self) -> Category<'static>;
 }
 
-impl EntryExt for payload::Entry {
+impl<B> EntryExt for payload::Entry<B> {
     fn requirement(&self) -> Requirement {
         self.feed
             .subscription
@@ -272,7 +260,7 @@ mod tests {
             "content": { "content_type": "text/html", "body": "<p>Read <b>this</b></p>" }
         }))
         .unwrap();
-        let preview = EntryPreview::from(entry);
-        assert_eq!(preview.excerpt.as_deref(), Some("Read this"));
+        let preview = preview(entry);
+        assert_eq!(preview.body().excerpt.as_deref(), Some("Read this"));
     }
 }

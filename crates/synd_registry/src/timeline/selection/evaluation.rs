@@ -56,7 +56,7 @@ mod tests {
     use crate::cel::CelCompiler;
     use domain::{
         EntryId, FeedId, Timeline,
-        feed::entry::{EntryContext, EntryInner, OrderTime},
+        feed::entry::{Body, EntryContext, EntryInner, OrderTime},
         timeline::{Filter, TimelineAttrs},
     };
 
@@ -79,8 +79,7 @@ mod tests {
             updated_at: None,
             authors: vec![],
             links: vec![],
-            summary: None,
-            content: None,
+            body: Body::default(),
             categories: BTreeSet::new(),
         };
         let feed_id = FeedId::generate();

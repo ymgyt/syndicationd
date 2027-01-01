@@ -1,4 +1,4 @@
-use client::payload;
+use client::{Excerpt, payload};
 use itertools::Itertools;
 use tracing::debug;
 use tuiframework::Component;
@@ -93,7 +93,7 @@ impl EntriesComponent {
         effects.operation(Operation::ForceRedrawTerminal);
     }
 
-    fn entry_url(entry: &payload::Entry) -> Option<Url> {
+    fn entry_url(entry: &payload::Entry<Excerpt>) -> Option<Url> {
         parse_website_url(entry.article.website_url()?, "entry")
     }
 
@@ -152,7 +152,7 @@ impl EntriesComponent {
         Operation::CatchUpTimeline { timeline_id, since }
     }
 
-    fn apply_timeline_changes(&mut self, changes: Vec<payload::TimelineChange>, seq: i64) {
+    fn apply_timeline_changes(&mut self, changes: Vec<payload::TimelineChange<Excerpt>>, seq: i64) {
         let TimelineState::CatchingUp {
             seq: current_seq, ..
         } = &mut self.timeline

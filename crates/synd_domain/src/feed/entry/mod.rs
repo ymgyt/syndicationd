@@ -13,11 +13,11 @@ pub use id::{EmptyOriginalEntryId, EntryId, EntryIdError, InvalidEntryId, Origin
 
 /// An article with a stable position determined when first observed.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Entry {
+pub struct Entry<B = Body> {
     #[serde(flatten)]
     ctx: EntryContext,
     #[serde(flatten)]
-    inner: EntryInner,
+    inner: EntryInner<B>,
 }
 
 /// Identity and ordering assigned by synd when the article is first observed.
@@ -51,16 +51,41 @@ impl OrderTime {
 
 /// Article fields available from a single feed observation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EntryInner {
+pub struct EntryInner<B = Body> {
     pub original_id: Option<OriginalEntryId>,
     pub title: Option<Title>,
     pub published_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
     pub authors: Vec<Person>,
     pub links: Vec<Link>,
+    // Keep summary and content at the top level of stored documents and GraphQL responses.
+    #[serde(flatten)]
+    pub body: B,
+    pub categories: BTreeSet<Category>,
+}
+
+/// The summary and content supplied by the publisher.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Body {
     pub summary: Option<Content>,
     pub content: Option<Content>,
-    pub categories: BTreeSet<Category>,
+}
+
+impl Body {
+    /// Prefer a readable summary, falling back to the article content.
+    fn excerpt(&self, generator: &impl ExcerptGenerator) -> Excerpt {
+        let excerpt = [self.summary.as_ref(), self.content.as_ref()]
+            .into_iter()
+            .flatten()
+            .find_map(|part| generator.generate(part));
+        Excerpt { excerpt }
+    }
+}
+
+/// Plain text for display, absent when neither source contains readable text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Excerpt {
+    pub excerpt: Option<String>,
 }
 
 /// An article body or summary as parsed, before conversion for display.
@@ -74,8 +99,7 @@ pub struct Content {
 
 /// Converts one inline body to plain text, returning None if it has no readable text.
 pub trait ExcerptGenerator {
-    /// A readable body yields an empty string if its first grapheme exceeds the width.
-    fn generate(&self, content: &Content, max_unicode_width: usize) -> Option<String>;
+    fn generate(&self, content: &Content) -> Option<String>;
 }
 
 /// A category assigned to an article by its publisher.
@@ -128,10 +152,6 @@ impl Entry {
         Self { ctx, inner }
     }
 
-    pub fn into_parts(self) -> (EntryContext, EntryInner) {
-        (self.ctx, self.inner)
-    }
-
     /// Applies a later observation of the same article, preserving its ID and ordering time.
     pub fn update(&mut self, inner: EntryInner) -> Update<()> {
         if self.inner == inner {
@@ -139,6 +159,47 @@ impl Entry {
         }
         self.inner = inner;
         Update::Changed(())
+    }
+
+    pub fn summary(&self) -> Option<&Content> {
+        self.inner.body.summary.as_ref()
+    }
+
+    pub fn content(&self) -> Option<&Content> {
+        self.inner.body.content.as_ref()
+    }
+
+    /// Replaces the publisher's summary and content with a plain-text excerpt.
+    pub fn map_excerpt(self, generator: &impl ExcerptGenerator) -> Entry<Excerpt> {
+        self.map_body(|body| body.excerpt(generator))
+    }
+}
+
+impl<B> Entry<B> {
+    pub fn into_parts(self) -> (EntryContext, EntryInner<B>) {
+        (self.ctx, self.inner)
+    }
+
+    /// Transforms only the body, preserving the article's identity, order and metadata.
+    fn map_body<T>(self, f: impl FnOnce(B) -> T) -> Entry<T> {
+        let inner = self.inner;
+        Entry {
+            ctx: self.ctx,
+            inner: EntryInner {
+                original_id: inner.original_id,
+                title: inner.title,
+                published_at: inner.published_at,
+                updated_at: inner.updated_at,
+                authors: inner.authors,
+                links: inner.links,
+                body: f(inner.body),
+                categories: inner.categories,
+            },
+        }
+    }
+
+    pub fn body(&self) -> &B {
+        &self.inner.body
     }
 
     pub fn id(&self) -> &EntryId {
@@ -182,32 +243,12 @@ impl Entry {
         self.inner.website_url()
     }
 
-    pub fn summary(&self) -> Option<&Content> {
-        self.inner.summary.as_ref()
-    }
-
-    pub fn content(&self) -> Option<&Content> {
-        self.inner.content.as_ref()
-    }
-
-    /// Prefer the publisher's summary, falling back to the article body.
-    pub fn excerpt(
-        &self,
-        generator: &impl ExcerptGenerator,
-        max_unicode_width: usize,
-    ) -> Option<String> {
-        [self.summary(), self.content()]
-            .into_iter()
-            .flatten()
-            .find_map(|part| generator.generate(part, max_unicode_width))
-    }
-
     pub fn categories(&self) -> &BTreeSet<Category> {
         &self.inner.categories
     }
 }
 
-impl EntryInner {
+impl<B> EntryInner<B> {
     fn website_url(&self) -> Option<&str> {
         let mut fallback = None;
         for link in &self.links {

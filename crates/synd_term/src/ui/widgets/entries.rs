@@ -1,10 +1,9 @@
 use std::borrow::Cow;
 
 use client::{
-    FeedUrl,
+    Excerpt, FeedUrl,
     payload::{self, EntryCategory},
 };
-use html::DefaultHtmlConverter;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
@@ -16,7 +15,7 @@ use ratatui::{
 use crate::{
     application::Populate,
     command::ListCommand,
-    types::{EntryExt, TimeExt},
+    types::{EntryExt, TimeExt, display_date},
     ui::{
         self, Context, icon,
         widgets::{
@@ -30,7 +29,7 @@ use crate::{
 
 #[allow(clippy::struct_field_names)]
 pub(crate) struct EntriesWidget {
-    entries: FilterableVec<payload::Entry, FeedFilterer>,
+    entries: FilterableVec<payload::Entry<Excerpt>, FeedFilterer>,
 }
 
 impl EntriesWidget {
@@ -43,7 +42,7 @@ impl EntriesWidget {
     pub(crate) fn update_timeline_chunk(
         &mut self,
         populate: Populate,
-        entries: Vec<payload::Entry>,
+        entries: Vec<payload::Entry<Excerpt>>,
         limit: usize,
     ) {
         self.entries.update(populate, entries);
@@ -51,7 +50,11 @@ impl EntriesWidget {
     }
 
     /// Apply timeline changes in seq order, keeping the display order.
-    pub(crate) fn apply_changes(&mut self, changes: Vec<payload::TimelineChange>, limit: usize) {
+    pub(crate) fn apply_changes(
+        &mut self,
+        changes: Vec<payload::TimelineChange<Excerpt>>,
+        limit: usize,
+    ) {
         for change in changes {
             match change {
                 payload::TimelineChange::Upsert { entry } => {
@@ -69,8 +72,12 @@ impl EntriesWidget {
     }
 
     /// Timeline display order: `(order_time, entry.id)` descending.
-    fn display_order(a: &payload::Entry, b: &payload::Entry) -> std::cmp::Ordering {
-        let key = |entry: &payload::Entry| (entry.article.order_time(), *entry.article.id());
+    fn display_order(
+        a: &payload::Entry<Excerpt>,
+        b: &payload::Entry<Excerpt>,
+    ) -> std::cmp::Ordering {
+        let key =
+            |entry: &payload::Entry<Excerpt>| (entry.article.order_time(), *entry.article.id());
         key(b).cmp(&key(a))
     }
 
@@ -86,11 +93,11 @@ impl EntriesWidget {
         self.entries.apply_list(command);
     }
 
-    pub(crate) fn entries(&self) -> impl Iterator<Item = &payload::Entry> {
+    pub(crate) fn entries(&self) -> impl Iterator<Item = &payload::Entry<Excerpt>> {
         self.entries.as_unfiltered_slice().iter()
     }
 
-    pub(crate) fn selected_entry(&self) -> Option<&payload::Entry> {
+    pub(crate) fn selected_entry(&self) -> Option<&payload::Entry<Excerpt>> {
         self.entries.selected()
     }
 }
@@ -175,7 +182,7 @@ impl EntriesWidget {
             table::RELATIVE_TIME_WIDTH,
         ];
 
-        let row = |(entry, selected): (&'a payload::Entry, bool)| {
+        let row = |(entry, selected): (&'a payload::Entry<Excerpt>, bool)| {
             let article = &entry.article;
             let title = article
                 .title()
@@ -196,13 +203,7 @@ impl EntriesWidget {
                     cx,
                 ),
                 Cell::from(Span::from(feed_title)),
-                table::relative_time_cell(
-                    article
-                        .published_at()
-                        .or_else(|| article.updated_at())
-                        .as_ref(),
-                    cx.now,
-                ),
+                table::relative_time_cell(display_date(article).as_ref(), cx.now),
             ])
         };
 
@@ -232,7 +233,7 @@ impl EntriesWidget {
 
         let article = &entry.article;
         let mut metadata = Line::default().dim();
-        if let Some(time) = article.published_at().or_else(|| article.updated_at()) {
+        if let Some(time) = display_date(article) {
             metadata.push_span(concat!(icon!(calendar), " "));
             metadata.push_span(time.local_ymd_hm());
         }
@@ -253,9 +254,7 @@ impl EntriesWidget {
         ])
         .areas(inner);
 
-        let excerpt = article.excerpt(&DefaultHtmlConverter, 200);
-        let summary =
-            summary_paragraph(article, excerpt.as_deref()).style(cx.theme.entries.summary);
+        let summary = summary_paragraph(article).style(cx.theme.entries.summary);
         if has_categories {
             let lines = u16::try_from(summary.line_count(body.width)).unwrap_or(u16::MAX);
             let [summary_area, category_area] =
@@ -281,8 +280,8 @@ impl EntriesWidget {
     }
 }
 
-fn summary_paragraph<'a>(entry: &'a client::Entry, excerpt: Option<&'a str>) -> Paragraph<'a> {
-    let (label, content) = match excerpt {
+fn summary_paragraph(entry: &client::Entry<Excerpt>) -> Paragraph<'_> {
+    let (label, content) = match entry.body().excerpt.as_deref() {
         Some(excerpt) if !excerpt.trim().is_empty() => (concat!(icon!(summary), " "), excerpt),
         _ => (
             concat!(icon!(entry), " Entry  "),

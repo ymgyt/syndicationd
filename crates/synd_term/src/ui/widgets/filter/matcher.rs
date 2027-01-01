@@ -1,4 +1,4 @@
-use client::payload;
+use client::{Excerpt, payload};
 
 use crate::{
     matcher::Matcher,
@@ -18,8 +18,8 @@ impl MatcherFilterer {
     }
 }
 
-impl Filterable<payload::Entry> for MatcherFilterer {
-    fn filter(&self, entry: &payload::Entry) -> super::FilterResult {
+impl Filterable<payload::Entry<Excerpt>> for MatcherFilterer {
+    fn filter(&self, entry: &payload::Entry<Excerpt>) -> super::FilterResult {
         if self
             .matcher
             .r#match(entry.article.title().map_or("", |title| title.as_str()))

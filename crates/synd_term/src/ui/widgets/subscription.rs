@@ -17,7 +17,7 @@ use ratatui::{
 use crate::{
     application::Populate,
     command::ListCommand,
-    types::{Feed, Time, TimeExt},
+    types::{Feed, Time, TimeExt, display_date},
     ui::{
         self, Context, icon,
         widgets::{
@@ -469,15 +469,18 @@ impl SubscriptionWidget {
 
         let rows = feed.entries.iter().map(|preview| {
             let title = preview
-                .entry
                 .title()
                 .map_or(ui::UNKNOWN_SYMBOL, |title| title.as_str());
-            let excerpt = preview.excerpt.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
+            let excerpt = preview
+                .body()
+                .excerpt
+                .as_deref()
+                .unwrap_or(ui::UNKNOWN_SYMBOL);
 
             Row::new([
                 Cell::new(Span::from(title)),
                 Cell::new(Span::from(excerpt)),
-                table::date_cell(preview.date().as_ref()),
+                table::date_cell(display_date(preview).as_ref()),
             ])
         });
 

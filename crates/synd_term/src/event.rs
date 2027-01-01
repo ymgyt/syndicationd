@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
-use client::{FeedUrl, payload};
+use client::{Excerpt, FeedUrl, payload};
 use feed::types::SubscriptionLabels;
 use feed::types::{Category, Requirement};
 use html::Article;
@@ -52,11 +52,11 @@ pub(crate) enum FeedRequestEvent {
         last_seq: i64,
     },
     TimelineWindowChunkFetched {
-        entries: Vec<payload::Entry>,
+        entries: Vec<payload::Entry<Excerpt>>,
         populate: Populate,
     },
     TimelineChangesFetched {
-        changes: Vec<payload::TimelineChange>,
+        changes: Vec<payload::TimelineChange<Excerpt>>,
         seq: i64,
     },
 }

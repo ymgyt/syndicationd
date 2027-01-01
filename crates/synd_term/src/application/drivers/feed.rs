@@ -1,4 +1,4 @@
-use client::{FeedUrl, SyndApiError, payload};
+use client::{Excerpt, FeedUrl, SyndApiError, payload};
 use futures_util::FutureExt as _;
 use tracing::debug;
 
@@ -7,6 +7,7 @@ use crate::{
         FeedApiRef, Generation, Populate, RequestError, RequestKind, outbound::feed::FeedApi,
     },
     event::{Event, FeedRequestEvent, FeedsEvent},
+    types::preview,
 };
 
 use super::{
@@ -355,7 +356,10 @@ impl TimelineWindowState {
         let mut entries = page.nodes;
         entries.truncate(self.remaining);
         let remaining = self.remaining.saturating_sub(entries.len());
-        let chunk = TimelineWindowChunk { entries, populate };
+        let chunk = TimelineWindowChunk {
+            entries: entries.into_iter().map(preview_entry).collect(),
+            populate,
+        };
         match self.next_page(remaining, &page.page_info) {
             Ok(TimelineWindowContinuation::Complete) => TimelineWindowAdvance::Complete { chunk },
             Ok(TimelineWindowContinuation::More { after }) => TimelineWindowAdvance::More {
@@ -413,9 +417,27 @@ enum TimelineWindowAdvance {
     },
 }
 
+fn preview_entry(entry: payload::Entry) -> payload::Entry<Excerpt> {
+    payload::Entry {
+        article: preview(entry.article),
+        feed: entry.feed,
+    }
+}
+
+fn preview_change(change: payload::TimelineChange) -> payload::TimelineChange<Excerpt> {
+    match change {
+        payload::TimelineChange::Upsert { entry } => payload::TimelineChange::Upsert {
+            entry: Box::new(preview_entry(*entry)),
+        },
+        payload::TimelineChange::Remove { entry_id } => {
+            payload::TimelineChange::Remove { entry_id }
+        }
+    }
+}
+
 /// Application-visible portion of one validated timeline window page.
 struct TimelineWindowChunk {
-    entries: Vec<payload::Entry>,
+    entries: Vec<payload::Entry<Excerpt>>,
     populate: Populate,
 }
 
@@ -478,7 +500,7 @@ impl TimelineCatchUpRequest {
 /// Accumulated result of one logical timeline catch-up request.
 struct TimelineCatchUpState {
     since: i64,
-    changes: Vec<payload::TimelineChange>,
+    changes: Vec<payload::TimelineChange<Excerpt>>,
 }
 
 impl TimelineCatchUpState {
@@ -507,7 +529,7 @@ impl From<TimelineCatchUpState> for FeedRequestEvent {
 
 /// Pure state change described by one observed timeline changes page.
 struct TimelineCatchUpAdvance {
-    changes: Vec<payload::TimelineChange>,
+    changes: Vec<payload::TimelineChange<Excerpt>>,
     seq: i64,
     flow: PageFlow,
 }
@@ -515,7 +537,7 @@ struct TimelineCatchUpAdvance {
 impl From<payload::TimelineChangesPayload> for TimelineCatchUpAdvance {
     fn from(page: payload::TimelineChangesPayload) -> Self {
         Self {
-            changes: page.changes,
+            changes: page.changes.into_iter().map(preview_change).collect(),
             seq: page.seq,
             flow: PageFlow::from(page.has_more),
         }

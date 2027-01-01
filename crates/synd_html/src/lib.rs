@@ -69,11 +69,21 @@ impl Article {
     }
 }
 
-#[derive(Debug, Default)]
-pub struct DefaultHtmlConverter;
+/// Generates plain-text excerpts from HTML and text using a Unicode display width limit.
+#[derive(Debug)]
+pub struct DefaultExcerptGenerator {
+    max_unicode_width: usize,
+}
 
-impl ExcerptGenerator for DefaultHtmlConverter {
-    fn generate(&self, content: &Content, max_unicode_width: usize) -> Option<String> {
+impl DefaultExcerptGenerator {
+    pub const fn new(max_unicode_width: usize) -> Self {
+        Self { max_unicode_width }
+    }
+}
+
+impl ExcerptGenerator for DefaultExcerptGenerator {
+    /// A readable body yields an empty string if its first grapheme exceeds the width.
+    fn generate(&self, content: &Content) -> Option<String> {
         let body = content.body.as_deref()?;
         let media_type = content
             .content_type
@@ -96,10 +106,13 @@ impl ExcerptGenerator for DefaultHtmlConverter {
         if text.trim().is_empty() {
             return None;
         }
-        let text = prefix_with_width(text.trim_matches(['\r', '\n']), max_unicode_width);
+        let text = prefix_with_width(text.trim_matches(['\r', '\n']), self.max_unicode_width);
         Some(text.to_owned())
     }
 }
+
+#[derive(Debug, Default)]
+pub struct DefaultHtmlConverter;
 
 impl HtmlConverter for DefaultHtmlConverter {
     fn extract_article(&self, request: ArticleRequest<'_>) -> Result<Article, HtmlConvError> {
@@ -152,7 +165,9 @@ mod tests {
                 src: None,
             };
             assert_eq!(
-                DefaultHtmlConverter.generate(&content, width).as_deref(),
+                DefaultExcerptGenerator::new(width)
+                    .generate(&content)
+                    .as_deref(),
                 Some(expected)
             );
         }

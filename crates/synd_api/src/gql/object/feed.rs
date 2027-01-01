@@ -234,7 +234,7 @@ mod tests {
     use async_graphql::connection::{Connection, CursorType, OpaqueCursor};
     use domain::{
         Entry, EntryId, FeedId,
-        feed::entry::{EntryContext, EntryInner, OrderTime},
+        feed::entry::{Body, EntryContext, EntryInner, OrderTime},
     };
     use registry::query::{EntryCursor, FeedEntries, TimelineEntries};
 
@@ -259,8 +259,7 @@ mod tests {
                 updated_at: None,
                 authors: vec![],
                 links: vec![],
-                summary: None,
-                content: None,
+                body: Body::default(),
                 categories: BTreeSet::new(),
             },
         );

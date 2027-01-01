@@ -570,10 +570,10 @@ mod tests {
         );
         assert_eq!(entry.authors[0].name.as_deref(), Some("Author"));
         assert_eq!(entry.links[0].href, "https://example.com/entry");
-        let summary = entry.summary.as_ref().unwrap();
+        let summary = entry.body.summary.as_ref().unwrap();
         assert_eq!(summary.content_type, "text/plain");
         assert_eq!(summary.body.as_deref(), Some("Entry summary"));
-        let content = entry.content.as_ref().unwrap();
+        let content = entry.body.content.as_ref().unwrap();
         assert_eq!(content.content_type, "text/html");
         assert_eq!(content.body.as_deref(), Some("<p>Entry body</p>"));
         assert_eq!(entry.categories.len(), 1);

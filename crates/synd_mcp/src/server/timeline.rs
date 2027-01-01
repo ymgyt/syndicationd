@@ -2,7 +2,7 @@ use client::{
     Rfc3339Time,
     payload::{self, Connection, EntryId, Feed, Pagination, TimelineEntriesRequest, TimelineId},
 };
-use html::DefaultHtmlConverter;
+use html::DefaultExcerptGenerator;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -29,7 +29,7 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<TimelineEntriesParams>,
     ) -> Result<Json<Connection<TimelineEntry>>, ToolError> {
-        let width = params.max_unicode_width.unwrap_or(200);
+        let generator = DefaultExcerptGenerator::new(params.max_unicode_width.unwrap_or(200));
         let request = TimelineEntriesRequest::from(params);
         let entries = self
             .session
@@ -37,7 +37,9 @@ impl McpServer {
             .await?
             .fetch_timeline_entries(request)
             .await?;
-        Ok(Json(entries.map(|entry| TimelineEntry::new(entry, width))))
+        Ok(Json(
+            entries.map(|entry| TimelineEntry::new(entry, &generator)),
+        ))
     }
 }
 
@@ -119,16 +121,20 @@ struct TimelineEntry {
 }
 
 impl TimelineEntry {
-    fn new(entry: payload::Entry, width: usize) -> Self {
+    fn new(entry: payload::Entry, generator: &DefaultExcerptGenerator) -> Self {
         let payload::Entry { article, feed } = entry;
+        let article = article.map_excerpt(generator);
+        let url = article.website_url().map(str::to_owned);
+        let order_time = article.order_time();
+        let (ctx, inner) = article.into_parts();
         Self {
-            id: *article.id(),
-            title: article.title().map(|title| title.as_str().to_owned()),
-            excerpt: article.excerpt(&DefaultHtmlConverter, width),
-            url: article.website_url().map(str::to_owned),
+            id: ctx.id,
+            title: inner.title.map(|title| title.as_str().to_owned()),
+            excerpt: inner.body.excerpt,
+            url,
             feed: feed.into(),
-            published: article.published_at(),
-            order_time: article.order_time(),
+            published: inner.published_at,
+            order_time,
         }
     }
 }

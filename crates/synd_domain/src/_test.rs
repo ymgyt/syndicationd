@@ -4,7 +4,10 @@ use std::collections::BTreeSet;
 
 use uuid::Uuid;
 
-use crate::feed::{Feed, FeedId, FeedInner, FeedType, FeedUrl, Link, entry::EntryInner};
+use crate::feed::{
+    Feed, FeedId, FeedInner, FeedType, FeedUrl, Link,
+    entry::{Body, EntryInner},
+};
 
 /// Returns an entry with all optional fields absent and all collections empty.
 pub fn empty_entry() -> EntryInner {
@@ -15,8 +18,7 @@ pub fn empty_entry() -> EntryInner {
         updated_at: None,
         authors: vec![],
         links: vec![],
-        summary: None,
-        content: None,
+        body: Body::default(),
         categories: BTreeSet::new(),
     }
 }

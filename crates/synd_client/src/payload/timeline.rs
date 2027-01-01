@@ -1,6 +1,6 @@
 use bon::Builder;
 use domain::{
-    feed::FeedUrl,
+    feed::{FeedUrl, entry::Body},
     timeline::{CelSrc, TimelineName},
 };
 use feed::types::{SubscriptionLabels, Time};
@@ -72,10 +72,10 @@ pub struct TimelineChangesPayload {
 /// One timeline change, applied in seq order.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "__typename")]
-pub enum TimelineChange {
+pub enum TimelineChange<B = Body> {
     /// Insert or overwrite the entry at its `(order_time, entry.id)` position
     #[serde(rename = "TimelineChangeUpsert")]
-    Upsert { entry: Box<Entry> },
+    Upsert { entry: Box<Entry<B>> },
     /// Remove the entry identified by `entry_id`
     #[serde(rename = "TimelineChangeRemove", rename_all = "camelCase")]
     Remove { entry_id: EntryId },
@@ -83,9 +83,9 @@ pub enum TimelineChange {
 
 /// An article with the feed context selected by the timeline query.
 #[derive(Debug, Clone, Deserialize)]
-pub struct Entry {
+pub struct Entry<B = Body> {
     #[serde(flatten)]
-    pub article: domain::Entry,
+    pub article: domain::Entry<B>,
     pub feed: FeedMeta,
 }
 

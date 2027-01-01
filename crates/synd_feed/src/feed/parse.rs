@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use dom_query::Document;
 use domain::feed::{
     FeedInner, FeedType, FeedUrl, Generator, Link, LinkTarget, Person, Title,
-    entry::{Category, Content, EntryInner},
+    entry::{Body, Category, Content, EntryInner},
 };
 use feed_rs::model as feedrs;
 
@@ -58,8 +58,10 @@ fn entry_inner(feed_type: FeedType, entry: feedrs::Entry) -> EntryInner {
         updated_at: entry.updated.map(|time| time.timestamp()),
         authors: entry.authors.into_iter().map(person).collect(),
         links: entry.links.into_iter().map(link).collect(),
-        summary: entry.summary.map(summary),
-        content: entry.content.map(content),
+        body: Body {
+            summary: entry.summary.map(summary),
+            content: entry.content.map(content),
+        },
         categories,
     }
 }

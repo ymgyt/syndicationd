@@ -116,6 +116,8 @@ impl<'a> IntoIterator for &'a Changes {
 mod tests {
     use std::collections::BTreeSet;
 
+    use domain::feed::entry::Body;
+
     use super::*;
 
     fn observation() -> EntryInner {
@@ -126,8 +128,7 @@ mod tests {
             updated_at: None,
             authors: vec![],
             links: vec![],
-            summary: None,
-            content: None,
+            body: Body::default(),
             categories: BTreeSet::new(),
         }
     }
