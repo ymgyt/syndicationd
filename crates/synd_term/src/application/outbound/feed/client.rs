@@ -15,7 +15,7 @@ impl FeedClient {
 }
 
 impl FeedEventWatch for ClientFeedEventWatch {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<payload::FeedEvent, SyndApiError>> {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<synd_client::Event, SyndApiError>> {
         async move { ClientFeedEventWatch::next_event(self).await }.boxed()
     }
 }

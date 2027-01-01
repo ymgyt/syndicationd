@@ -26,7 +26,7 @@ pub enum MockFeedApiResponse {
         payload::TimelineId,
         Result<payload::TimelineChangesPayload, SyndApiError>,
     ),
-    FeedEvents(Result<Vec<payload::FeedEvent>, SyndApiError>),
+    FeedEvents(Result<Vec<synd_client::Event>, SyndApiError>),
 }
 
 /// In-memory `FeedApi` implementation for terminal workflow tests.
@@ -35,11 +35,11 @@ pub struct MockFeedApi {
 }
 
 struct MockFeedEventWatch {
-    events: VecDeque<payload::FeedEvent>,
+    events: VecDeque<synd_client::Event>,
 }
 
 impl FeedEventWatch for MockFeedEventWatch {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<payload::FeedEvent, SyndApiError>> {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<synd_client::Event, SyndApiError>> {
         match self.events.pop_front() {
             Some(event) => future::ready(Ok(event)).boxed(),
             None => future::pending().boxed(),

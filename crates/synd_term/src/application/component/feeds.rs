@@ -56,7 +56,7 @@ impl FeedsComponent {
     fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
         match event {
             FeedRequestEvent::SubscribeFeedCompleted { input, outcome } => match outcome {
-                payload::SubscribeOutcome::Requested { requested_at } => {
+                payload::SubscribeOutcome::Requested { requested_at, .. } => {
                     self.subscription.add_request(input, *requested_at);
                 }
                 payload::SubscribeOutcome::Changed
@@ -163,11 +163,11 @@ impl Component<Components> for FeedsComponent {
                     .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
             Event::Feeds(FeedsEvent::Push {
-                event: payload::FeedEvent::CrawlJobQueued { feed_url },
+                event: synd_client::Event::CrawlJobQueued { feed_url },
             }) => self.subscription.mark_crawl_queued(feed_url),
             Event::Feeds(FeedsEvent::Push {
                 event:
-                    payload::FeedEvent::SubscriptionStateChanged {
+                    synd_client::Event::SubscriptionStateChanged {
                         state:
                             payload::SubscriptionState::Subscribed {
                                 subscription_id, ..

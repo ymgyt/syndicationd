@@ -5,8 +5,8 @@ use std::{path::Path, process::Stdio, time::Duration};
 use anyhow::{Context as _, ensure};
 use serde_json::{Value, json};
 use synd_client::{
-    Client,
-    payload::{CreateTimelineInput, FeedEvent, TimelineChange, TimelineEntriesRequest, TimelineId},
+    Client, Event,
+    payload::{CreateTimelineInput, TimelineChange, TimelineEntriesRequest, TimelineId},
 };
 use synd_daemon::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
 use tokio::{
@@ -253,7 +253,7 @@ async fn check_timeline_entry_pages(
         );
     let server = tokio::spawn(async move { axum::serve(listener, feeds).await });
     let mut events = client.watch_feed_events().await?;
-    assert!(matches!(events.next_event().await?, FeedEvent::EventsReady));
+    assert!(matches!(events.next_event().await?, Event::EventsReady));
     let timelines = client.list_timelines().await?;
     let selected = timelines
         .iter()
@@ -293,9 +293,9 @@ async fn check_timeline_entry_pages(
     );
     let change = loop {
         match events.next_event().await? {
-            FeedEvent::TimelineChanged(event) => break event,
-            FeedEvent::SubscriptionStateChanged { .. } | FeedEvent::CrawlJobQueued { .. } => {}
-            FeedEvent::EventsReady => anyhow::bail!("unexpected second EventsReady"),
+            Event::TimelineChanged(event) => break event,
+            Event::SubscriptionStateChanged { .. } | Event::CrawlJobQueued { .. } => {}
+            Event::EventsReady => anyhow::bail!("unexpected second EventsReady"),
         }
     };
     assert_eq!(

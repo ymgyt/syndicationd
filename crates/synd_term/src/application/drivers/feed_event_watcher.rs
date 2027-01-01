@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures_util::Stream;
-use synd_client::{Retryability, payload};
+use synd_client::Retryability;
 use tokio::{sync::mpsc, task::JoinHandle};
 
 use crate::application::FeedApiRef;
@@ -19,7 +19,7 @@ const FEED_EVENT_BUFFER_CAPACITY: usize = 1;
 pub(in crate::application) enum FeedEventWatcher {
     Stopped,
     Watching {
-        rx: mpsc::Receiver<payload::FeedEvent>,
+        rx: mpsc::Receiver<synd_client::Event>,
         task: JoinHandle<()>,
     },
 }
@@ -53,11 +53,11 @@ impl FeedEventWatcher {
 /// Runs feed-event watches and applies the terminal's reconnect policy.
 struct FeedEventWatchTask {
     feed_api: FeedApiRef,
-    events: mpsc::Sender<payload::FeedEvent>,
+    events: mpsc::Sender<synd_client::Event>,
 }
 
 impl FeedEventWatchTask {
-    fn new(feed_api: FeedApiRef, events: mpsc::Sender<payload::FeedEvent>) -> Self {
+    fn new(feed_api: FeedApiRef, events: mpsc::Sender<synd_client::Event>) -> Self {
         Self { feed_api, events }
     }
 
@@ -101,7 +101,7 @@ impl Drop for FeedEventWatcher {
 }
 
 impl Stream for FeedEventWatcher {
-    type Item = payload::FeedEvent;
+    type Item = synd_client::Event;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();

@@ -252,7 +252,7 @@ impl Component<Components> for EntriesComponent {
         match event {
             Event::ApiAccessReady => effects.operation(self.open_initial_timeline()),
             Event::Feeds(FeedsEvent::Push {
-                event: payload::FeedEvent::EventsReady,
+                event: synd_client::Event::EventsReady,
             }) => effects.operations(self.refresh_timeline()),
             Event::FeedFilterChanged {
                 requirement,
@@ -265,7 +265,7 @@ impl Component<Components> for EntriesComponent {
                 self.apply_feed_request(event, effects);
             }
             Event::Feeds(FeedsEvent::Push {
-                event: payload::FeedEvent::TimelineChanged(event),
+                event: synd_client::Event::TimelineChanged(event),
             }) => {
                 debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline changed");
                 if let (Some(active), Some(ids)) =

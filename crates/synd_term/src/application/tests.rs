@@ -61,14 +61,14 @@ fn rotating_the_palette_preserves_the_transparent_background() {
 
 #[test]
 fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
-    use synd_client::payload::{FeedEvent, TimelineChangeEvent, TimelineId};
+    use synd_client::payload::{TimelineChangeEvent, TimelineId};
 
     let mut compositor = new_compositor(Config::default());
     let active = TimelineId::from_u128(1);
     let other = TimelineId::from_u128(2);
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Push {
-            event: FeedEvent::TimelineChanged(TimelineChangeEvent {
+            event: synd_client::Event::TimelineChanged(TimelineChangeEvent {
                 changed_at: Time::UNIX_EPOCH,
                 affected_timeline_ids: ids,
             }),
@@ -118,7 +118,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
 
     // A reconnect while catching up must check once more for changes missed in the gap.
     let ready = Event::Feeds(FeedsEvent::Push {
-        event: FeedEvent::EventsReady,
+        event: synd_client::Event::EventsReady,
     });
     assert!(compositor.apply_event(&ready).operations.is_empty());
     assert!(matches!(

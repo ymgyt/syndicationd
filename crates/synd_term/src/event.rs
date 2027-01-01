@@ -24,7 +24,7 @@ pub(crate) enum FeedsEvent {
         event: FeedRequestEvent,
     },
     Push {
-        event: payload::FeedEvent,
+        event: synd_client::Event,
     },
 }
 

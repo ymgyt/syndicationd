@@ -231,6 +231,7 @@ mod tests {
                     },
                     url: url_ok1.clone(),
                     outcome: synd_client::payload::SubscribeOutcome::Requested {
+                        request_id: synd_client::payload::SubscriptionRequestId::generate(),
                         requested_at: synd_feed::types::Time::UNIX_EPOCH,
                     },
                 }),
@@ -240,6 +241,7 @@ mod tests {
                     },
                     url: url_ok2.clone(),
                     outcome: synd_client::payload::SubscribeOutcome::Requested {
+                        request_id: synd_client::payload::SubscriptionRequestId::generate(),
                         requested_at: synd_feed::types::Time::UNIX_EPOCH,
                     },
                 }),

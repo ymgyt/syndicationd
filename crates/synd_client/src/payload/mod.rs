@@ -14,7 +14,7 @@ pub use subscription::{
 };
 pub use synd_domain::{
     feed::entry::{Category as EntryCategory, EntryId},
-    subscription::SubscriptionId,
+    subscription::{SubscriptionId, SubscriptionRequestId},
     timeline::TimelineName,
 };
 pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};

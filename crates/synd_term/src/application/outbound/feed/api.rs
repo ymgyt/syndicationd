@@ -7,7 +7,7 @@ pub type FeedApiRef = Arc<dyn FeedApi>;
 
 /// Active feed-event watch returned by a `FeedApi`.
 pub trait FeedEventWatch: Send {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<payload::FeedEvent, SyndApiError>>;
+    fn next_event(&mut self) -> BoxFuture<'_, Result<synd_client::Event, SyndApiError>>;
 }
 
 /// Outbound feed capability required by the terminal application workflow.
