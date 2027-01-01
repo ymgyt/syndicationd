@@ -5,10 +5,10 @@ use feed_rs::{
     model::Feed,
     parser::{Builder, ParseFeedError},
 };
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::parse::split_feed;
-use crate::types::Time;
 
 pub type FeedParseResult<T> = std::result::Result<T, FeedParseError>;
 
@@ -65,7 +65,7 @@ pub struct FeedHttpResponse {
     pub response_url: FeedUrl,
     pub status: FeedHttpStatus,
     pub headers: FeedResponseHeaders,
-    pub fetched_at: Time,
+    pub fetched_at: Timestamp,
 }
 
 impl FeedHttpResponse {
@@ -74,7 +74,7 @@ impl FeedHttpResponse {
         response_url: FeedUrl,
         status: FeedHttpStatus,
         headers: FeedResponseHeaders,
-        fetched_at: Time,
+        fetched_at: Timestamp,
     ) -> Self {
         Self {
             requested_url,
@@ -394,7 +394,7 @@ impl FeedService {
             response_url,
             FeedHttpStatus::new(response.status().as_u16()),
             FeedResponseHeaders::from_header_map(response.headers()),
-            Time::now(),
+            Timestamp::now(),
         );
 
         if response_meta.is_not_modified() {

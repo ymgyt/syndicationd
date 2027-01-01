@@ -14,7 +14,6 @@ version.workspace = true
 
 [dependencies]
 domain   = { workspace = true }
-feed     = { workspace = true }
 o11y     = { workspace = true }
 protocol = { workspace = true }
 registry = { workspace = true }
@@ -23,6 +22,7 @@ async-graphql      = { workspace = true, features = ["dataloader", "tracing"] }
 async-graphql-axum = { version = "7.2.1" }
 axum               = { workspace = true, features = ["json"] }
 futures-util       = { workspace = true }
+jiff               = { workspace = true, features = ["std", "serde"] }
 rand               = { workspace = true }
 serde              = { workspace = true }
 serde_json         = { workspace = true }

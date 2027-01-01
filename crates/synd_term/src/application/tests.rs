@@ -2,18 +2,18 @@ use super::component::Components;
 use crate::{
     application::{Clock, Config},
     config::Categories,
-    types::Time,
     ui::theme::Theme,
 };
 use client::payload::SubscriptionId;
+use jiff::Timestamp;
 use std::sync::Arc;
 
 type Compositor = tuiframework::testing::TestScreen<Components>;
 fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
     struct Epoch;
     impl Clock for Epoch {
-        fn now(&self) -> Time {
-            Time::UNIX_EPOCH
+        fn now(&self) -> Timestamp {
+            Timestamp::UNIX_EPOCH
         }
     }
     let ui = Components::new(&config, theme, categories, Arc::new(Epoch));
@@ -70,7 +70,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Push {
             event: client::Event::TimelineChanged(TimelineChangeEvent {
-                changed_at: Time::UNIX_EPOCH,
+                changed_at: Timestamp::UNIX_EPOCH,
                 affected_timeline_ids: ids,
             }),
         })

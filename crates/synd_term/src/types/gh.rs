@@ -1,6 +1,7 @@
 use std::{fmt::Display, ops::Deref, str::FromStr};
 
 use domain::legacy::Category;
+use jiff::Timestamp;
 use octocrab::models::{self, activity::Subject};
 use ratatui::{
     style::{Color, Stylize},
@@ -13,7 +14,6 @@ use url::Url;
 use crate::{
     client::gh::{issue_query, pull_request_query},
     config::Categories,
-    types::Time,
     ui::{self, icon},
 };
 
@@ -138,8 +138,8 @@ pub(crate) struct Notification {
     pub(crate) id: NotificationId,
     pub(crate) thread_id: Option<ThreadId>,
     pub(crate) reason: Reason,
-    pub(crate) updated_at: Time,
-    pub(crate) last_read_at: Option<Time>,
+    pub(crate) updated_at: Timestamp,
+    pub(crate) last_read_at: Option<Timestamp>,
     pub(crate) repository: Repository,
     pub(crate) subject_context: Option<SubjectContext>,
     categories: Vec<Category<'static>>,

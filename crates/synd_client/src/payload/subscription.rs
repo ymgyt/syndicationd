@@ -6,7 +6,7 @@ use domain::{
         CrawlPolicy, Subscription, SubscriptionAttrs, SubscriptionId, SubscriptionRequestId,
     },
 };
-use feed::types::Time;
+use jiff::Timestamp;
 use registry::query::{Sort, SubscriptionSortKey};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::Value;
@@ -36,7 +36,7 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
         #[serde(rename_all = "camelCase")]
         struct Fields {
             id: SubscriptionId,
-            subscribed_at: Time,
+            subscribed_at: Timestamp,
             labels: Labels,
             crawl_policy: CrawlPolicy,
             feed: FeedDetails,
@@ -66,7 +66,7 @@ pub struct FeedDetails {
     #[serde(rename = "type")]
     pub feed_type: FeedType,
     pub title: Option<String>,
-    pub updated_at: Option<Time>,
+    pub updated_at: Option<Timestamp>,
     pub website_url: Option<String>,
     pub description: Option<String>,
     pub generator: Option<Generator>,
@@ -133,7 +133,7 @@ pub enum SubscribeOutcome {
         #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "uuid")))]
         request_id: SubscriptionRequestId,
         #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
-        requested_at: Time,
+        requested_at: Timestamp,
     },
     Unchanged,
     Other(String),
@@ -145,7 +145,7 @@ struct SubscribeFeedResponse {
     url: FeedUrl,
     disposition: String,
     request_id: Option<SubscriptionRequestId>,
-    requested_at: Option<Time>,
+    requested_at: Option<Timestamp>,
 }
 
 impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {

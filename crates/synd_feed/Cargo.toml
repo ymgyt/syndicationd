@@ -20,14 +20,10 @@ feed-rs       = { workspace = true }
 futures-util  = { workspace = true }
 jiff          = { workspace = true, features = ["serde", "std"] }
 reqwest       = { workspace = true, features = ["stream"] }
-schemars      = { workspace = true, optional = true, features = ["derive", "url2"] }
 serde         = { workspace = true }
 serde_json    = { workspace = true }
 thiserror     = { workspace = true }
 url           = { workspace = true, features = ["serde"] }
-
-[features]
-jsonschema = ["dep:schemars", "domain/jsonschema"]
 
 [lints]
 workspace = true

@@ -1,8 +1,8 @@
-use client::{
-    Rfc3339Time,
-    payload::{self, Connection, EntryId, Feed, Pagination, TimelineEntriesRequest, TimelineId},
+use client::payload::{
+    self, Connection, EntryId, Feed, Pagination, TimelineEntriesRequest, TimelineId,
 };
 use html::DefaultExcerptGenerator;
+use jiff::Timestamp;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -54,10 +54,10 @@ struct ListTimelineEntriesInput {
     timeline_id: TimelineId,
     /// Include entries with `orderTime` at or after this RFC 3339 timestamp.
     #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    since: Option<Rfc3339Time>,
+    since: Option<Timestamp>,
     /// Include entries with `orderTime` before this RFC 3339 timestamp.
     #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    until: Option<Rfc3339Time>,
+    until: Option<Timestamp>,
     /// Maximum Unicode display width per excerpt. Defaults to 200.
     #[serde(rename = "maxUnicodeWidth")]
     max_unicode_width: Option<usize>,
@@ -89,12 +89,12 @@ struct TimelineEntry {
     feed: Feed,
     /// Publication time supplied by the feed, if available.
     #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    published: Option<Rfc3339Time>,
+    published: Option<Timestamp>,
     /// Sort time fixed when synd first sees the entry. Uses its publication time,
     /// update time, or first observation time, in that order.
     #[serde(rename = "orderTime")]
     #[schemars(with = "String", extend("format" = "date-time"))]
-    order_time: Rfc3339Time,
+    order_time: Timestamp,
 }
 
 impl TimelineEntry {

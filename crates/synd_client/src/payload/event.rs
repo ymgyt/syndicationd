@@ -4,7 +4,7 @@ use domain::{
     feed::FeedUrl,
     subscription::SubscriptionRequestId,
 };
-use feed::types::Time;
+use jiff::Timestamp;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -25,7 +25,7 @@ enum GraphqlEvent {
         subscription_id: SubscriptionId,
         feed_id: FeedId,
         request_id: SubscriptionRequestId,
-        subscribed_at: Time,
+        subscribed_at: Timestamp,
     },
     Unsubscribed {
         subscription_id: SubscriptionId,
@@ -70,6 +70,6 @@ impl From<GraphqlEvent> for Event {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimelineChangeEvent {
-    pub changed_at: Time,
+    pub changed_at: Timestamp,
     pub affected_timeline_ids: Option<Vec<super::TimelineId>>,
 }

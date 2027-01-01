@@ -3,14 +3,15 @@ use domain::feed::FeedType;
 use domain::labels::Labels;
 use domain::legacy::{Category, LabelsExt, Requirement};
 use html::DefaultExcerptGenerator;
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::ui;
 
 mod time;
+pub use time::TimeExt;
 pub(crate) use time::format_local;
-pub use time::{Time, TimeExt};
 
 pub use client::payload::{Link, PageInfo};
 
@@ -43,7 +44,7 @@ pub(crate) fn preview_change(change: payload::TimelineChange) -> payload::Timeli
     }
 }
 
-pub(crate) fn display_date(entry: &Entry<Excerpt>) -> Option<Time> {
+pub(crate) fn display_date(entry: &Entry<Excerpt>) -> Option<Timestamp> {
     entry.published_at().or_else(|| entry.updated_at())
 }
 
@@ -53,7 +54,7 @@ pub struct Feed {
     pub feed_type: FeedType,
     pub title: Option<String>,
     pub url: FeedUrl,
-    pub updated: Option<Time>,
+    pub updated: Option<Timestamp>,
     pub links: Vec<Link>,
     pub website_url: Option<String>,
     pub description: Option<String>,
@@ -65,7 +66,7 @@ pub struct Feed {
 }
 
 impl Feed {
-    pub(crate) fn updated_at(&self) -> Option<Time> {
+    pub(crate) fn updated_at(&self) -> Option<Timestamp> {
         self.updated.or_else(|| display_date(self.entries.first()?))
     }
 

@@ -18,6 +18,7 @@ daemon = { workspace = true }
 html   = { workspace = true }
 
 anyhow    = { workspace = true }
+jiff      = { workspace = true, features = ["std", "serde"] }
 rmcp      = { workspace = true }
 schemars  = { workspace = true, features = ["url2"] }
 serde     = { workspace = true }

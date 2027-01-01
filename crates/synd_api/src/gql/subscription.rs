@@ -3,8 +3,8 @@ use domain::{
     event::{self, CrawlJobQueued, TimelineChanged},
     feed::FeedUrl,
 };
-use feed::types::Time;
 use futures_util::{Stream, StreamExt as _, stream};
+use jiff::Timestamp;
 use protocol::event::EventsReady;
 use registry::journal::publish::ApiEventRecvError;
 
@@ -68,7 +68,7 @@ struct Subscribed {
         clippy::struct_field_names,
         reason = "Keep the GraphQL field subscribedAt"
     )]
-    subscribed_at: Gql<Time>,
+    subscribed_at: Gql<Timestamp>,
 }
 
 /// A crawl was queued for this URL. All subscribers receive this event.
@@ -89,7 +89,7 @@ impl Gql<EventsReady> {
 
 #[Object(name = "TimelineChanged")]
 impl Gql<TimelineChanged> {
-    async fn changed_at(&self) -> Gql<Time> {
+    async fn changed_at(&self) -> Gql<Timestamp> {
         Gql(self.0.changed_at)
     }
 

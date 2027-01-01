@@ -173,6 +173,7 @@ mod tests {
     use super::*;
     use client::FeedUrl;
     use domain::labels::Labels;
+    use jiff::Timestamp;
 
     #[tokio::test]
     async fn import_feeds_reports_success_and_failure() {
@@ -230,14 +231,14 @@ mod tests {
                     url: url_ok1.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),
-                        requested_at: feed::types::Time::UNIX_EPOCH,
+                        requested_at: Timestamp::UNIX_EPOCH,
                     },
                 }),
                 "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
                     url: url_ok2.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),
-                        requested_at: feed::types::Time::UNIX_EPOCH,
+                        requested_at: Timestamp::UNIX_EPOCH,
                     },
                 }),
                 "https://err_unavailable.ymgyt.io/feed.xml" => {

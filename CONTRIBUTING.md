@@ -46,7 +46,7 @@ negotiation, and other cross-process protocol contracts here instead of in
 
 Workspace dependencies omit the `synd-` prefix in Rust paths. For example,
 `synd-client` is imported as `client`. If a local module has the same name,
-use an absolute path such as `::feed::types` for the dependency.
+use an absolute path such as `::feed::feed::service` for the dependency.
 
 | Package             | Description                                                       |
 | ---                 | ---                                                               |

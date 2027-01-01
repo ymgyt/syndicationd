@@ -14,7 +14,6 @@ version.workspace = true
 
 [dependencies]
 domain   = { workspace = true }
-feed     = { workspace = true }
 o11y     = { workspace = true }
 protocol = { workspace = true }
 registry = { workspace = true }
@@ -22,6 +21,7 @@ registry = { workspace = true }
 bon               = { workspace = true }
 futures-util      = { workspace = true, features = ["sink"] }
 graphql_client    = { workspace = true }
+jiff              = { workspace = true, features = ["std", "serde"] }
 reqwest           = { workspace = true }
 rustls            = { workspace = true }
 schemars          = { workspace = true, optional = true }
@@ -35,7 +35,7 @@ url               = { workspace = true }
 webpki-roots      = { workspace = true }
 
 [features]
-jsonschema = ["dep:schemars", "feed/jsonschema"]
+jsonschema = ["dep:schemars", "domain/jsonschema"]
 
 [lints]
 workspace = true

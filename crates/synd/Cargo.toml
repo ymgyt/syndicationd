@@ -17,7 +17,6 @@ version.workspace = true
 client   = { workspace = true }
 daemon   = { workspace = true }
 domain   = { workspace = true }
-feed     = { workspace = true }
 mcp      = { workspace = true }
 o11y     = { workspace = true }
 registry = { workspace = true }
@@ -47,6 +46,7 @@ integration = ["term/integration"]
 axum         = { workspace = true, features = ["http1", "tokio"] }
 futures-util = { workspace = true, features = ["std"] }
 insta        = { workspace = true }
+jiff         = { workspace = true, features = ["std"] }
 mockall      = { workspace = true }
 tempfile     = { workspace = true }
 tokio        = { workspace = true, features = ["io-util", "net", "process"] }

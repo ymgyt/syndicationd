@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Rect},
@@ -7,7 +8,7 @@ use ratatui::{
 };
 
 use crate::{
-    types::{Time, TimeExt, format_local},
+    types::{TimeExt, format_local},
     ui::{self, Context},
 };
 
@@ -28,7 +29,7 @@ pub(super) fn title_cell<'a>(
     Cell::from(Line::from(vec![icon, Span::raw(" "), title]))
 }
 
-pub(super) fn relative_time_cell(time: Option<&Time>, now: Time) -> Cell<'static> {
+pub(super) fn relative_time_cell(time: Option<&Timestamp>, now: Timestamp) -> Cell<'static> {
     let text = time.map_or_else(
         || ui::UNKNOWN_SYMBOL.to_owned(),
         |time| time.relative_short(now),
@@ -36,7 +37,7 @@ pub(super) fn relative_time_cell(time: Option<&Time>, now: Time) -> Cell<'static
     Cell::from(Line::from(text).right_aligned())
 }
 
-pub(super) fn date_cell(time: Option<&Time>) -> Cell<'static> {
+pub(super) fn date_cell(time: Option<&Timestamp>) -> Cell<'static> {
     let date = time.map_or_else(
         || ui::UNKNOWN_SYMBOL.to_owned(),
         |t| format_local(t, "%m/%d"),

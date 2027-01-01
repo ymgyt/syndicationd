@@ -15,8 +15,8 @@ version.workspace = true
 
 [dependencies]
 client = { workspace = true }
-domain = { workspace = true }
-feed   = { workspace = true, features = ["jsonschema"] }
+domain = { workspace = true, features = ["jsonschema"] }
+feed   = { workspace = true }
 html   = { workspace = true }
 stdx   = { workspace = true, features = ["humantime"] }
 

@@ -4,7 +4,7 @@ use domain::{
     labels::Labels,
     timeline::{CelSrc, TimelineName},
 };
-use feed::types::Time;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::{Connection, EntryId, Pagination, TimelineId};
@@ -32,10 +32,10 @@ pub struct TimelineEntriesRequest {
     pagination: Pagination,
     /// Include entries whose order time is at or after this instant.
     #[serde(skip_serializing_if = "Option::is_none")]
-    since: Option<Time>,
+    since: Option<Timestamp>,
     /// Include entries whose order time is before this instant.
     #[serde(skip_serializing_if = "Option::is_none")]
-    until: Option<Time>,
+    until: Option<Timestamp>,
 }
 
 impl TimelineEntriesRequest {

@@ -4,7 +4,7 @@ use domain::{
     labels::Labels,
     subscription::{CrawlPolicy, PollingPolicy},
 };
-use feed::types::Time;
+use jiff::Timestamp;
 use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
 
 use crate::gql::{adaptor::Gql, error::invalid_input};
@@ -59,7 +59,7 @@ impl Gql<SubscribeFeedOutput> {
     }
 
     /// Original acceptance time for a pending request. Present only for REQUESTED.
-    async fn requested_at(&self) -> Option<Gql<Time>> {
+    async fn requested_at(&self) -> Option<Gql<Timestamp>> {
         match self.0.outcome {
             SubscribeOutcome::Requested { requested_at, .. } => Some(Gql(requested_at)),
             SubscribeOutcome::Unchanged => None,

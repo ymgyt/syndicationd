@@ -1,6 +1,5 @@
 use std::num::NonZeroUsize;
 
-use ::feed::types;
 use async_graphql::{
     Context, Enum, ID, Object,
     connection::{Connection, ConnectionNameType, Edge, EdgeNameType, EmptyFields, OpaqueCursor},
@@ -10,6 +9,7 @@ use domain::{
     feed::{self, Feed, FeedUrl, entry::Entry},
     subscription::Subscription,
 };
+use jiff::Timestamp;
 use registry::query::{
     EntryCursor, FeedEntries, FeedEntriesCondition, FeedEntriesQuery, Pagination,
 };
@@ -64,15 +64,15 @@ impl Gql<Feed> {
         Gql(self.0.url().clone())
     }
 
-    async fn updated_at(&self) -> Option<Gql<types::Time>> {
+    async fn updated_at(&self) -> Option<Gql<Timestamp>> {
         self.0.updated_at().map(Gql)
     }
 
-    async fn published_at(&self) -> Option<Gql<types::Time>> {
+    async fn published_at(&self) -> Option<Gql<Timestamp>> {
         self.0.published_at().map(Gql)
     }
 
-    async fn last_modified_at(&self) -> Option<Gql<types::Time>> {
+    async fn last_modified_at(&self) -> Option<Gql<Timestamp>> {
         self.0.last_modified_at().map(Gql)
     }
 

@@ -9,4 +9,4 @@ pub use client::{Client, ClientOptions, FeedEventWatch};
 pub use domain::{Entry, feed::entry::Excerpt};
 pub use error::{Retryability, SyndApiError};
 pub use payload::event::Event;
-pub use scalar::{FeedUrl, FeedUrlError, Rfc3339Time};
+pub use scalar::{FeedUrl, FeedUrlError};
