@@ -117,6 +117,7 @@ in
       commonArgs
       // {
         inherit cargoArtifacts;
+        doInstallCargoArtifacts = false;
         cargoExtraArgs = "--locked --features integration";
         cargoClippyExtraArgs = "--workspace --all-targets -- --deny warnings";
       }
@@ -126,6 +127,7 @@ in
       commonArgs
       // {
         inherit cargoArtifacts;
+        doInstallCargoArtifacts = false;
         cargoExtraArgs = "--locked";
         cargoNextestExtraArgs = "--features integration --show-progress=none --status-level=slow";
         CARGO_PROFILE = "";
