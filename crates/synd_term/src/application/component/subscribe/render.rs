@@ -77,10 +77,11 @@ impl SubscriptionForm {
                 Row::Control("Feed URL", Field::Url)
             },
             Row::Space,
-            Row::Control("Poll every", Field::PollEvery),
-            Row::Space,
-            Row::Labels,
         ];
+        if self.draft.poll_every.is_some() {
+            rows.extend([Row::Control("Poll every", Field::PollEvery), Row::Space]);
+        }
+        rows.push(Row::Labels);
         let expanded = self.focus.expanded_label();
         for i in 0..self.draft.labels.len() {
             if expanded == Some(i) {
@@ -202,7 +203,11 @@ impl SubscriptionForm {
             Field::Url => &self.draft.url,
             Field::Label(i) | Field::Value(i) => &self.draft.labels[i].value,
             Field::Key(i) => &self.draft.labels[i].key,
-            Field::PollEvery => &self.draft.poll_every,
+            Field::PollEvery => self
+                .draft
+                .poll_every
+                .as_ref()
+                .expect("visible polling interval"),
             Field::Done(_) => return inline("Done").render(area, buf),
             Field::Remove(_) => return inline("Remove").render(area, buf),
             Field::Add => return inline("+ Add label").render(area, buf),

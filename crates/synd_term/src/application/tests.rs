@@ -875,9 +875,9 @@ fn narrow_subscribe_keeps_the_invalid_label_and_its_error_together() {
 }
 
 #[test]
-fn edit_removes_category_and_preserves_other_labels_and_manual_polling() {
+fn edit_removes_category_and_preserves_other_labels_and_disabled_polling() {
     use crate::test_support::screen::Screen;
-    use client::payload::{CrawlPolicyInput, PollingPolicyInput};
+    use domain::subscription::{CrawlPolicy, PollingPolicy};
     use ratatui::{Terminal, backend::TestBackend};
 
     let mut compositor = new_compositor(Config::default());
@@ -888,7 +888,8 @@ fn edit_removes_category_and_preserves_other_labels_and_manual_polling() {
     let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
     let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
     let screen = Screen::new(frame.buffer);
-    for text in ["Edit subscription", url, "manual", "rust", "[ Save ]"] {
+    assert!(!screen.contains_text("Poll every"));
+    for text in ["Edit subscription", url, "rust", "[ Save ]"] {
         assert!(screen.contains_text(text), "{text}");
     }
 
@@ -909,9 +910,7 @@ fn edit_removes_category_and_preserves_other_labels_and_manual_polling() {
     );
     assert_eq!(
         input.crawl_policy,
-        Some(CrawlPolicyInput {
-            polling: PollingPolicyInput::Manual {}
-        })
+        Some(CrawlPolicy::new(PollingPolicy::Never))
     );
 }
 

@@ -140,11 +140,15 @@ impl Component<Components> for SubscriptionForm {
                 labels,
             } => {
                 let draft = Draft::edit(url, polling, labels);
-                let focus = draft
+                let category = draft
                     .labels
                     .iter()
-                    .position(|row| row.key.line() == "category")
-                    .map_or(Field::PollEvery, Field::Label);
+                    .position(|row| row.key.line() == "category");
+                let focus = match category {
+                    Some(i) => Field::Label(i),
+                    None if draft.poll_every.is_some() => Field::PollEvery,
+                    None => Field::Add,
+                };
                 self.open(SubscriptionMode::Edit, draft, focus, effects);
             }
             Event::SubscriptionDuplicate => {

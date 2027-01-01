@@ -1,13 +1,10 @@
+use std::time::Duration;
+
 use crate::{config::Categories, ui::widgets::prompt::Prompt};
-use client::{
-    FeedUrl,
-    payload::{
-        CrawlPolicyInput, PollingIntervalSeconds, PollingPolicy, PollingPolicyInput,
-        SubscribeFeedInput,
-    },
-};
+use client::{FeedUrl, payload::SubscribeFeedInput};
 use domain::labels::Labels;
 use domain::legacy::Category;
+use domain::subscription::{CrawlPolicy, PollingPolicy};
 use serde_json::Value;
 
 use super::Field;
@@ -16,7 +13,7 @@ use super::Field;
 pub(super) struct Draft {
     pub(super) url: Prompt,
     pub(super) labels: Vec<LabelRow>,
-    pub(super) poll_every: Prompt,
+    pub(super) poll_every: Option<Prompt>,
 }
 
 impl Default for Draft {
@@ -27,7 +24,7 @@ impl Default for Draft {
                 key: "category".into(),
                 ..LabelRow::default()
             }],
-            poll_every: Prompt::default(),
+            poll_every: Some(Prompt::default()),
         }
     }
 }
@@ -121,23 +118,28 @@ pub(super) fn interval_text(seconds: u64) -> String {
     }
 }
 
-fn polling_interval(text: &str) -> Option<PollingIntervalSeconds> {
+fn polling_interval(text: &str) -> Option<Duration> {
     let duration = stdx::time::humantime::parse_duration(text).ok()?;
-    if duration.subsec_nanos() != 0 {
+    if duration.is_zero()
+        || duration.subsec_nanos() != 0
+        || i64::try_from(duration.as_secs()).is_err()
+    {
         return None;
     }
-    i64::try_from(duration.as_secs()).ok()?.try_into().ok()
+    Some(duration)
 }
 
 impl Draft {
     pub(super) fn edit(url: &FeedUrl, polling: &PollingPolicy, labels: &Labels) -> Self {
-        let interval = match polling {
-            PollingPolicy::Never => "manual".into(),
-            PollingPolicy::Every(interval) => interval_text(interval.seconds().cast_unsigned()),
+        let poll_every = match polling {
+            PollingPolicy::Never => None,
+            PollingPolicy::Every(interval) => {
+                Some(interval_text(interval.as_secs()).as_str().into())
+            }
         };
         Self {
             url: url.as_str().into(),
-            poll_every: interval.as_str().into(),
+            poll_every,
             labels: labels
                 .iter()
                 .map(|(key, value)| LabelRow::from_label(key, value))
@@ -150,7 +152,7 @@ impl Draft {
             Field::Url => Some(&mut self.url),
             Field::Label(i) | Field::Value(i) => Some(&mut self.labels[i].value),
             Field::Key(i) => Some(&mut self.labels[i].key),
-            Field::PollEvery => Some(&mut self.poll_every),
+            Field::PollEvery => self.poll_every.as_mut(),
             _ => None,
         }
     }
@@ -181,25 +183,21 @@ impl Draft {
         })
     }
 
-    fn crawl_policy(&self) -> Result<Option<CrawlPolicyInput>, (Field, String)> {
-        let interval = self.poll_every.line().trim();
+    fn crawl_policy(&self) -> Result<Option<CrawlPolicy>, (Field, String)> {
+        let Some(prompt) = &self.poll_every else {
+            return Ok(Some(CrawlPolicy::new(PollingPolicy::Never)));
+        };
+        let interval = prompt.line().trim();
         if interval.is_empty() || interval.eq_ignore_ascii_case("default") {
             return Ok(None);
         }
-        if interval.eq_ignore_ascii_case("manual") {
-            return Ok(Some(CrawlPolicyInput {
-                polling: PollingPolicyInput::Manual {},
-            }));
-        }
-        let seconds = polling_interval(interval).ok_or_else(|| {
+        let duration = polling_interval(interval).ok_or_else(|| {
             (
                 Field::PollEvery,
-                "Use manual or a duration in whole seconds of at least 1s, e.g. 30m.".into(),
+                "Use a duration in whole seconds of at least 1s, e.g. 30m.".into(),
             )
         })?;
-        Ok(Some(CrawlPolicyInput {
-            polling: PollingPolicyInput::Interval { seconds },
-        }))
+        Ok(Some(CrawlPolicy::new(PollingPolicy::Every(duration))))
     }
 }
 
@@ -211,17 +209,13 @@ mod tests {
     #[test]
     fn changing_category_preserves_the_existing_interval_and_json_labels() {
         let url = FeedUrl::parse("https://example.org/feed").unwrap();
-        let seconds = PollingIntervalSeconds::try_from(7_200).unwrap();
+        let interval = Duration::from_hours(2);
         let mut labels: Labels = serde_json::from_value(json!({
             "category": "rust", "active": false, "id": "123", "tags": ["rust"], " legacy ": null
         }))
         .unwrap();
-        let mut draft = Draft::edit(
-            &url,
-            &PollingPolicy::Every(seconds.get().try_into().unwrap()),
-            &labels,
-        );
-        assert_eq!(draft.poll_every.line(), "2h");
+        let mut draft = Draft::edit(&url, &PollingPolicy::Every(interval), &labels);
+        assert_eq!(draft.poll_every.as_ref().unwrap().line(), "2h");
         draft
             .labels
             .iter_mut()
@@ -233,9 +227,7 @@ mod tests {
         assert_eq!(input.labels, labels);
         assert_eq!(
             input.crawl_policy,
-            Some(CrawlPolicyInput {
-                polling: PollingPolicyInput::Interval { seconds }
-            })
+            Some(CrawlPolicy::new(PollingPolicy::Every(interval)))
         );
     }
 
