@@ -4,6 +4,7 @@
 pub mod capability;
 pub mod daemon;
 pub mod event;
+pub mod graphql;
 pub mod session;
 
 pub use capability::CapabilitySet;
