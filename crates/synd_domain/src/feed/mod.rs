@@ -25,9 +25,10 @@ define_uuid_id! {
 }
 
 /// A registered feed with its latest successfully parsed fields.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Feed {
     id: FeedId,
+    #[serde(flatten)]
     inner: FeedInner,
 }
 

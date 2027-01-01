@@ -1,6 +1,6 @@
 use domain::{
-    Entry,
-    feed::{FeedId, FeedType, FeedUrl, Generator, Link, Person},
+    Entry, Feed,
+    feed::FeedUrl,
     labels::Labels,
     subscription::{
         CrawlPolicy, Subscription, SubscriptionAttrs, SubscriptionId, SubscriptionRequestId,
@@ -27,7 +27,8 @@ pub type SubscriptionConnection = Connection<SubscriptionPayload>;
 #[derive(Debug, Clone)]
 pub struct SubscriptionPayload {
     pub subscription: Subscription,
-    pub feed: FeedDetails,
+    pub feed: Feed,
+    pub entries: Connection<Entry>,
 }
 
 impl<'de> Deserialize<'de> for SubscriptionPayload {
@@ -39,10 +40,18 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
             subscribed_at: Timestamp,
             labels: Labels,
             crawl_policy: CrawlPolicy,
-            feed: FeedDetails,
+            feed: FeedFields,
+        }
+
+        #[derive(Deserialize)]
+        struct FeedFields {
+            #[serde(flatten)]
+            feed: Feed,
+            entries: Connection<Entry>,
         }
 
         let fields = Fields::deserialize(deserializer)?;
+        let FeedFields { feed, entries } = fields.feed;
         Ok(Self {
             subscription: Subscription {
                 id: fields.id,
@@ -51,28 +60,12 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
                     labels: fields.labels,
                     crawl_policy: fields.crawl_policy,
                 },
-                feed_id: fields.feed.id,
+                feed_id: feed.id(),
             },
-            feed: fields.feed,
+            feed,
+            entries,
         })
     }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FeedDetails {
-    pub id: FeedId,
-    pub url: FeedUrl,
-    #[serde(rename = "type")]
-    pub feed_type: FeedType,
-    pub title: Option<String>,
-    pub updated_at: Option<Timestamp>,
-    pub website_url: Option<String>,
-    pub description: Option<String>,
-    pub generator: Option<Generator>,
-    pub entries: Connection<Entry>,
-    pub links: Vec<Link>,
-    pub authors: Vec<Person>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

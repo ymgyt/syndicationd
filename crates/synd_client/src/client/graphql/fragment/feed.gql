@@ -1,10 +1,10 @@
 fragment FeedFields on Feed {
   id
   url
-  type
+  feed_type: type
   title
-  updatedAt
-  publishedAt
+  updated_at: updatedAt
+  published_at: publishedAt
   authors { name uri email }
   description
   links { ...LinkFields }

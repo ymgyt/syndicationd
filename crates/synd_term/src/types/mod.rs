@@ -86,18 +86,24 @@ impl Feed {
 
 impl From<payload::SubscriptionPayload> for Feed {
     fn from(payload: payload::SubscriptionPayload) -> Self {
-        let payload::SubscriptionPayload { subscription, feed } = payload;
+        let payload::SubscriptionPayload {
+            subscription,
+            feed,
+            entries,
+        } = payload;
+        let website_url = feed.website_url().map(Into::into);
+        let (_, feed) = feed.into_parts();
         Self {
             subscription_id: subscription.id,
             feed_type: feed.feed_type,
-            title: feed.title,
+            title: feed.title.map(|title| title.as_str().to_owned()),
             url: feed.url,
             updated: feed.updated_at,
             links: feed.links,
-            website_url: feed.website_url,
+            website_url,
             description: feed.description,
             generator: feed.generator.map(|generator| generator.content),
-            entries: feed.entries.nodes.into_iter().map(preview).collect(),
+            entries: entries.nodes.into_iter().map(preview).collect(),
             authors: feed
                 .authors
                 .into_iter()
@@ -229,9 +235,12 @@ impl TryFrom<ExportedCrawlPolicy> for CrawlPolicy {
 
 impl From<payload::SubscriptionPayload> for ExportedFeed {
     fn from(payload: payload::SubscriptionPayload) -> Self {
-        let payload::SubscriptionPayload { subscription, feed } = payload;
+        let payload::SubscriptionPayload {
+            subscription, feed, ..
+        } = payload;
+        let (_, feed) = feed.into_parts();
         Self {
-            title: feed.title,
+            title: feed.title.map(|title| title.as_str().to_owned()),
             url: feed.url,
             labels: subscription.attrs.labels,
             crawl_policy: Some(subscription.attrs.crawl_policy.into()),

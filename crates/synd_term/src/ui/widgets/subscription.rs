@@ -164,7 +164,7 @@ impl SubscriptionWidget {
             });
             if let Some(row) = existing {
                 *row = Subscription::from(payload);
-            } else if !rows.iter().any(|row| row.url() == &payload.feed.url) {
+            } else if !rows.iter().any(|row| row.url() == payload.feed.url()) {
                 // The notification can arrive before the subscribe response.
                 rows.insert(0, Subscription::from(payload));
             }
@@ -179,7 +179,7 @@ impl SubscriptionWidget {
         let mut page: IndexMap<_, _> = subscriptions
             .nodes
             .into_iter()
-            .map(|subscription| (subscription.feed.url.clone(), subscription))
+            .map(|subscription| (subscription.feed.url().clone(), subscription))
             .collect();
         self.feeds.update_items(|rows| {
             // The subscription list only includes established subscriptions.

@@ -77,8 +77,8 @@ impl From<payload::SubscriptionPayload> for Subscription {
     fn from(payload: payload::SubscriptionPayload) -> Self {
         Self {
             id: payload.subscription.id,
-            url: payload.feed.url.to_string(),
-            title: payload.feed.title,
+            url: payload.feed.url().to_string(),
+            title: payload.feed.title().map(|title| title.as_str().to_owned()),
         }
     }
 }

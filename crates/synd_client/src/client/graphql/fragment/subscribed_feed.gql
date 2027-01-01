@@ -5,7 +5,6 @@ fragment SubscriptionFields on Subscription {
   crawlPolicy
   feed {
     ...FeedFields
-    websiteUrl
     entries(sort: { key: ORDER_TIME, direction: DESC }, first: 10) {
       nodes { ...EntryFields }
       pageInfo { hasNextPage endCursor }
