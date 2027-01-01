@@ -1,6 +1,6 @@
 use bon::Builder;
 use domain::{
-    feed::entry::Body,
+    feed::entry::{Body, Excerpt, ExcerptGenerator},
     subscription::{Subscription, SubscriptionAttrs, SubscriptionId},
     timeline::{CelSrc, TimelineName},
 };
@@ -75,6 +75,17 @@ pub struct EntryPayload<B = Body> {
     pub entry: domain::Entry<B>,
     pub feed: domain::Feed,
     pub subscription: Option<Subscription>,
+}
+
+impl EntryPayload {
+    /// Replaces the entry body with an excerpt, preserving its feed and subscription.
+    pub fn map_excerpt(self, generator: &impl ExcerptGenerator) -> EntryPayload<Excerpt> {
+        EntryPayload {
+            entry: self.entry.map_excerpt(generator),
+            feed: self.feed,
+            subscription: self.subscription,
+        }
+    }
 }
 
 /// Reads the GraphQL response, where entry fields are at the root and the subscription

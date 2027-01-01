@@ -38,11 +38,7 @@ impl McpServer {
             .await?
             .fetch_timeline_entries(request)
             .await?;
-        Ok(Json(entries.map(|payload| EntryPayload {
-            entry: payload.entry.map_excerpt(&generator),
-            feed: payload.feed,
-            subscription: payload.subscription,
-        })))
+        Ok(Json(entries.map(|payload| payload.map_excerpt(&generator))))
     }
 }
 
