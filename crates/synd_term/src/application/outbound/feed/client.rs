@@ -24,7 +24,7 @@ impl FeedApi for FeedClient {
     fn get_subscription(
         &self,
         subscription_id: payload::SubscriptionId,
-    ) -> BoxFuture<'static, Result<Option<payload::Subscription>, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<Option<payload::SubscriptionPayload>, SyndApiError>> {
         let client = self.client.clone();
         async move { client.get_subscription(subscription_id).await }.boxed()
     }

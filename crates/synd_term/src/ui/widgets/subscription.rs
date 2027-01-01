@@ -89,8 +89,8 @@ impl Subscription {
     }
 }
 
-impl From<payload::Subscription> for Subscription {
-    fn from(subscription: payload::Subscription) -> Self {
+impl From<payload::SubscriptionPayload> for Subscription {
+    fn from(subscription: payload::SubscriptionPayload) -> Self {
         Self::Subscribed(subscription.into())
     }
 }
@@ -158,7 +158,7 @@ impl SubscriptionWidget {
     pub(crate) fn upsert_subscribed_feed(
         &mut self,
         request_id: payload::SubscriptionRequestId,
-        subscription: payload::Subscription,
+        subscription: payload::SubscriptionPayload,
     ) {
         self.feeds.update_items(|rows| {
             let existing = rows.iter_mut().find(|row| match row {

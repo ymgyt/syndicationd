@@ -18,11 +18,12 @@ pub struct SubscriptionsRequest {
     pub pagination: Pagination,
 }
 
-pub type SubscriptionConnection = Connection<Subscription>;
+pub type SubscriptionConnection = Connection<SubscriptionPayload>;
 
+/// A subscription with its feed details and a page of recent entries.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Subscription {
+pub struct SubscriptionPayload {
     pub id: SubscriptionId,
     pub subscribed_at: Time,
     pub labels: SubscriptionLabels,

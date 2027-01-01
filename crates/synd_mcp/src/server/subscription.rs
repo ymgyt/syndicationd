@@ -73,8 +73,8 @@ struct Subscription {
     title: Option<String>,
 }
 
-impl From<payload::Subscription> for Subscription {
-    fn from(subscription: payload::Subscription) -> Self {
+impl From<payload::SubscriptionPayload> for Subscription {
+    fn from(subscription: payload::SubscriptionPayload) -> Self {
         Self {
             id: subscription.id,
             url: subscription.feed.url.to_string(),

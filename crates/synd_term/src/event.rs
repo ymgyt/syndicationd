@@ -40,7 +40,7 @@ pub(crate) enum FeedRequestEvent {
     },
     SubscriptionFetched {
         request_id: payload::SubscriptionRequestId,
-        feed: Box<payload::Subscription>,
+        feed: Box<payload::SubscriptionPayload>,
     },
     SubscriptionsFetched {
         generation: Generation,
