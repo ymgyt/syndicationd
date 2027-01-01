@@ -149,7 +149,7 @@ fn entering_feeds_requests_the_configured_page_size() {
             .apply_terminal_event(&key!(tab))
             .operations
             .as_slice(),
-        [Operation::FetchSubscription {
+        [Operation::ListSubscriptions {
             populate: Populate::Replace,
             after: None,
             first: 17,
@@ -508,7 +508,7 @@ fn deliver_subscription_page(
     use crate::event::{FeedRequestEvent, FeedsEvent};
 
     let [
-        Operation::FetchSubscription {
+        Operation::ListSubscriptions {
             generation,
             populate,
             ..
@@ -532,7 +532,7 @@ fn deliver_subscription_page(
         "pageInfo": { "hasNextPage": next_cursor.is_some(), "endCursor": next_cursor }
     }))
     .unwrap();
-    let kind = RequestKind::FetchSubscription {
+    let kind = RequestKind::ListSubscriptions {
         generation: *generation,
     };
     let _ = compositor.apply_event(&Event::RequestEmitted {
@@ -542,7 +542,7 @@ fn deliver_subscription_page(
     let next = compositor
         .apply_event(&Event::Feeds(FeedsEvent::Request {
             request_id,
-            event: FeedRequestEvent::SubscriptionFetched {
+            event: FeedRequestEvent::SubscriptionsFetched {
                 generation: *generation,
                 populate: *populate,
                 subscription,
@@ -579,7 +579,7 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         let obsolete = "https://example.com/obsolete";
         let next =
             deliver_subscription_page(&mut compositor, 2, &refresh, current, Some("current-next"));
-        assert!(matches!(next.as_slice(), [Operation::FetchSubscription {
+        assert!(matches!(next.as_slice(), [Operation::ListSubscriptions {
             after: Some(cursor), populate: Populate::Append, ..
         }] if cursor == "current-next"));
         assert!(matches!(
@@ -604,11 +604,11 @@ fn only_the_current_subscription_failure_reaches_the_activity_line() {
     let mut compositor = new_compositor(Config::default());
     let mut start = |id, key| {
         let operations = compositor.apply_terminal_event(&key).operations;
-        let [Operation::FetchSubscription { generation, .. }] = operations.as_slice() else {
+        let [Operation::ListSubscriptions { generation, .. }] = operations.as_slice() else {
             panic!("expected a subscription fetch")
         };
         let request_id = RequestId::new(id);
-        let kind = RequestKind::FetchSubscription {
+        let kind = RequestKind::ListSubscriptions {
             generation: *generation,
         };
         let _ = compositor.apply_event(&Event::RequestEmitted {

@@ -101,7 +101,7 @@ impl FeedDriver {
                 {
                     emit_feed_event(
                         &context,
-                        FeedRequestEvent::SubscribedFeedFetched {
+                        FeedRequestEvent::SubscriptionFetched {
                             request_id,
                             feed: Box::new(feed),
                         },
@@ -124,7 +124,7 @@ impl FeedDriver {
         let api = self.api.clone();
 
         (
-            RequestKind::FetchSubscription { generation },
+            RequestKind::ListSubscriptions { generation },
             async move {
                 let subscription = api
                     .list_subscriptions(after, Some(first))
@@ -132,7 +132,7 @@ impl FeedDriver {
                     .map_err(RequestError::SyndApi)?;
                 emit_feed_event(
                     &context,
-                    FeedRequestEvent::SubscriptionFetched {
+                    FeedRequestEvent::SubscriptionsFetched {
                         generation,
                         populate,
                         subscription,

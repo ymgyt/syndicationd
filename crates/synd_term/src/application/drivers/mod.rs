@@ -99,7 +99,7 @@ impl Driver for Drivers {
                     self.feed.get_subscription(cx, request_id, subscription_id)
                 });
             }
-            Operation::FetchSubscription {
+            Operation::ListSubscriptions {
                 generation,
                 populate,
                 after,

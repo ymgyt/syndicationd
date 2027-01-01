@@ -30,7 +30,7 @@ pub(crate) enum RequestKind {
         url: FeedUrl,
     },
     GetSubscription,
-    FetchSubscription {
+    ListSubscriptions {
         generation: Generation,
     },
     OpenInitialTimeline,
@@ -69,7 +69,7 @@ impl RequestKind {
             Self::SubscribeFeed { url } => Cow::Owned(format!("Save subscription {url}")),
             Self::UnsubscribeFeed { url } => Cow::Owned(format!("Unsubscribe feed {url}")),
             Self::GetSubscription => Cow::Borrowed("Fetch subscription"),
-            Self::FetchSubscription { .. } => Cow::Borrowed("Fetch subscriptions"),
+            Self::ListSubscriptions { .. } => Cow::Borrowed("Fetch subscriptions"),
             Self::OpenInitialTimeline => Cow::Borrowed("Open timeline"),
             Self::FetchArticle { .. } => Cow::Borrowed("Fetch article"),
             Self::FetchTimelineWindow { .. } => Cow::Borrowed("Fetch timeline"),

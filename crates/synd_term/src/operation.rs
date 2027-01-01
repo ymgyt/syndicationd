@@ -20,7 +20,7 @@ pub(crate) enum Operation {
         request_id: payload::SubscriptionRequestId,
         subscription_id: payload::SubscriptionId,
     },
-    FetchSubscription {
+    ListSubscriptions {
         generation: Generation,
         populate: Populate,
         after: Option<String>,

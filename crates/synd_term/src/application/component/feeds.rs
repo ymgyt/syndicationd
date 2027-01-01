@@ -45,7 +45,7 @@ impl FeedsComponent {
 
     pub(in crate::application) fn reload_subscription(&mut self) -> Operation {
         self.subscription_generation.advance();
-        Operation::FetchSubscription {
+        Operation::ListSubscriptions {
             generation: self.subscription_generation,
             populate: Populate::Replace,
             after: None,
@@ -69,18 +69,18 @@ impl FeedsComponent {
                     effects.operation(self.reload_subscription());
                 }
             },
-            FeedRequestEvent::SubscribedFeedFetched { request_id, feed } => {
+            FeedRequestEvent::SubscriptionFetched { request_id, feed } => {
                 self.subscription
                     .upsert_subscribed_feed(*request_id, feed.as_ref().clone());
             }
-            FeedRequestEvent::SubscriptionFetched {
+            FeedRequestEvent::SubscriptionsFetched {
                 generation,
                 populate,
                 subscription,
             } if *generation == self.subscription_generation => {
                 let next = match &subscription.page_info {
                     payload::PageInfo::Complete { .. } => None,
-                    payload::PageInfo::More { next_cursor } => Some(Operation::FetchSubscription {
+                    payload::PageInfo::More { next_cursor } => Some(Operation::ListSubscriptions {
                         generation: *generation,
                         populate: Populate::Append,
                         after: Some(next_cursor.clone()),
@@ -194,7 +194,7 @@ impl Component<Components> for FeedsComponent {
                 effects.emit(Event::request_failed(kind, synd_api_error_message(error)));
             }
             Event::RequestCompleted {
-                kind: kind @ RequestKind::FetchSubscription { generation },
+                kind: kind @ RequestKind::ListSubscriptions { generation },
                 result: Err(RequestError::SyndApi(error)),
                 ..
             } if *generation == self.subscription_generation => {
