@@ -2,6 +2,6 @@ fragment TimelineEntryFields on Entry {
   ...EntryFields
   feed {
     ...FeedFields
-    subscription { labels }
+    subscription { ...SubscriptionFields }
   }
 }

@@ -1,8 +1,5 @@
-fragment SubscriptionFields on Subscription {
-  id
-  subscribed_at
-  labels
-  crawl_policy
+fragment SubscribedFeedFields on Subscription {
+  ...SubscriptionFields
   feed {
     ...FeedFields
     entries(sort: { key: ORDER_TIME, direction: DESC }, first: 10) {

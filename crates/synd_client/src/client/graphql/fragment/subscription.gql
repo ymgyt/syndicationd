@@ -1,0 +1,6 @@
+fragment SubscriptionFields on Subscription {
+  id
+  subscribed_at
+  labels
+  crawl_policy
+}
