@@ -12,11 +12,11 @@ use crate::{
 
 const GET_SUBSCRIPTION_QUERY: &str = graphql!(
     operation: "get_subscription",
-    fragments: ["subscribed_feed"],
+    fragments: ["subscribed_feed", "link"],
 );
 const LIST_SUBSCRIPTIONS_QUERY: &str = graphql!(
     operation: "list_subscriptions",
-    fragments: ["subscribed_feed"],
+    fragments: ["subscribed_feed", "link"],
 );
 const SUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "subscribe_feed");
 const UNSUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "unsubscribe_feed");

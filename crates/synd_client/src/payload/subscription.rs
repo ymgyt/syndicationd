@@ -1,6 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use synd_domain::{
-    feed::{FeedUrl, Generator, Person, entry::Content},
+    feed::{FeedUrl, Generator, Link, Person, entry::Content},
     subscription::{SubscriptionId, SubscriptionRequestId},
 };
 use synd_feed::types::{FeedType, SubscriptionLabels, Time};
@@ -116,15 +116,6 @@ impl<'de> Deserialize<'de> for GraphqlFeedType {
 #[derive(Debug, Clone, Deserialize)]
 pub struct EntryMetaConnection {
     pub nodes: Vec<EntryMeta>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Link {
-    pub href: String,
-    pub rel: Option<String>,
-    pub media_type: Option<String>,
-    pub title: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

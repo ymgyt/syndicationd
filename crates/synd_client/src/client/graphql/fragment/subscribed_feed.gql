@@ -20,7 +20,7 @@ fragment SubscriptionFields on Subscription {
         content { content_type: contentType body }
       }
     }
-    links { href rel mediaType title }
+    links { ...LinkFields }
     authors { name }
   }
 }

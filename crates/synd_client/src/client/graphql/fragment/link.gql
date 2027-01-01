@@ -1,0 +1,9 @@
+fragment LinkFields on Link {
+  href
+  target
+  rel
+  media_type
+  href_lang
+  title
+  length
+}
