@@ -64,6 +64,7 @@
             cargo-release
             cargo-machete
             cargo-flamegraph
+            mdbook
             oranda
             gnuplot # for rendering with criterion
             graphviz
