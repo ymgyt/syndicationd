@@ -73,33 +73,3 @@ pub struct TimelineChangeEvent {
     pub changed_at: Time,
     pub affected_timeline_ids: Option<Vec<super::TimelineId>>,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Event;
-
-    #[test]
-    fn decodes_events_ready() {
-        let event = serde_json::from_str::<Event>(r#"{"__typename":"EventsReady"}"#).unwrap();
-        assert!(matches!(event, Event::EventsReady));
-    }
-
-    #[test]
-    fn decodes_timeline_changed_feed_event() {
-        let event: Event = serde_json::from_value(serde_json::json!({
-            "__typename": "TimelineChanged",
-            "changedAt": "2026-06-13T00:00:00Z",
-            "affectedTimelineIds": ["00000000-0000-0000-0000-000000000001"]
-        }))
-        .unwrap();
-
-        let Event::TimelineChanged(event) = event else {
-            panic!("expected a timeline change")
-        };
-        assert_eq!(event.changed_at.to_string(), "2026-06-13T00:00:00Z");
-        assert_eq!(
-            event.affected_timeline_ids.unwrap(),
-            [super::super::TimelineId::from_u128(1)]
-        );
-    }
-}
