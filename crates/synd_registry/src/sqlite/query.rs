@@ -8,8 +8,8 @@ use crate::{
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
         ConnectionIteratorExt, FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery,
-        TimelineChange, TimelineChangeIteratorExt, TimelineChangesPage, TimelineChangesQuery,
-        TimelineEntries, TimelineEntriesQuery, Timelines, TimelinesQuery,
+        TimelineEntries, TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangeIteratorExt,
+        TimelineEntryChangesPage, TimelineEntryChangesQuery, Timelines, TimelinesQuery,
     },
 };
 
@@ -199,24 +199,24 @@ impl Db {
     }
 
     /// Lists changes after a known position in this timeline.
-    pub(crate) async fn list_timeline_changes(
+    pub(crate) async fn list_timeline_entry_changes(
         &self,
-        query: TimelineChangesQuery,
-    ) -> RegistryDbResult<TimelineChangesPage> {
+        query: TimelineEntryChangesQuery,
+    ) -> RegistryDbResult<TimelineEntryChangesPage> {
         self.with_read_tx(async |tx| {
             let timeline_id = query.timeline_id.as_db();
             let Some(last_seq) = model::Timeline::last_seq_for(timeline_id)
                 .exec(&mut tx.inner)
                 .await?
             else {
-                return Ok(TimelineChangesPage::default());
+                return Ok(TimelineEntryChangesPage::default());
             };
 
             model::TimelineEntry::changes_since(&query)
                 .exec(&mut tx.inner)
                 .await?
                 .into_iter()
-                .map(|row| (row.seq, TimelineChange::try_from(row)))
+                .map(|row| (row.seq, TimelineEntryChange::try_from(row)))
                 .collect_changes(&query, last_seq)
         })
         .await

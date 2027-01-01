@@ -251,15 +251,15 @@
 <text xml:space="preserve" text-anchor="start" x="1025.38" y="-177.99" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-weight="bold" font-size="14.00" fill="#171717">TimelineProj</text>
 <text xml:space="preserve" text-anchor="start" x="967.62" y="-163.99" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-size="14.00" fill="#171717">Maintain timeline membership</text>
 </g>
-<!-- TimelineChanged -->
+<!-- TimelineEntryChanged -->
 <g id="node25" class="node">
-<title>TimelineChanged</title>
-<ellipse fill="white" stroke="#505050" cx="1070" cy="-91.37" rx="96.46" ry="23.97"/>
-<text xml:space="preserve" text-anchor="middle" x="1070" y="-87.82" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-size="14.00" fill="#171717">TimelineChanged</text>
+<title>TimelineEntryChanged</title>
+<ellipse fill="white" stroke="#505050" cx="1070" cy="-91.37" rx="121.38" ry="23.97"/>
+<text xml:space="preserve" text-anchor="middle" x="1070" y="-87.82" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-size="14.00" fill="#171717">TimelineEntryChanged</text>
 </g>
-<!-- TimelineProj&#45;&gt;TimelineChanged -->
+<!-- TimelineProj&#45;&gt;TimelineEntryChanged -->
 <g id="edge33" class="edge">
-<title>TimelineProj&#45;&gt;TimelineChanged</title>
+<title>TimelineProj&#45;&gt;TimelineEntryChanged</title>
 <path fill="none" stroke="#333333" d="M1070,-154.79C1070,-145.5 1070,-134.3 1070,-123.97"/>
 <polygon fill="#333333" stroke="#333333" points="1072.45,-124.07 1070,-117.07 1067.55,-124.07 1072.45,-124.07"/>
 <text xml:space="preserve" text-anchor="middle" x="1125.88" y="-132.64" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-size="11.00"> if entries are affected</text>
@@ -388,9 +388,9 @@
 <text xml:space="preserve" text-anchor="middle" x="1391.97" y="-230.54" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-size="11.00"> Delete the timeline</text>
 <text xml:space="preserve" text-anchor="middle" x="1391.97" y="-214.79" font-family="Noto Sans, Noto Sans CJK JP, sans-serif" font-size="11.00"> and its memberships</text>
 </g>
-<!-- TimelineChanged&#45;&gt;ApiEventPublisher -->
+<!-- TimelineEntryChanged&#45;&gt;ApiEventPublisher -->
 <g id="edge34" class="edge">
-<title>TimelineChanged&#45;&gt;ApiEventPublisher</title>
+<title>TimelineEntryChanged&#45;&gt;ApiEventPublisher</title>
 <path fill="none" stroke="#333333" d="M1070,-66.91C1070,-61.75 1070,-56.24 1070,-50.9"/>
 <polygon fill="#333333" stroke="#333333" points="1072.45,-51.26 1070,-44.26 1067.55,-51.26 1072.45,-51.26"/>
 </g>

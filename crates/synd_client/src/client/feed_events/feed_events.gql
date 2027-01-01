@@ -1,7 +1,7 @@
 subscription FeedEvents {
   feed_events(include_ready: true) {
     __typename
-    ... on TimelineChanged {
+    ... on TimelineEntryChanged {
       changed_at
       affected_timeline_ids
     }

@@ -11,7 +11,7 @@ pub use domain::{
     subscription::{CrawlPolicy, PollingPolicy, SubscriptionId, SubscriptionRequestId},
     timeline::{Filter as TimelineFilter, Timeline, TimelineAttrs, TimelineId, TimelineName},
 };
-pub use event::TimelineChangeEvent;
+pub use event::TimelineEntryChanged;
 pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
@@ -19,6 +19,6 @@ pub use subscription::{
     SubscribeOutput, SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedOutput,
 };
 pub use timeline::{
-    CreateTimelineInput, CreateTimelineOutput, EntryPayload, ListTimelineChangesOutput,
-    ListTimelineEntriesInput, ListTimelineEntriesOutput, TimelineChange,
+    CreateTimelineInput, CreateTimelineOutput, EntryPayload, ListTimelineEntriesInput,
+    ListTimelineEntriesOutput, ListTimelineEntryChangesOutput, TimelineEntryChange,
 };

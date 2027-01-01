@@ -81,7 +81,7 @@ pub enum InternalEvent {
     TimelineDeleted(TimelineDeletedEvent),
     #[serde(rename = "timeline.changed")]
     #[strum_discriminants(strum(serialize = "timeline.changed"))]
-    TimelineChanged(TimelineChangedEvent),
+    TimelineEntryChanged(TimelineEntryChangedEvent),
 }
 
 impl InternalEvent {
@@ -318,15 +318,15 @@ pub struct TimelineDeletedEvent {
     pub timeline_id: TimelineId,
 }
 
-/// Timeline membership changed.
+/// Entries were added, updated, or removed on one or more timelines.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TimelineChangedEvent {
+pub struct TimelineEntryChangedEvent {
     /// Empty for journal events written before timeline IDs were recorded.
     #[serde(default)]
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 
-impl TimelineChangedEvent {
+impl TimelineEntryChangedEvent {
     pub fn new(affected_timeline_ids: Vec<TimelineId>) -> Self {
         Self {
             affected_timeline_ids,
@@ -394,8 +394,8 @@ impl RegistryEvent for EntryChangedEvent {
     const TYPE: EventType = EventType::EntryChanged;
 }
 
-impl RegistryEvent for TimelineChangedEvent {
-    const TYPE: EventType = EventType::TimelineChanged;
+impl RegistryEvent for TimelineEntryChangedEvent {
+    const TYPE: EventType = EventType::TimelineEntryChanged;
 }
 
 impl RegistryEvent for TimelineCreatedEvent {

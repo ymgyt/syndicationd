@@ -33,13 +33,15 @@ pub(crate) fn preview_entry(payload: payload::EntryPayload) -> payload::EntryPay
     payload.map_excerpt(&PREVIEW_GENERATOR)
 }
 
-pub(crate) fn preview_change(change: payload::TimelineChange) -> payload::TimelineChange<Excerpt> {
+pub(crate) fn preview_change(
+    change: payload::TimelineEntryChange,
+) -> payload::TimelineEntryChange<Excerpt> {
     match change {
-        payload::TimelineChange::Upsert { entry } => payload::TimelineChange::Upsert {
+        payload::TimelineEntryChange::Upsert { entry } => payload::TimelineEntryChange::Upsert {
             entry: Box::new(preview_entry(*entry)),
         },
-        payload::TimelineChange::Remove { entry_id } => {
-            payload::TimelineChange::Remove { entry_id }
+        payload::TimelineEntryChange::Remove { entry_id } => {
+            payload::TimelineEntryChange::Remove { entry_id }
         }
     }
 }

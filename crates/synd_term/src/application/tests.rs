@@ -62,14 +62,14 @@ fn rotating_the_palette_preserves_the_transparent_background() {
 
 #[test]
 fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
-    use client::payload::{TimelineChangeEvent, TimelineId};
+    use client::payload::{TimelineEntryChanged, TimelineId};
 
     let mut compositor = new_compositor(Config::default());
     let active = TimelineId::generate();
     let other = TimelineId::generate();
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Push {
-            event: client::Event::TimelineChanged(TimelineChangeEvent {
+            event: client::Event::TimelineEntryChanged(TimelineEntryChanged {
                 changed_at: Timestamp::UNIX_EPOCH,
                 affected_timeline_ids: ids,
             }),
@@ -94,7 +94,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     ));
     let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
         request_id: RequestId::new(2),
-        event: FeedRequestEvent::TimelineChangesFetched {
+        event: FeedRequestEvent::TimelineEntryChangesFetched {
             changes: Vec::new(),
             seq: 16,
         },

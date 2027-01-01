@@ -9,8 +9,8 @@ use domain::feed::entry::Entry;
 use domain::timeline::{Filter, Timeline, TimelineName};
 use jiff::Timestamp;
 use registry::query::{
-    self, EntryCursor, Pagination, TimelineChangesQuery, TimelineCursor, TimelineEntries,
-    TimelineEntriesCondition, TimelineEntriesQuery, Timelines,
+    self, EntryCursor, Pagination, TimelineCursor, TimelineEntries, TimelineEntriesCondition,
+    TimelineEntriesQuery, TimelineEntryChangesQuery, Timelines,
 };
 
 use crate::gql::{
@@ -83,10 +83,10 @@ impl Gql<Timeline> {
         cx: &Context<'_>,
         since: i64,
         #[graphql(default = 100)] first: Option<i32>,
-    ) -> Result<TimelineChanges> {
+    ) -> Result<TimelineEntryChanges> {
         let limit = usize::try_from(first.unwrap_or(100).clamp(0, 500)).unwrap_or(0);
         let page = registry(cx)
-            .list_timeline_changes(TimelineChangesQuery {
+            .list_timeline_entry_changes(TimelineEntryChangesQuery {
                 timeline_id: self.0.id(),
                 since,
                 limit,
@@ -94,7 +94,7 @@ impl Gql<Timeline> {
             .await
             .map_err(registry_error)?;
 
-        Ok(TimelineChanges {
+        Ok(TimelineEntryChanges {
             changes: page.changes.into_iter().map(Into::into).collect(),
             seq: page.seq,
             has_more: page.has_more,
@@ -124,43 +124,45 @@ impl From<Gql<TimelineEntries>> for Connection<OpaqueCursor<EntryCursor>, Gql<En
     }
 }
 
-/// Page of timeline changes for incremental sync, ordered by seq.
+/// Page of timeline entry changes for incremental sync, ordered by seq.
 #[derive(SimpleObject)]
 #[graphql(rename_fields = "snake_case")]
-struct TimelineChanges {
-    changes: Vec<TimelineChange>,
+struct TimelineEntryChanges {
+    changes: Vec<TimelineEntryChange>,
     /// Seq the client remembers after applying this page
     seq: i64,
     has_more: bool,
 }
 
 #[derive(Union)]
-enum TimelineChange {
-    Upsert(TimelineChangeUpsert),
-    Remove(TimelineChangeRemove),
+enum TimelineEntryChange {
+    Upsert(TimelineEntryChangeUpsert),
+    Remove(TimelineEntryChangeRemove),
 }
 
 #[derive(SimpleObject)]
 #[graphql(rename_fields = "snake_case")]
-struct TimelineChangeUpsert {
+struct TimelineEntryChangeUpsert {
     entry: Box<Gql<Entry>>,
 }
 
 #[derive(SimpleObject)]
 #[graphql(rename_fields = "snake_case")]
-struct TimelineChangeRemove {
+struct TimelineEntryChangeRemove {
     entry_id: String,
 }
 
-impl From<query::TimelineChange> for TimelineChange {
-    fn from(change: query::TimelineChange) -> Self {
+impl From<query::TimelineEntryChange> for TimelineEntryChange {
+    fn from(change: query::TimelineEntryChange) -> Self {
         match change {
-            query::TimelineChange::Upsert(node) => Self::Upsert(TimelineChangeUpsert {
+            query::TimelineEntryChange::Upsert(node) => Self::Upsert(TimelineEntryChangeUpsert {
                 entry: Box::new(Gql(*node)),
             }),
-            query::TimelineChange::Remove { entry_id } => Self::Remove(TimelineChangeRemove {
-                entry_id: entry_id.to_string(),
-            }),
+            query::TimelineEntryChange::Remove { entry_id } => {
+                Self::Remove(TimelineEntryChangeRemove {
+                    entry_id: entry_id.to_string(),
+                })
+            }
         }
     }
 }

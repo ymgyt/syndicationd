@@ -17,7 +17,7 @@ use super::{
 };
 
 const TIMELINE_WINDOW_PAGE_SIZE: usize = 250;
-const TIMELINE_CHANGES_PAGE_SIZE: i64 = 200;
+const TIMELINE_ENTRY_CHANGES_PAGE_SIZE: i64 = 200;
 
 /// Executes feed API requests and owns the long-lived feed event source.
 pub(super) struct FeedDriver {
@@ -245,7 +245,7 @@ impl FeedDriver {
         )
     }
 
-    /// Fetches and coalesces all timeline changes after `since`.
+    /// Fetches and coalesces all timeline entry changes after `since`.
     pub(super) fn catch_up_timeline(
         &self,
         context: RequestContext,
@@ -261,7 +261,11 @@ impl FeedDriver {
                 let mut changes = Vec::new();
                 loop {
                     let page = api
-                        .list_timeline_changes(timeline_id, seq, TIMELINE_CHANGES_PAGE_SIZE)
+                        .list_timeline_entry_changes(
+                            timeline_id,
+                            seq,
+                            TIMELINE_ENTRY_CHANGES_PAGE_SIZE,
+                        )
                         .await
                         .map_err(RequestError::SyndApi)?;
                     changes.extend(generate_previews(page.changes, preview_change).await?);
@@ -272,7 +276,7 @@ impl FeedDriver {
                 }
                 emit_feed_event(
                     &context,
-                    FeedRequestEvent::TimelineChangesFetched { changes, seq },
+                    FeedRequestEvent::TimelineEntryChangesFetched { changes, seq },
                 );
                 Ok(())
             }

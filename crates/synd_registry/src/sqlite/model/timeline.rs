@@ -14,8 +14,8 @@ use super::{AsDb, Entry};
 use crate::{
     RegistryDbError, RegistryDbResult,
     query::{
-        EntrySortKey, TimelineChange, TimelineChangesQuery, TimelineEntriesQuery, TimelineSortKey,
-        TimelinesQuery,
+        EntrySortKey, TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangesQuery,
+        TimelineSortKey, TimelinesQuery,
     },
     sqlite::pagination::{PageSizeExt, page_by},
     timeline,
@@ -151,7 +151,7 @@ impl TimelineEntry {
         .include(entry)
     }
 
-    pub(crate) fn changes_since(query: &TimelineChangesQuery) -> QueryMany<Self> {
+    pub(crate) fn changes_since(query: &TimelineEntryChangesQuery) -> QueryMany<Self> {
         let fields = Self::fields();
         Self::filter(fields.timeline_id().eq(query.timeline_id.as_db()))
             .filter(fields.seq().gt(query.since))
@@ -180,7 +180,7 @@ impl TryFrom<TimelineEntry> for entry::Entry {
     }
 }
 
-impl TryFrom<TimelineEntry> for TimelineChange {
+impl TryFrom<TimelineEntry> for TimelineEntryChange {
     type Error = RegistryDbError;
 
     fn try_from(row: TimelineEntry) -> Result<Self, Self::Error> {

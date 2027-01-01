@@ -16,7 +16,8 @@ use crate::{
     journal::{
         EntryChangedEvent, EntryDiscoveredEvent, EventInput, EventType, InputBatch, InternalEvent,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
-        TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
+        TimelineCreatedEvent, TimelineDeletedEvent, TimelineEntryChangedEvent,
+        TimelineUpdatedEvent,
     },
     sqlite::Transaction,
 };
@@ -349,7 +350,7 @@ impl<'a> MembershipUpdate<'a> {
     }
 }
 
-/// Coalesced timeline changes produced by one projection batch.
+/// Coalesced timeline entry changes produced by one projection batch.
 #[derive(Default)]
 struct TimelineInvalidations {
     affected_timeline_ids: Vec<TimelineId>,
@@ -366,7 +367,7 @@ impl TimelineInvalidations {
         if self.affected_timeline_ids.is_empty() {
             return Vec::new();
         }
-        vec![TimelineChangedEvent::new(self.affected_timeline_ids).into()]
+        vec![TimelineEntryChangedEvent::new(self.affected_timeline_ids).into()]
     }
 }
 
@@ -375,7 +376,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn no_timeline_changes_emit_no_events() {
+    fn no_timeline_entry_changes_emit_no_events() {
         assert_eq!(TimelineInvalidations::default().into_events(), []);
     }
 
@@ -389,8 +390,8 @@ mod tests {
         invalidations.mark(a);
 
         let events = invalidations.into_events();
-        let [InternalEvent::TimelineChanged(event)] = events.as_slice() else {
-            panic!("expected one timeline changed event");
+        let [InternalEvent::TimelineEntryChanged(event)] = events.as_slice() else {
+            panic!("expected one TimelineEntryChanged event");
         };
         assert_eq!(event.affected_timeline_ids, [a, b]);
     }

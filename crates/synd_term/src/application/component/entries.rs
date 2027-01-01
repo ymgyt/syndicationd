@@ -152,12 +152,16 @@ impl EntriesComponent {
         Operation::CatchUpTimeline { timeline_id, since }
     }
 
-    fn apply_timeline_changes(&mut self, changes: Vec<payload::TimelineChange<Excerpt>>, seq: i64) {
+    fn apply_timeline_entry_changes(
+        &mut self,
+        changes: Vec<payload::TimelineEntryChange<Excerpt>>,
+        seq: i64,
+    ) {
         let TimelineState::CatchingUp {
             seq: current_seq, ..
         } = &mut self.timeline
         else {
-            panic!("timeline changes received outside catch-up");
+            panic!("timeline entry changes received outside catch-up");
         };
         self.list.apply_changes(changes, self.entries_limit);
         *current_seq = seq;
@@ -204,8 +208,8 @@ impl EntriesComponent {
                 self.list
                     .update_timeline_chunk(*populate, entries.clone(), self.entries_limit);
             }
-            FeedRequestEvent::TimelineChangesFetched { changes, seq } => {
-                self.apply_timeline_changes(changes.clone(), *seq);
+            FeedRequestEvent::TimelineEntryChangesFetched { changes, seq } => {
+                self.apply_timeline_entry_changes(changes.clone(), *seq);
             }
             FeedRequestEvent::FeedUnsubscribed { url } => {
                 self.list.remove_unsubscribed_entries(url);
@@ -265,9 +269,9 @@ impl Component<Components> for EntriesComponent {
                 self.apply_feed_request(event, effects);
             }
             Event::Feeds(FeedsEvent::Push {
-                event: client::Event::TimelineChanged(event),
+                event: client::Event::TimelineEntryChanged(event),
             }) => {
-                debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline changed");
+                debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline entries changed");
                 if let (Some(active), Some(ids)) =
                     (self.timeline.timeline_id(), &event.affected_timeline_ids)
                     && !ids.contains(&active)

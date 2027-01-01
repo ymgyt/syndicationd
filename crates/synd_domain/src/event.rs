@@ -8,7 +8,7 @@ use crate::{
 /// Feed changes and crawl progress published to subscribers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
-    TimelineChanged(TimelineChanged),
+    TimelineEntryChanged(TimelineEntryChanged),
     Subscribed(Subscribed),
     Unsubscribed(Unsubscribed),
     CrawlJobQueued(CrawlJobQueued),
@@ -22,13 +22,13 @@ pub struct CrawlJobQueued {
 
 /// The visible contents of a timeline changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TimelineChanged {
+pub struct TimelineEntryChanged {
     pub changed_at: Timestamp,
     #[serde(default)]
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 
-impl TimelineChanged {
+impl TimelineEntryChanged {
     pub fn new(changed_at: Timestamp, affected_timeline_ids: Vec<TimelineId>) -> Self {
         Self {
             changed_at,

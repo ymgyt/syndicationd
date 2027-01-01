@@ -41,12 +41,12 @@ pub trait FeedApi: Send + Sync + 'static {
         request: payload::ListTimelineEntriesInput,
     ) -> BoxFuture<'static, Result<payload::ListTimelineEntriesOutput, SyndApiError>>;
 
-    fn list_timeline_changes(
+    fn list_timeline_entry_changes(
         &self,
         timeline_id: payload::TimelineId,
         since: i64,
         first: i64,
-    ) -> BoxFuture<'static, Result<payload::ListTimelineChangesOutput, SyndApiError>>;
+    ) -> BoxFuture<'static, Result<payload::ListTimelineEntryChangesOutput, SyndApiError>>;
 
     fn watch_feed_events(
         &self,

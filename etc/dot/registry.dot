@@ -50,8 +50,8 @@ digraph {
     TimelineCreated -> TimelineProj [label=" Evaluate all\n subscribed entries"];
     TimelineUpdated -> TimelineProj [label=" Reevaluate entries\n if the filter changed"];
     TimelineDeleted -> TimelineProj [label=" Delete the timeline\n and its memberships"];
-    TimelineProj -> TimelineChanged [label=" if entries are affected"];
-    TimelineChanged -> ApiEventPublisher;
+    TimelineProj -> TimelineEntryChanged [label=" if entries are affected"];
+    TimelineEntryChanged -> ApiEventPublisher;
 
     { rank=same; CrawlTargetProj; CrawlRequestHandler; }
     { rank=same; FeedProj; TimelineHandler; }

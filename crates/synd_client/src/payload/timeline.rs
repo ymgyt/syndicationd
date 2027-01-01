@@ -47,24 +47,24 @@ impl ListTimelineEntriesInput {
 
 pub type ListTimelineEntriesOutput = Connection<EntryPayload>;
 
-/// Page of timeline changes for incremental sync, ordered by seq.
+/// Page of timeline entry changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]
-pub struct ListTimelineChangesOutput {
-    pub changes: Vec<TimelineChange>,
+pub struct ListTimelineEntryChangesOutput {
+    pub changes: Vec<TimelineEntryChange>,
     /// Seq the client remembers after applying this page
     pub seq: i64,
     pub has_more: bool,
 }
 
-/// One timeline change, applied in seq order.
+/// One timeline entry change, applied in seq order.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "__typename")]
-pub enum TimelineChange<B = Body> {
+pub enum TimelineEntryChange<B = Body> {
     /// Insert or overwrite the entry at its `(order_time, entry.id)` position
-    #[serde(rename = "TimelineChangeUpsert")]
+    #[serde(rename = "TimelineEntryChangeUpsert")]
     Upsert { entry: Box<EntryPayload<B>> },
     /// Remove the entry identified by `entry_id`
-    #[serde(rename = "TimelineChangeRemove")]
+    #[serde(rename = "TimelineEntryChangeRemove")]
     Remove { entry_id: EntryId },
 }
 

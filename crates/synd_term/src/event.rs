@@ -55,8 +55,8 @@ pub(crate) enum FeedRequestEvent {
         entries: Vec<payload::EntryPayload<Excerpt>>,
         populate: Populate,
     },
-    TimelineChangesFetched {
-        changes: Vec<payload::TimelineChange<Excerpt>>,
+    TimelineEntryChangesFetched {
+        changes: Vec<payload::TimelineEntryChange<Excerpt>>,
         seq: i64,
     },
 }
@@ -203,7 +203,7 @@ impl FeedRequestEvent {
             Self::SubscriptionsFetched { .. } => "SubscriptionsFetched",
             Self::InitialTimelineOpened { .. } => "InitialTimelineOpened",
             Self::TimelineWindowChunkFetched { .. } => "TimelineWindowChunkFetched",
-            Self::TimelineChangesFetched { .. } => "TimelineChangesFetched",
+            Self::TimelineEntryChangesFetched { .. } => "TimelineEntryChangesFetched",
         }
     }
 }

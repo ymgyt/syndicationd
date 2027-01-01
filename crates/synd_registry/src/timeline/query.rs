@@ -81,23 +81,23 @@ impl From<&Entry> for EntryCursor {
 /// A page of entries in timeline display order.
 pub type TimelineEntries = Connection<Entry>;
 
-/// Query for timeline changes observed after a known seq.
+/// Query for timeline entry changes observed after a known seq.
 #[derive(Debug, Clone)]
-pub struct TimelineChangesQuery {
+pub struct TimelineEntryChangesQuery {
     pub timeline_id: TimelineId,
     pub since: i64,
     pub limit: usize,
 }
 
-pub(crate) trait TimelineChangeIteratorExt<E>:
-    ExactSizeIterator<Item = (i64, Result<TimelineChange, E>)> + Sized
+pub(crate) trait TimelineEntryChangeIteratorExt<E>:
+    ExactSizeIterator<Item = (i64, Result<TimelineEntryChange, E>)> + Sized
 {
     /// A partial page advances through its last row. A complete page reaches the timeline's position.
     fn collect_changes(
         self,
-        query: &TimelineChangesQuery,
+        query: &TimelineEntryChangesQuery,
         last_seq: i64,
-    ) -> Result<TimelineChangesPage, E> {
+    ) -> Result<TimelineEntryChangesPage, E> {
         let has_more = self.len() > query.limit;
         let mut seq = query.since;
         let changes = self
@@ -107,7 +107,7 @@ pub(crate) trait TimelineChangeIteratorExt<E>:
                 change
             })
             .collect::<Result<_, _>>()?;
-        Ok(TimelineChangesPage {
+        Ok(TimelineEntryChangesPage {
             changes,
             seq: if has_more { seq } else { last_seq },
             has_more,
@@ -115,24 +115,24 @@ pub(crate) trait TimelineChangeIteratorExt<E>:
     }
 }
 
-impl<I, E> TimelineChangeIteratorExt<E> for I where
-    I: ExactSizeIterator<Item = (i64, Result<TimelineChange, E>)>
+impl<I, E> TimelineEntryChangeIteratorExt<E> for I where
+    I: ExactSizeIterator<Item = (i64, Result<TimelineEntryChange, E>)>
 {
 }
 
-/// One timeline change, applied by clients in seq order.
+/// One timeline entry change, applied by clients in seq order.
 #[derive(Debug, Clone)]
-pub enum TimelineChange {
+pub enum TimelineEntryChange {
     /// Insert or overwrite the entry at its `(order_time, entry_id)` position.
     Upsert(Box<Entry>),
     /// Remove the entry identified by `entry_id`.
     Remove { entry_id: EntryId },
 }
 
-/// Page of timeline changes for incremental sync.
+/// Page of timeline entry changes for incremental sync.
 #[derive(Debug, Clone, Default)]
-pub struct TimelineChangesPage {
-    pub changes: Vec<TimelineChange>,
+pub struct TimelineEntryChangesPage {
+    pub changes: Vec<TimelineEntryChange>,
     /// Seq the client remembers after applying this page.
     /// Equals the server position when `has_more` is false.
     pub seq: i64,

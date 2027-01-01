@@ -49,21 +49,21 @@ impl EntriesWidget {
         self.entries.truncate(limit);
     }
 
-    /// Apply timeline changes in seq order, keeping the display order.
+    /// Apply timeline entry changes in seq order, keeping the display order.
     pub(crate) fn apply_changes(
         &mut self,
-        changes: Vec<payload::TimelineChange<Excerpt>>,
+        changes: Vec<payload::TimelineEntryChange<Excerpt>>,
         limit: usize,
     ) {
         for change in changes {
             match change {
-                payload::TimelineChange::Upsert { entry } => {
+                payload::TimelineEntryChange::Upsert { entry } => {
                     self.entries
                         .upsert_sorted(*entry, Self::display_order, |a, b| {
                             a.entry.id() == b.entry.id()
                         });
                 }
-                payload::TimelineChange::Remove { entry_id } => {
+                payload::TimelineEntryChange::Remove { entry_id } => {
                     self.entries
                         .retain(|payload| *payload.entry.id() != entry_id);
                 }

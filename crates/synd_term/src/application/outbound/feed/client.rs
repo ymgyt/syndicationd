@@ -71,16 +71,16 @@ impl FeedApi for FeedClient {
         async move { client.list_timeline_entries(request).await }.boxed()
     }
 
-    fn list_timeline_changes(
+    fn list_timeline_entry_changes(
         &self,
         timeline_id: payload::TimelineId,
         since: i64,
         first: i64,
-    ) -> BoxFuture<'static, Result<payload::ListTimelineChangesOutput, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::ListTimelineEntryChangesOutput, SyndApiError>> {
         let client = self.client.clone();
         async move {
             client
-                .list_timeline_changes(timeline_id, since, first)
+                .list_timeline_entry_changes(timeline_id, since, first)
                 .await
         }
         .boxed()

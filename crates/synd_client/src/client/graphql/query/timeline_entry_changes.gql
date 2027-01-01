@@ -1,13 +1,13 @@
-query TimelineChanges($timeline_id: ID!, $since: Int!, $first: Int!) {
+query TimelineEntryChanges($timeline_id: ID!, $since: Int!, $first: Int!) {
   output: feed_registry {
     timeline(timeline_id: $timeline_id) {
       changes(since: $since, first: $first) {
         changes {
           __typename
-          ... on TimelineChangeUpsert {
+          ... on TimelineEntryChangeUpsert {
             entry { ...TimelineEntryFields }
           }
-          ... on TimelineChangeRemove {
+          ... on TimelineEntryChangeRemove {
             entry_id
           }
         }

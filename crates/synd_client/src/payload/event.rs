@@ -7,14 +7,14 @@ use serde::Deserialize;
 #[serde(tag = "__typename")]
 pub enum Event {
     EventsReady,
-    TimelineChanged(TimelineChangeEvent),
+    TimelineEntryChanged(TimelineEntryChanged),
     Subscribed(Subscribed),
     Unsubscribed(Unsubscribed),
     CrawlJobQueued(CrawlJobQueued),
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct TimelineChangeEvent {
+pub struct TimelineEntryChanged {
     pub changed_at: Timestamp,
     /// Older journal events do not identify the affected timelines.
     pub affected_timeline_ids: Option<Vec<super::TimelineId>>,

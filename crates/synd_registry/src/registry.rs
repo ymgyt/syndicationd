@@ -36,8 +36,9 @@ use crate::{
         publish::{ApiEventPublisher, ApiEventSubscriber},
     },
     query::{
-        FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineChangesPage,
-        TimelineChangesQuery, TimelineEntries, TimelineEntriesQuery, Timelines, TimelinesQuery,
+        FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
+        TimelineEntriesQuery, TimelineEntryChangesPage, TimelineEntryChangesQuery, Timelines,
+        TimelinesQuery,
     },
     sqlite::Db,
     subscription::{SubscriptionHandler, SubscriptionProj},
@@ -244,11 +245,11 @@ impl FeedRegistry {
         Ok(self.db.list_timeline_entries(query).await?)
     }
 
-    pub async fn list_timeline_changes(
+    pub async fn list_timeline_entry_changes(
         &self,
-        query: TimelineChangesQuery,
-    ) -> Result<TimelineChangesPage, FeedRegistryError> {
-        Ok(self.db.list_timeline_changes(query).await?)
+        query: TimelineEntryChangesQuery,
+    ) -> Result<TimelineEntryChangesPage, FeedRegistryError> {
+        Ok(self.db.list_timeline_entry_changes(query).await?)
     }
 
     pub async fn create_timeline(

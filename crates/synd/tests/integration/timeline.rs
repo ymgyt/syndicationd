@@ -1,6 +1,6 @@
 use client::{
     Event,
-    payload::{CreateTimelineInput, ListTimelineEntriesInput, SubscribeInput, TimelineChange},
+    payload::{CreateTimelineInput, ListTimelineEntriesInput, SubscribeInput, TimelineEntryChange},
 };
 use domain::labels::Labels;
 
@@ -34,7 +34,7 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
             .unwrap();
 
         loop {
-            if let Event::TimelineChanged(change) = events.next_event().await.unwrap() {
+            if let Event::TimelineEntryChanged(change) = events.next_event().await.unwrap() {
                 assert_eq!(
                     change.affected_timeline_ids.as_deref(),
                     Some([timeline].as_slice())
@@ -49,14 +49,17 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
         let page = client.list_timeline_entries(request).await.unwrap();
         let [payload] = page.nodes.as_slice() else {
             panic!(
-                "expected one article after TimelineChanged, got {:?}",
+                "expected one article after TimelineEntryChanged, got {:?}",
                 page.nodes
             );
         };
         assert_eq!(payload.entry.title().unwrap().as_str(), "Rust news");
 
-        let changes = client.list_timeline_changes(timeline, 0, 1).await.unwrap();
-        let [TimelineChange::Upsert { entry: upsert }] = changes.changes.as_slice() else {
+        let changes = client
+            .list_timeline_entry_changes(timeline, 0, 1)
+            .await
+            .unwrap();
+        let [TimelineEntryChange::Upsert { entry: upsert }] = changes.changes.as_slice() else {
             panic!("expected one upsert, got {:?}", changes.changes);
         };
         assert_eq!(upsert.entry, payload.entry);

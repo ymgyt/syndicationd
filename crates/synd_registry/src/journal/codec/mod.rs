@@ -72,12 +72,12 @@ mod tests {
     }
 
     #[test]
-    fn decodes_timeline_changes_recorded_before_timeline_ids() {
+    fn decodes_timeline_entry_changes_recorded_before_timeline_ids() {
         let payload = r#"{"type":"timeline.changed","subscriber_id":"reader","affected_feeds":["https://example.com/feed.xml"]}"#;
-        let InternalEvent::TimelineChanged(event) =
+        let InternalEvent::TimelineEntryChanged(event) =
             InternalEvent::decode("timeline.changed", payload).unwrap()
         else {
-            panic!("expected a timeline change");
+            panic!("expected a timeline entry change");
         };
         assert_eq!(event.affected_timeline_ids, []);
     }

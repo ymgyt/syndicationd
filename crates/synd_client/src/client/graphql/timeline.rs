@@ -4,13 +4,13 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        Connection, CreateTimelineInput, CreateTimelineOutput, ListTimelineChangesOutput,
-        ListTimelineEntriesInput, ListTimelineEntriesOutput, Timeline, TimelineId,
+        Connection, CreateTimelineInput, CreateTimelineOutput, ListTimelineEntriesInput,
+        ListTimelineEntriesOutput, ListTimelineEntryChangesOutput, Timeline, TimelineId,
     },
 };
 
-const TIMELINE_CHANGES_QUERY: &str = graphql!(
-    operation: "timeline_changes",
+const TIMELINE_ENTRY_CHANGES_QUERY: &str = graphql!(
+    operation: "timeline_entry_changes",
     fragments: ["timeline_entry", "feed", "subscription", "entry", "link"],
 );
 const TIMELINE_ENTRIES_QUERY: &str = graphql!(
@@ -65,15 +65,15 @@ struct TimelineEntries {
 }
 
 #[derive(Debug, serde::Serialize)]
-struct TimelineChangesVariables {
+struct TimelineEntryChangesVariables {
     timeline_id: TimelineId,
     since: i64,
     first: i64,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct TimelineChanges {
-    changes: ListTimelineChangesOutput,
+struct TimelineEntryChanges {
+    changes: ListTimelineEntryChangesOutput,
 }
 
 impl Client {
@@ -134,16 +134,16 @@ impl Client {
     }
 
     #[instrument(skip(self))]
-    pub async fn list_timeline_changes(
+    pub async fn list_timeline_entry_changes(
         &self,
         timeline_id: TimelineId,
         since: i64,
         first: i64,
-    ) -> Result<ListTimelineChangesOutput, SyndApiError> {
-        let data: TimelineQueryData<TimelineChanges> = self
+    ) -> Result<ListTimelineEntryChangesOutput, SyndApiError> {
+        let data: TimelineQueryData<TimelineEntryChanges> = self
             .execute_graphql(&GraphqlRequest::new(
-                TIMELINE_CHANGES_QUERY,
-                TimelineChangesVariables {
+                TIMELINE_ENTRY_CHANGES_QUERY,
+                TimelineEntryChangesVariables {
                     timeline_id,
                     since,
                     first,

@@ -1,6 +1,6 @@
 use async_graphql::{Context, ID, Object, Result, Subscription, Union};
 use domain::{
-    event::{self, CrawlJobQueued, Subscribed, TimelineChanged, Unsubscribed},
+    event::{self, CrawlJobQueued, Subscribed, TimelineEntryChanged, Unsubscribed},
     feed::FeedUrl,
 };
 use futures_util::{Stream, StreamExt as _, stream};
@@ -15,7 +15,7 @@ pub(crate) struct SubscriptionRoot;
 #[derive(Union)]
 enum Event {
     EventsReady(Gql<EventsReady>),
-    TimelineChanged(Gql<TimelineChanged>),
+    TimelineEntryChanged(Gql<TimelineEntryChanged>),
     Subscribed(Gql<Subscribed>),
     Unsubscribed(Gql<Unsubscribed>),
     CrawlJobQueued(Gql<CrawlJobQueued>),
@@ -24,7 +24,7 @@ enum Event {
 impl From<event::Event> for Event {
     fn from(event: event::Event) -> Self {
         match event {
-            event::Event::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
+            event::Event::TimelineEntryChanged(event) => Self::TimelineEntryChanged(Gql(event)),
             event::Event::Subscribed(event) => Self::Subscribed(Gql(event)),
             event::Event::Unsubscribed(event) => Self::Unsubscribed(Gql(event)),
             event::Event::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
@@ -78,8 +78,8 @@ impl Gql<EventsReady> {
     }
 }
 
-#[Object(name = "TimelineChanged", rename_fields = "snake_case")]
-impl Gql<TimelineChanged> {
+#[Object(name = "TimelineEntryChanged", rename_fields = "snake_case")]
+impl Gql<TimelineEntryChanged> {
     async fn changed_at(&self) -> Gql<Timestamp> {
         Gql(self.0.changed_at)
     }

@@ -5,7 +5,7 @@ pub(crate) use pagination::ConnectionIteratorExt;
 pub use pagination::{Connection, Pagination};
 pub use sort::{Sort, SortDirection};
 
-pub(crate) use crate::timeline::query::TimelineChangeIteratorExt;
+pub(crate) use crate::timeline::query::TimelineEntryChangeIteratorExt;
 
 pub use crate::{
     feed::query::{FeedEntries, FeedEntriesCondition, FeedEntriesQuery},
@@ -13,9 +13,9 @@ pub use crate::{
         SubscriptionCursor, SubscriptionSortKey, Subscriptions, SubscriptionsQuery,
     },
     timeline::query::{
-        EntryCursor, EntrySortKey, TimelineChange, TimelineChangesPage, TimelineChangesQuery,
-        TimelineCursor, TimelineEntries, TimelineEntriesCondition, TimelineEntriesQuery,
-        TimelineSortKey, Timelines, TimelinesQuery,
+        EntryCursor, EntrySortKey, TimelineCursor, TimelineEntries, TimelineEntriesCondition,
+        TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangesPage,
+        TimelineEntryChangesQuery, TimelineSortKey, Timelines, TimelinesQuery,
     },
 };
 

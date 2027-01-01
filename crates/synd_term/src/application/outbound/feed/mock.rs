@@ -22,9 +22,9 @@ pub enum MockFeedApiResponse {
         payload::TimelineId,
         Result<payload::ListTimelineEntriesOutput, SyndApiError>,
     ),
-    TimelineChanges(
+    TimelineEntryChanges(
         payload::TimelineId,
-        Result<payload::ListTimelineChangesOutput, SyndApiError>,
+        Result<payload::ListTimelineEntryChangesOutput, SyndApiError>,
     ),
     FeedEvents(Result<Vec<client::Event>, SyndApiError>),
 }
@@ -180,16 +180,16 @@ impl FeedApi for MockFeedApi {
         future::ready(result).boxed()
     }
 
-    fn list_timeline_changes(
+    fn list_timeline_entry_changes(
         &self,
         timeline_id: payload::TimelineId,
         _since: i64,
         _first: i64,
-    ) -> BoxFuture<'static, Result<payload::ListTimelineChangesOutput, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::ListTimelineEntryChangesOutput, SyndApiError>> {
         let result = match self
-            .pop_response(|response| matches!(response, MockFeedApiResponse::TimelineChanges(id, _) if *id == timeline_id))
+            .pop_response(|response| matches!(response, MockFeedApiResponse::TimelineEntryChanges(id, _) if *id == timeline_id))
         {
-            Ok(MockFeedApiResponse::TimelineChanges(_, result)) => result,
+            Ok(MockFeedApiResponse::TimelineEntryChanges(_, result)) => result,
             Ok(_) => Err(Self::mismatch()),
             Err(err) => Err(err),
         };
