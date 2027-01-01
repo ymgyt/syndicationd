@@ -76,7 +76,7 @@ impl FeedApi for FeedClient {
         timeline_id: payload::TimelineId,
         since: i64,
         first: i64,
-    ) -> BoxFuture<'static, Result<payload::TimelineChangesPayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::TimelineChangesOutput, SyndApiError>> {
         let client = self.client.clone();
         async move {
             client

@@ -46,7 +46,7 @@ pub trait FeedApi: Send + Sync + 'static {
         timeline_id: payload::TimelineId,
         since: i64,
         first: i64,
-    ) -> BoxFuture<'static, Result<payload::TimelineChangesPayload, SyndApiError>>;
+    ) -> BoxFuture<'static, Result<payload::TimelineChangesOutput, SyndApiError>>;
 
     fn watch_feed_events(
         &self,

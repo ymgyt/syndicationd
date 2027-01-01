@@ -24,7 +24,7 @@ pub enum MockFeedApiResponse {
     ),
     TimelineChanges(
         payload::TimelineId,
-        Result<payload::TimelineChangesPayload, SyndApiError>,
+        Result<payload::TimelineChangesOutput, SyndApiError>,
     ),
     FeedEvents(Result<Vec<client::Event>, SyndApiError>),
 }
@@ -185,7 +185,7 @@ impl FeedApi for MockFeedApi {
         timeline_id: payload::TimelineId,
         _since: i64,
         _first: i64,
-    ) -> BoxFuture<'static, Result<payload::TimelineChangesPayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::TimelineChangesOutput, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::TimelineChanges(id, _) if *id == timeline_id))
         {

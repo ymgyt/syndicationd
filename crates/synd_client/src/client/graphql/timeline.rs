@@ -4,7 +4,7 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        Connection, CreateTimelineInput, CreateTimelineOutput, Timeline, TimelineChangesPayload,
+        Connection, CreateTimelineInput, CreateTimelineOutput, Timeline, TimelineChangesOutput,
         TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
     },
 };
@@ -73,7 +73,7 @@ struct TimelineChangesVariables {
 
 #[derive(Debug, serde::Deserialize)]
 struct TimelineChanges {
-    changes: TimelineChangesPayload,
+    changes: TimelineChangesOutput,
 }
 
 impl Client {
@@ -139,7 +139,7 @@ impl Client {
         timeline_id: TimelineId,
         since: i64,
         first: i64,
-    ) -> Result<TimelineChangesPayload, SyndApiError> {
+    ) -> Result<TimelineChangesOutput, SyndApiError> {
         let data: TimelineQueryData<TimelineChanges> = self
             .execute_graphql(&GraphqlRequest::new(
                 TIMELINE_CHANGES_QUERY,

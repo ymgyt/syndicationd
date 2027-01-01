@@ -49,7 +49,7 @@ pub type TimelineEntryConnection = Connection<EntryPayload>;
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]
-pub struct TimelineChangesPayload {
+pub struct TimelineChangesOutput {
     pub changes: Vec<TimelineChange>,
     /// Seq the client remembers after applying this page
     pub seq: i64,
