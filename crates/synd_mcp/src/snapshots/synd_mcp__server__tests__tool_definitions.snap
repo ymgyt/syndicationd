@@ -257,7 +257,7 @@ expression: "McpServer::tool_router().list_all()"
     readOnlyHint: true
     openWorldHint: false
 - name: subscribe_feed
-  description: "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. Returns `requested` for a new or pending request and `unchanged` for an established subscription. Fails if an existing subscription or pending request has different settings."
+  description: "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
   inputSchema:
     $defs:
       CrawlPolicyInput:
@@ -324,15 +324,50 @@ expression: "McpServer::tool_router().list_all()"
       - url
     type: object
   outputSchema:
+    $defs:
+      FeedUrl:
+        description: The HTTP or HTTPS endpoint from which a feed is fetched.
+        format: uri
+        type: string
+      SubscribeOutcome:
+        oneOf:
+          - enum:
+              - changed
+              - unchanged
+            type: string
+          - additionalProperties: false
+            properties:
+              requested:
+                properties:
+                  requestId:
+                    format: uuid
+                    type: string
+                  requestedAt:
+                    format: date-time
+                    type: string
+                required:
+                  - requestId
+                  - requestedAt
+                type: object
+            required:
+              - requested
+            type: object
+          - additionalProperties: false
+            properties:
+              other:
+                type: string
+            required:
+              - other
+            type: object
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
-      disposition:
-        type: string
+      outcome:
+        $ref: "#/$defs/SubscribeOutcome"
       url:
-        type: string
+        $ref: "#/$defs/FeedUrl"
     required:
       - url
-      - disposition
+      - outcome
     type: object
 - name: unsubscribe_feed
   description: Unsubscribe using the subscription ID returned by list_subscriptions.

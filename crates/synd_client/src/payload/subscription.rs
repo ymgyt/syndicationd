@@ -193,17 +193,32 @@ impl TryFrom<i64> for PollingIntervalSeconds {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(try_from = "SubscribeFeedResponse")]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct SubscribeFeedPayload {
     pub url: FeedUrl,
     pub outcome: SubscribeOutcome,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+impl SubscribeFeedPayload {
+    /// Validates the flat subscription fields returned by GraphQL.
+    pub(crate) fn deserialize_graphql<'de, D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let response = SubscribeFeedResponse::deserialize(deserializer)?;
+        Self::try_from(response).map_err(D::Error::custom)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SubscribeOutcome {
     Requested {
+        #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "uuid")))]
         request_id: SubscriptionRequestId,
+        #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
         requested_at: Time,
     },
     Changed,

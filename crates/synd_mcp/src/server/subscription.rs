@@ -1,6 +1,6 @@
 use client::payload::{
     self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput, SubscribeFeedPayload,
-    SubscribeOutcome, SubscriptionId, SubscriptionSortKey, SubscriptionsRequest,
+    SubscriptionId, SubscriptionSortKey, SubscriptionsRequest,
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
@@ -36,14 +36,14 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. Returns `requested` for a new or pending request and `unchanged` for an established subscription. Fails if an existing subscription or pending request has different settings."
+        description = "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
     )]
     async fn subscribe_feed(
         &self,
         Parameters(input): Parameters<SubscribeFeedInput>,
-    ) -> Result<Json<SubscribeOutput>, ToolError> {
+    ) -> Result<Json<SubscribeFeedPayload>, ToolError> {
         let response = self.session.client().await?.subscribe_feed(input).await?;
-        Ok(Json(response.into()))
+        Ok(Json(response))
     }
 
     #[tool(
@@ -79,27 +79,6 @@ impl From<payload::Subscription> for Subscription {
             id: subscription.id,
             url: subscription.feed.url.to_string(),
             title: subscription.feed.title,
-        }
-    }
-}
-
-#[derive(Serialize, JsonSchema)]
-struct SubscribeOutput {
-    url: String,
-    disposition: String,
-}
-
-impl From<SubscribeFeedPayload> for SubscribeOutput {
-    fn from(response: SubscribeFeedPayload) -> Self {
-        let disposition = match response.outcome {
-            SubscribeOutcome::Requested { .. } => "requested".into(),
-            SubscribeOutcome::Changed => "changed".into(),
-            SubscribeOutcome::Unchanged => "unchanged".into(),
-            SubscribeOutcome::Other(value) => value,
-        };
-        Self {
-            url: response.url.to_string(),
-            disposition,
         }
     }
 }

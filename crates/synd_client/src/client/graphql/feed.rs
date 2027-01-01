@@ -51,13 +51,8 @@ struct SubscribeFeedVariables {
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SubscribeFeedData {
+    #[serde(deserialize_with = "SubscribeFeedPayload::deserialize_graphql")]
     subscribe_feed: SubscribeFeedPayload,
-}
-
-impl From<SubscribeFeedData> for SubscribeFeedPayload {
-    fn from(data: SubscribeFeedData) -> Self {
-        data.subscribe_feed
-    }
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -120,7 +115,7 @@ impl Client {
                 SubscribeFeedVariables { input },
             ))
             .await?;
-        Ok(data.into())
+        Ok(data.subscribe_feed)
     }
 
     /// Removes the specified subscription.
