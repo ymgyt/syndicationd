@@ -1,0 +1,12 @@
+fragment FeedFields on Feed {
+  id
+  url
+  type
+  title
+  updatedAt
+  publishedAt
+  authors { name uri email }
+  description
+  links { ...LinkFields }
+  generator { content uri version }
+}
