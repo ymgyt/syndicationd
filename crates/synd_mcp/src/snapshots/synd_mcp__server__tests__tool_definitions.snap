@@ -257,13 +257,69 @@ expression: "McpServer::tool_router().list_all()"
     readOnlyHint: true
     openWorldHint: false
 - name: subscribe_feed
-  description: Subscribe to a feed by URL using default settings. An existing subscription is updated to those settings.
+  description: "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. Returns `requested` for a new or pending request and `unchanged` for an established subscription. Fails if an existing subscription or pending request has different settings."
   inputSchema:
-    $schema: "https://json-schema.org/draft/2020-12/schema"
-    properties:
-      url:
-        description: RSS or Atom feed URL.
+    $defs:
+      CrawlPolicyInput:
+        additionalProperties: false
+        properties:
+          polling:
+            $ref: "#/$defs/PollingPolicyInput"
+        required:
+          - polling
+        type: object
+      FeedUrl:
+        description: The HTTP or HTTPS endpoint from which a feed is fetched.
+        format: uri
         type: string
+      Labels:
+        additionalProperties: true
+        description: User-defined labels with string keys and JSON values.
+        type: object
+      PollingIntervalSeconds:
+        format: int64
+        minimum: 1
+        type: integer
+      PollingPolicyInput:
+        oneOf:
+          - additionalProperties: false
+            properties:
+              kind:
+                const: MANUAL
+                type: string
+            required:
+              - kind
+            type: object
+          - additionalProperties: false
+            properties:
+              intervalSeconds:
+                $ref: "#/$defs/PollingIntervalSeconds"
+              kind:
+                const: INTERVAL
+                type: string
+            required:
+              - kind
+              - intervalSeconds
+            type: object
+      SubscriptionLabels:
+        $ref: "#/$defs/Labels"
+        description: Labels a subscriber assigns to a feed subscription.
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    additionalProperties: false
+    properties:
+      crawlPolicy:
+        anyOf:
+          - $ref: "#/$defs/CrawlPolicyInput"
+          - type: "null"
+        default: ~
+        description: "Omit to use the server's default crawl policy."
+      labels:
+        $ref: "#/$defs/SubscriptionLabels"
+        default: {}
+        description: Labels as a JSON object. Defaults to an empty object.
+      url:
+        $ref: "#/$defs/FeedUrl"
+        description: HTTP or HTTPS feed URL.
     required:
       - url
     type: object

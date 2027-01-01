@@ -191,7 +191,7 @@ impl Draft {
         }
         if interval.eq_ignore_ascii_case("manual") {
             return Ok(Some(CrawlPolicyInput {
-                polling: PollingPolicyInput::Manual,
+                polling: PollingPolicyInput::Manual {},
             }));
         }
         let seconds = polling_interval(interval).ok_or_else(|| {

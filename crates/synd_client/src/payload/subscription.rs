@@ -5,7 +5,8 @@ use domain::{
 };
 use feed::types::{FeedType, SubscriptionLabels, Time};
 use registry::query::{Sort, SubscriptionSortKey};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+use serde_json::Value;
 
 use super::{Connection, Pagination};
 
@@ -114,27 +115,59 @@ impl<'de> Deserialize<'de> for GraphqlFeedType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SubscribeFeedInput {
+    /// HTTP or HTTPS feed URL.
     pub url: FeedUrl,
+    /// Labels as a JSON object. Defaults to an empty object.
+    #[serde(default)]
     pub labels: SubscriptionLabels,
+    /// Omit to use the server's default crawl policy.
+    #[serde(default, deserialize_with = "deserialize_crawl_policy")]
     pub crawl_policy: Option<CrawlPolicyInput>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+fn deserialize_crawl_policy<'de, D>(deserializer: D) -> Result<Option<CrawlPolicyInput>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let Some(policy) = Option::<Value>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    // Serde also accepts positional arrays for structs and internally tagged enums.
+    if !policy.is_object() || !policy["polling"].is_object() {
+        return Err(D::Error::custom(
+            "crawlPolicy and crawlPolicy.polling must be objects",
+        ));
+    }
+    CrawlPolicyInput::deserialize(policy)
+        .map(Some)
+        .map_err(D::Error::custom)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CrawlPolicyInput {
     pub polling: PollingPolicyInput,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE", deny_unknown_fields)]
 pub enum PollingPolicyInput {
-    Manual,
-    Interval { seconds: PollingIntervalSeconds },
+    // An empty struct rejects intervalSeconds, which a unit variant would ignore.
+    Manual {},
+    Interval {
+        #[serde(rename = "intervalSeconds")]
+        seconds: PollingIntervalSeconds,
+    },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema), schemars(extend("minimum" = 1)))]
 #[serde(try_from = "i64")]
 pub struct PollingIntervalSeconds(i64);
 
@@ -158,39 +191,6 @@ impl TryFrom<i64> for PollingIntervalSeconds {
             Err(InvalidPollingInterval)
         }
     }
-}
-
-impl Serialize for PollingPolicyInput {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let wire = match self {
-            Self::Manual => PollingPolicyInputWire {
-                kind: PollingPolicyInputKind::Manual,
-                interval_seconds: None,
-            },
-            Self::Interval { seconds } => PollingPolicyInputWire {
-                kind: PollingPolicyInputKind::Interval,
-                interval_seconds: Some(seconds.get()),
-            },
-        };
-        wire.serialize(serializer)
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PollingPolicyInputWire {
-    kind: PollingPolicyInputKind,
-    interval_seconds: Option<i64>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-enum PollingPolicyInputKind {
-    Manual,
-    Interval,
 }
 
 #[derive(Debug, Clone, Deserialize)]

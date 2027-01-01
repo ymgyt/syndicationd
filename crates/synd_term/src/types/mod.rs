@@ -199,7 +199,7 @@ impl TryFrom<ExportedCrawlPolicy> for payload::CrawlPolicyInput {
     fn try_from(value: ExportedCrawlPolicy) -> Result<Self, Self::Error> {
         let polling = match value.polling.kind {
             ExportedPollingPolicyKind::Manual if value.polling.interval_seconds.is_none() => {
-                payload::PollingPolicyInput::Manual
+                payload::PollingPolicyInput::Manual {}
             }
             ExportedPollingPolicyKind::Manual => {
                 return Err(ExportedPollingPolicyError::UnexpectedInterval);

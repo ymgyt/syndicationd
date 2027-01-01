@@ -906,7 +906,7 @@ fn edit_removes_category_and_preserves_other_labels_and_manual_polling() {
     assert_eq!(
         input.crawl_policy,
         Some(CrawlPolicyInput {
-            polling: PollingPolicyInput::Manual
+            polling: PollingPolicyInput::Manual {}
         })
     );
 }

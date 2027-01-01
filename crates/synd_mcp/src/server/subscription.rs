@@ -1,10 +1,6 @@
-use client::{
-    FeedUrl, SubscriptionLabels,
-    payload::{
-        self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput,
-        SubscribeFeedPayload, SubscribeOutcome, SubscriptionId, SubscriptionSortKey,
-        SubscriptionsRequest,
-    },
+use client::payload::{
+    self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput, SubscribeFeedPayload,
+    SubscribeOutcome, SubscriptionId, SubscriptionSortKey, SubscriptionsRequest,
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
@@ -40,14 +36,13 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Subscribe to a feed by URL using default settings. An existing subscription is updated to those settings."
+        description = "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. Returns `requested` for a new or pending request and `unchanged` for an established subscription. Fails if an existing subscription or pending request has different settings."
     )]
     async fn subscribe_feed(
         &self,
-        Parameters(input): Parameters<SubscribeInput>,
+        Parameters(input): Parameters<SubscribeFeedInput>,
     ) -> Result<Json<SubscribeOutput>, ToolError> {
-        let request = SubscribeFeedInput::try_from(input)?;
-        let response = self.session.client().await?.subscribe_feed(request).await?;
+        let response = self.session.client().await?.subscribe_feed(input).await?;
         Ok(Json(response.into()))
     }
 
@@ -88,25 +83,6 @@ impl From<payload::Subscription> for Subscription {
     }
 }
 
-#[derive(Deserialize, JsonSchema)]
-struct SubscribeInput {
-    /// RSS or Atom feed URL.
-    url: String,
-}
-
-impl TryFrom<SubscribeInput> for SubscribeFeedInput {
-    type Error = ToolError;
-
-    fn try_from(input: SubscribeInput) -> Result<Self, Self::Error> {
-        Ok(Self {
-            url: FeedUrl::parse(&input.url)?,
-            labels: SubscriptionLabels::default(),
-            crawl_policy: None,
-        })
-    }
-}
-
-// Reports the outcome of a successful subscribe, including unfamiliar dispositions.
 #[derive(Serialize, JsonSchema)]
 struct SubscribeOutput {
     url: String,

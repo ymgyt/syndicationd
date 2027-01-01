@@ -1,4 +1,4 @@
-use client::{FeedUrlError, SyndApiError};
+use client::SyndApiError;
 use daemon::Error as RuntimeError;
 use html::fetch::ArticleFetchError;
 use rmcp::model::{ContentBlock, IntoContents};
@@ -9,8 +9,6 @@ use thiserror::Error;
 pub(crate) enum ToolError {
     #[error(transparent)]
     FetchEntryBody(#[from] ArticleFetchError),
-    #[error(transparent)]
-    InvalidFeedUrl(#[from] FeedUrlError),
     #[error(transparent)]
     Api(#[from] SyndApiError),
     #[error("MCP session is closed")]
