@@ -5,8 +5,9 @@ use synd_client::{
     FeedUrl, SubscriptionLabels,
     payload::{
         ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
-        SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed, SubscriptionPayload,
-        SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
+        SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed, SubscriptionId,
+        SubscriptionPayload, SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition,
+        UnsubscribeFeedPayload,
     },
 };
 
@@ -71,6 +72,8 @@ impl McpServer {
 
 #[derive(Serialize, JsonSchema)]
 struct Subscription {
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    id: SubscriptionId,
     url: String,
     title: Option<String>,
 }
@@ -78,6 +81,7 @@ struct Subscription {
 impl From<SubscribedFeed> for Subscription {
     fn from(subscription: SubscribedFeed) -> Self {
         Self {
+            id: subscription.id,
             url: subscription.feed.url.to_string(),
             title: subscription.feed.title,
         }

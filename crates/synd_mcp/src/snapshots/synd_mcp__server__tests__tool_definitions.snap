@@ -54,6 +54,9 @@ expression: "McpServer::tool_router().list_all()"
     $defs:
       Subscription:
         properties:
+          id:
+            format: uuid
+            type: string
           title:
             type:
               - string
@@ -61,6 +64,7 @@ expression: "McpServer::tool_router().list_all()"
           url:
             type: string
         required:
+          - id
           - url
           - title
         type: object
