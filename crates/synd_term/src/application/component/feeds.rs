@@ -165,22 +165,19 @@ impl Component<Components> for FeedsComponent {
                     .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
             Event::Feeds(FeedsEvent::Push {
-                event: client::Event::CrawlJobQueued { feed_url },
-            }) => self.subscription.mark_crawl_queued(feed_url),
+                event: client::Event::CrawlJobQueued(event),
+            }) => self.subscription.mark_crawl_queued(&event.feed_url),
             Event::Feeds(FeedsEvent::Push {
-                event: client::Event::SubscriptionStateChanged(change),
-            }) => match change.state {
-                payload::SubscriptionState::Subscribed { request_id, .. } => {
-                    effects.operation(Operation::GetSubscription {
-                        request_id,
-                        subscription_id: change.subscription_id,
-                    });
-                }
-                payload::SubscriptionState::Unsubscribed => {
-                    self.subscription
-                        .remove_subscription(change.subscription_id);
-                }
-            },
+                event: client::Event::Subscribed(event),
+            }) => {
+                effects.operation(Operation::GetSubscription {
+                    request_id: event.request_id,
+                    subscription_id: event.subscription_id,
+                });
+            }
+            Event::Feeds(FeedsEvent::Push {
+                event: client::Event::Unsubscribed(event),
+            }) => self.subscription.remove_subscription(event.subscription_id),
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);
             }
