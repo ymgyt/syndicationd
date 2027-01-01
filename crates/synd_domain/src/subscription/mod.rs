@@ -34,6 +34,8 @@ pub struct SubscriptionAttrs {
 
 /// Crawl settings for a subscription.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct CrawlPolicy {
     pub polling: PollingPolicy,
 }
@@ -46,6 +48,8 @@ impl CrawlPolicy {
 
 /// How often the subscribed feed is polled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(tag = "kind", content = "interval", deny_unknown_fields)]
 pub enum PollingPolicy {
     Never,
     Every(Duration),
