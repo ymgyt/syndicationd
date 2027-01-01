@@ -88,8 +88,7 @@ impl Client {
                 GET_SUBSCRIPTION_QUERY,
                 GetSubscriptionVariables { subscription_id },
             ))
-            .await?
-            .require_complete()?;
+            .await?;
         Ok(data.output.subscription)
     }
 
@@ -100,8 +99,7 @@ impl Client {
     ) -> Result<SubscriptionPayload, SyndApiError> {
         let data: SubscriptionQueryData<SubscriptionPayload> = self
             .execute_graphql(&GraphqlRequest::new(LIST_SUBSCRIPTIONS_QUERY, request))
-            .await?
-            .require_complete()?;
+            .await?;
         Ok(data.output)
     }
 
@@ -115,8 +113,7 @@ impl Client {
                 SUBSCRIBE_FEED_MUTATION,
                 SubscribeFeedVariables { input },
             ))
-            .await?
-            .require_complete()?;
+            .await?;
         Ok(data.into())
     }
 
@@ -132,8 +129,7 @@ impl Client {
                     input: UnsubscribeFeedInput { url },
                 },
             ))
-            .await?
-            .require_complete()?;
+            .await?;
         Ok(data.into())
     }
 }

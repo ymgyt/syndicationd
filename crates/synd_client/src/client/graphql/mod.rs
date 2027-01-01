@@ -1,5 +1,3 @@
-use std::fmt::Debug;
-
 use graphql_client::Response;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::value::RawValue;
@@ -38,60 +36,27 @@ impl<V> GraphqlRequest<V> {
     }
 }
 
-pub(super) enum GraphqlOutcome<T> {
-    Complete(T),
-    Partial {
-        data: T,
-        errors: Vec<graphql_client::Error>,
-    },
-    Rejected {
-        errors: Vec<graphql_client::Error>,
-    },
-    Empty,
-}
-
-impl<T> GraphqlOutcome<T> {
-    pub(super) fn require_complete(self) -> Result<T, SyndApiError> {
-        match self {
-            Self::Complete(data) => Ok(data),
-            Self::Partial { errors, .. } | Self::Rejected { errors } => {
-                Err(SyndApiError::Graphql { errors })
-            }
-            Self::Empty => Err(SyndApiError::UnexpectedResponse {
-                context: "response does not contain data and errors",
-            }),
-        }
+fn decode_response<T: DeserializeOwned>(
+    response: Response<Box<RawValue>>,
+) -> Result<T, SyndApiError> {
+    let errors = response.errors.unwrap_or_default();
+    if !errors.is_empty() {
+        return Err(SyndApiError::Graphql { errors });
     }
-}
-
-impl<T: DeserializeOwned> TryFrom<Response<Box<RawValue>>> for GraphqlOutcome<T> {
-    type Error = SyndApiError;
-
-    fn try_from(response: Response<Box<RawValue>>) -> Result<Self, Self::Error> {
-        let errors = response.errors.unwrap_or_default();
-        // A resolver error can leave null fields inside data that the operation requires.
-        let data = response
-            .data
-            .map(|raw| serde_json::from_str(raw.get()))
-            .transpose();
-        match (data, errors.is_empty()) {
-            (Ok(Some(data)), true) => Ok(Self::Complete(data)),
-            (Ok(Some(data)), false) => Ok(Self::Partial { data, errors }),
-            (Ok(None) | Err(_), false) => Ok(Self::Rejected { errors }),
-            (Ok(None), true) => Ok(Self::Empty),
-            (Err(error), true) => Err(SyndApiError::Json(error)),
-        }
-    }
+    let data = response.data.ok_or(SyndApiError::UnexpectedResponse {
+        context: "response does not contain data and errors",
+    })?;
+    Ok(serde_json::from_str(data.get())?)
 }
 
 impl Client {
     pub(super) async fn execute_graphql<Variables, ResponseData>(
         &self,
         request: &GraphqlRequest<Variables>,
-    ) -> Result<GraphqlOutcome<ResponseData>, SyndApiError>
+    ) -> Result<ResponseData, SyndApiError>
     where
-        Variables: Serialize + Debug,
-        ResponseData: DeserializeOwned + Debug,
+        Variables: Serialize,
+        ResponseData: DeserializeOwned,
     {
         let mut request = self
             .client
@@ -119,33 +84,27 @@ impl Client {
             .await
             .map_err(SyndApiError::DecodeResponse)?;
 
-        response.try_into()
+        decode_response(response)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use graphql_client::Response;
-    use serde::Deserialize;
 
-    use super::{GraphqlOutcome, SyndApiError};
-
-    #[derive(Deserialize)]
-    struct Data {
-        count: u32,
-    }
+    use super::{SyndApiError, decode_response};
 
     #[test]
-    fn partial_response_preserves_usable_data_and_errors() {
+    fn partial_response_returns_graphql_errors() {
         let response = serde_json::from_str::<Response<_>>(
             r#"{"data":{"count":7},"errors":[{"message":"field failed"}]}"#,
         )
         .unwrap();
-        let outcome = GraphqlOutcome::<Data>::try_from(response).unwrap();
         assert!(matches!(
-            outcome,
-            GraphqlOutcome::Partial { data: Data { count: 7 }, errors }
-                if errors[0].message == "field failed"
+            decode_response::<HashMap<String, u32>>(response),
+            Err(SyndApiError::Graphql { errors }) if errors[0].message == "field failed"
         ));
     }
 
@@ -153,7 +112,7 @@ mod tests {
     fn malformed_data_without_graphql_errors_is_a_decode_error() {
         let response = serde_json::from_str::<Response<_>>(r#"{"data":{"count":null}}"#).unwrap();
         assert!(matches!(
-            GraphqlOutcome::<Data>::try_from(response),
+            decode_response::<HashMap<String, u32>>(response),
             Err(SyndApiError::Json(_))
         ));
     }
