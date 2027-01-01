@@ -130,73 +130,27 @@ pub struct SubscribeFeedInput {
     /// Labels as a JSON object. Defaults to an empty object.
     #[serde(default)]
     pub labels: Labels,
-    /// Omit to use the server's default crawl policy.
+    /// Omit to use the server's default crawl policy. Every requires positive whole seconds (secs >= 1, nanos = 0).
     #[serde(default, deserialize_with = "deserialize_crawl_policy")]
-    pub crawl_policy: Option<CrawlPolicyInput>,
+    pub crawl_policy: Option<CrawlPolicy>,
 }
 
-fn deserialize_crawl_policy<'de, D>(deserializer: D) -> Result<Option<CrawlPolicyInput>, D::Error>
+fn deserialize_crawl_policy<'de, D>(deserializer: D) -> Result<Option<CrawlPolicy>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let Some(policy) = Option::<Value>::deserialize(deserializer)? else {
         return Ok(None);
     };
-    // Serde also accepts positional arrays for structs and internally tagged enums.
+    // Serde also accepts positional arrays for structs and adjacently tagged enums.
     if !policy.is_object() || !policy["polling"].is_object() {
         return Err(D::Error::custom(
             "crawlPolicy and crawlPolicy.polling must be objects",
         ));
     }
-    CrawlPolicyInput::deserialize(policy)
+    CrawlPolicy::deserialize(policy)
         .map(Some)
         .map_err(D::Error::custom)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CrawlPolicyInput {
-    pub polling: PollingPolicyInput,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-#[serde(tag = "kind", rename_all = "SCREAMING_SNAKE_CASE", deny_unknown_fields)]
-pub enum PollingPolicyInput {
-    // An empty struct rejects intervalSeconds, which a unit variant would ignore.
-    Manual {},
-    Interval {
-        #[serde(rename = "intervalSeconds")]
-        seconds: PollingIntervalSeconds,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema), schemars(extend("minimum" = 1)))]
-#[serde(try_from = "i64")]
-pub struct PollingIntervalSeconds(i64);
-
-impl PollingIntervalSeconds {
-    pub fn get(self) -> i64 {
-        self.0
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("polling interval must be greater than zero")]
-pub struct InvalidPollingInterval;
-
-impl TryFrom<i64> for PollingIntervalSeconds {
-    type Error = InvalidPollingInterval;
-
-    fn try_from(seconds: i64) -> Result<Self, Self::Error> {
-        if seconds > 0 {
-            Ok(Self(seconds))
-        } else {
-            Err(InvalidPollingInterval)
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

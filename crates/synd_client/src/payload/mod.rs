@@ -16,8 +16,7 @@ pub use event::TimelineChangeEvent;
 pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
-    CrawlPolicyInput, FeedDetails, GraphqlFeedType, InvalidPollingInterval, PollingIntervalSeconds,
-    PollingPolicyInput, SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome,
+    FeedDetails, GraphqlFeedType, SubscribeFeedInput, SubscribeFeedPayload, SubscribeOutcome,
     SubscriptionConnection, SubscriptionPayload, SubscriptionsRequest, UnsubscribeDisposition,
     UnsubscribeFeedPayload, UnsupportedFeedType,
 };

@@ -290,13 +290,28 @@ expression: "McpServer::tool_router().list_all()"
   description: "Request a feed subscription. Omit labels for an empty set and crawlPolicy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
   inputSchema:
     $defs:
-      CrawlPolicyInput:
+      CrawlPolicy:
         additionalProperties: false
+        description: Crawl settings for a subscription.
         properties:
           polling:
-            $ref: "#/$defs/PollingPolicyInput"
+            $ref: "#/$defs/PollingPolicy"
         required:
           - polling
+        type: object
+      Duration:
+        properties:
+          nanos:
+            format: uint32
+            minimum: 0
+            type: integer
+          secs:
+            format: uint64
+            minimum: 0
+            type: integer
+        required:
+          - secs
+          - nanos
         type: object
       FeedUrl:
         description: The HTTP or HTTPS endpoint from which a feed is fetched.
@@ -306,40 +321,37 @@ expression: "McpServer::tool_router().list_all()"
         additionalProperties: true
         description: User-defined labels with string keys and JSON values.
         type: object
-      PollingIntervalSeconds:
-        format: int64
-        minimum: 1
-        type: integer
-      PollingPolicyInput:
+      PollingPolicy:
+        description: How often the subscribed feed is polled.
         oneOf:
           - additionalProperties: false
             properties:
               kind:
-                const: MANUAL
+                const: Never
                 type: string
             required:
               - kind
             type: object
           - additionalProperties: false
             properties:
-              intervalSeconds:
-                $ref: "#/$defs/PollingIntervalSeconds"
+              interval:
+                $ref: "#/$defs/Duration"
               kind:
-                const: INTERVAL
+                const: Every
                 type: string
             required:
               - kind
-              - intervalSeconds
+              - interval
             type: object
     $schema: "https://json-schema.org/draft/2020-12/schema"
     additionalProperties: false
     properties:
       crawlPolicy:
         anyOf:
-          - $ref: "#/$defs/CrawlPolicyInput"
+          - $ref: "#/$defs/CrawlPolicy"
           - type: "null"
         default: ~
-        description: "Omit to use the server's default crawl policy."
+        description: "Omit to use the server's default crawl policy. Every requires positive whole seconds (secs >= 1, nanos = 0)."
       labels:
         $ref: "#/$defs/Labels"
         default: {}
