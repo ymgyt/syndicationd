@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn crawl_target_uses_the_subscription_interval() {
         let policy = CrawlPolicy {
-            polling: PollingPolicy::Every(Duration::from_mins(10).try_into().unwrap()),
+            polling: PollingPolicy::Every(Duration::from_mins(10)),
         };
         let target = CrawlTarget::from_policy(feed_url(), Some(policy));
         assert_eq!(

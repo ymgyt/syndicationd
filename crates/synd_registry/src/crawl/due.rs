@@ -104,7 +104,6 @@ impl CrawlDueInput {
             });
         };
 
-        let interval = Duration::from(interval);
         let finished_at = state.last.finished_at;
         let (next, reason) = if state.last.is_normal() {
             let next = finished_at.checked_add(interval).unwrap_or(Timestamp::MAX);
@@ -157,7 +156,7 @@ mod tests {
     }
 
     fn interval_policy(duration: Duration) -> PollingPolicy {
-        PollingPolicy::Every(duration.try_into().unwrap())
+        PollingPolicy::Every(duration)
     }
 
     fn input(polling: PollingPolicy, state: Option<CrawlState>) -> CrawlDueInput {

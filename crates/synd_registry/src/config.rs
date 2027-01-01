@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use domain::subscription::{CrawlPolicy, PollingInterval, PollingPolicy};
+use domain::subscription::{CrawlPolicy, PollingPolicy};
 use feed::feed::DEFAULT_POLLING_INTERVAL;
 
 use crate::crawl::worker::CrawlWorkerPoolConfig;
@@ -67,10 +67,7 @@ impl Default for FeedRegistryConfig {
     fn default() -> Self {
         Self {
             default_crawl_policy: CrawlPolicy {
-                polling: PollingPolicy::Every(
-                    PollingInterval::try_from(DEFAULT_POLLING_INTERVAL)
-                        .expect("default polling interval is non-zero"),
-                ),
+                polling: PollingPolicy::Every(DEFAULT_POLLING_INTERVAL),
             },
             event_wake_channel_capacity: 1024,
             workers: FeedRegistryWorkerConfig::default(),
