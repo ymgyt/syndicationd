@@ -4,7 +4,6 @@ mod subscription;
 mod timeline;
 
 pub use domain::{
-    event::{SubscriptionState, SubscriptionStateChanged},
     feed::{
         Link, LinkTarget,
         entry::{Category as EntryCategory, EntryId},
