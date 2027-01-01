@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use synd_domain::{
     feed::{FeedUrl, Generator, Person, entry::Content},
-    subscription::SubscriptionId,
+    subscription::{SubscriptionId, SubscriptionRequestId},
 };
 use synd_feed::types::{FeedType, SubscriptionLabels, Time};
 use synd_registry::query::{Sort, SubscriptionSortKey};
@@ -236,7 +236,10 @@ pub struct SubscribeFeedPayload {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
-    Requested { requested_at: Time },
+    Requested {
+        request_id: SubscriptionRequestId,
+        requested_at: Time,
+    },
     Changed,
     Unchanged,
     Other(String),
@@ -248,6 +251,7 @@ struct SubscribeFeedResponse {
     status: ResponseStatus,
     url: FeedUrl,
     disposition: String,
+    request_id: Option<SubscriptionRequestId>,
     requested_at: Option<Time>,
 }
 
@@ -257,6 +261,9 @@ impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {
     fn try_from(response: SubscribeFeedResponse) -> Result<Self, Self::Error> {
         let outcome = match response.disposition.as_str() {
             "REQUESTED" => SubscribeOutcome::Requested {
+                request_id: response
+                    .request_id
+                    .ok_or("missing requestId for REQUESTED")?,
                 requested_at: response
                     .requested_at
                     .ok_or("missing requestedAt for REQUESTED")?,
