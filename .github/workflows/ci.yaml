@@ -19,7 +19,7 @@ jobs:
         with:
           name: syndicationd
           authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
-      - run: nix develop .#ci --accept-flake-config --command just check
+      - run: nix flake check --accept-flake-config --print-build-logs
   coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 20
