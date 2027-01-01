@@ -7,7 +7,7 @@ use domain::{
         SubscriptionId, SubscriptionRequestId,
     },
 };
-use feed::types::{FeedType, SubscriptionLabels, Time};
+use feed::types::{FeedType, Time};
 use registry::query::{Sort, SubscriptionSortKey};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::Value;
@@ -142,7 +142,7 @@ pub struct SubscribeFeedInput {
     pub url: FeedUrl,
     /// Labels as a JSON object. Defaults to an empty object.
     #[serde(default)]
-    pub labels: SubscriptionLabels,
+    pub labels: Labels,
     /// Omit to use the server's default crawl policy.
     #[serde(default, deserialize_with = "deserialize_crawl_policy")]
     pub crawl_policy: Option<CrawlPolicyInput>,

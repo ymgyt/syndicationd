@@ -331,9 +331,6 @@ expression: "McpServer::tool_router().list_all()"
               - kind
               - intervalSeconds
             type: object
-      SubscriptionLabels:
-        $ref: "#/$defs/Labels"
-        description: Labels a subscriber assigns to a feed subscription.
     $schema: "https://json-schema.org/draft/2020-12/schema"
     additionalProperties: false
     properties:
@@ -344,7 +341,7 @@ expression: "McpServer::tool_router().list_all()"
         default: ~
         description: "Omit to use the server's default crawl policy."
       labels:
-        $ref: "#/$defs/SubscriptionLabels"
+        $ref: "#/$defs/Labels"
         default: {}
         description: Labels as a JSON object. Defaults to an empty object.
       url:
