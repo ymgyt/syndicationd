@@ -1,6 +1,6 @@
-use async_graphql::{Context, ID, Object, Result, SimpleObject, Subscription, Union};
+use async_graphql::{Context, ID, Object, Result, Subscription, Union};
 use domain::{
-    event::{self, CrawlJobQueued, TimelineChanged},
+    event::{self, CrawlJobQueued, Subscribed, TimelineChanged, Unsubscribed},
     feed::FeedUrl,
 };
 use futures_util::{Stream, StreamExt as _, stream};
@@ -16,8 +16,8 @@ pub(crate) struct SubscriptionRoot;
 enum Event {
     EventsReady(Gql<EventsReady>),
     TimelineChanged(Gql<TimelineChanged>),
-    Subscribed(Subscribed),
-    Unsubscribed(Unsubscribed),
+    Subscribed(Gql<Subscribed>),
+    Unsubscribed(Gql<Unsubscribed>),
     CrawlJobQueued(Gql<CrawlJobQueued>),
 }
 
@@ -25,52 +25,41 @@ impl From<event::Event> for Event {
     fn from(event: event::Event) -> Self {
         match event {
             event::Event::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
-            event::Event::SubscriptionStateChanged(event) => event.into(),
+            event::Event::Subscribed(event) => Self::Subscribed(Gql(event)),
+            event::Event::Unsubscribed(event) => Self::Unsubscribed(Gql(event)),
             event::Event::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
         }
     }
 }
 
-impl From<event::SubscriptionStateChanged> for Event {
-    fn from(event: event::SubscriptionStateChanged) -> Self {
-        let subscription_id = ID(event.subscription_id.to_string());
-        let feed_id = ID(event.feed_id.to_string());
-        match event.state {
-            event::SubscriptionState::Subscribed {
-                request_id,
-                subscribed_at,
-            } => Self::Subscribed(Subscribed {
-                subscription_id,
-                feed_id,
-                request_id: ID(request_id.to_string()),
-                subscribed_at: Gql(subscribed_at),
-            }),
-            event::SubscriptionState::Unsubscribed => Self::Unsubscribed(Unsubscribed {
-                subscription_id,
-                feed_id,
-            }),
-        }
+#[Object(name = "Subscribed", rename_fields = "snake_case")]
+impl Gql<Subscribed> {
+    async fn subscription_id(&self) -> ID {
+        ID(self.0.subscription_id.to_string())
+    }
+
+    async fn feed_id(&self) -> ID {
+        ID(self.0.feed_id.to_string())
+    }
+
+    async fn request_id(&self) -> ID {
+        ID(self.0.request_id.to_string())
+    }
+
+    async fn subscribed_at(&self) -> Gql<Timestamp> {
+        Gql(self.0.subscribed_at)
     }
 }
 
-#[derive(SimpleObject)]
-#[graphql(rename_fields = "snake_case")]
-struct Unsubscribed {
-    subscription_id: ID,
-    feed_id: ID,
-}
+#[Object(name = "Unsubscribed", rename_fields = "snake_case")]
+impl Gql<Unsubscribed> {
+    async fn subscription_id(&self) -> ID {
+        ID(self.0.subscription_id.to_string())
+    }
 
-#[derive(SimpleObject)]
-#[graphql(rename_fields = "snake_case")]
-struct Subscribed {
-    subscription_id: ID,
-    feed_id: ID,
-    request_id: ID,
-    #[expect(
-        clippy::struct_field_names,
-        reason = "Keep the GraphQL field subscribed_at"
-    )]
-    subscribed_at: Gql<Timestamp>,
+    async fn feed_id(&self) -> ID {
+        ID(self.0.feed_id.to_string())
+    }
 }
 
 /// A crawl was queued for this URL. All subscribers receive this event.
