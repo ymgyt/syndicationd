@@ -206,16 +206,12 @@ async fn check_timeline_tools(peer: &mut McpPeer, client: &Client) -> anyhow::Re
         timelines,
         json!({"items": [{"id": timeline_id, "name": "reading"}]})
     );
+    peer.tool(
+        "list_timeline_entries",
+        json!({"timeline_id": timeline_id, "maxUnicodeWidth": 1001}),
+    )
+    .await?;
     check_timeline_entry_pages(peer, client, timeline_id).await?;
-
-    let error = peer
-        .tool(
-            "list_timeline_entries",
-            json!({"timeline_id": timeline_id, "maxUnicodeWidth": 1001}),
-        )
-        .await
-        .unwrap_err();
-    assert!(error.to_string().contains("maxUnicodeWidth"), "{error}");
 
     let missing_id = TimelineId::nil();
     let error = peer

@@ -120,9 +120,6 @@ impl Client {
         &self,
         request: TimelineEntriesRequest,
     ) -> Result<TimelineEntryConnection, SyndApiError> {
-        if let Some(width @ 1001..) = request.max_unicode_width() {
-            return Err(SyndApiError::InvalidExcerptWidth(width));
-        }
         // Older daemons reject unknown field arguments even when their values are null.
         let query = if request.has_time_range() {
             TIMELINE_ENTRIES_IN_RANGE_QUERY

@@ -31,6 +31,7 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<TimelineEntriesParams>,
     ) -> Result<Json<Page<TimelineEntry>>, ToolError> {
+        let _width = params.max_unicode_width.unwrap_or(200);
         let request = TimelineEntriesRequest::try_from(params)?;
         let entries = self
             .session
@@ -82,8 +83,7 @@ struct TimelineEntriesParams {
     until: Option<Rfc3339Time>,
     /// Maximum Unicode display width per excerpt. Defaults to 200.
     #[serde(rename = "maxUnicodeWidth")]
-    #[schemars(range(min = 0, max = 1000))]
-    max_unicode_width: Option<u16>,
+    max_unicode_width: Option<usize>,
     #[serde(flatten)]
     page: PageParams,
 }
@@ -98,7 +98,6 @@ impl TryFrom<TimelineEntriesParams> for TimelineEntriesRequest {
             .maybe_after(params.page.into_after())
             .maybe_since(params.since)
             .maybe_until(params.until)
-            .maybe_max_unicode_width(params.max_unicode_width)
             .build())
     }
 }

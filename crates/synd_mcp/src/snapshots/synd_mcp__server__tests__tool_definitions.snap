@@ -106,8 +106,7 @@ expression: "McpServer::tool_router().list_all()"
           - "null"
       maxUnicodeWidth:
         description: Maximum Unicode display width per excerpt. Defaults to 200.
-        format: uint16
-        maximum: 1000
+        format: uint
         minimum: 0
         type:
           - integer

@@ -44,9 +44,6 @@ pub struct TimelineEntriesRequest {
     /// Include entries whose order time is before this instant.
     #[serde(skip_serializing_if = "Option::is_none")]
     until: Option<Time>,
-    /// Maximum Unicode display width per excerpt. Omit to use the server default.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    max_unicode_width: Option<u16>,
 }
 
 impl TimelineEntriesRequest {
@@ -64,10 +61,6 @@ impl TimelineEntriesRequest {
 
     pub(crate) fn has_time_range(&self) -> bool {
         self.since.is_some() || self.until.is_some()
-    }
-
-    pub fn max_unicode_width(&self) -> Option<u16> {
-        self.max_unicode_width
     }
 }
 
