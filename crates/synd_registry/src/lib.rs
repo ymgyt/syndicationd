@@ -18,7 +18,7 @@ pub mod timeline;
 
 pub use command::{
     CreateTimelineCommand, CreateTimelineOutput, RequestCrawlCommand, RequestCrawlOutput,
-    SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
+    SubscribeCommand, SubscribeOutput, UnsubscribeCommand, UnsubscribeOutput,
     UpdateTimelineCommand,
 };
 pub use config::{CrawlDispatchConfig, FeedRegistryConfig, FeedRegistryWorkerConfig};

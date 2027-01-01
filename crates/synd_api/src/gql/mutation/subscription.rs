@@ -5,7 +5,7 @@ use domain::{
     subscription::{CrawlPolicy, PollingPolicy},
 };
 use jiff::Timestamp;
-use registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
+use registry::{SubscribeOutcome, SubscribeOutput, UnsubscribeOutput};
 
 use crate::gql::{adaptor::Gql, error::invalid_input};
 
@@ -39,7 +39,7 @@ impl SubscribeInput {
 }
 
 #[Object(name = "SubscribeOutput", rename_fields = "snake_case")]
-impl Gql<SubscribeFeedOutput> {
+impl Gql<SubscribeOutput> {
     async fn url(&self) -> Gql<FeedUrl> {
         Gql(self.0.feed_url.clone())
     }
@@ -81,7 +81,7 @@ pub(super) struct UnsubscribeInput {
 }
 
 #[Object(name = "UnsubscribeOutput", rename_fields = "snake_case")]
-impl Gql<UnsubscribeFeedOutput> {
+impl Gql<UnsubscribeOutput> {
     async fn subscription_id(&self) -> ID {
         ID(self.0.subscription_id.to_string())
     }

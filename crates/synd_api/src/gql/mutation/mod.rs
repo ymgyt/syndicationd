@@ -1,8 +1,8 @@
 use async_graphql::{Context, ID, InputObject, Object};
 use domain::timeline::TimelineName;
 use registry::{
-    CreateTimelineCommand, CreateTimelineOutput, SubscribeCommand, SubscribeFeedOutput,
-    UnsubscribeFeedCommand, UnsubscribeFeedOutput,
+    CreateTimelineCommand, CreateTimelineOutput, SubscribeCommand, SubscribeOutput,
+    UnsubscribeCommand, UnsubscribeOutput,
 };
 
 use crate::gql::{adaptor::Gql, error::registry_error, registry, scalar::parse_subscription_id};
@@ -47,7 +47,7 @@ impl MutationRoot {
         &self,
         cx: &Context<'_>,
         input: SubscribeInput,
-    ) -> async_graphql::Result<Gql<SubscribeFeedOutput>> {
+    ) -> async_graphql::Result<Gql<SubscribeOutput>> {
         let crawl_policy = input.crawl_policy()?;
         let out = registry(cx)
             .subscribe(SubscribeCommand {
@@ -65,9 +65,9 @@ impl MutationRoot {
         &self,
         cx: &Context<'_>,
         input: UnsubscribeInput,
-    ) -> async_graphql::Result<Gql<UnsubscribeFeedOutput>> {
+    ) -> async_graphql::Result<Gql<UnsubscribeOutput>> {
         let out = registry(cx)
-            .unsubscribe(UnsubscribeFeedCommand {
+            .unsubscribe(UnsubscribeCommand {
                 subscription_id: parse_subscription_id(&input.subscription_id)?,
             })
             .await

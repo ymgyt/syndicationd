@@ -9,9 +9,7 @@ use stdx::time::Clock;
 use super::{SubscribeOutcome, SubscriptionReject, SubscriptionRequest};
 use crate::{
     FeedRegistryError,
-    command::{
-        SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
-    },
+    command::{SubscribeCommand, SubscribeOutput, UnsubscribeCommand, UnsubscribeOutput},
     handler::{CommandHandler, HandledCommand},
     journal::RecordedEvents,
     sqlite::Db,
@@ -36,7 +34,7 @@ impl SubscriptionHandler {
 }
 
 impl CommandHandler<SubscribeCommand> for SubscriptionHandler {
-    type Output = SubscribeFeedOutput;
+    type Output = SubscribeOutput;
     type Error = FeedRegistryError;
 
     async fn handle(
@@ -74,19 +72,19 @@ impl CommandHandler<SubscribeCommand> for SubscriptionHandler {
             })
             .await?;
         Ok(HandledCommand {
-            output: SubscribeFeedOutput { feed_url, outcome },
+            output: SubscribeOutput { feed_url, outcome },
             recorded_events,
         })
     }
 }
 
-impl CommandHandler<UnsubscribeFeedCommand> for SubscriptionHandler {
-    type Output = UnsubscribeFeedOutput;
+impl CommandHandler<UnsubscribeCommand> for SubscriptionHandler {
+    type Output = UnsubscribeOutput;
     type Error = FeedRegistryError;
 
     async fn handle(
         &self,
-        command: UnsubscribeFeedCommand,
+        command: UnsubscribeCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
         let subscription_id = command.subscription_id;
         let recorded_events = self
@@ -101,7 +99,7 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubscriptionHandler {
             })
             .await?;
         Ok(HandledCommand {
-            output: UnsubscribeFeedOutput { subscription_id },
+            output: UnsubscribeOutput { subscription_id },
             recorded_events,
         })
     }

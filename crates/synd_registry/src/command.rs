@@ -38,20 +38,20 @@ pub struct SubscribeCommand {
 
 /// Result returned after handling a subscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SubscribeFeedOutput {
+pub struct SubscribeOutput {
     pub feed_url: FeedUrl,
     pub outcome: SubscribeOutcome,
 }
 
 /// Request to end an established subscription.
 #[derive(Debug, Clone)]
-pub struct UnsubscribeFeedCommand {
+pub struct UnsubscribeCommand {
     pub subscription_id: SubscriptionId,
 }
 
 /// Result returned after handling an unsubscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnsubscribeFeedOutput {
+pub struct UnsubscribeOutput {
     pub subscription_id: SubscriptionId,
 }
 

@@ -13,8 +13,8 @@ use crate::{
     cel::CelCompiler,
     command::{
         CreateTimelineCommand, CreateTimelineOutput, DeleteTimelineCommand, RequestCrawlCommand,
-        RequestCrawlOutput, SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand,
-        UnsubscribeFeedOutput, UpdateTimelineCommand,
+        RequestCrawlOutput, SubscribeCommand, SubscribeOutput, UnsubscribeCommand,
+        UnsubscribeOutput, UpdateTimelineCommand,
     },
     config::FeedRegistryConfig,
     crawl::{
@@ -121,7 +121,7 @@ impl FeedRegistry {
     pub async fn subscribe(
         &self,
         command: SubscribeCommand,
-    ) -> Result<SubscribeFeedOutput, FeedRegistryError> {
+    ) -> Result<SubscribeOutput, FeedRegistryError> {
         let handled = self.handlers.subscriptions.handle(command).await?;
         self.event_dispatch
             .wake_publisher
@@ -131,8 +131,8 @@ impl FeedRegistry {
 
     pub async fn unsubscribe(
         &self,
-        command: UnsubscribeFeedCommand,
-    ) -> Result<UnsubscribeFeedOutput, FeedRegistryError> {
+        command: UnsubscribeCommand,
+    ) -> Result<UnsubscribeOutput, FeedRegistryError> {
         let handled = self.handlers.subscriptions.handle(command).await?;
         self.event_dispatch
             .wake_publisher
