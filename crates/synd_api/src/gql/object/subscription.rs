@@ -6,23 +6,12 @@ use async_graphql::{
 use domain::{
     feed::Feed,
     labels::Labels,
-    subscription::{CrawlPolicy, PollingPolicy, Subscription},
+    subscription::{CrawlPolicy, Subscription},
 };
 use feed::types::Time;
 use registry::query::{SubscriptionCursor, Subscriptions};
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
-
-#[Object(name = "CrawlPolicy")]
-impl Gql<CrawlPolicy> {
-    /// Seconds between scheduled crawls, or null when polling is disabled.
-    async fn interval_seconds(&self) -> Option<i64> {
-        match self.0.polling {
-            PollingPolicy::Never => None,
-            PollingPolicy::Every(interval) => Some(interval.seconds()),
-        }
-    }
-}
 
 #[Object(name = "Subscription")]
 impl Gql<Subscription> {
@@ -38,8 +27,8 @@ impl Gql<Subscription> {
         Json(&self.0.attrs.labels)
     }
 
-    async fn crawl_policy(&self) -> Gql<CrawlPolicy> {
-        Gql(self.0.attrs.crawl_policy)
+    async fn crawl_policy(&self) -> Json<&CrawlPolicy> {
+        Json(&self.0.attrs.crawl_policy)
     }
 
     async fn feed(&self, cx: &Context<'_>) -> Result<Gql<Feed>> {

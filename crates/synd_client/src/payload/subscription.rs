@@ -3,8 +3,7 @@ use domain::{
     feed::{FeedId, FeedUrl, Generator, Link, Person},
     labels::Labels,
     subscription::{
-        CrawlPolicy, PollingInterval, PollingPolicy, Subscription, SubscriptionAttrs,
-        SubscriptionId, SubscriptionRequestId,
+        CrawlPolicy, Subscription, SubscriptionAttrs, SubscriptionId, SubscriptionRequestId,
     },
 };
 use feed::types::{FeedType, Time};
@@ -39,30 +38,18 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
             id: SubscriptionId,
             subscribed_at: Time,
             labels: Labels,
-            crawl_policy: CrawlPolicyFields,
+            crawl_policy: CrawlPolicy,
             feed: FeedDetails,
         }
 
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct CrawlPolicyFields {
-            interval_seconds: Option<i64>,
-        }
-
         let fields = Fields::deserialize(deserializer)?;
-        let polling = match fields.crawl_policy.interval_seconds {
-            None => PollingPolicy::Never,
-            Some(seconds) => {
-                PollingPolicy::Every(PollingInterval::try_from(seconds).map_err(D::Error::custom)?)
-            }
-        };
         Ok(Self {
             subscription: Subscription {
                 id: fields.id,
                 subscribed_at: fields.subscribed_at,
                 attrs: SubscriptionAttrs {
                     labels: fields.labels,
-                    crawl_policy: CrawlPolicy { polling },
+                    crawl_policy: fields.crawl_policy,
                 },
                 feed_id: fields.feed.id,
             },
