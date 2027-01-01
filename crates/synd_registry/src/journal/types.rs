@@ -130,7 +130,6 @@ impl EventInterests {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscribedEvent {
     pub request_id: SubscriptionRequestId,
-    pub feed_url: FeedUrl,
     pub subscription_id: SubscriptionId,
     pub feed_id: FeedId,
     pub subscribed_at: Timestamp,

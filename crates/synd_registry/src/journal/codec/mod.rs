@@ -59,7 +59,7 @@ mod tests {
     use super::*;
     use crate::journal::SubscribedEvent;
     use jiff::Timestamp;
-    use synd_domain::{SubscriptionId, feed::FeedUrl, subscription::SubscriptionRequestId};
+    use synd_domain::{SubscriptionId, subscription::SubscriptionRequestId};
 
     #[test]
     fn decodes_timelines_created_before_filters() {
@@ -90,7 +90,6 @@ mod tests {
         let request_id = SubscriptionRequestId::generate();
         let event = InternalEvent::from(SubscribedEvent {
             request_id,
-            feed_url: FeedUrl::parse("https://example.com/feed.xml").unwrap(),
             subscription_id,
             feed_id,
             subscribed_at: Timestamp::UNIX_EPOCH,
@@ -103,7 +102,6 @@ mod tests {
             serde_json::json!({
                 "type": "sub.feed.subscribed",
                 "request_id": request_id,
-                "feed_url": "https://example.com/feed.xml",
                 "feed_id": feed_id,
                 "subscribed_at": "1970-01-01T00:00:00Z",
                 "subscription_id": subscription_id,

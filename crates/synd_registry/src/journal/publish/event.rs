@@ -5,13 +5,14 @@ use synd_domain::event::{
 
 use crate::journal::{
     CrawlJobQueuedEvent, EventInput, EventType, InternalEvent, ProcessorError, ProcessorResult,
-    RegistryEvent, SubscribedEvent, TimelineChangedEvent,
+    RegistryEvent, SubscribedEvent, TimelineChangedEvent, UnsubscribedEvent,
 };
 
 impl EventInput for Event {
     const INTERESTS: &'static [EventType] = &[
         TimelineChangedEvent::TYPE,
         SubscribedEvent::TYPE,
+        UnsubscribedEvent::TYPE,
         CrawlJobQueuedEvent::TYPE,
     ];
 
@@ -22,12 +23,19 @@ impl EventInput for Event {
             )),
             InternalEvent::Subscribed(event) => {
                 Ok(Self::SubscriptionStateChanged(SubscriptionStateChanged {
-                    feed_url: event.feed_url,
+                    subscription_id: event.subscription_id,
+                    feed_id: event.feed_id,
                     state: SubscriptionState::Subscribed {
-                        subscription_id: event.subscription_id,
-                        feed_id: event.feed_id,
+                        request_id: event.request_id,
                         subscribed_at: event.subscribed_at,
                     },
+                }))
+            }
+            InternalEvent::Unsubscribed(event) => {
+                Ok(Self::SubscriptionStateChanged(SubscriptionStateChanged {
+                    subscription_id: event.subscription_id,
+                    feed_id: event.feed_id,
+                    state: SubscriptionState::Unsubscribed,
                 }))
             }
             InternalEvent::CrawlJobQueued(event) => Ok(Self::CrawlJobQueued(CrawlJobQueued {

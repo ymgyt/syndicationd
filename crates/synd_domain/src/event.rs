@@ -1,7 +1,9 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::{FeedId, SubscriptionId, TimelineId, feed::FeedUrl};
+use crate::{
+    FeedId, SubscriptionId, TimelineId, feed::FeedUrl, subscription::SubscriptionRequestId,
+};
 
 /// Feed changes and crawl progress published to subscribers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,15 +39,16 @@ impl TimelineChanged {
 /// A change to the subscription for a feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionStateChanged {
-    pub feed_url: FeedUrl,
+    pub subscription_id: SubscriptionId,
+    pub feed_id: FeedId,
     pub state: SubscriptionState,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionState {
     Subscribed {
-        subscription_id: SubscriptionId,
-        feed_id: FeedId,
+        request_id: SubscriptionRequestId,
         subscribed_at: Timestamp,
     },
+    Unsubscribed,
 }
