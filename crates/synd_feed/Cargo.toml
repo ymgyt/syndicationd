@@ -16,7 +16,6 @@ version.workspace = true
 synd-domain = { workspace = true }
 
 async-graphql = { workspace = true, optional = true }
-bon           = { workspace = true }
 dom_query     = { workspace = true }
 feed-rs       = { workspace = true }
 futures-util  = { workspace = true }
