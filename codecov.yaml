@@ -10,12 +10,49 @@ coverage:
     patch:
       default:
         target: 50%
-ignore:
-  # There are only 3 lines, but 340 lines are displayed as tracked lines, and We can't deal with it
-  # https://app.codecov.io/github/ymgyt/syndicationd/blob/main/crates%2Fsynd_api%2Fsrc%2Fserve%2Flayer%2Fmod.rs
-  - "crates/synd_api/src/serve/layer/mod.rs"
+component_management:
+  individual_components:
+    - component_id: synd
+      paths:
+        - "crates/synd/**"
+    - component_id: synd_api
+      paths:
+        - "crates/synd_api/**"
+    - component_id: synd_client
+      paths:
+        - "crates/synd_client/**"
+    - component_id: synd_daemon
+      paths:
+        - "crates/synd_daemon/**"
+    - component_id: synd_domain
+      paths:
+        - "crates/synd_domain/**"
+    - component_id: synd_feed
+      paths:
+        - "crates/synd_feed/**"
+    - component_id: synd_html
+      paths:
+        - "crates/synd_html/**"
+    - component_id: synd_mcp
+      paths:
+        - "crates/synd_mcp/**"
+    - component_id: synd_o11y
+      paths:
+        - "crates/synd_o11y/**"
+    - component_id: synd_protocol
+      paths:
+        - "crates/synd_protocol/**"
+    - component_id: synd_registry
+      paths:
+        - "crates/synd_registry/**"
+    - component_id: synd_stdx
+      paths:
+        - "crates/synd_stdx/**"
+    - component_id: synd_term
+      paths:
+        - "crates/synd_term/**"
 comment: # https://docs.codecov.com/docs/pull-request-comments
-  # reach is not documented, but validator doesn't complain
-  layout: "condensed_header,reach,diff,condensed_files,condensed_footer"
+  # reach embeds the impacted file tree in the collapsible section.
+  layout: "condensed_header,condensed_files,components,reach,condensed_footer"
   hide_project_coverage: false
   require_changes: true
