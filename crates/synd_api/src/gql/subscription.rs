@@ -16,7 +16,8 @@ pub(crate) struct SubscriptionRoot;
 enum Event {
     EventsReady(Gql<EventsReady>),
     TimelineChanged(Gql<TimelineChanged>),
-    SubscriptionStateChanged(SubscriptionStateChanged),
+    Subscribed(Subscribed),
+    Unsubscribed(Unsubscribed),
     CrawlJobQueued(Gql<CrawlJobQueued>),
 }
 
@@ -24,54 +25,45 @@ impl From<event::Event> for Event {
     fn from(event: event::Event) -> Self {
         match event {
             event::Event::TimelineChanged(event) => Self::TimelineChanged(Gql(event)),
-            event::Event::SubscriptionStateChanged(event) => {
-                Self::SubscriptionStateChanged(event.into())
-            }
+            event::Event::SubscriptionStateChanged(event) => event.into(),
             event::Event::CrawlJobQueued(event) => Self::CrawlJobQueued(Gql(event)),
         }
     }
 }
 
-#[derive(SimpleObject)]
-struct SubscriptionStateChanged {
-    feed_url: Gql<FeedUrl>,
-    state: SubscriptionState,
-}
-
-impl From<event::SubscriptionStateChanged> for SubscriptionStateChanged {
+impl From<event::SubscriptionStateChanged> for Event {
     fn from(event: event::SubscriptionStateChanged) -> Self {
-        Self {
-            feed_url: Gql(event.feed_url),
-            state: event.state.into(),
-        }
-    }
-}
-
-#[derive(Union)]
-enum SubscriptionState {
-    Subscribed(Subscribed),
-}
-
-impl From<event::SubscriptionState> for SubscriptionState {
-    fn from(state: event::SubscriptionState) -> Self {
-        match state {
+        let subscription_id = ID(event.subscription_id.to_string());
+        let feed_id = ID(event.feed_id.to_string());
+        match event.state {
             event::SubscriptionState::Subscribed {
-                subscription_id,
-                feed_id,
+                request_id,
                 subscribed_at,
             } => Self::Subscribed(Subscribed {
-                subscription_id: ID(subscription_id.to_string()),
-                feed_id: ID(feed_id.to_string()),
+                subscription_id,
+                feed_id,
+                request_id: ID(request_id.to_string()),
                 subscribed_at: Gql(subscribed_at),
+            }),
+            event::SubscriptionState::Unsubscribed => Self::Unsubscribed(Unsubscribed {
+                subscription_id,
+                feed_id,
             }),
         }
     }
 }
 
 #[derive(SimpleObject)]
+struct Unsubscribed {
+    subscription_id: ID,
+    feed_id: ID,
+}
+
+#[derive(SimpleObject)]
 struct Subscribed {
     subscription_id: ID,
     feed_id: ID,
+    request_id: ID,
     #[expect(
         clippy::struct_field_names,
         reason = "Keep the GraphQL field subscribedAt"

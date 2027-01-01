@@ -1,13 +1,11 @@
-use async_graphql::{Enum, Error, InputObject, Json, Object};
+use async_graphql::{Enum, Error, ID, InputObject, Json, Object};
 use synd_domain::{
     feed::FeedUrl,
     labels::Labels,
     subscription::{CrawlPolicy, PollingInterval, PollingPolicy},
 };
 use synd_feed::types::Time;
-use synd_registry::{
-    SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput, UnsubscribeOutcome,
-};
+use synd_registry::{SubscribeFeedOutput, SubscribeOutcome, UnsubscribeFeedOutput};
 
 use super::ResponseStatus;
 use crate::gql::adaptor::Gql;
@@ -85,10 +83,18 @@ impl Gql<SubscribeFeedOutput> {
         }
     }
 
+    /// Present only for REQUESTED. Matches the subscription confirmation event.
+    async fn request_id(&self) -> Option<ID> {
+        match self.0.outcome {
+            SubscribeOutcome::Requested { request_id, .. } => Some(ID(request_id.to_string())),
+            SubscribeOutcome::Unchanged => None,
+        }
+    }
+
     /// Original acceptance time for a pending request. Present only for REQUESTED.
     async fn requested_at(&self) -> Option<Gql<Time>> {
         match self.0.outcome {
-            SubscribeOutcome::Requested { requested_at } => Some(Gql(requested_at)),
+            SubscribeOutcome::Requested { requested_at, .. } => Some(Gql(requested_at)),
             SubscribeOutcome::Unchanged => None,
         }
     }
@@ -102,7 +108,7 @@ enum SubscribeDisposition {
 
 #[derive(InputObject)]
 pub(super) struct UnsubscribeInput {
-    pub(super) url: Gql<FeedUrl>,
+    pub(super) subscription_id: ID,
 }
 
 #[Object(name = "UnsubscribeOutput")]
@@ -111,14 +117,12 @@ impl Gql<UnsubscribeFeedOutput> {
         ResponseStatus::ok()
     }
 
-    async fn url(&self) -> Gql<FeedUrl> {
-        Gql(self.0.subscription().feed_url.clone())
+    async fn subscription_id(&self) -> ID {
+        ID(self.0.subscription_id.to_string())
     }
 
     async fn disposition(&self) -> UnsubscribeDisposition {
-        match self.0.outcome {
-            UnsubscribeOutcome::Unsubscribed(_) => UnsubscribeDisposition::Unsubscribed,
-        }
+        UnsubscribeDisposition::Unsubscribed
     }
 }
 
