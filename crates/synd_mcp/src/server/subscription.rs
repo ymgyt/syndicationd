@@ -38,7 +38,7 @@ impl McpServer {
     #[tool(
         description = "Request a feed subscription. Omit labels for an empty set and crawl_policy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
     )]
-    async fn subscribe_feed(
+    async fn subscribe(
         &self,
         Parameters(input): Parameters<SubscribeInput>,
     ) -> Result<Json<SubscribeOutput>, ToolError> {
@@ -50,7 +50,7 @@ impl McpServer {
         description = "Unsubscribe using the subscription ID returned by list_subscriptions.",
         annotations(destructive_hint = true, open_world_hint = false)
     )]
-    async fn unsubscribe_feed(
+    async fn unsubscribe(
         &self,
         Parameters(input): Parameters<UnsubscribeInput>,
     ) -> Result<Json<UnsubscribeOutput>, ToolError> {

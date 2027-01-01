@@ -559,7 +559,7 @@ expression: "McpServer::tool_router().list_all()"
   annotations:
     readOnlyHint: true
     openWorldHint: false
-- name: subscribe_feed
+- name: subscribe
   description: "Request a feed subscription. Omit labels for an empty set and crawl_policy for the server default. For new or pending requests, outcome.requested contains the request ID and acceptance time. An established subscription returns outcome `unchanged`. Fails if an existing subscription or pending request has different settings."
   inputSchema:
     $defs:
@@ -680,7 +680,7 @@ expression: "McpServer::tool_router().list_all()"
       - url
       - outcome
     type: object
-- name: unsubscribe_feed
+- name: unsubscribe
   description: Unsubscribe using the subscription ID returned by list_subscriptions.
   inputSchema:
     $defs:
