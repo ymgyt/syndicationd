@@ -7,8 +7,10 @@ use ratatui::{
     text::{Line, Span, Text},
     widgets::{Block, BorderType, Borders, Cell, Padding, Paragraph, Row, Widget, Wrap},
 };
-use synd_client::{FeedUrl, payload};
-use synd_feed::entry::EntryCategory;
+use synd_client::{
+    FeedUrl,
+    payload::{self, EntryCategory},
+};
 
 use crate::{
     application::Populate,
@@ -351,7 +353,7 @@ fn render_categories(categories: &[EntryCategory], area: Rect, buf: &mut Buffer)
 }
 
 fn display_category_term(category: &EntryCategory) -> Cow<'_, str> {
-    let term = category.term.as_str();
+    let term = category.term();
     if term.contains(char::is_whitespace) {
         Cow::Owned(serde_json::to_string(term).expect("a string always serializes to JSON"))
     } else {
@@ -366,11 +368,8 @@ mod tests {
 
     #[test]
     fn multiword_category_quotes_count_toward_the_preview_width() {
-        let categories = ["This Week in Rust", "Releases"].map(|term| EntryCategory {
-            term: term.to_owned(),
-            scheme: None,
-            label: None,
-        });
+        let categories = ["This Week in Rust", "Releases"]
+            .map(|term| EntryCategory::new(term.to_owned(), None, None).unwrap());
         let preview = |width, height| {
             let area = Rect::new(0, 0, width, height);
             let mut buffer = Buffer::empty(area);
@@ -398,11 +397,8 @@ mod tests {
 
     #[test]
     fn an_overlong_category_keeps_its_prefix_and_omission_count() {
-        let categories = ["東京都市圏", "地域"].map(|term| EntryCategory {
-            term: term.to_owned(),
-            scheme: None,
-            label: None,
-        });
+        let categories = ["東京都市圏", "地域"]
+            .map(|term| EntryCategory::new(term.to_owned(), None, None).unwrap());
         let area = Rect::new(0, 0, 8, 1);
         let mut buffer = Buffer::empty(area);
         render_categories(&categories, area, &mut buffer);

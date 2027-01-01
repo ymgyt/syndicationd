@@ -12,7 +12,11 @@ pub use subscription::{
     SubscribeOutcome, SubscribedFeed, SubscriptionPayload, SubscriptionsRequest,
     UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
-pub use synd_domain::{feed::entry::EntryId, subscription::SubscriptionId, timeline::TimelineName};
+pub use synd_domain::{
+    feed::entry::{Category as EntryCategory, EntryId},
+    subscription::SubscriptionId,
+    timeline::TimelineName,
+};
 pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use timeline::{
     CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta, Timeline,

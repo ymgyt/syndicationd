@@ -352,7 +352,7 @@ async fn check_timeline_entry_pages(
     assert_eq!(entries.len(), 5);
     let first_entry = &entries[0].entry;
     assert!(
-        matches!(first_entry.categories.as_slice(), [category] if category.term == "This Week in Rust")
+        matches!(first_entry.categories.as_slice(), [category] if category.term() == "This Week in Rust")
     );
     let change = loop {
         match events.next_event().await? {

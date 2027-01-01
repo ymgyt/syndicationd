@@ -4,12 +4,9 @@ use synd_domain::{
     feed::FeedUrl,
     timeline::{CelSrc, TimelineName},
 };
-use synd_feed::{
-    entry::EntryCategory,
-    types::{SubscriptionLabels, Time},
-};
+use synd_feed::types::{SubscriptionLabels, Time};
 
-use super::{EntryId, PageInfo};
+use super::{EntryCategory, EntryId, PageInfo};
 
 pub use uuid::Uuid as TimelineId;
 
