@@ -6,7 +6,7 @@ use domain::{
 use feed::types::{SubscriptionLabels, Time};
 use serde::{Deserialize, Serialize};
 
-use super::{Connection, EntryId};
+use super::{Connection, EntryId, Pagination};
 
 pub use uuid::Uuid as TimelineId;
 
@@ -36,8 +36,9 @@ pub struct CreateTimelinePayload {
 #[serde(rename_all = "camelCase")]
 pub struct TimelineEntriesRequest {
     timeline_id: TimelineId,
-    first: i64,
-    after: Option<String>,
+    #[builder(default)]
+    #[serde(flatten)]
+    pagination: Pagination,
     /// Include entries whose order time is at or after this instant.
     #[serde(skip_serializing_if = "Option::is_none")]
     since: Option<Time>,
@@ -49,14 +50,6 @@ pub struct TimelineEntriesRequest {
 impl TimelineEntriesRequest {
     pub fn timeline_id(&self) -> TimelineId {
         self.timeline_id
-    }
-
-    pub fn first(&self) -> i64 {
-        self.first
-    }
-
-    pub fn after(&self) -> Option<&str> {
-        self.after.as_deref()
     }
 
     pub(crate) fn has_time_range(&self) -> bool {

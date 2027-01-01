@@ -1,7 +1,7 @@
 query TimelineEntriesInRange(
   $timelineId: ID!
   $after: String
-  $first: Int!
+  $first: Int
   $since: Time
   $until: Time
 ) {

@@ -19,8 +19,7 @@ pub trait FeedApi: Send + Sync + 'static {
 
     fn list_subscriptions(
         &self,
-        after: Option<String>,
-        first: Option<i64>,
+        request: payload::SubscriptionsRequest,
     ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>>;
 
     fn subscribe_feed(

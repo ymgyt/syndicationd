@@ -31,18 +31,9 @@ impl FeedApi for FeedClient {
 
     fn list_subscriptions(
         &self,
-        after: Option<String>,
-        first: Option<i64>,
+        request: payload::SubscriptionsRequest,
     ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>> {
         let client = self.client.clone();
-        let request = payload::SubscriptionsRequest {
-            sort: payload::Sort {
-                key: payload::SubscriptionSortKey::SubscribedAt,
-                direction: payload::SortDirection::Desc,
-            },
-            after,
-            first,
-        };
         async move { client.list_subscriptions(request).await }.boxed()
     }
 

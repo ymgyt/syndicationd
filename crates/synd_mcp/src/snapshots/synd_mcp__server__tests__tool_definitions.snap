@@ -42,9 +42,8 @@ expression: "McpServer::tool_router().list_all()"
           - string
           - "null"
       first:
-        description: Maximum number of items to return. Defaults to 20.
+        description: Requested page size. Defaults to 20. The server returns at most 100 items per page.
         format: int64
-        maximum: 100
         minimum: 1
         type:
           - integer
@@ -107,9 +106,8 @@ expression: "McpServer::tool_router().list_all()"
           - string
           - "null"
       first:
-        description: Maximum number of items to return. Defaults to 20.
+        description: Requested page size. Defaults to 20. The server returns at most 100 items per page.
         format: int64
-        maximum: 100
         minimum: 1
         type:
           - integer

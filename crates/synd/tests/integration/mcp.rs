@@ -5,7 +5,9 @@ use std::{path::Path, process::Stdio, time::Duration};
 use anyhow::{Context as _, ensure};
 use client::{
     Client, Event,
-    payload::{CreateTimelineInput, TimelineChange, TimelineEntriesRequest, TimelineId},
+    payload::{
+        CreateTimelineInput, Pagination, TimelineChange, TimelineEntriesRequest, TimelineId,
+    },
 };
 use daemon::{DaemonLaunchConfig, Runtime, RuntimeConfig, RuntimeDatabase};
 use serde_json::{Value, json};
@@ -277,7 +279,10 @@ async fn check_timeline_entry_pages(
         .fetch_timeline_entries(
             TimelineEntriesRequest::builder()
                 .timeline_id(timeline_id)
-                .first(5)
+                .pagination(Pagination {
+                    after: None,
+                    first: Some(5),
+                })
                 .build(),
         )
         .await?;

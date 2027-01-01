@@ -1,13 +1,13 @@
 use client::{
     Rfc3339Time,
-    payload::{self, Connection, EntryId, Feed, TimelineEntriesRequest, TimelineId},
+    payload::{self, Connection, EntryId, Feed, Pagination, TimelineEntriesRequest, TimelineId},
 };
 use html::DefaultHtmlConverter;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{McpServer, pagination::Pagination};
+use super::McpServer;
 use crate::error::ToolError;
 
 #[tool_router(router = timeline_tools, vis = "pub(super)")]
@@ -30,7 +30,7 @@ impl McpServer {
         Parameters(params): Parameters<TimelineEntriesParams>,
     ) -> Result<Json<Connection<TimelineEntry>>, ToolError> {
         let width = params.max_unicode_width.unwrap_or(200);
-        let request = TimelineEntriesRequest::try_from(params)?;
+        let request = TimelineEntriesRequest::from(params);
         let entries = self
             .session
             .client()
@@ -86,17 +86,14 @@ struct TimelineEntriesParams {
     pagination: Pagination,
 }
 
-impl TryFrom<TimelineEntriesParams> for TimelineEntriesRequest {
-    type Error = ToolError;
-
-    fn try_from(params: TimelineEntriesParams) -> Result<Self, Self::Error> {
-        Ok(Self::builder()
+impl From<TimelineEntriesParams> for TimelineEntriesRequest {
+    fn from(params: TimelineEntriesParams) -> Self {
+        Self::builder()
             .timeline_id(params.timeline_id)
-            .first(params.pagination.first()?)
-            .maybe_after(params.pagination.into_after())
+            .pagination(params.pagination)
             .maybe_since(params.since)
             .maybe_until(params.until)
-            .build())
+            .build()
     }
 }
 

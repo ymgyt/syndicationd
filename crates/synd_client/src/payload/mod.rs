@@ -13,7 +13,7 @@ pub use domain::{
     timeline::TimelineName,
 };
 pub use event::TimelineChangeEvent;
-pub use page::{Connection, PageInfo};
+pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, FeedDetails, GraphqlFeedType, InvalidPollingInterval,

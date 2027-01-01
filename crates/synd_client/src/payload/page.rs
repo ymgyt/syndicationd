@@ -1,5 +1,16 @@
 use serde::{Deserialize, Serialize};
 
+/// Cursor and page size for subscription and timeline entry queries.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+pub struct Pagination {
+    /// Pass `pageInfo.endCursor` from the previous response when `pageInfo.hasNextPage` is true.
+    pub after: Option<String>,
+    /// Requested page size. Defaults to 20. The server returns at most 100 items per page.
+    #[cfg_attr(feature = "jsonschema", schemars(range(min = 1)))]
+    pub first: Option<i64>,
+}
+
 /// One page of nodes and the cursor state returned by GraphQL.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
@@ -29,14 +40,6 @@ pub struct PageInfo {
 }
 
 impl PageInfo {
-    pub(crate) fn advances_from(&self, after: Option<&str>) -> bool {
-        !self.has_next_page
-            || self
-                .end_cursor
-                .as_deref()
-                .is_some_and(|cursor| Some(cursor) != after)
-    }
-
     /// Returns the cursor to pass as `after` when another page is available.
     pub fn next_cursor(&self) -> Option<&str> {
         if self.has_next_page {

@@ -7,14 +7,14 @@ use feed::types::{FeedType, SubscriptionLabels, Time};
 use registry::query::{Sort, SubscriptionSortKey};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::Connection;
+use super::{Connection, Pagination};
 
 /// Page through established subscriptions in the requested order.
 #[derive(Debug, Serialize)]
 pub struct SubscriptionsRequest {
     pub sort: Sort<SubscriptionSortKey>,
-    pub after: Option<String>,
-    pub first: Option<i64>,
+    #[serde(flatten)]
+    pub pagination: Pagination,
 }
 
 pub type SubscriptionConnection = Connection<Subscription>;

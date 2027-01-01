@@ -130,8 +130,18 @@ impl FeedDriver {
         (
             RequestKind::ListSubscriptions { generation },
             async move {
+                let request = payload::SubscriptionsRequest {
+                    sort: payload::Sort {
+                        key: payload::SubscriptionSortKey::SubscribedAt,
+                        direction: payload::SortDirection::Desc,
+                    },
+                    pagination: payload::Pagination {
+                        after,
+                        first: Some(first),
+                    },
+                };
                 let subscription = api
-                    .list_subscriptions(after, Some(first))
+                    .list_subscriptions(request)
                     .await
                     .map_err(RequestError::SyndApi)?;
                 emit_feed_event(
@@ -278,16 +288,16 @@ impl TimelineWindowRequest {
     }
 
     async fn observe_next_page(&self) -> Result<payload::TimelineEntryConnection, RequestError> {
-        let request = payload::TimelineEntriesRequest::builder()
-            .timeline_id(self.timeline_id)
-            .first(self.state.page_size())
-            .maybe_after(self.state.cursor())
-            .build();
+        let pagination = self.state.pagination();
         debug!(
-            first = request.first(),
-            has_after = request.after().is_some(),
+            first = pagination.first,
+            has_after = pagination.after.is_some(),
             "fetch timeline window chunk"
         );
+        let request = payload::TimelineEntriesRequest::builder()
+            .timeline_id(self.timeline_id)
+            .pagination(pagination)
+            .build();
         self.api
             .fetch_timeline_entries(request)
             .await
@@ -327,13 +337,13 @@ impl TimelineWindowState {
         }
     }
 
-    fn page_size(&self) -> i64 {
-        i64::try_from(self.remaining.min(TIMELINE_WINDOW_PAGE_SIZE))
-            .expect("timeline page size fits in i64")
-    }
-
-    fn cursor(&self) -> Option<String> {
-        self.after.clone()
+    fn pagination(&self) -> payload::Pagination {
+        let first = i64::try_from(self.remaining.min(TIMELINE_WINDOW_PAGE_SIZE))
+            .expect("timeline page size fits in i64");
+        payload::Pagination {
+            after: self.after.clone(),
+            first: Some(first),
+        }
     }
 
     fn advance(&self, page: payload::TimelineEntryConnection) -> TimelineWindowAdvance {

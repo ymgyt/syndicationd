@@ -3,7 +3,7 @@ use std::io;
 use clap::Args;
 use client::{
     Client, SyndApiError,
-    payload::{Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
+    payload::{Pagination, Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -55,8 +55,10 @@ impl Export {
                         key: SubscriptionSortKey::SubscribedAt,
                         direction: SortDirection::Asc,
                     },
-                    after,
-                    first: Some(50),
+                    pagination: Pagination {
+                        after,
+                        first: Some(50),
+                    },
                 })
                 .await?;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));

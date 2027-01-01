@@ -14,7 +14,6 @@ use rmcp::{
 use crate::session::McpSession;
 
 mod entry;
-mod pagination;
 mod subscription;
 mod timeline;
 

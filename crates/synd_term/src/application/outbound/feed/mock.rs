@@ -104,8 +104,7 @@ impl FeedApi for MockFeedApi {
 
     fn list_subscriptions(
         &self,
-        _after: Option<String>,
-        _first: Option<i64>,
+        _request: payload::SubscriptionsRequest,
     ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::Subscription(_)))

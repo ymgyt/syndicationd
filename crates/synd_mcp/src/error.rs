@@ -9,8 +9,6 @@ use thiserror::Error;
 pub(crate) enum ToolError {
     #[error(transparent)]
     FetchEntryBody(#[from] ArticleFetchError),
-    #[error("first must be between 1 and 100")]
-    InvalidPageSize,
     #[error(transparent)]
     InvalidFeedUrl(#[from] FeedUrlError),
     #[error("Subscription change failed: {0:?}")]
