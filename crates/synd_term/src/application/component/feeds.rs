@@ -78,15 +78,14 @@ impl FeedsComponent {
                 populate,
                 subscription,
             } if *generation == self.subscription_generation => {
-                let next = match &subscription.page_info {
-                    payload::PageInfo::Complete { .. } => None,
-                    payload::PageInfo::More { next_cursor } => Some(Operation::ListSubscriptions {
+                let next = subscription.page_info.next_cursor().map(|cursor| {
+                    Operation::ListSubscriptions {
                         generation: *generation,
                         populate: Populate::Append,
-                        after: Some(next_cursor.clone()),
+                        after: Some(cursor.to_owned()),
                         first: subscription.nodes.len().try_into().unwrap_or(0),
-                    }),
-                };
+                    }
+                });
                 self.subscription
                     .update_subscription(*populate, subscription.clone());
                 effects.operations(next);

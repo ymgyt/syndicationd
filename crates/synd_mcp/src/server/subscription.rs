@@ -1,7 +1,7 @@
 use client::{
     FeedUrl, SubscriptionLabels,
     payload::{
-        self, ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
+        self, Connection, ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
         SubscribeFeedPayload, SubscribeOutcome, SubscriptionId, SubscriptionSortKey,
         SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
@@ -10,10 +10,7 @@ use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{
-    McpServer,
-    page::{Page, PageParams},
-};
+use super::{McpServer, pagination::Pagination};
 use crate::error::ToolError;
 
 #[tool_router(router = subscription_tools, vis = "pub(super)")]
@@ -24,9 +21,9 @@ impl McpServer {
     )]
     async fn list_subscriptions(
         &self,
-        Parameters(page): Parameters<PageParams>,
-    ) -> Result<Json<Page<Subscription>>, ToolError> {
-        let first = page.first()?;
+        Parameters(pagination): Parameters<Pagination>,
+    ) -> Result<Json<Connection<Subscription>>, ToolError> {
+        let first = pagination.first()?;
         let subscriptions = self
             .session
             .client()
@@ -36,11 +33,11 @@ impl McpServer {
                     key: SubscriptionSortKey::SubscribedAt,
                     direction: SortDirection::Desc,
                 },
-                after: page.into_after(),
+                after: pagination.into_after(),
                 first: Some(first),
             })
             .await?;
-        Ok(Json(subscriptions.into()))
+        Ok(Json(subscriptions.map(Subscription::from)))
     }
 
     #[tool(

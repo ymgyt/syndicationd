@@ -3,7 +3,7 @@ use std::io;
 use clap::Args;
 use client::{
     Client, SyndApiError,
-    payload::{PageInfo, Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
+    payload::{Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -60,9 +60,9 @@ impl Export {
                 })
                 .await?;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));
-            match page.page_info {
-                PageInfo::Complete { .. } => break,
-                PageInfo::More { next_cursor } => after = Some(next_cursor),
+            match page.page_info.next_cursor() {
+                None => break,
+                Some(cursor) => after = Some(cursor.to_owned()),
             }
         }
         Ok(Self { feeds })

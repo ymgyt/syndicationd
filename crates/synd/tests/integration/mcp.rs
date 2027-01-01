@@ -268,20 +268,20 @@ async fn check_timeline_entry_pages(
                 json!({"timeline_id": timeline_id, "first": 4}),
             )
             .await?;
-        if page["next_cursor"].is_string() {
+        if page["pageInfo"]["hasNextPage"] == true {
             break page;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     };
-    let entries = client
+    let connection = client
         .fetch_timeline_entries(
             TimelineEntriesRequest::builder()
                 .timeline_id(timeline_id)
                 .first(5)
                 .build(),
         )
-        .await?
-        .nodes;
+        .await?;
+    let entries = connection.nodes;
     assert_eq!(entries.len(), 5);
     let first_entry = &entries[0].article;
     assert_eq!(first_entry.categories().len(), 1);
@@ -310,7 +310,7 @@ async fn check_timeline_entry_pages(
                 && entry.article.categories() == first_entry.categories()
     )));
 
-    let newest = &page["items"][0];
+    let newest = &page["nodes"][0];
     assert_eq!(newest["id"], first_entry.id().to_string());
     assert_eq!(newest["title"], "This Week in Rust 549");
     assert_eq!(
@@ -330,13 +330,13 @@ async fn check_timeline_entry_pages(
     let page = peer
         .tool(
             "list_timeline_entries",
-            json!({"timeline_id": timeline_id, "first": 4, "after": page["next_cursor"], "maxUnicodeWidth": 5}),
+            json!({"timeline_id": timeline_id, "first": 4, "after": page["pageInfo"]["endCursor"], "maxUnicodeWidth": 5}),
         )
         .await?;
     assert_eq!(
         page,
         json!({
-            "items": [{
+            "nodes": [{
                 "id": entries[4].article.id(),
                 "title": "Updated only",
                 "excerpt": "Hello",
@@ -345,7 +345,7 @@ async fn check_timeline_entry_pages(
                 "published": null,
                 "orderTime": "2024-05-01T12:00:00Z"
             }],
-            "next_cursor": null
+            "pageInfo": {"hasNextPage": false, "endCursor": connection.page_info.end_cursor}
         })
     );
     server.abort();
@@ -357,7 +357,7 @@ async fn check_timeline_entry_time_range(
     timeline_id: TimelineId,
 ) -> anyhow::Result<()> {
     fn order_times(page: &Value) -> Vec<&str> {
-        page["items"]
+        page["nodes"]
             .as_array()
             .unwrap()
             .iter()
@@ -373,14 +373,15 @@ async fn check_timeline_entry_time_range(
     });
     let page = peer.tool("list_timeline_entries", params.clone()).await?;
     assert_eq!(order_times(&page), ["2024-05-22T04:00:00Z"]);
+    assert_eq!(page["pageInfo"]["hasNextPage"], true);
     params["after"] = json!(
-        page["next_cursor"]
+        page["pageInfo"]["endCursor"]
             .as_str()
             .context("Expected a second page in the time range")?
     );
     let page = peer.tool("list_timeline_entries", params).await?;
     assert_eq!(order_times(&page), ["2024-05-15T04:00:00Z"]);
-    assert!(page["next_cursor"].is_null());
+    assert_eq!(page["pageInfo"]["hasNextPage"], false);
 
     for (mut bounds, expected) in [
         (
@@ -399,7 +400,7 @@ async fn check_timeline_entry_time_range(
         bounds["timeline_id"] = json!(timeline_id);
         let page = peer.tool("list_timeline_entries", bounds).await?;
         assert_eq!(order_times(&page), expected);
-        assert!(page["next_cursor"].is_null());
+        assert_eq!(page["pageInfo"]["hasNextPage"], false);
     }
     Ok(())
 }

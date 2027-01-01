@@ -4,8 +4,8 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        Connection, CreateTimelineInput, CreateTimelinePayload, PageInfo, Timeline,
-        TimelineChangesPayload, TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
+        Connection, CreateTimelineInput, CreateTimelinePayload, Timeline, TimelineChangesPayload,
+        TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
     },
 };
 
@@ -94,9 +94,9 @@ impl Client {
                 .await?;
             let page = data.feed_registry.timelines;
             timelines.extend(page.nodes);
-            match page.page_info {
-                PageInfo::Complete { .. } => return Ok(timelines),
-                PageInfo::More { next_cursor } => after = Some(next_cursor),
+            match page.page_info.next_cursor() {
+                None => return Ok(timelines),
+                Some(cursor) => after = Some(cursor.to_owned()),
             }
         }
     }

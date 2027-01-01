@@ -1,16 +1,13 @@
 use client::{
     Rfc3339Time,
-    payload::{self, EntryId, Feed, TimelineEntriesRequest, TimelineId},
+    payload::{self, Connection, EntryId, Feed, TimelineEntriesRequest, TimelineId},
 };
 use html::DefaultHtmlConverter;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{
-    McpServer,
-    page::{Page, PageParams},
-};
+use super::{McpServer, pagination::Pagination};
 use crate::error::ToolError;
 
 #[tool_router(router = timeline_tools, vis = "pub(super)")]
@@ -31,7 +28,7 @@ impl McpServer {
     async fn list_timeline_entries(
         &self,
         Parameters(params): Parameters<TimelineEntriesParams>,
-    ) -> Result<Json<Page<TimelineEntry>>, ToolError> {
+    ) -> Result<Json<Connection<TimelineEntry>>, ToolError> {
         let width = params.max_unicode_width.unwrap_or(200);
         let request = TimelineEntriesRequest::try_from(params)?;
         let entries = self
@@ -40,9 +37,7 @@ impl McpServer {
             .await?
             .fetch_timeline_entries(request)
             .await?;
-        Ok(Json(Page::from_connection(entries, |entry| {
-            TimelineEntry::new(entry, width)
-        })))
+        Ok(Json(entries.map(|entry| TimelineEntry::new(entry, width))))
     }
 }
 
@@ -88,7 +83,7 @@ struct TimelineEntriesParams {
     #[serde(rename = "maxUnicodeWidth")]
     max_unicode_width: Option<usize>,
     #[serde(flatten)]
-    page: PageParams,
+    pagination: Pagination,
 }
 
 impl TryFrom<TimelineEntriesParams> for TimelineEntriesRequest {
@@ -97,8 +92,8 @@ impl TryFrom<TimelineEntriesParams> for TimelineEntriesRequest {
     fn try_from(params: TimelineEntriesParams) -> Result<Self, Self::Error> {
         Ok(Self::builder()
             .timeline_id(params.timeline_id)
-            .first(params.page.first()?)
-            .maybe_after(params.page.into_after())
+            .first(params.pagination.first()?)
+            .maybe_after(params.pagination.into_after())
             .maybe_since(params.since)
             .maybe_until(params.until)
             .build())

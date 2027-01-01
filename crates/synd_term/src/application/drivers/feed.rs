@@ -346,7 +346,7 @@ impl TimelineWindowState {
         entries.truncate(self.remaining);
         let remaining = self.remaining.saturating_sub(entries.len());
         let chunk = TimelineWindowChunk { entries, populate };
-        match self.next_page(remaining, page.page_info) {
+        match self.next_page(remaining, &page.page_info) {
             Ok(TimelineWindowContinuation::Complete) => TimelineWindowAdvance::Complete { chunk },
             Ok(TimelineWindowContinuation::More { after }) => TimelineWindowAdvance::More {
                 next_state: Self {
@@ -362,21 +362,23 @@ impl TimelineWindowState {
     fn next_page(
         &self,
         remaining: usize,
-        page_info: payload::PageInfo,
+        page_info: &payload::PageInfo,
     ) -> Result<TimelineWindowContinuation, SyndApiError> {
         if remaining == 0 {
             return Ok(TimelineWindowContinuation::Complete);
         }
 
-        let payload::PageInfo::More { next_cursor } = page_info else {
+        let Some(next_cursor) = page_info.next_cursor() else {
             return Ok(TimelineWindowContinuation::Complete);
         };
-        if self.after.as_ref() == Some(&next_cursor) {
+        if self.after.as_deref() == Some(next_cursor) {
             return Err(SyndApiError::UnexpectedResponse {
                 context: "timeline pagination cursor did not advance",
             });
         }
-        Ok(TimelineWindowContinuation::More { after: next_cursor })
+        Ok(TimelineWindowContinuation::More {
+            after: next_cursor.to_owned(),
+        })
     }
 }
 

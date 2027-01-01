@@ -37,7 +37,7 @@ expression: "McpServer::tool_router().list_all()"
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
       after:
-        description: "Cursor returned as `next_cursor` by the previous page of this tool."
+        description: "Pass `pageInfo.endCursor` from the previous response when `pageInfo.hasNextPage` is true."
         type:
           - string
           - "null"
@@ -52,6 +52,19 @@ expression: "McpServer::tool_router().list_all()"
     type: object
   outputSchema:
     $defs:
+      PageInfo:
+        description: Cursor information for a GraphQL connection.
+        properties:
+          endCursor:
+            type:
+              - string
+              - "null"
+          hasNextPage:
+            type: boolean
+        required:
+          - hasNextPage
+          - endCursor
+        type: object
       Subscription:
         properties:
           id:
@@ -70,18 +83,15 @@ expression: "McpServer::tool_router().list_all()"
         type: object
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
-      items:
+      nodes:
         items:
           $ref: "#/$defs/Subscription"
         type: array
-      next_cursor:
-        description: "Pass this as `after` to fetch the next page. Null on the last page."
-        type:
-          - string
-          - "null"
+      pageInfo:
+        $ref: "#/$defs/PageInfo"
     required:
-      - items
-      - next_cursor
+      - nodes
+      - pageInfo
     type: object
   annotations:
     readOnlyHint: true
@@ -92,7 +102,7 @@ expression: "McpServer::tool_router().list_all()"
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
       after:
-        description: "Cursor returned as `next_cursor` by the previous page of this tool."
+        description: "Pass `pageInfo.endCursor` from the previous response when `pageInfo.hasNextPage` is true."
         type:
           - string
           - "null"
@@ -150,6 +160,19 @@ expression: "McpServer::tool_router().list_all()"
         description: The HTTP or HTTPS endpoint from which a feed is fetched.
         format: uri
         type: string
+      PageInfo:
+        description: Cursor information for a GraphQL connection.
+        properties:
+          endCursor:
+            type:
+              - string
+              - "null"
+          hasNextPage:
+            type: boolean
+        required:
+          - hasNextPage
+          - endCursor
+        type: object
       TimelineEntry:
         description: An article in the timeline and the feed it came from.
         properties:
@@ -192,18 +215,15 @@ expression: "McpServer::tool_router().list_all()"
         type: object
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
-      items:
+      nodes:
         items:
           $ref: "#/$defs/TimelineEntry"
         type: array
-      next_cursor:
-        description: "Pass this as `after` to fetch the next page. Null on the last page."
-        type:
-          - string
-          - "null"
+      pageInfo:
+        $ref: "#/$defs/PageInfo"
     required:
-      - items
-      - next_cursor
+      - nodes
+      - pageInfo
     type: object
   annotations:
     readOnlyHint: true
