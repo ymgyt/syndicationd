@@ -6,7 +6,7 @@ default: typo clippy
 # Run clippy
 [no-cd]
 clippy:
-    cargo clippy --all-features --tests --benches
+    cargo clippy --locked --features integration --workspace --all-targets -- --deny warnings
 
 # Run spell checker
 [no-cd]

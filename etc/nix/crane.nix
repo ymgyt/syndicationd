@@ -45,7 +45,15 @@ let
 
   workspaceCrate = craneLib.crateNameFromCargoToml { cargoToml = ../../Cargo.toml; };
 
-  cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+  cargoArtifacts = craneLib.buildDepsOnly (
+    commonArgs
+    // {
+      # Crane replaces our sources with stubs and strips package metadata, so Cargo
+      # reports dependencies and workspace fields as unused. Suppress warnings only
+      # while building the dependency cache.
+      env.CARGO_BUILD_WARNINGS = "allow";
+    }
+  );
 
   individualCrateArgs = commonArgs // {
     doCheck = false;
