@@ -3,7 +3,7 @@ mod page;
 mod subscription;
 mod timeline;
 
-pub use event::{SubscriptionState, TimelineChangeEvent};
+pub use event::TimelineChangeEvent;
 pub use page::PageInfo;
 pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection, FeedConnection, FeedDetails,
@@ -13,6 +13,7 @@ pub use subscription::{
     UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use synd_domain::{
+    event::{SubscriptionState, SubscriptionStateChanged},
     feed::entry::{Category as EntryCategory, EntryId},
     subscription::{SubscriptionId, SubscriptionRequestId},
     timeline::TimelineName,

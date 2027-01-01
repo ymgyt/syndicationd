@@ -294,7 +294,7 @@ async fn check_timeline_entry_pages(
     let change = loop {
         match events.next_event().await? {
             Event::TimelineChanged(event) => break event,
-            Event::SubscriptionStateChanged { .. } | Event::CrawlJobQueued { .. } => {}
+            Event::SubscriptionStateChanged(_) | Event::CrawlJobQueued { .. } => {}
             Event::EventsReady => anyhow::bail!("unexpected second EventsReady"),
         }
     };

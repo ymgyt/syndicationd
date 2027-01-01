@@ -191,6 +191,13 @@ impl SubscriptionWidget {
         self.feeds.update_filter(filterer);
     }
 
+    pub(crate) fn remove_subscription(&mut self, id: payload::SubscriptionId) {
+        self.feeds.retain(|row| match row {
+            Subscription::Requested(_) => true,
+            Subscription::Subscribed(feed) => feed.subscription_id != id,
+        });
+    }
+
     pub(crate) fn remove_unsubscribed_feed(&mut self, url: &FeedUrl) {
         self.feeds.retain(|feed| feed.url() != url);
     }
@@ -482,6 +489,7 @@ pub(super) fn test_feed(url: &str) -> Feed {
     let mut labels = SubscriptionLabels::default();
     labels.set_requirement(Requirement::May);
     Feed {
+        subscription_id: payload::SubscriptionId::generate(),
         url: FeedUrl::parse(url).unwrap(),
         labels,
         crawl_policy: payload::CrawlPolicy {

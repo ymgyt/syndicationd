@@ -166,17 +166,18 @@ impl Component<Components> for FeedsComponent {
                 event: synd_client::Event::CrawlJobQueued { feed_url },
             }) => self.subscription.mark_crawl_queued(feed_url),
             Event::Feeds(FeedsEvent::Push {
-                event:
-                    synd_client::Event::SubscriptionStateChanged {
-                        state:
-                            payload::SubscriptionState::Subscribed {
-                                subscription_id, ..
-                            },
-                        ..
-                    },
-            }) => effects.operation(Operation::GetSubscription {
-                subscription_id: *subscription_id,
-            }),
+                event: synd_client::Event::SubscriptionStateChanged(change),
+            }) => match change.state {
+                payload::SubscriptionState::Subscribed { .. } => {
+                    effects.operation(Operation::GetSubscription {
+                        subscription_id: change.subscription_id,
+                    });
+                }
+                payload::SubscriptionState::Unsubscribed => {
+                    self.subscription
+                        .remove_subscription(change.subscription_id);
+                }
+            },
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);
             }

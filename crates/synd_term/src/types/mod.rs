@@ -67,6 +67,7 @@ impl From<payload::EntryMeta> for EntryMeta {
 
 #[derive(Debug, Clone)]
 pub struct Feed {
+    pub subscription_id: payload::SubscriptionId,
     pub feed_type: Option<FeedType>,
     pub title: Option<String>,
     pub url: FeedUrl,
@@ -104,6 +105,7 @@ impl From<payload::SubscribedFeed> for Feed {
     fn from(subscription: payload::SubscribedFeed) -> Self {
         let feed = subscription.feed;
         Self {
+            subscription_id: subscription.id,
             feed_type: feed.feed_type.try_into().ok(),
             title: feed.title,
             url: feed.url,

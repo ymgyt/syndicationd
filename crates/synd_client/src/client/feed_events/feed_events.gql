@@ -5,15 +5,15 @@ subscription FeedEvents {
       changedAt
       affectedTimelineIds
     }
-    ... on SubscriptionStateChanged {
-      feedUrl
-      state {
-        __typename
-        ... on Subscribed {
-          subscriptionId
-          subscribedAt
-        }
-      }
+    ... on Subscribed {
+      subscriptionId
+      feedId
+      requestId
+      subscribedAt
+    }
+    ... on Unsubscribed {
+      subscriptionId
+      feedId
     }
     ... on CrawlJobQueued {
       feedUrl
