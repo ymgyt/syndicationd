@@ -3,10 +3,12 @@
     reason = "Toasty generates an unused receiver for the Every variant accessor"
 )]
 
+use std::time::Duration;
+
 use domain::{
     SubscriptionId,
     labels::Labels,
-    subscription::{self, CrawlPolicy, PollingInterval, SubscriptionAttrs},
+    subscription::{self, CrawlPolicy, SubscriptionAttrs},
 };
 use jiff::Timestamp;
 use toasty::{
@@ -73,7 +75,7 @@ impl TryFrom<Subscription> for domain::Subscription {
             subscribed_at: row.subscribed_at,
             attrs: SubscriptionAttrs {
                 labels: row.labels.0,
-                crawl_policy: row.polling.try_into()?,
+                crawl_policy: CrawlPolicy::new(row.polling.try_into()?),
             },
             feed_id: row.feed_id.into(),
         })
@@ -88,27 +90,42 @@ pub(crate) enum PollingPolicy {
     Every { interval_seconds: i64 },
 }
 
-impl From<CrawlPolicy> for PollingPolicy {
-    fn from(policy: CrawlPolicy) -> Self {
-        match policy.polling {
-            subscription::PollingPolicy::Never => Self::Never,
-            subscription::PollingPolicy::Every(interval) => Self::Every {
-                interval_seconds: interval.seconds(),
-            },
+impl TryFrom<subscription::PollingPolicy> for PollingPolicy {
+    type Error = RegistryDbError;
+
+    fn try_from(policy: subscription::PollingPolicy) -> Result<Self, Self::Error> {
+        match policy {
+            subscription::PollingPolicy::Never => Ok(Self::Never),
+            subscription::PollingPolicy::Every(interval) => {
+                let interval_seconds =
+                    i64::try_from(interval.as_secs()).map_err(RegistryDbError::permanent)?;
+                if interval_seconds == 0 {
+                    return Err(RegistryDbError::invariant(
+                        "polling interval must be at least one second",
+                    ));
+                }
+                Ok(Self::Every { interval_seconds })
+            }
         }
     }
 }
 
-impl TryFrom<PollingPolicy> for CrawlPolicy {
+impl TryFrom<PollingPolicy> for subscription::PollingPolicy {
     type Error = RegistryDbError;
 
     fn try_from(policy: PollingPolicy) -> Result<Self, Self::Error> {
-        let polling = match policy {
-            PollingPolicy::Never => subscription::PollingPolicy::Never,
-            PollingPolicy::Every { interval_seconds } => subscription::PollingPolicy::Every(
-                PollingInterval::try_from(interval_seconds).map_err(RegistryDbError::permanent)?,
-            ),
-        };
-        Ok(Self { polling })
+        match policy {
+            PollingPolicy::Never => Ok(Self::Never),
+            PollingPolicy::Every { interval_seconds } => {
+                if interval_seconds <= 0 {
+                    return Err(RegistryDbError::invariant(
+                        "polling interval must be positive",
+                    ));
+                }
+                Ok(Self::Every(Duration::from_secs(
+                    interval_seconds.cast_unsigned(),
+                )))
+            }
+        }
     }
 }
