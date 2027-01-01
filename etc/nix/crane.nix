@@ -160,7 +160,9 @@ in
     coverage = craneLib.cargoLlvmCov (
       commonArgs
       // {
-        inherit cargoArtifacts;
+        # cargo-llvm-cov rebuilds dependencies with instrumentation in a separate
+        # target directory, so skip the regular dependency build.
+        cargoArtifacts = null;
         cargoLlvmCovExtraArgs = "--lcov --all-features --output-path $out  --ignore-filename-regex '(client/generated/.*.rs)'";
       }
     );
