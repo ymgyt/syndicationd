@@ -56,7 +56,7 @@ impl Transaction<'_> {
         // Both relations are optional: the target may not exist yet and the
         // subscription may already have been removed.
         let fields = model::Feed::fields();
-        let (url, state, effective_policy, policy) = model::Feed::filter_by_id(feed_id.as_db())
+        let (url, state, effective_policy, polling) = model::Feed::filter_by_id(feed_id.as_db())
             .select((
                 fields.url(),
                 fields
@@ -78,11 +78,11 @@ impl Transaction<'_> {
         let previous = state
             .map(|state| decode_target_state(state, effective_policy))
             .transpose()?;
-        Ok((
-            url,
-            previous,
-            policy.map(CrawlPolicy::try_from).transpose()?,
-        ))
+        let policy = match polling {
+            Some(polling) => Some(CrawlPolicy::new(polling.try_into()?)),
+            None => None,
+        };
+        Ok((url, previous, policy))
     }
 
     pub(crate) async fn save_crawl_target_state(
@@ -93,7 +93,7 @@ impl Transaction<'_> {
         let (state, policy) = match state {
             CrawlTargetState::Active { effective_policy } => (
                 model::CrawlTargetState::Active,
-                Some((*effective_policy).into()),
+                Some(model::PollingPolicy::try_from(effective_policy.polling)?),
             ),
             CrawlTargetState::Inactive => (model::CrawlTargetState::Inactive, None),
         };
@@ -128,8 +128,8 @@ fn decode_target_state(
     policy: Option<model::PollingPolicy>,
 ) -> RegistryDbResult<CrawlTargetState> {
     match (state, policy) {
-        (model::CrawlTargetState::Active, Some(policy)) => Ok(CrawlTargetState::Active {
-            effective_policy: policy.try_into()?,
+        (model::CrawlTargetState::Active, Some(polling)) => Ok(CrawlTargetState::Active {
+            effective_policy: CrawlPolicy::new(polling.try_into()?),
         }),
         (model::CrawlTargetState::Inactive, None) => Ok(CrawlTargetState::Inactive),
         (model::CrawlTargetState::Active, None) => Err(RegistryDbError::invariant(
