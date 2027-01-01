@@ -9,7 +9,7 @@ pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection, FeedConnection, FeedDetails,
     GraphqlFeedType, InvalidPollingInterval, Link, PollingIntervalSeconds, PollingPolicy,
     PollingPolicyInput, ResponseCode, ResponseStatus, SubscribeFeedInput, SubscribeFeedPayload,
-    SubscribeOutcome, SubscribedFeed, SubscriptionPayload, SubscriptionsRequest,
+    SubscribeOutcome, Subscription, SubscriptionPayload, SubscriptionsRequest,
     UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use synd_domain::{

@@ -24,13 +24,13 @@ pub struct SubscriptionPayload {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedConnection {
-    pub nodes: Vec<SubscribedFeed>,
+    pub nodes: Vec<Subscription>,
     pub page_info: PageInfo,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SubscribedFeed {
+pub struct Subscription {
     pub id: SubscriptionId,
     pub subscribed_at: Time,
     pub labels: SubscriptionLabels,

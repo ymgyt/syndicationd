@@ -5,7 +5,7 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        SubscribeFeedInput, SubscribeFeedPayload, SubscribedFeed, SubscriptionPayload,
+        SubscribeFeedInput, SubscribeFeedPayload, Subscription, SubscriptionPayload,
         SubscriptionsRequest, UnsubscribeFeedPayload,
     },
 };
@@ -34,7 +34,7 @@ struct GetSubscriptionVariables {
 
 #[derive(Debug, serde::Deserialize)]
 struct GetSubscriptionOutput {
-    subscription: Option<SubscribedFeed>,
+    subscription: Option<Subscription>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -82,7 +82,7 @@ impl Client {
     pub async fn get_subscription(
         &self,
         subscription_id: SubscriptionId,
-    ) -> Result<Option<SubscribedFeed>, SyndApiError> {
+    ) -> Result<Option<Subscription>, SyndApiError> {
         let data: SubscriptionQueryData<GetSubscriptionOutput> = self
             .execute_graphql(&GraphqlRequest::new(
                 GET_SUBSCRIPTION_QUERY,

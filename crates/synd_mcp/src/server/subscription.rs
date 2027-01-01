@@ -4,10 +4,9 @@ use serde::{Deserialize, Serialize};
 use synd_client::{
     FeedUrl, SubscriptionLabels,
     payload::{
-        ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
-        SubscribeFeedPayload, SubscribeOutcome, SubscribedFeed, SubscriptionId,
-        SubscriptionPayload, SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition,
-        UnsubscribeFeedPayload,
+        self, ResponseCode, ResponseStatus, Sort, SortDirection, SubscribeFeedInput,
+        SubscribeFeedPayload, SubscribeOutcome, SubscriptionId, SubscriptionPayload,
+        SubscriptionSortKey, SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload,
     },
 };
 
@@ -78,8 +77,8 @@ struct Subscription {
     title: Option<String>,
 }
 
-impl From<SubscribedFeed> for Subscription {
-    fn from(subscription: SubscribedFeed) -> Self {
+impl From<payload::Subscription> for Subscription {
+    fn from(subscription: payload::Subscription) -> Self {
         Self {
             id: subscription.id,
             url: subscription.feed.url.to_string(),

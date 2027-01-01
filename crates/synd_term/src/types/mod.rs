@@ -101,8 +101,8 @@ impl Feed {
     }
 }
 
-impl From<payload::SubscribedFeed> for Feed {
-    fn from(subscription: payload::SubscribedFeed) -> Self {
+impl From<payload::Subscription> for Feed {
+    fn from(subscription: payload::Subscription) -> Self {
         let feed = subscription.feed;
         Self {
             subscription_id: subscription.id,
@@ -240,8 +240,8 @@ impl TryFrom<ExportedCrawlPolicy> for payload::CrawlPolicyInput {
     }
 }
 
-impl From<payload::SubscribedFeed> for ExportedFeed {
-    fn from(subscription: payload::SubscribedFeed) -> Self {
+impl From<payload::Subscription> for ExportedFeed {
+    fn from(subscription: payload::Subscription) -> Self {
         Self {
             title: subscription.feed.title,
             url: subscription.feed.url,
