@@ -31,7 +31,7 @@ pub(super) fn decode_cursor<C: Serialize + DeserializeOwned>(value: &str) -> Res
 
 pub(crate) struct QueryRoot;
 
-#[Object]
+#[Object(rename_fields = "snake_case", rename_args = "snake_case")]
 impl QueryRoot {
     async fn feed_registry(&self) -> FeedRegistry {
         FeedRegistry
@@ -40,7 +40,7 @@ impl QueryRoot {
 
 struct FeedRegistry;
 
-#[Object]
+#[Object(rename_fields = "snake_case", rename_args = "snake_case")]
 impl FeedRegistry {
     async fn subscription(
         &self,

@@ -1,6 +1,6 @@
 query GetSubscription($subscriptionId: ID!) {
-  output: feedRegistry {
-    subscription(subscriptionId: $subscriptionId) {
+  output: feed_registry {
+    subscription(subscription_id: $subscriptionId) {
       ...SubscriptionFields
     }
   }

@@ -1,6 +1,6 @@
 query TimelineChanges($timelineId: ID!, $since: Int!, $first: Int!) {
-  output: feedRegistry {
-    timeline(timelineId: $timelineId) {
+  output: feed_registry {
+    timeline(timeline_id: $timelineId) {
       changes(since: $since, first: $first) {
         changes {
           __typename

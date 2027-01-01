@@ -30,7 +30,6 @@ struct ListTimelinesVariables {
 }
 
 #[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct ListTimelinesData {
     feed_registry: Timelines,
 }

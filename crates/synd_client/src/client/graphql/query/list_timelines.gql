@@ -1,5 +1,5 @@
 query ListTimelines($after: String) {
-  feedRegistry {
+  feed_registry {
     timelines(sort: { key: NAME, direction: ASC }, after: $after) {
       nodes {
         id
