@@ -8,7 +8,7 @@ use registry::{
 use crate::gql::{adaptor::Gql, error::registry_error, registry, scalar::parse_subscription_id};
 
 mod subscription;
-use subscription::{CrawlPolicyInput, SubscribeInput, UnsubscribeInput};
+use subscription::{SubscribeInput, UnsubscribeInput};
 
 #[derive(InputObject)]
 struct CreateTimelineInput {
@@ -47,10 +47,7 @@ impl MutationRoot {
         cx: &Context<'_>,
         input: SubscribeInput,
     ) -> async_graphql::Result<Gql<SubscribeFeedOutput>> {
-        let crawl_policy = input
-            .crawl_policy
-            .map(CrawlPolicyInput::into_policy)
-            .transpose()?;
+        let crawl_policy = input.crawl_policy()?;
         let out = registry(cx)
             .subscribe(SubscribeCommand {
                 feed_url: input.url.0,

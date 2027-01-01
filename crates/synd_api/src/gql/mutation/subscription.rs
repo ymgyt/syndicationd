@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use async_graphql::{Enum, ID, InputObject, Json, Object};
 use domain::{
     feed::FeedUrl,
@@ -16,56 +14,26 @@ pub(super) struct SubscribeInput {
     pub(super) url: Gql<FeedUrl>,
     /// Subscription labels as a JSON object. Defaults to an empty object.
     pub(super) labels: Option<Json<Labels>>,
-    pub(super) crawl_policy: Option<CrawlPolicyInput>,
+    /// Omit for the server default. Use {"polling":{"kind":"Never"}} or
+    /// {"polling":{"kind":"Every","interval":{"secs":3600,"nanos":0}}}.
+    crawl_policy: Option<Json<CrawlPolicy>>,
 }
 
-#[derive(InputObject)]
-pub(super) struct CrawlPolicyInput {
-    polling: PollingPolicyInput,
-}
-
-impl CrawlPolicyInput {
-    pub(super) fn into_policy(self) -> async_graphql::Result<CrawlPolicy> {
-        Ok(CrawlPolicy::new(self.polling.into_policy()?))
-    }
-}
-
-#[derive(Enum, Clone, Copy, PartialEq, Eq)]
-enum PollingPolicyKindInput {
-    Manual,
-    Interval,
-}
-
-#[derive(InputObject)]
-struct PollingPolicyInput {
-    kind: PollingPolicyKindInput,
-    interval_seconds: Option<i64>,
-}
-
-impl PollingPolicyInput {
-    fn into_policy(self) -> async_graphql::Result<PollingPolicy> {
-        match self.kind {
-            PollingPolicyKindInput::Manual => {
-                if self.interval_seconds.is_some() {
-                    return Err(invalid_input(
-                        "intervalSeconds must be omitted when polling policy kind is MANUAL",
-                    ));
-                }
-                Ok(PollingPolicy::Never)
-            }
-            PollingPolicyKindInput::Interval => {
-                let seconds = self.interval_seconds.ok_or_else(|| {
-                    invalid_input(
-                        "intervalSeconds is required when polling policy kind is INTERVAL",
-                    )
-                })?;
-                if seconds <= 0 {
-                    return Err(invalid_input("intervalSeconds must be a positive integer"));
-                }
-                let interval = Duration::from_secs(seconds.cast_unsigned());
-                Ok(PollingPolicy::Every(interval))
-            }
+impl SubscribeInput {
+    pub(super) fn crawl_policy(&self) -> async_graphql::Result<Option<CrawlPolicy>> {
+        let Some(Json(policy)) = &self.crawl_policy else {
+            return Ok(None);
+        };
+        if let PollingPolicy::Every(interval) = policy.polling
+            && (interval.is_zero()
+                || interval.subsec_nanos() != 0
+                || i64::try_from(interval.as_secs()).is_err())
+        {
+            return Err(invalid_input(
+                "interval must be a positive whole number of seconds",
+            ));
         }
+        Ok(Some(*policy))
     }
 }
 
