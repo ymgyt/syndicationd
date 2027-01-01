@@ -5,8 +5,7 @@ import '.base.just'
 default *flags:
 	nix flake check \
 		--accept-flake-config \
-		--print-build-logs \
-		--verbose {{ flags }}
+		--print-build-logs {{ flags }}
 
 # Run cargo check
 [no-cd]
