@@ -10,9 +10,8 @@ use registry::query::{
     FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
     TimelineEntriesQuery, Timelines, TimelinesQuery,
 };
-use tracing::warn;
 
-use crate::dependency::LiveFeedRegistry;
+use crate::{dependency::LiveFeedRegistry, gql::error::registry_error};
 
 /// Batches registry lookups shared by the GraphQL schema.
 pub(crate) struct RegistryLoader(pub(crate) LiveFeedRegistry);
@@ -25,7 +24,7 @@ impl Loader<SubscriptionId> for RegistryLoader {
         self.0
             .batch_get_subscriptions(ids)
             .await
-            .map_err(|_| Error::new("Failed to load subscriptions"))
+            .map_err(registry_error)
     }
 }
 
@@ -45,7 +44,7 @@ impl Loader<SubscriptionByFeedId> for RegistryLoader {
             .0
             .batch_get_subscriptions_by_feed_id(&ids)
             .await
-            .map_err(|_| Error::new("Failed to load subscriptions by feed ID"))?;
+            .map_err(registry_error)?;
         Ok(subscriptions
             .into_iter()
             .map(|(id, subscription)| (SubscriptionByFeedId(id), subscription))
@@ -67,7 +66,7 @@ impl Loader<SubscriptionsQuery> for RegistryLoader {
                 .0
                 .list_subscriptions(query)
                 .await
-                .map_err(|_| Error::new("Failed to load subscriptions"));
+                .map_err(registry_error);
             pages.insert(query, page);
         }
         Ok(pages)
@@ -88,7 +87,7 @@ impl Loader<TimelinesQuery> for RegistryLoader {
                 .0
                 .list_timelines(query.clone())
                 .await
-                .map_err(|_| Error::new("Failed to load timelines"));
+                .map_err(registry_error);
             pages.insert(query.clone(), page);
         }
         Ok(pages)
@@ -103,7 +102,7 @@ impl Loader<TimelineId> for RegistryLoader {
         self.0
             .batch_get_timelines(ids)
             .await
-            .map_err(|_| Error::new("Failed to load timelines"))
+            .map_err(registry_error)
     }
 }
 
@@ -121,10 +120,7 @@ impl Loader<TimelineEntriesQuery> for RegistryLoader {
                 .0
                 .list_timeline_entries(query)
                 .await
-                .map_err(|error| {
-                    warn!(timeline_id = %query.condition.timeline_id, ?error, "Failed to load timeline entries");
-                    Error::new("Failed to load timeline entries")
-                });
+                .map_err(registry_error);
             pages.insert(query, page);
         }
         Ok(pages)
@@ -136,10 +132,7 @@ impl Loader<FeedId> for RegistryLoader {
     type Error = Error;
 
     async fn load(&self, ids: &[FeedId]) -> Result<HashMap<FeedId, Feed>> {
-        self.0
-            .batch_get_feeds(ids)
-            .await
-            .map_err(|_| Error::new("Failed to load feeds"))
+        self.0.batch_get_feeds(ids).await.map_err(registry_error)
     }
 }
 
@@ -158,7 +151,7 @@ impl Loader<FeedEntriesQuery> for RegistryLoader {
                 .0
                 .list_feed_entries(query)
                 .await
-                .map_err(|_| Error::new("Failed to load feed entries"));
+                .map_err(registry_error);
             pages.insert(query, page);
         }
         Ok(pages)

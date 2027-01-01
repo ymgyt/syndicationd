@@ -5,7 +5,7 @@ use registry::{
     UnsubscribeFeedCommand, UnsubscribeFeedOutput,
 };
 
-use crate::gql::{adaptor::Gql, registry};
+use crate::gql::{adaptor::Gql, error::registry_error, registry};
 
 mod subscription;
 use subscription::{CrawlPolicyInput, SubscribeInput, UnsubscribeInput};
@@ -59,7 +59,8 @@ impl MutationRoot {
                 name: input.name.0,
                 filter_expression: input.filter_expression.into(),
             })
-            .await?;
+            .await
+            .map_err(registry_error)?;
         Ok(Gql(output))
     }
 
@@ -78,7 +79,8 @@ impl MutationRoot {
                 labels: input.labels.unwrap_or_default().0,
                 crawl_policy,
             })
-            .await?;
+            .await
+            .map_err(registry_error)?;
 
         Ok(Gql(out))
     }
@@ -92,7 +94,8 @@ impl MutationRoot {
             .unsubscribe(UnsubscribeFeedCommand {
                 subscription_id: input.subscription_id.parse()?,
             })
-            .await?;
+            .await
+            .map_err(registry_error)?;
         Ok(Gql(out))
     }
 }

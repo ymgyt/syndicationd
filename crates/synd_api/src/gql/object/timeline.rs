@@ -16,6 +16,7 @@ use registry::query::{
 use crate::gql::{
     RegistryLoader,
     adaptor::Gql,
+    error::registry_error,
     query::{DEFAULT_FIRST, EntrySortInput, MAX_FIRST, decode_cursor},
     registry,
 };
@@ -81,7 +82,8 @@ impl Gql<Timeline> {
                 since,
                 limit,
             })
-            .await?;
+            .await
+            .map_err(registry_error)?;
 
         Ok(TimelineChanges {
             changes: page.changes.into_iter().map(Into::into).collect(),
