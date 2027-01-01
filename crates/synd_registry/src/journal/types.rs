@@ -321,8 +321,6 @@ pub struct TimelineDeletedEvent {
 /// Entries were added, updated, or removed on one or more timelines.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineEntryChangedEvent {
-    /// Empty for journal events written before timeline IDs were recorded.
-    #[serde(default)]
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 

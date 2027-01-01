@@ -72,17 +72,6 @@ mod tests {
     }
 
     #[test]
-    fn decodes_timeline_entry_changes_recorded_before_timeline_ids() {
-        let payload = r#"{"type":"timeline.changed","subscriber_id":"reader","affected_feeds":["https://example.com/feed.xml"]}"#;
-        let InternalEvent::TimelineEntryChanged(event) =
-            InternalEvent::decode("timeline.changed", payload).unwrap()
-        else {
-            panic!("expected a timeline entry change");
-        };
-        assert_eq!(event.affected_timeline_ids, []);
-    }
-
-    #[test]
     fn event_encoding_roundtrips_tagged_event() {
         let feed_id = crate::FeedId::generate();
         let subscription_id = SubscriptionId::generate();

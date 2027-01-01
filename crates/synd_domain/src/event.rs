@@ -24,8 +24,7 @@ pub struct CrawlJobQueued {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineEntryChanged {
     pub changed_at: Timestamp,
-    /// Older journal events may have no IDs. Ignore those notifications.
-    #[serde(default)]
+    /// Ignore notifications with an empty list of IDs.
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 
