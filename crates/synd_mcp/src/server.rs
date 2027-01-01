@@ -30,8 +30,12 @@ impl McpServer {
         Self {
             session,
             article_fetcher: ArticleFetcher::new(Arc::new(DefaultHtmlConverter)),
-            tool_router: Self::timeline_tools() + Self::entry_tools() + Self::subscription_tools(),
+            tool_router: Self::tool_router(),
         }
+    }
+
+    fn tool_router() -> ToolRouter<Self> {
+        Self::timeline_tools() + Self::entry_tools() + Self::subscription_tools()
     }
 
     pub(super) async fn serve_stdio(self) -> anyhow::Result<()> {
@@ -58,5 +62,15 @@ impl ServerHandler for McpServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("synd", env!("CARGO_PKG_VERSION")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::McpServer;
+
+    #[test]
+    fn tool_definitions() {
+        insta::assert_yaml_snapshot!(McpServer::tool_router().list_all());
     }
 }

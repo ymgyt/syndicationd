@@ -6575,6 +6575,7 @@ name = "synd-mcp"
 version = "0.4.0"
 dependencies = [
  "anyhow",
+ "insta",
  "rmcp",
  "schemars",
  "serde",

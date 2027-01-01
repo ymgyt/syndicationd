@@ -1,0 +1,284 @@
+---
+source: crates/synd_mcp/src/server.rs
+expression: "McpServer::tool_router().list_all()"
+---
+- name: fetch_entry_body
+  description: Fetch an HTML or XHTML entry page by URL. Return its final URL and the body as Markdown using the same extraction as the Reader.
+  inputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      url:
+        description: HTTP or HTTPS URL of the entry page.
+        format: uri
+        type: string
+    required:
+      - url
+    type: object
+  outputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      body:
+        description: Markdown body extracted by the Reader.
+        type: string
+      url:
+        description: URL of the page after redirects.
+        format: uri
+        type: string
+    required:
+      - url
+      - body
+    type: object
+  annotations:
+    readOnlyHint: true
+    openWorldHint: true
+- name: list_subscriptions
+  description: "List established feed subscriptions, newest first."
+  inputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      after:
+        description: "Cursor returned as `next_cursor` by the previous page of this tool."
+        type:
+          - string
+          - "null"
+      first:
+        description: Maximum number of items to return. Defaults to 20.
+        format: int64
+        maximum: 100
+        minimum: 1
+        type:
+          - integer
+          - "null"
+    type: object
+  outputSchema:
+    $defs:
+      Subscription:
+        properties:
+          title:
+            type:
+              - string
+              - "null"
+          url:
+            type: string
+        required:
+          - url
+          - title
+        type: object
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      items:
+        items:
+          $ref: "#/$defs/Subscription"
+        type: array
+      next_cursor:
+        description: "Pass this as `after` to fetch the next page. Null on the last page."
+        type:
+          - string
+          - "null"
+    required:
+      - items
+      - next_cursor
+    type: object
+  annotations:
+    readOnlyHint: true
+    openWorldHint: false
+- name: list_timeline_entries
+  description: "List timeline entries newest first by orderTime, with titles, plain-text excerpts, article URLs, feeds, and publication times. When paging through a time range, repeat the same since and until bounds. To read an article, pass its url to fetch_entry_body."
+  inputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      after:
+        description: "Cursor returned as `next_cursor` by the previous page of this tool."
+        type:
+          - string
+          - "null"
+      first:
+        description: Maximum number of items to return. Defaults to 20.
+        format: int64
+        maximum: 100
+        minimum: 1
+        type:
+          - integer
+          - "null"
+      maxUnicodeWidth:
+        description: Maximum Unicode display width per excerpt. Defaults to 200.
+        format: uint16
+        maximum: 1000
+        minimum: 0
+        type:
+          - integer
+          - "null"
+      since:
+        description: "Include entries with `orderTime` at or after this RFC 3339 timestamp."
+        format: date-time
+        type:
+          - string
+          - "null"
+      timeline_id:
+        description: "ID returned by `list_timelines`."
+        format: uuid
+        type: string
+      until:
+        description: "Include entries with `orderTime` before this RFC 3339 timestamp."
+        format: date-time
+        type:
+          - string
+          - "null"
+    required:
+      - timeline_id
+    type: object
+  outputSchema:
+    $defs:
+      Feed:
+        description: Source feed of an entry.
+        properties:
+          title:
+            type:
+              - string
+              - "null"
+          url:
+            $ref: "#/$defs/FeedUrl"
+            description: URL used to subscribe to the feed.
+        required:
+          - title
+          - url
+        type: object
+      FeedUrl:
+        description: The HTTP or HTTPS endpoint from which a feed is fetched.
+        format: uri
+        type: string
+      TimelineEntry:
+        description: An article in the timeline and the feed it came from.
+        properties:
+          excerpt:
+            type:
+              - string
+              - "null"
+          feed:
+            $ref: "#/$defs/Feed"
+          id:
+            description: Stable ID assigned by synd to the entry.
+            type: string
+          orderTime:
+            description: "Sort time fixed when synd first sees the entry. Uses its publication time,\nupdate time, or first observation time, in that order."
+            format: date-time
+            type: string
+          published:
+            description: "Publication time supplied by the feed, if available."
+            format: date-time
+            type:
+              - string
+              - "null"
+          title:
+            type:
+              - string
+              - "null"
+          url:
+            description: "URL of the article on the publisher's website."
+            type:
+              - string
+              - "null"
+        required:
+          - id
+          - title
+          - excerpt
+          - url
+          - feed
+          - published
+          - orderTime
+        type: object
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      items:
+        items:
+          $ref: "#/$defs/TimelineEntry"
+        type: array
+      next_cursor:
+        description: "Pass this as `after` to fetch the next page. Null on the last page."
+        type:
+          - string
+          - "null"
+    required:
+      - items
+      - next_cursor
+    type: object
+  annotations:
+    readOnlyHint: true
+    openWorldHint: false
+- name: list_timelines
+  description: List timelines with their IDs and names. Use an ID with list_timeline_entries.
+  inputSchema:
+    properties: {}
+    type: object
+  outputSchema:
+    $defs:
+      Timeline:
+        properties:
+          id:
+            format: uuid
+            type: string
+          name:
+            type: string
+        required:
+          - id
+          - name
+        type: object
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      items:
+        items:
+          $ref: "#/$defs/Timeline"
+        type: array
+    required:
+      - items
+    type: object
+  annotations:
+    readOnlyHint: true
+    openWorldHint: false
+- name: subscribe_feed
+  description: Subscribe to a feed by URL using default settings. An existing subscription is updated to those settings.
+  inputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      url:
+        description: RSS or Atom feed URL.
+        type: string
+    required:
+      - url
+    type: object
+  outputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      disposition:
+        type: string
+      url:
+        type: string
+    required:
+      - url
+      - disposition
+    type: object
+- name: unsubscribe_feed
+  description: Unsubscribe from a feed by URL.
+  inputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      url:
+        description: RSS or Atom feed URL.
+        type: string
+    required:
+      - url
+    type: object
+  outputSchema:
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      disposition:
+        type: string
+      url:
+        type: string
+    required:
+      - url
+      - disposition
+    type: object
+  annotations:
+    destructiveHint: true
+    openWorldHint: false

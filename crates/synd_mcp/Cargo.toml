@@ -26,5 +26,8 @@ tokio     = { workspace = true, features = ["sync"] }
 tracing   = { workspace = true }
 url       = { workspace = true, features = ["serde"] }
 
+[dev-dependencies]
+insta = { workspace = true, features = ["yaml"] }
+
 [lints]
 workspace = true
