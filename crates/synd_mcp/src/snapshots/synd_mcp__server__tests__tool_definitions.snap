@@ -99,7 +99,7 @@ expression: "McpServer::tool_router().list_all()"
     readOnlyHint: true
     openWorldHint: false
 - name: list_timeline_entries
-  description: "List timeline entries newest first by orderTime, with titles, plain-text excerpts, article URLs, feeds, and publication times. When paging through a time range, repeat the same since and until bounds. To read an article, pass its url to fetch_entry_body."
+  description: "List timeline entries newest first by entry.order_time, with plain-text excerpts, source feeds, and current subscriptions when available. When paging through a time range, repeat the same since and until bounds. To read an article, pass the HTTP or HTTPS href of an article link from entry.links to fetch_entry_body."
   inputSchema:
     $defs:
       TimelineId:
@@ -128,7 +128,7 @@ expression: "McpServer::tool_router().list_all()"
           - integer
           - "null"
       since:
-        description: "Include entries with `orderTime` at or after this RFC 3339 timestamp."
+        description: "Include entries with `entry.order_time` at or after this RFC 3339 timestamp."
         format: date-time
         type:
           - string
@@ -137,7 +137,7 @@ expression: "McpServer::tool_router().list_all()"
         $ref: "#/$defs/TimelineId"
         description: "ID returned by `list_timelines`."
       until:
-        description: "Include entries with `orderTime` before this RFC 3339 timestamp."
+        description: "Include entries with `entry.order_time` before this RFC 3339 timestamp."
         format: date-time
         type:
           - string
@@ -147,23 +147,263 @@ expression: "McpServer::tool_router().list_all()"
     type: object
   outputSchema:
     $defs:
-      Feed:
-        description: Source feed of an entry.
+      Category:
+        description: A category assigned to an article by its publisher.
         properties:
+          label:
+            type:
+              - string
+              - "null"
+          scheme:
+            type:
+              - string
+              - "null"
+          term:
+            type: string
+        required:
+          - term
+        type: object
+      CrawlPolicy:
+        additionalProperties: false
+        description: Crawl settings for a subscription.
+        properties:
+          polling:
+            $ref: "#/$defs/PollingPolicy"
+        required:
+          - polling
+        type: object
+      Duration:
+        properties:
+          nanos:
+            format: uint32
+            minimum: 0
+            type: integer
+          secs:
+            format: uint64
+            minimum: 0
+            type: integer
+        required:
+          - secs
+          - nanos
+        type: object
+      Entry:
+        description: An article with a stable position determined when first observed.
+        properties:
+          authors:
+            items:
+              $ref: "#/$defs/Person"
+            type: array
+          categories:
+            items:
+              $ref: "#/$defs/Category"
+            type: array
+            uniqueItems: true
+          excerpt:
+            type:
+              - string
+              - "null"
+          feed_id:
+            $ref: "#/$defs/FeedId"
+          id:
+            $ref: "#/$defs/EntryId"
+          links:
+            items:
+              $ref: "#/$defs/Link"
+            type: array
+          order_time:
+            $ref: "#/$defs/OrderTime"
+          original_id:
+            anyOf:
+              - $ref: "#/$defs/OriginalEntryId"
+              - type: "null"
+          published_at:
+            format: date-time
+            type:
+              - string
+              - "null"
           title:
+            anyOf:
+              - $ref: "#/$defs/Title"
+              - type: "null"
+          updated_at:
+            format: date-time
+            type:
+              - string
+              - "null"
+        required:
+          - id
+          - feed_id
+          - order_time
+          - original_id
+          - title
+          - published_at
+          - updated_at
+          - authors
+          - links
+          - excerpt
+          - categories
+        type: object
+      EntryId:
+        description: Identifies an article within its feed using a feed-specific SHA-256 digest.
+        pattern: "^[0-9a-f]{64}$"
+        type: string
+      EntryPayload:
+        description: "A timeline entry with its source feed and the viewer's current subscription, if any."
+        properties:
+          entry:
+            $ref: "#/$defs/Entry"
+          feed:
+            $ref: "#/$defs/Feed"
+          subscription:
+            anyOf:
+              - $ref: "#/$defs/Subscription"
+              - type: "null"
+        required:
+          - entry
+          - feed
+          - subscription
+        type: object
+      Feed:
+        description: A registered feed with its latest successfully parsed fields.
+        properties:
+          authors:
+            items:
+              $ref: "#/$defs/Person"
+            type: array
+          description:
+            description: Plain text with line breaks preserved.
+            type:
+              - string
+              - "null"
+          feed_type:
+            $ref: "#/$defs/FeedType"
+          generator:
+            anyOf:
+              - $ref: "#/$defs/Generator"
+              - type: "null"
+          id:
+            $ref: "#/$defs/FeedId"
+          links:
+            items:
+              $ref: "#/$defs/Link"
+            type: array
+          published_at:
+            format: date-time
+            type:
+              - string
+              - "null"
+          title:
+            anyOf:
+              - $ref: "#/$defs/Title"
+              - type: "null"
+          updated_at:
+            format: date-time
             type:
               - string
               - "null"
           url:
             $ref: "#/$defs/FeedUrl"
-            description: URL used to subscribe to the feed.
         required:
-          - title
+          - id
           - url
+          - feed_type
+          - title
+          - updated_at
+          - published_at
+          - authors
+          - description
+          - links
+          - generator
         type: object
+      FeedId:
+        description: Stable identity of a registered feed across subscriptions.
+        format: uuid
+        type: string
+      FeedType:
+        enum:
+          - Atom
+          - Json
+          - Rss0
+          - Rss1
+          - Rss2
+        type: string
       FeedUrl:
         description: The HTTP or HTTPS endpoint from which a feed is fetched.
         format: uri
+        type: string
+      Generator:
+        description: Software that generated the feed.
+        properties:
+          content:
+            type: string
+          uri:
+            type:
+              - string
+              - "null"
+          version:
+            type:
+              - string
+              - "null"
+        required:
+          - content
+          - uri
+          - version
+        type: object
+      Labels:
+        additionalProperties: true
+        description: User-defined labels with string keys and JSON values.
+        type: object
+      Link:
+        description: A link declared by a feed or entry.
+        properties:
+          href:
+            type: string
+          href_lang:
+            type:
+              - string
+              - "null"
+          length:
+            format: uint64
+            minimum: 0
+            type:
+              - integer
+              - "null"
+          media_type:
+            type:
+              - string
+              - "null"
+          rel:
+            type:
+              - string
+              - "null"
+          target:
+            anyOf:
+              - $ref: "#/$defs/LinkTarget"
+              - type: "null"
+          title:
+            type:
+              - string
+              - "null"
+        required:
+          - href
+          - target
+          - rel
+          - media_type
+          - href_lang
+          - title
+          - length
+        type: object
+      LinkTarget:
+        enum:
+          - Comments
+          - CommentsFeed
+        type: string
+      OrderTime:
+        description: "The timestamp that fixes an article's position when first observed."
+        format: date-time
+        type: string
+      OriginalEntryId:
+        description: "An identifier supplied by the publisher, such as an Atom id or RSS guid."
         type: string
       PageInfo:
         description: Cursor information for a GraphQL connection.
@@ -178,51 +418,81 @@ expression: "McpServer::tool_router().list_all()"
           - hasNextPage
           - endCursor
         type: object
-      TimelineEntry:
-        description: An article in the timeline and the feed it came from.
+      Person:
+        description: A person credited by a feed or entry.
         properties:
-          excerpt:
+          email:
             type:
               - string
               - "null"
-          feed:
-            $ref: "#/$defs/Feed"
-          id:
-            description: Stable ID assigned by synd to the entry.
-            type: string
-          orderTime:
-            description: "Sort time fixed when synd first sees the entry. Uses its publication time,\nupdate time, or first observation time, in that order."
-            format: date-time
-            type: string
-          published:
-            description: "Publication time supplied by the feed, if available."
-            format: date-time
+          name:
             type:
               - string
               - "null"
-          title:
-            type:
-              - string
-              - "null"
-          url:
-            description: "URL of the article on the publisher's website."
+          uri:
             type:
               - string
               - "null"
         required:
-          - id
-          - title
-          - excerpt
-          - url
-          - feed
-          - published
-          - orderTime
+          - name
+          - uri
+          - email
         type: object
+      PollingPolicy:
+        description: How often the subscribed feed is polled.
+        oneOf:
+          - additionalProperties: false
+            properties:
+              kind:
+                const: Never
+                type: string
+            required:
+              - kind
+            type: object
+          - additionalProperties: false
+            properties:
+              interval:
+                $ref: "#/$defs/Duration"
+              kind:
+                const: Every
+                type: string
+            required:
+              - kind
+              - interval
+            type: object
+      Subscription:
+        description: An established subscription to a registered feed.
+        properties:
+          crawl_policy:
+            $ref: "#/$defs/CrawlPolicy"
+          feed_id:
+            $ref: "#/$defs/FeedId"
+          id:
+            $ref: "#/$defs/SubscriptionId"
+          labels:
+            $ref: "#/$defs/Labels"
+          subscribed_at:
+            format: date-time
+            type: string
+        required:
+          - id
+          - subscribed_at
+          - labels
+          - crawl_policy
+          - feed_id
+        type: object
+      SubscriptionId:
+        description: "Identifies one subscription from establishment until cancellation.\nResubscribing to the same feed creates a new identity."
+        format: uuid
+        type: string
+      Title:
+        description: A nonempty title trimmed of surrounding whitespace.
+        type: string
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
       nodes:
         items:
-          $ref: "#/$defs/TimelineEntry"
+          $ref: "#/$defs/EntryPayload"
         type: array
       pageInfo:
         $ref: "#/$defs/PageInfo"

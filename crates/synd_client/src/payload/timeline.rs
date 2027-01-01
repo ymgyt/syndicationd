@@ -1,6 +1,6 @@
 use bon::Builder;
 use domain::{
-    feed::{FeedUrl, entry::Body},
+    feed::entry::Body,
     subscription::{Subscription, SubscriptionAttrs, SubscriptionId},
     timeline::{CelSrc, TimelineName},
 };
@@ -116,24 +116,5 @@ impl<'de, B: Deserialize<'de>> Deserialize<'de> for EntryPayload<B> {
             feed,
             subscription,
         })
-    }
-}
-
-/// Source feed of an entry.
-#[derive(Debug, Deserialize, Serialize)]
-#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-pub struct Feed {
-    pub title: Option<String>,
-    /// URL used to subscribe to the feed.
-    pub url: FeedUrl,
-}
-
-impl From<domain::Feed> for Feed {
-    fn from(feed: domain::Feed) -> Self {
-        let (_, feed) = feed.into_parts();
-        Self {
-            title: feed.title.map(|title| title.as_str().to_owned()),
-            url: feed.url,
-        }
     }
 }
