@@ -69,13 +69,16 @@ pub enum TimelineChange<B = Body> {
 }
 
 /// A timeline entry with its source feed and the viewer's current subscription, if any.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct EntryPayload<B = Body> {
     pub entry: domain::Entry<B>,
     pub feed: domain::Feed,
     pub subscription: Option<Subscription>,
 }
 
+/// Reads the GraphQL response, where entry fields are at the root and the subscription
+/// is nested under `feed`. This differs from the serialized payload.
 impl<'de, B: Deserialize<'de>> Deserialize<'de> for EntryPayload<B> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
