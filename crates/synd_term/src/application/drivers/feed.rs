@@ -1,5 +1,6 @@
 use client::{Excerpt, FeedUrl, SyndApiError, payload};
 use futures_util::FutureExt as _;
+use tokio::task::spawn_blocking;
 use tracing::debug;
 
 use crate::{
@@ -7,7 +8,7 @@ use crate::{
         FeedApiRef, Generation, Populate, RequestError, RequestKind, outbound::feed::FeedApi,
     },
     event::{Event, FeedRequestEvent, FeedsEvent},
-    types::preview,
+    types::{preview_change, preview_entry},
 };
 
 use super::{
@@ -279,8 +280,10 @@ impl TimelineWindowRequest {
 
     async fn run(mut self) -> Result<(), RequestError> {
         loop {
-            let page = self.observe_next_page().await?;
-            let advance = self.state.advance(page);
+            let mut page = self.observe_next_page().await?;
+            page.nodes.truncate(self.state.remaining);
+            let entries = generate_previews(page.nodes, preview_entry).await?;
+            let advance = self.state.advance(entries, &page.page_info);
             let flow = self.apply(advance)?;
             if flow.is_complete() {
                 return Ok(());
@@ -347,20 +350,19 @@ impl TimelineWindowState {
         }
     }
 
-    fn advance(&self, page: payload::TimelineEntryConnection) -> TimelineWindowAdvance {
+    fn advance(
+        &self,
+        entries: Vec<payload::Entry<Excerpt>>,
+        page_info: &payload::PageInfo,
+    ) -> TimelineWindowAdvance {
         let populate = if self.after.is_some() {
             Populate::Append
         } else {
             Populate::Replace
         };
-        let mut entries = page.nodes;
-        entries.truncate(self.remaining);
         let remaining = self.remaining.saturating_sub(entries.len());
-        let chunk = TimelineWindowChunk {
-            entries: entries.into_iter().map(preview_entry).collect(),
-            populate,
-        };
-        match self.next_page(remaining, &page.page_info) {
+        let chunk = TimelineWindowChunk { entries, populate };
+        match self.next_page(remaining, page_info) {
             Ok(TimelineWindowContinuation::Complete) => TimelineWindowAdvance::Complete { chunk },
             Ok(TimelineWindowContinuation::More { after }) => TimelineWindowAdvance::More {
                 next_state: Self {
@@ -417,22 +419,17 @@ enum TimelineWindowAdvance {
     },
 }
 
-fn preview_entry(entry: payload::Entry) -> payload::Entry<Excerpt> {
-    payload::Entry {
-        article: preview(entry.article),
-        feed: entry.feed,
+// Request futures are polled on the input loop. Parse each page's HTML off that loop.
+async fn generate_previews<T: Send + 'static, U: Send + 'static>(
+    items: Vec<T>,
+    preview: fn(T) -> U,
+) -> Result<Vec<U>, RequestError> {
+    if items.is_empty() {
+        return Ok(Vec::new());
     }
-}
-
-fn preview_change(change: payload::TimelineChange) -> payload::TimelineChange<Excerpt> {
-    match change {
-        payload::TimelineChange::Upsert { entry } => payload::TimelineChange::Upsert {
-            entry: Box::new(preview_entry(*entry)),
-        },
-        payload::TimelineChange::Remove { entry_id } => {
-            payload::TimelineChange::Remove { entry_id }
-        }
-    }
+    spawn_blocking(move || items.into_iter().map(preview).collect())
+        .await
+        .map_err(RequestError::TimelinePreview)
 }
 
 /// Application-visible portion of one validated timeline window page.
@@ -476,9 +473,9 @@ impl TimelineCatchUpRequest {
     async fn run(mut self) -> Result<(), RequestError> {
         loop {
             let page = self.observe_next_page().await?;
-            let advance = TimelineCatchUpAdvance::from(page);
-            let flow = self.state.apply(advance);
-            if flow.is_complete() {
+            let changes = generate_previews(page.changes, preview_change).await?;
+            self.state.append(changes, page.seq);
+            if !page.has_more {
                 emit_feed_event(&self.context, self.state.into());
                 return Ok(());
             }
@@ -511,10 +508,9 @@ impl TimelineCatchUpState {
         }
     }
 
-    fn apply(&mut self, advance: TimelineCatchUpAdvance) -> PageFlow {
-        self.changes.extend(advance.changes);
-        self.since = advance.seq;
-        advance.flow
+    fn append(&mut self, changes: Vec<payload::TimelineChange<Excerpt>>, seq: i64) {
+        self.changes.extend(changes);
+        self.since = seq;
     }
 }
 
@@ -527,33 +523,10 @@ impl From<TimelineCatchUpState> for FeedRequestEvent {
     }
 }
 
-/// Pure state change described by one observed timeline changes page.
-struct TimelineCatchUpAdvance {
-    changes: Vec<payload::TimelineChange<Excerpt>>,
-    seq: i64,
-    flow: PageFlow,
-}
-
-impl From<payload::TimelineChangesPayload> for TimelineCatchUpAdvance {
-    fn from(page: payload::TimelineChangesPayload) -> Self {
-        Self {
-            changes: page.changes.into_iter().map(preview_change).collect(),
-            seq: page.seq,
-            flow: PageFlow::from(page.has_more),
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 enum PageFlow {
     More,
     Complete,
-}
-
-impl From<bool> for PageFlow {
-    fn from(has_more: bool) -> Self {
-        if has_more { Self::More } else { Self::Complete }
-    }
 }
 
 impl PageFlow {

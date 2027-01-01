@@ -18,9 +18,27 @@ pub use requirement_ext::RequirementExt;
 pub(crate) mod gh;
 
 /// Keep only the plain text used by the subscription and timeline views.
-pub(crate) fn preview(entry: Entry) -> Entry<Excerpt> {
+fn preview(entry: Entry) -> Entry<Excerpt> {
     const GENERATOR: DefaultExcerptGenerator = DefaultExcerptGenerator::new(200);
     entry.map_excerpt(&GENERATOR)
+}
+
+pub(crate) fn preview_entry(entry: payload::Entry) -> payload::Entry<Excerpt> {
+    payload::Entry {
+        article: preview(entry.article),
+        feed: entry.feed,
+    }
+}
+
+pub(crate) fn preview_change(change: payload::TimelineChange) -> payload::TimelineChange<Excerpt> {
+    match change {
+        payload::TimelineChange::Upsert { entry } => payload::TimelineChange::Upsert {
+            entry: Box::new(preview_entry(*entry)),
+        },
+        payload::TimelineChange::Remove { entry_id } => {
+            payload::TimelineChange::Remove { entry_id }
+        }
+    }
 }
 
 pub(crate) fn display_date(entry: &Entry<Excerpt>) -> Option<Time> {

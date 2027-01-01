@@ -98,6 +98,7 @@ impl RequestKind {
 #[derive(Debug)]
 pub(crate) enum RequestError {
     SyndApi(SyndApiError),
+    TimelinePreview(tokio::task::JoinError),
     Gh(GhError),
     Article(anyhow::Error),
 }

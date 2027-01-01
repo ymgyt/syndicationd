@@ -289,9 +289,14 @@ impl Component<Components> for EntriesComponent {
                     _ => return,
                 };
                 effects.operations(follow_up);
-                if let Err(RequestError::SyndApi(error)) = result {
-                    effects.emit(Event::request_failed(kind, synd_api_error_message(error)));
-                }
+                let message = match result {
+                    Err(RequestError::SyndApi(error)) => synd_api_error_message(error),
+                    Err(RequestError::TimelinePreview(error)) => {
+                        format!("failed to generate timeline excerpts: {error}")
+                    }
+                    _ => return,
+                };
+                effects.emit(Event::request_failed(kind, message));
             }
             _ => {}
         }
