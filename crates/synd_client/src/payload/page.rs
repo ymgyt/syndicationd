@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::SyndApiError;
+
 /// Cursor and page size for subscription and timeline entry queries.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
@@ -40,6 +42,21 @@ pub struct PageInfo {
 }
 
 impl PageInfo {
+    /// Updates `after` for the next request. Returns false if there is no next cursor.
+    /// Returns an error if the server repeats the request cursor.
+    pub fn advance_cursor(&self, after: &mut Option<String>) -> Result<bool, SyndApiError> {
+        let Some(next) = self.next_cursor() else {
+            return Ok(false);
+        };
+        if after.as_deref() == Some(next) {
+            return Err(SyndApiError::UnexpectedResponse {
+                context: "pagination cursor did not advance",
+            });
+        }
+        *after = Some(next.to_owned());
+        Ok(true)
+    }
+
     /// Returns the cursor to pass as `after` when another page is available.
     pub fn next_cursor(&self) -> Option<&str> {
         if self.has_next_page {

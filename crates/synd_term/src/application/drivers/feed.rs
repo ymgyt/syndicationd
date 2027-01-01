@@ -1,4 +1,4 @@
-use client::{Excerpt, FeedUrl, SyndApiError, payload};
+use client::{FeedUrl, SyndApiError, payload};
 use futures_util::FutureExt as _;
 use tokio::task::spawn_blocking;
 use tracing::debug;
@@ -195,9 +195,53 @@ impl FeedDriver {
 
         (
             RequestKind::FetchTimelineWindow { limit },
-            TimelineWindowRequest::new(api, context, timeline_id, limit)
-                .run()
-                .boxed(),
+            async move {
+                let mut remaining = limit;
+                let mut after: Option<String> = None;
+                loop {
+                    let first = i64::try_from(remaining.min(TIMELINE_WINDOW_PAGE_SIZE))
+                        .expect("timeline page size fits in i64");
+                    debug!(
+                        first,
+                        has_after = after.is_some(),
+                        "fetch timeline window chunk"
+                    );
+                    let request = payload::TimelineEntriesRequest::builder()
+                        .timeline_id(timeline_id)
+                        .pagination(payload::Pagination {
+                            after: after.clone(),
+                            first: Some(first),
+                        })
+                        .build();
+                    let mut page = api
+                        .fetch_timeline_entries(request)
+                        .await
+                        .map_err(RequestError::SyndApi)?;
+
+                    page.nodes.truncate(remaining);
+                    remaining -= page.nodes.len();
+                    let entries = generate_previews(page.nodes, preview_entry).await?;
+                    let populate = if after.is_none() {
+                        Populate::Replace
+                    } else {
+                        Populate::Append
+                    };
+                    emit_feed_event(
+                        &context,
+                        FeedRequestEvent::TimelineWindowChunkFetched { entries, populate },
+                    );
+
+                    if remaining == 0
+                        || !page
+                            .page_info
+                            .advance_cursor(&mut after)
+                            .map_err(RequestError::SyndApi)?
+                    {
+                        return Ok(());
+                    }
+                }
+            }
+            .boxed(),
         )
     }
 
@@ -212,9 +256,27 @@ impl FeedDriver {
 
         (
             RequestKind::CatchUpTimeline { since },
-            TimelineCatchUpRequest::new(api, context, timeline_id, since)
-                .run()
-                .boxed(),
+            async move {
+                let mut seq = since;
+                let mut changes = Vec::new();
+                loop {
+                    let page = api
+                        .fetch_timeline_changes(timeline_id, seq, TIMELINE_CHANGES_PAGE_SIZE)
+                        .await
+                        .map_err(RequestError::SyndApi)?;
+                    changes.extend(generate_previews(page.changes, preview_change).await?);
+                    seq = page.seq;
+                    if !page.has_more {
+                        break;
+                    }
+                }
+                emit_feed_event(
+                    &context,
+                    FeedRequestEvent::TimelineChangesFetched { changes, seq },
+                );
+                Ok(())
+            }
+            .boxed(),
         )
     }
 }
@@ -255,170 +317,6 @@ fn emit_feed_event(context: &RequestContext, event: FeedRequestEvent) {
     let _ = context.emit(|request_id| Event::Feeds(FeedsEvent::Request { request_id, event }));
 }
 
-/// Reads a bounded timeline window in cursor order.
-struct TimelineWindowRequest {
-    api: FeedApiRef,
-    context: RequestContext,
-    timeline_id: payload::TimelineId,
-    state: TimelineWindowState,
-}
-
-impl TimelineWindowRequest {
-    fn new(
-        api: FeedApiRef,
-        context: RequestContext,
-        timeline_id: payload::TimelineId,
-        limit: usize,
-    ) -> Self {
-        Self {
-            api,
-            context,
-            timeline_id,
-            state: TimelineWindowState::new(limit),
-        }
-    }
-
-    async fn run(mut self) -> Result<(), RequestError> {
-        loop {
-            let mut page = self.observe_next_page().await?;
-            page.nodes.truncate(self.state.remaining);
-            let entries = generate_previews(page.nodes, preview_entry).await?;
-            let advance = self.state.advance(entries, &page.page_info);
-            let flow = self.apply(advance)?;
-            if flow.is_complete() {
-                return Ok(());
-            }
-        }
-    }
-
-    async fn observe_next_page(&self) -> Result<payload::TimelineEntryConnection, RequestError> {
-        let pagination = self.state.pagination();
-        debug!(
-            first = pagination.first,
-            has_after = pagination.after.is_some(),
-            "fetch timeline window chunk"
-        );
-        let request = payload::TimelineEntriesRequest::builder()
-            .timeline_id(self.timeline_id)
-            .pagination(pagination)
-            .build();
-        self.api
-            .fetch_timeline_entries(request)
-            .await
-            .map_err(RequestError::SyndApi)
-    }
-
-    fn apply(&mut self, advance: TimelineWindowAdvance) -> Result<PageFlow, RequestError> {
-        match advance {
-            TimelineWindowAdvance::Complete { chunk } => {
-                emit_feed_event(&self.context, chunk.into());
-                Ok(PageFlow::Complete)
-            }
-            TimelineWindowAdvance::More { next_state, chunk } => {
-                self.state = next_state;
-                emit_feed_event(&self.context, chunk.into());
-                Ok(PageFlow::More)
-            }
-            TimelineWindowAdvance::Failed { chunk, error } => {
-                emit_feed_event(&self.context, chunk.into());
-                Err(RequestError::SyndApi(error))
-            }
-        }
-    }
-}
-
-/// Transport-pagination state for one timeline window request.
-struct TimelineWindowState {
-    after: Option<String>,
-    remaining: usize,
-}
-
-impl TimelineWindowState {
-    fn new(limit: usize) -> Self {
-        Self {
-            after: None,
-            remaining: limit,
-        }
-    }
-
-    fn pagination(&self) -> payload::Pagination {
-        let first = i64::try_from(self.remaining.min(TIMELINE_WINDOW_PAGE_SIZE))
-            .expect("timeline page size fits in i64");
-        payload::Pagination {
-            after: self.after.clone(),
-            first: Some(first),
-        }
-    }
-
-    fn advance(
-        &self,
-        entries: Vec<payload::Entry<Excerpt>>,
-        page_info: &payload::PageInfo,
-    ) -> TimelineWindowAdvance {
-        let populate = if self.after.is_some() {
-            Populate::Append
-        } else {
-            Populate::Replace
-        };
-        let remaining = self.remaining.saturating_sub(entries.len());
-        let chunk = TimelineWindowChunk { entries, populate };
-        match self.next_page(remaining, page_info) {
-            Ok(TimelineWindowContinuation::Complete) => TimelineWindowAdvance::Complete { chunk },
-            Ok(TimelineWindowContinuation::More { after }) => TimelineWindowAdvance::More {
-                next_state: Self {
-                    after: Some(after),
-                    remaining,
-                },
-                chunk,
-            },
-            Err(error) => TimelineWindowAdvance::Failed { chunk, error },
-        }
-    }
-
-    fn next_page(
-        &self,
-        remaining: usize,
-        page_info: &payload::PageInfo,
-    ) -> Result<TimelineWindowContinuation, SyndApiError> {
-        if remaining == 0 {
-            return Ok(TimelineWindowContinuation::Complete);
-        }
-
-        let Some(next_cursor) = page_info.next_cursor() else {
-            return Ok(TimelineWindowContinuation::Complete);
-        };
-        if self.after.as_deref() == Some(next_cursor) {
-            return Err(SyndApiError::UnexpectedResponse {
-                context: "timeline pagination cursor did not advance",
-            });
-        }
-        Ok(TimelineWindowContinuation::More {
-            after: next_cursor.to_owned(),
-        })
-    }
-}
-
-/// Valid pagination outcome after one timeline window page.
-enum TimelineWindowContinuation {
-    Complete,
-    More { after: String },
-}
-
-/// State change or protocol failure derived from one timeline window page.
-enum TimelineWindowAdvance {
-    Complete {
-        chunk: TimelineWindowChunk,
-    },
-    More {
-        next_state: TimelineWindowState,
-        chunk: TimelineWindowChunk,
-    },
-    Failed {
-        chunk: TimelineWindowChunk,
-        error: SyndApiError,
-    },
-}
-
 // Request futures are polled on the input loop. Parse each page's HTML off that loop.
 async fn generate_previews<T: Send + 'static, U: Send + 'static>(
     items: Vec<T>,
@@ -430,109 +328,6 @@ async fn generate_previews<T: Send + 'static, U: Send + 'static>(
     spawn_blocking(move || items.into_iter().map(preview).collect())
         .await
         .map_err(RequestError::TimelinePreview)
-}
-
-/// Application-visible portion of one validated timeline window page.
-struct TimelineWindowChunk {
-    entries: Vec<payload::Entry<Excerpt>>,
-    populate: Populate,
-}
-
-impl From<TimelineWindowChunk> for FeedRequestEvent {
-    fn from(chunk: TimelineWindowChunk) -> Self {
-        Self::TimelineWindowChunkFetched {
-            entries: chunk.entries,
-            populate: chunk.populate,
-        }
-    }
-}
-
-/// Owns page coalescing for one logical timeline catch-up request.
-struct TimelineCatchUpRequest {
-    api: FeedApiRef,
-    context: RequestContext,
-    timeline_id: payload::TimelineId,
-    state: TimelineCatchUpState,
-}
-
-impl TimelineCatchUpRequest {
-    fn new(
-        api: FeedApiRef,
-        context: RequestContext,
-        timeline_id: payload::TimelineId,
-        since: i64,
-    ) -> Self {
-        Self {
-            api,
-            context,
-            timeline_id,
-            state: TimelineCatchUpState::new(since),
-        }
-    }
-
-    async fn run(mut self) -> Result<(), RequestError> {
-        loop {
-            let page = self.observe_next_page().await?;
-            let changes = generate_previews(page.changes, preview_change).await?;
-            self.state.append(changes, page.seq);
-            if !page.has_more {
-                emit_feed_event(&self.context, self.state.into());
-                return Ok(());
-            }
-        }
-    }
-
-    async fn observe_next_page(&self) -> Result<payload::TimelineChangesPayload, RequestError> {
-        self.api
-            .fetch_timeline_changes(
-                self.timeline_id,
-                self.state.since,
-                TIMELINE_CHANGES_PAGE_SIZE,
-            )
-            .await
-            .map_err(RequestError::SyndApi)
-    }
-}
-
-/// Accumulated result of one logical timeline catch-up request.
-struct TimelineCatchUpState {
-    since: i64,
-    changes: Vec<payload::TimelineChange<Excerpt>>,
-}
-
-impl TimelineCatchUpState {
-    fn new(since: i64) -> Self {
-        Self {
-            since,
-            changes: Vec::new(),
-        }
-    }
-
-    fn append(&mut self, changes: Vec<payload::TimelineChange<Excerpt>>, seq: i64) {
-        self.changes.extend(changes);
-        self.since = seq;
-    }
-}
-
-impl From<TimelineCatchUpState> for FeedRequestEvent {
-    fn from(state: TimelineCatchUpState) -> Self {
-        Self::TimelineChangesFetched {
-            changes: state.changes,
-            seq: state.since,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum PageFlow {
-    More,
-    Complete,
-}
-
-impl PageFlow {
-    fn is_complete(self) -> bool {
-        matches!(self, Self::Complete)
-    }
 }
 
 #[cfg(all(test, feature = "integration"))]
