@@ -54,25 +54,27 @@ impl From<event::SubscriptionStateChanged> for Event {
 }
 
 #[derive(SimpleObject)]
+#[graphql(rename_fields = "snake_case")]
 struct Unsubscribed {
     subscription_id: ID,
     feed_id: ID,
 }
 
 #[derive(SimpleObject)]
+#[graphql(rename_fields = "snake_case")]
 struct Subscribed {
     subscription_id: ID,
     feed_id: ID,
     request_id: ID,
     #[expect(
         clippy::struct_field_names,
-        reason = "Keep the GraphQL field subscribedAt"
+        reason = "Keep the GraphQL field subscribed_at"
     )]
     subscribed_at: Gql<Timestamp>,
 }
 
 /// A crawl was queued for this URL. All subscribers receive this event.
-#[Object(name = "CrawlJobQueued")]
+#[Object(name = "CrawlJobQueued", rename_fields = "snake_case")]
 impl Gql<CrawlJobQueued> {
     async fn feed_url(&self) -> Gql<FeedUrl> {
         Gql(self.0.feed_url.clone())
@@ -80,14 +82,14 @@ impl Gql<CrawlJobQueued> {
 }
 
 /// The subscriber's event receiver is registered. Changes missed before this point can now be read.
-#[Object(name = "EventsReady")]
+#[Object(name = "EventsReady", rename_fields = "snake_case")]
 impl Gql<EventsReady> {
     async fn subscriber_id(&self) -> ID {
         ID(self.0.subscriber_id.clone())
     }
 }
 
-#[Object(name = "TimelineChanged")]
+#[Object(name = "TimelineChanged", rename_fields = "snake_case")]
 impl Gql<TimelineChanged> {
     async fn changed_at(&self) -> Gql<Timestamp> {
         Gql(self.0.changed_at)
@@ -100,7 +102,7 @@ impl Gql<TimelineChanged> {
     }
 }
 
-#[Subscription]
+#[Subscription(rename_fields = "snake_case", rename_args = "snake_case")]
 impl SubscriptionRoot {
     // async-graphql requires subscription stream resolvers to be async.
     #[allow(clippy::unused_async)]

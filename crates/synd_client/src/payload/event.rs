@@ -17,7 +17,7 @@ pub enum Event {
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "__typename", rename_all_fields = "camelCase")]
+#[serde(tag = "__typename")]
 enum GraphqlEvent {
     EventsReady,
     TimelineChanged(TimelineChangeEvent),
@@ -68,7 +68,6 @@ impl From<GraphqlEvent> for Event {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct TimelineChangeEvent {
     pub changed_at: Timestamp,
     pub affected_timeline_ids: Option<Vec<super::TimelineId>>,

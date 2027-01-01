@@ -5,7 +5,7 @@ use tokio_tungstenite::{WebSocketStream, tungstenite::Message};
 
 use crate::{Event, SyndApiError};
 
-const FEED_EVENTS_OPERATION_ID: &str = "feedEvents";
+const FEED_EVENTS_OPERATION_ID: &str = "feed_events";
 const FEED_EVENTS_SUBSCRIPTION: &str = include_str!("feed_events.gql");
 
 /// Converts WebSocket frames to and from GraphQL transport messages.
@@ -238,15 +238,14 @@ impl TryFrom<FeedEventPayload> for Event {
         }
         payload
             .data
-            .and_then(|data| data.feed_event)
+            .and_then(|data| data.feed_events)
             .ok_or_else(|| SyndApiError::SubscriptionProtocol {
-                message: "missing feedEvents payload".to_owned(),
+                message: "missing feed_events payload".to_owned(),
             })
     }
 }
 
 #[derive(Deserialize)]
 struct FeedEventData {
-    #[serde(rename = "feedEvents")]
-    feed_event: Option<Event>,
+    feed_events: Option<Event>,
 }
