@@ -52,6 +52,11 @@
           docker
         ];
 
+        doc_packages = with pkgs; [
+          mdbook
+          mdbook-variables
+        ];
+
         # Inherits from checks cargo-nextest, cargo-audit
         dev_packages =
           with pkgs;
@@ -64,14 +69,13 @@
             cargo-release
             cargo-machete
             cargo-flamegraph
-            mdbook
-            mdbook-variables
             oranda
             gnuplot # for rendering with criterion
             graphviz
             sqlite
           ]
           ++ ci_packages
+          ++ doc_packages
           ## For cargo-release build
           ++ pkgs.lib.optionals pkgs.stdenv.isDarwin synd.darwinDeps;
       in
@@ -110,6 +114,13 @@
           shellHook = ''
             exec nu
           '';
+        };
+
+        devShells.docs = pkgs.mkShellNoCC {
+          packages = doc_packages ++ [
+            pkgs.just
+            pkgs.nushell
+          ];
         };
 
         devShells.ci = craneLib.devShell { packages = ci_packages; };
