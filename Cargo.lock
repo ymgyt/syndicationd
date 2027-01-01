@@ -6989,7 +6989,8 @@ dependencies = [
 [[package]]
 name = "toasty"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d977d41b6d2bebb4d1c50eb16351e44321894637d92e8c8f175f210f5f82b8ac"
 dependencies = [
  "async-trait",
  "bit-set 0.11.1",
@@ -7022,7 +7023,8 @@ dependencies = [
 [[package]]
 name = "toasty-core"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9e07ea45794b71fb9a5a876b6b655a970080c6942be4dfb53aa52c6921dc4ea"
 dependencies = [
  "async-trait",
  "bit-set 0.11.1",
@@ -7043,7 +7045,8 @@ dependencies = [
 [[package]]
 name = "toasty-driver-mysql"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f92c1d6368c732eca899b95f6d7b773111e745ae88b2cd9ef385ef70c569768"
 dependencies = [
  "async-trait",
  "jiff",
@@ -7059,7 +7062,8 @@ dependencies = [
 [[package]]
 name = "toasty-driver-postgresql"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e807087279702b462ef8d2548d5d914767e41e9ec59fe6c532c1c7971f1095c4"
 dependencies = [
  "async-trait",
  "fallible-iterator 0.2.0",
@@ -7084,7 +7088,8 @@ dependencies = [
 [[package]]
 name = "toasty-driver-sqlite"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c74d2c8f9027697ea5d48c5a577d87f6aa9f00721503ffd48fc360d545dd2f84"
 dependencies = [
  "async-trait",
  "indexmap",
@@ -7099,7 +7104,8 @@ dependencies = [
 [[package]]
 name = "toasty-driver-turso"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ee34265e13bbee1f68cca95e908d8f8a0601cf1175d27e09252937d827e88a7"
 dependencies = [
  "async-trait",
  "serde",
@@ -7114,7 +7120,8 @@ dependencies = [
 [[package]]
 name = "toasty-macros"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f186959e452fedf15f6ee3adc39ab62da0129fd3ed656a22108efb9424a75e8f"
 dependencies = [
  "heck",
  "indexmap",
@@ -7128,7 +7135,8 @@ dependencies = [
 [[package]]
 name = "toasty-sql"
 version = "0.12.0"
-source = "git+https://github.com/tokio-rs/toasty?rev=0e1ac9d9b436467f3ba1b4c6dad7f8044039a235#0e1ac9d9b436467f3ba1b4c6dad7f8044039a235"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9b0fe4b8c5a3f47fce153f627906ae6e19f3caa5382efd128b548f0f72b4d0a"
 dependencies = [
  "jiff",
  "serde",
