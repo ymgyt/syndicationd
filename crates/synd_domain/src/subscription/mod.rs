@@ -12,6 +12,7 @@ pub struct Subscription {
     pub id: SubscriptionId,
     #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
     pub subscribed_at: Timestamp,
+    #[serde(flatten)]
     pub attrs: SubscriptionAttrs,
     pub feed_id: FeedId,
 }
