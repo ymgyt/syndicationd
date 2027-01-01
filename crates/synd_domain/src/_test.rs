@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::feed::{Link, entry::EntryInner};
+use uuid::Uuid;
+
+use crate::feed::{Feed, FeedId, FeedInner, FeedType, FeedUrl, Link, entry::EntryInner};
 
 /// Returns an entry with all optional fields absent and all collections empty.
 pub fn empty_entry() -> EntryInner {
@@ -30,4 +32,21 @@ pub fn alternate_link(href: &str) -> Link {
         title: None,
         length: None,
     }
+}
+
+/// Returns an Atom feed with a stable ID, URL and title for each seed.
+pub fn feed(seed: u64) -> Feed {
+    let id = FeedId::from(Uuid::from_u128(u128::from(seed)));
+    let inner = FeedInner {
+        url: FeedUrl::parse(&format!("https://example.org/feed/{seed}")).unwrap(),
+        feed_type: FeedType::Atom,
+        title: Some(format!("Feed {seed}").parse().unwrap()),
+        updated_at: None,
+        published_at: None,
+        authors: vec![],
+        description: None,
+        links: vec![],
+        generator: None,
+    };
+    Feed::new(id, inner)
 }

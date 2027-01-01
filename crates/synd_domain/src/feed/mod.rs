@@ -140,3 +140,21 @@ impl FeedType {
         matches!(self, Self::Rss0 | Self::Rss1 | Self::Rss2)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Update;
+    use crate::_test::feed;
+
+    #[test]
+    fn update() {
+        let mut feed = feed(1);
+        let (id, mut inner) = feed.clone().into_parts();
+        inner.title = Some("Rust news".parse().unwrap());
+
+        assert_eq!(feed.update(inner.clone()), Update::Changed(()));
+        assert_eq!(feed.id(), id);
+        assert_eq!(feed.title(), inner.title.as_ref());
+        assert_eq!(feed.update(inner), Update::Unchanged);
+    }
+}
