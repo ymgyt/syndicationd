@@ -1,0 +1,5 @@
+import '../.justfile'
+
+# List recipe
+default:
+    just --list
