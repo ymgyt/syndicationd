@@ -60,8 +60,20 @@ impl SubscriptionKey {
 /// Result of applying a subscribe operation to current subscription state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubscribeOutcome {
-    Requested { requested_at: Timestamp },
+    Requested {
+        request_id: SubscriptionRequestId,
+        requested_at: Timestamp,
+    },
     Unchanged,
+}
+
+impl From<&SubscriptionRequest> for SubscribeOutcome {
+    fn from(request: &SubscriptionRequest) -> Self {
+        Self::Requested {
+            request_id: request.id,
+            requested_at: request.requested_at,
+        }
+    }
 }
 
 /// Result of applying an unsubscribe operation to current subscription state.

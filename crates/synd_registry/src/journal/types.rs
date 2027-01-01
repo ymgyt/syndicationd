@@ -5,7 +5,7 @@ use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
 use synd_domain::{
     EntryId, Subscription, SubscriptionId, Timeline,
     feed::FeedUrl,
-    subscription::CrawlPolicy,
+    subscription::{CrawlPolicy, SubscriptionRequestId},
     timeline::{Filter, TimelineId, TimelineName},
 };
 
@@ -129,6 +129,7 @@ impl EventInterests {
 /// A subscription relation was created and became active.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscribedEvent {
+    pub request_id: SubscriptionRequestId,
     pub feed_url: FeedUrl,
     pub subscription_id: SubscriptionId,
     pub feed_id: FeedId,
@@ -437,5 +438,5 @@ impl RegistryEvent for TimelineDeletedEvent {
 /// A subscriber requested a feed. The subscription is not yet established.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionRequestedEvent {
-    pub request_id: crate::subscription::SubscriptionRequestId,
+    pub request_id: SubscriptionRequestId,
 }

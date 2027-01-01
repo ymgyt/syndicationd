@@ -44,6 +44,7 @@ impl SubscriptionRequest {
             subscribed_at,
         };
         let event = SubscribedEvent {
+            request_id: self.id,
             feed_url: self.feed_url,
             subscription_id: subscription.id,
             feed_id,

@@ -59,12 +59,7 @@ impl CommandHandler<SubscribeCommand> for SubscriptionHandler {
                     if request.attrs != attrs {
                         return Err(SubscriptionReject::Conflict(feed_url.clone()).into());
                     }
-                    return Ok((
-                        SubscribeOutcome::Requested {
-                            requested_at: request.requested_at,
-                        },
-                        RecordedEvents::empty(),
-                    ));
+                    return Ok((SubscribeOutcome::from(&request), RecordedEvents::empty()));
                 }
 
                 let requested_at = self.clock.now();
@@ -72,7 +67,7 @@ impl CommandHandler<SubscribeCommand> for SubscriptionHandler {
                     SubscriptionRequest::create(feed_url.clone(), attrs, requested_at);
                 tx.insert_subscription_request(&request).await?;
                 let recorded = tx.record_event(event, requested_at).await?;
-                Ok((SubscribeOutcome::Requested { requested_at }, recorded))
+                Ok((SubscribeOutcome::from(&request), recorded))
             })
             .await?;
         Ok(HandledCommand {
