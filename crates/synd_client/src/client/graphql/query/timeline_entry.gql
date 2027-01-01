@@ -1,0 +1,16 @@
+fragment TimelineEntryFields on Entry {
+  id
+  orderTime
+  title
+  publishedAt
+  updatedAt
+  websiteUrl
+  categories { term scheme label }
+  summary { content_type: contentType body }
+  content { content_type: contentType body }
+  feed {
+    title
+    url
+    subscription { labels }
+  }
+}

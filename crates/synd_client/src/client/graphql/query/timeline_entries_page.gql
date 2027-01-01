@@ -1,25 +1,4 @@
-fragment TimelineEntriesPage on TimelineEntryConnection {
-  nodes {
-    orderTime
-    entry {
-      id
-      title
-      published
-      updated
-      categories { term scheme label }
-      excerpt(maxUnicodeWidth: $maxUnicodeWidth) {
-        text
-      }
-      websiteUrl
-      feed {
-        title
-        url
-        labels
-      }
-    }
-  }
-  pageInfo {
-    hasNextPage
-    endCursor
-  }
+fragment TimelineEntriesPage on EntryConnection {
+  nodes { ...TimelineEntryFields }
+  pageInfo { hasNextPage endCursor }
 }

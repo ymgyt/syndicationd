@@ -2,13 +2,12 @@ query TimelineEntriesInRange(
   $timelineId: ID!
   $after: String
   $first: Int!
-  $since: Rfc3339Time
-  $until: Rfc3339Time
-  $maxUnicodeWidth: Int
+  $since: Time
+  $until: Time
 ) {
   output: feedRegistry {
     timeline(timelineId: $timelineId) {
-      entries(after: $after, first: $first, since: $since, until: $until) {
+      entries(sort: { key: ORDER_TIME, direction: DESC }, after: $after, first: $first, since: $since, until: $until) {
         ...TimelineEntriesPage
       }
     }

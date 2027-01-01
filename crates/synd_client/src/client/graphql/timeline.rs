@@ -9,14 +9,19 @@ use crate::{
     },
 };
 
-const TIMELINE_CHANGES_QUERY: &str = include_str!("query/timeline_changes.gql");
+const TIMELINE_CHANGES_QUERY: &str = concat!(
+    include_str!("query/timeline_changes.gql"),
+    include_str!("query/timeline_entry.gql")
+);
 const TIMELINE_ENTRIES_QUERY: &str = concat!(
     include_str!("query/timeline_entries.gql"),
     include_str!("query/timeline_entries_page.gql"),
+    include_str!("query/timeline_entry.gql"),
 );
 const TIMELINE_ENTRIES_IN_RANGE_QUERY: &str = concat!(
     include_str!("query/timeline_entries_in_range.gql"),
     include_str!("query/timeline_entries_page.gql"),
+    include_str!("query/timeline_entry.gql"),
 );
 const LIST_TIMELINES_QUERY: &str = include_str!("query/list_timelines.gql");
 const CREATE_TIMELINE_MUTATION: &str = include_str!("query/create_timeline.gql");
