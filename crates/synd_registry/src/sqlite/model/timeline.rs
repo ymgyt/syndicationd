@@ -102,7 +102,7 @@ impl Timeline {
 
 impl From<Timeline> for timeline::Timeline {
     fn from(row: Timeline) -> Self {
-        Self::restore(
+        Self::new_unchecked(
             row.id.into(),
             TimelineAttrs {
                 name: row.name.0.into(),

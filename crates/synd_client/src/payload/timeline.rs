@@ -6,17 +6,7 @@ use domain::{
 use feed::types::{SubscriptionLabels, Time};
 use serde::{Deserialize, Serialize};
 
-use super::{Connection, EntryId, Pagination};
-
-pub use uuid::Uuid as TimelineId;
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Timeline {
-    pub id: TimelineId,
-    pub name: TimelineName,
-    pub last_seq: i64,
-}
+use super::{Connection, EntryId, Pagination, TimelineId};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

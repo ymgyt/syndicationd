@@ -14,7 +14,7 @@ version.workspace = true
 
 [dependencies]
 jiff       = { workspace = true, features = ["serde", "std"] }
-schemars   = { workspace = true, optional = true, features = ["url2"] }
+schemars   = { workspace = true, optional = true, features = ["url2", "uuid1"] }
 serde      = { workspace = true }
 serde_json = { workspace = true }
 sha2       = { workspace = true }

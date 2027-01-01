@@ -19,7 +19,7 @@ html   = { workspace = true }
 
 anyhow    = { workspace = true }
 rmcp      = { workspace = true }
-schemars  = { workspace = true, features = ["url2", "uuid1"] }
+schemars  = { workspace = true, features = ["url2"] }
 serde     = { workspace = true }
 thiserror = { workspace = true }
 tokio     = { workspace = true, features = ["sync"] }

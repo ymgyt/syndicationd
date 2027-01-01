@@ -10,7 +10,7 @@ pub use domain::{
         entry::{Category as EntryCategory, EntryId},
     },
     subscription::{SubscriptionId, SubscriptionRequestId},
-    timeline::TimelineName,
+    timeline::{Filter as TimelineFilter, Timeline, TimelineAttrs, TimelineId, TimelineName},
 };
 pub use event::TimelineChangeEvent;
 pub use page::{Connection, PageInfo, Pagination};
@@ -22,7 +22,6 @@ pub use subscription::{
     SubscriptionsRequest, UnsubscribeDisposition, UnsubscribeFeedPayload, UnsupportedFeedType,
 };
 pub use timeline::{
-    CreateTimelineInput, CreateTimelinePayload, Entry, Feed, FeedMeta, SubscriptionMeta, Timeline,
+    CreateTimelineInput, CreateTimelinePayload, Entry, Feed, FeedMeta, SubscriptionMeta,
     TimelineChange, TimelineChangesPayload, TimelineEntriesRequest, TimelineEntryConnection,
-    TimelineId,
 };

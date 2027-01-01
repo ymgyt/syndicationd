@@ -13,12 +13,12 @@ use crate::error::ToolError;
 #[tool_router(router = timeline_tools, vis = "pub(super)")]
 impl McpServer {
     #[tool(
-        description = "List timelines with their IDs and names. Use an ID with list_timeline_entries.",
+        description = "List timelines with their IDs, names, filters, and latest entry change sequence numbers. Use an ID with list_timeline_entries.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn list_timelines(&self) -> Result<Json<ListTimelinesOutput>, ToolError> {
-        let timelines = self.session.client().await?.list_timelines().await?;
-        Ok(Json(timelines.into()))
+        let items = self.session.client().await?.list_timelines().await?;
+        Ok(Json(ListTimelinesOutput { items }))
     }
 
     #[tool(
@@ -45,30 +45,7 @@ impl McpServer {
 
 #[derive(Serialize, JsonSchema)]
 struct ListTimelinesOutput {
-    items: Vec<Timeline>,
-}
-
-impl From<Vec<payload::Timeline>> for ListTimelinesOutput {
-    fn from(timelines: Vec<payload::Timeline>) -> Self {
-        Self {
-            items: timelines.into_iter().map(Timeline::from).collect(),
-        }
-    }
-}
-
-#[derive(Serialize, JsonSchema)]
-struct Timeline {
-    id: TimelineId,
-    name: String,
-}
-
-impl From<payload::Timeline> for Timeline {
-    fn from(timeline: payload::Timeline) -> Self {
-        Self {
-            id: timeline.id,
-            name: timeline.name.to_string(),
-        }
-    }
+    items: Vec<payload::Timeline>,
 }
 
 #[derive(Deserialize, JsonSchema)]

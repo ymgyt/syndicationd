@@ -98,6 +98,11 @@ expression: "McpServer::tool_router().list_all()"
 - name: list_timeline_entries
   description: "List timeline entries newest first by orderTime, with titles, plain-text excerpts, article URLs, feeds, and publication times. When paging through a time range, repeat the same since and until bounds. To read an article, pass its url to fetch_entry_body."
   inputSchema:
+    $defs:
+      TimelineId:
+        description: "Stable identity of a timeline, independent of its name."
+        format: uuid
+        type: string
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
       after:
@@ -126,9 +131,8 @@ expression: "McpServer::tool_router().list_all()"
           - string
           - "null"
       timeline_id:
+        $ref: "#/$defs/TimelineId"
         description: "ID returned by `list_timelines`."
-        format: uuid
-        type: string
       until:
         description: "Include entries with `orderTime` before this RFC 3339 timestamp."
         format: date-time
@@ -227,23 +231,49 @@ expression: "McpServer::tool_router().list_all()"
     readOnlyHint: true
     openWorldHint: false
 - name: list_timelines
-  description: List timelines with their IDs and names. Use an ID with list_timeline_entries.
+  description: "List timelines with their IDs, names, filters, and latest entry change sequence numbers. Use an ID with list_timeline_entries."
   inputSchema:
     properties: {}
     type: object
   outputSchema:
     $defs:
-      Timeline:
+      CelSrc:
+        description: Source text of a Common Expression Language (CEL) expression.
+        type: string
+      Filter:
+        description: The rule that determines which entries belong to a timeline.
         properties:
+          expression:
+            $ref: "#/$defs/CelSrc"
+        required:
+          - expression
+        type: object
+      Timeline:
+        description: A named timeline and its membership rule.
+        properties:
+          filter:
+            $ref: "#/$defs/Filter"
           id:
-            format: uuid
-            type: string
+            $ref: "#/$defs/TimelineId"
+          lastSeq:
+            description: "Sequence number of the latest entry addition, update, or removal on this timeline."
+            format: int64
+            type: integer
           name:
-            type: string
+            $ref: "#/$defs/TimelineName"
         required:
           - id
           - name
+          - filter
+          - lastSeq
         type: object
+      TimelineId:
+        description: "Stable identity of a timeline, independent of its name."
+        format: uuid
+        type: string
+      TimelineName:
+        description: Name given to a timeline by the subscriber.
+        type: string
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
       items:

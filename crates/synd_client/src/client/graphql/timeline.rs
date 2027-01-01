@@ -1,11 +1,13 @@
+use domain::timeline::{CelSrc, Filter, Timeline, TimelineAttrs, TimelineId, TimelineName};
+use serde::{Deserialize, Deserializer};
 use tracing::instrument;
 
-use super::GraphqlRequest;
+use super::{Gql, GraphqlRequest};
 use crate::{
     Client, SyndApiError,
     payload::{
-        Connection, CreateTimelineInput, CreateTimelinePayload, Timeline, TimelineChangesPayload,
-        TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
+        Connection, CreateTimelineInput, CreateTimelinePayload, TimelineChangesPayload,
+        TimelineEntriesRequest, TimelineEntryConnection,
     },
 };
 
@@ -37,7 +39,32 @@ struct ListTimelinesData {
 
 #[derive(Debug, serde::Deserialize)]
 struct Timelines {
-    timelines: Connection<Timeline>,
+    timelines: Connection<Gql<Timeline>>,
+}
+
+impl<'de> Deserialize<'de> for Gql<Timeline> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Fields {
+            id: TimelineId,
+            name: TimelineName,
+            filter_expression: CelSrc,
+            last_seq: i64,
+        }
+
+        let fields = Fields::deserialize(deserializer)?;
+        let attrs = TimelineAttrs {
+            name: fields.name,
+            // The registry validates the expression before saving the timeline.
+            filter: Filter::new_unchecked(fields.filter_expression),
+        };
+        Ok(Gql(Timeline::new_unchecked(
+            fields.id,
+            attrs,
+            fields.last_seq,
+        )))
+    }
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -93,7 +120,7 @@ impl Client {
                 ))
                 .await?;
             let page = data.feed_registry.timelines;
-            timelines.extend(page.nodes);
+            timelines.extend(page.nodes.into_iter().map(|Gql(timeline)| timeline));
             match page.page_info.next_cursor() {
                 None => return Ok(timelines),
                 Some(cursor) => after = Some(cursor.to_owned()),

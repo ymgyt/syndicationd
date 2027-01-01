@@ -12,15 +12,20 @@ mod filter;
 pub use filter::{CelSrc, Filter};
 
 /// A named timeline and its membership rule.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct Timeline {
     id: TimelineId,
+    #[serde(flatten)]
     attrs: TimelineAttrs,
+    /// Sequence number of the latest entry addition, update, or removal on this timeline.
     last_seq: i64,
 }
 
 /// Editable attributes of a timeline.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct TimelineAttrs {
     pub name: TimelineName,
     pub filter: Filter,
@@ -48,7 +53,8 @@ impl Timeline {
         }
     }
 
-    pub fn restore(id: TimelineId, attrs: TimelineAttrs, last_seq: i64) -> Self {
+    /// The caller must supply the attributes and sequence number of the same timeline.
+    pub fn new_unchecked(id: TimelineId, attrs: TimelineAttrs, last_seq: i64) -> Self {
         Self {
             id,
             attrs,
@@ -82,12 +88,14 @@ impl Timeline {
 
 define_uuid_id! {
     /// Stable identity of a timeline, independent of its name.
+    #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
     pub struct TimelineId;
     generate = new_v4;
 }
 
 /// Name given to a timeline by the subscriber.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 #[serde(from = "String")]
 pub struct TimelineName(String);
 
@@ -122,7 +130,7 @@ mod tests {
     #[test]
     fn update_distinguishes_renames_from_filter_changes() {
         let id = TimelineId::generate();
-        let mut timeline = Timeline::restore(
+        let mut timeline = Timeline::new_unchecked(
             id,
             TimelineAttrs {
                 name: "All".into(),

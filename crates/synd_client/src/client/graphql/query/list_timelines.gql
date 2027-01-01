@@ -4,6 +4,7 @@ query ListTimelines($after: String) {
       nodes {
         id
         name
+        filterExpression
         lastSeq
       }
       pageInfo {

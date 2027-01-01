@@ -65,8 +65,8 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     use client::payload::{TimelineChangeEvent, TimelineId};
 
     let mut compositor = new_compositor(Config::default());
-    let active = TimelineId::from_u128(1);
-    let other = TimelineId::from_u128(2);
+    let active = TimelineId::generate();
+    let other = TimelineId::generate();
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Push {
             event: client::Event::TimelineChanged(TimelineChangeEvent {

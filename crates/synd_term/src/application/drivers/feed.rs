@@ -174,8 +174,8 @@ impl FeedDriver {
                 emit_feed_event(
                     &context,
                     FeedRequestEvent::InitialTimelineOpened {
-                        timeline_id: timeline.id,
-                        last_seq: timeline.last_seq,
+                        timeline_id: timeline.id(),
+                        last_seq: timeline.last_seq(),
                     },
                 );
                 Ok(())
@@ -286,25 +286,28 @@ async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::Timeline, SyndAp
     if let Some(timeline) = api.list_timelines().await?.into_iter().next() {
         return Ok(timeline);
     }
-    // create default timeline
+    let attrs = payload::TimelineAttrs {
+        name: INITIAL_NAME.into(),
+        filter: payload::TimelineFilter::match_all(),
+    };
     match api
         .create_timeline(payload::CreateTimelineInput {
-            name: INITIAL_NAME.into(),
-            filter_expression: "true".into(),
+            name: attrs.name.clone(),
+            filter_expression: attrs.filter.expression().clone(),
         })
         .await
     {
-        Ok(created) => Ok(payload::Timeline {
-            id: created.timeline_id,
-            name: INITIAL_NAME.into(),
-            last_seq: 0,
-        }),
+        Ok(created) => Ok(payload::Timeline::new_unchecked(
+            created.timeline_id,
+            attrs,
+            0,
+        )),
         Err(error) => {
             // Another client can create the initial timeline between the list and the mutation.
             if let Ok(timelines) = api.list_timelines().await
                 && let Some(timeline) = timelines
                     .into_iter()
-                    .find(|timeline| timeline.name.as_str() == INITIAL_NAME)
+                    .find(|timeline| timeline.attrs().name.as_str() == INITIAL_NAME)
             {
                 return Ok(timeline);
             }
@@ -337,7 +340,7 @@ mod tests {
 
     #[tokio::test]
     async fn concurrent_first_open_recovers_the_id_of_all() {
-        let all_id = payload::TimelineId::from_u128(2);
+        let all_id = payload::TimelineId::generate();
         let duplicate = serde_json::from_value(serde_json::json!({
             "message": "timeline name already exists for this subscriber: all"
         }))
@@ -351,19 +354,25 @@ mod tests {
                 }),
             ),
             MockFeedApiResponse::Timelines(Ok(vec![
-                payload::Timeline {
-                    id: payload::TimelineId::from_u128(1),
-                    name: "Tech".into(),
-                    last_seq: 17,
-                },
-                payload::Timeline {
-                    id: all_id,
-                    name: "all".into(),
-                    last_seq: 23,
-                },
+                payload::Timeline::new_unchecked(
+                    payload::TimelineId::generate(),
+                    payload::TimelineAttrs {
+                        name: "Tech".into(),
+                        filter: payload::TimelineFilter::match_all(),
+                    },
+                    17,
+                ),
+                payload::Timeline::new_unchecked(
+                    all_id,
+                    payload::TimelineAttrs {
+                        name: "all".into(),
+                        filter: payload::TimelineFilter::match_all(),
+                    },
+                    23,
+                ),
             ])),
         ]);
         let timeline = initial_timeline(&api).await.unwrap();
-        assert_eq!((timeline.id, timeline.last_seq), (all_id, 23));
+        assert_eq!((timeline.id(), timeline.last_seq()), (all_id, 23));
     }
 }

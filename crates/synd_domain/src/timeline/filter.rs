@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-/// A timeline membership rule. Deserialization trusts previously validated event data.
+/// The rule that determines which entries belong to a timeline.
+// Deserialization trusts previously validated event data.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Filter {
     expression: CelSrc,
 }
@@ -23,9 +25,10 @@ impl Filter {
     }
 }
 
-/// Original CEL source, which may be unvalidated.
+/// Source text of a Common Expression Language (CEL) expression.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct CelSrc(String);
 
 impl CelSrc {
