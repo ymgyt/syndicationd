@@ -6,7 +6,7 @@ use thiserror::Error;
 use tokio_tungstenite::tungstenite;
 use url::Url;
 
-use crate::payload::TimelineId;
+use crate::payload::{ResponseCode, TimelineId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Retryability {
@@ -33,6 +33,8 @@ pub enum SyndApiError {
     Graphql { errors: Vec<graphql_client::Error> },
     #[error("timeline not found: {0}")]
     TimelineNotFound(TimelineId),
+    #[error("unsubscribe failed: {0:?}")]
+    UnsubscribeFailed(ResponseCode),
     #[error("session open rejected: {0}")]
     OpenSession(OpenSessionErrorResponse),
     #[error("session renew rejected: {0}")]
@@ -88,6 +90,7 @@ impl SyndApiError {
             | Self::HttpStatus { .. }
             | Self::Graphql { .. }
             | Self::TimelineNotFound(_)
+            | Self::UnsubscribeFailed(_)
             | Self::OpenSession(_)
             | Self::RenewSession(_)
             | Self::CloseSession(_)
