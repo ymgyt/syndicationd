@@ -126,6 +126,7 @@ impl From<Gql<TimelineEntries>> for Connection<OpaqueCursor<EntryCursor>, Gql<En
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(SimpleObject)]
+#[graphql(rename_fields = "snake_case")]
 struct TimelineChanges {
     changes: Vec<TimelineChange>,
     /// Seq the client remembers after applying this page
@@ -140,11 +141,13 @@ enum TimelineChange {
 }
 
 #[derive(SimpleObject)]
+#[graphql(rename_fields = "snake_case")]
 struct TimelineChangeUpsert {
     entry: Box<Gql<Entry>>,
 }
 
 #[derive(SimpleObject)]
+#[graphql(rename_fields = "snake_case")]
 struct TimelineChangeRemove {
     entry_id: String,
 }

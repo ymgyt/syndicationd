@@ -1,6 +1,6 @@
-query TimelineChanges($timelineId: ID!, $since: Int!, $first: Int!) {
+query TimelineChanges($timeline_id: ID!, $since: Int!, $first: Int!) {
   output: feed_registry {
-    timeline(timeline_id: $timelineId) {
+    timeline(timeline_id: $timeline_id) {
       changes(since: $since, first: $first) {
         changes {
           __typename
@@ -8,11 +8,11 @@ query TimelineChanges($timelineId: ID!, $since: Int!, $first: Int!) {
             entry { ...TimelineEntryFields }
           }
           ... on TimelineChangeRemove {
-            entryId
+            entry_id
           }
         }
         seq
-        hasMore
+        has_more
       }
     }
   }

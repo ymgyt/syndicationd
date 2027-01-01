@@ -22,7 +22,6 @@ pub struct CreateTimelineOutput {
 
 /// Request one page of entries from a timeline.
 #[derive(Debug, Builder, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct TimelineEntriesRequest {
     timeline_id: TimelineId,
     #[builder(default)]
@@ -50,7 +49,6 @@ pub type TimelineEntryConnection = Connection<Entry>;
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct TimelineChangesPayload {
     pub changes: Vec<TimelineChange>,
     /// Seq the client remembers after applying this page
@@ -66,7 +64,7 @@ pub enum TimelineChange<B = Body> {
     #[serde(rename = "TimelineChangeUpsert")]
     Upsert { entry: Box<Entry<B>> },
     /// Remove the entry identified by `entry_id`
-    #[serde(rename = "TimelineChangeRemove", rename_all = "camelCase")]
+    #[serde(rename = "TimelineChangeRemove")]
     Remove { entry_id: EntryId },
 }
 

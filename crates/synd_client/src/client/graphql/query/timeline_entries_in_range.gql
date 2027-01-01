@@ -1,12 +1,12 @@
 query TimelineEntriesInRange(
-  $timelineId: ID!
+  $timeline_id: ID!
   $after: String
   $first: Int
   $since: Time
   $until: Time
 ) {
   output: feed_registry {
-    timeline(timeline_id: $timelineId) {
+    timeline(timeline_id: $timeline_id) {
       entries(sort: { key: ORDER_TIME, direction: DESC }, after: $after, first: $first, since: $since, until: $until) {
         ...TimelineEntriesPage
       }

@@ -65,7 +65,6 @@ struct TimelineEntries {
 }
 
 #[derive(Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
 struct TimelineChangesVariables {
     timeline_id: TimelineId,
     since: i64,

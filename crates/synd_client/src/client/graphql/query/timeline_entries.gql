@@ -1,6 +1,6 @@
-query TimelineEntries($timelineId: ID!, $after: String, $first: Int) {
+query TimelineEntries($timeline_id: ID!, $after: String, $first: Int) {
   output: feed_registry {
-    timeline(timeline_id: $timelineId) {
+    timeline(timeline_id: $timeline_id) {
       entries(sort: { key: ORDER_TIME, direction: DESC }, after: $after, first: $first) {
         ...TimelineEntriesPage
       }
