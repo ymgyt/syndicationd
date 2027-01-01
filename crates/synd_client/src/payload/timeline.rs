@@ -5,11 +5,11 @@ use synd_domain::{
     timeline::{CelSrc, TimelineName},
 };
 use synd_feed::{
-    entry::{EntryCategory, EntryId},
+    entry::EntryCategory,
     types::{SubscriptionLabels, Time},
 };
 
-use super::PageInfo;
+use super::{EntryId, PageInfo};
 
 pub use uuid::Uuid as TimelineId;
 

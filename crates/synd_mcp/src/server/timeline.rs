@@ -3,9 +3,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use synd_client::{
     Rfc3339Time,
-    payload::{self, Feed, TimelineEntriesRequest, TimelineEntryConnection, TimelineId},
+    payload::{self, EntryId, Feed, TimelineEntriesRequest, TimelineEntryConnection, TimelineId},
 };
-use synd_feed::entry::EntryId;
 
 use super::{
     McpServer,

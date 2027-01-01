@@ -6580,7 +6580,6 @@ dependencies = [
  "serde",
  "synd-client",
  "synd-daemon",
- "synd-feed",
  "synd-html",
  "thiserror 2.0.24",
  "tokio",

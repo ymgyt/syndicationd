@@ -1,5 +1,6 @@
+use synd_domain::feed::entry::EntryId;
 use synd_feed::{
-    entry::{Content, Entry, EntryId},
+    entry::{Content, Entry},
     types::{Link, Person, Text},
 };
 
@@ -29,7 +30,7 @@ fn domain_values_are_publicly_constructible() {
         .src(link.clone())
         .build();
     let entry = Entry::builder()
-        .id(EntryId::parse(format!("synd:entry:v1:{}", "a".repeat(64))).unwrap())
+        .id(EntryId::from_digest([0xaa; 32]))
         .title(title.clone())
         .authors(vec![author.clone()])
         .content(content.clone())

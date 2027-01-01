@@ -3,10 +3,11 @@ use std::{collections::BTreeMap, fmt};
 use bon::Builder;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use synd_domain::feed::entry::EntryId;
 
 use crate::types::{Link, Person, Text, Time};
 
-use super::{Content, EntryId};
+use super::Content;
 
 /// A category declared by the publisher of an entry.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -141,8 +142,8 @@ mod tests {
             scheme: None,
             label: None,
         });
-        let id = EntryId::parse(format!("synd:entry:v1:{}", "a".repeat(64))).unwrap();
-        let mut observed = Entry::builder().id(id.clone()).build();
+        let id = EntryId::from_digest([0xaa; 32]);
+        let mut observed = Entry::builder().id(id).build();
         observed.set_categories([categories[2].clone(), categories[0].clone()]);
         let built = Entry::builder()
             .id(id)

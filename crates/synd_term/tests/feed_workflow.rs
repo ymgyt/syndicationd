@@ -471,7 +471,7 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
             {
                 "orderTime": "2026-06-02T00:00:00Z",
                 "entry": {
-                    "id": "synd:entry:v1:0000000000000000000000000000000000000000000000000000000000000001",
+                    "id": "0000000000000000000000000000000000000000000000000000000000000001",
                     "title": "Rust feed architecture",
                     "published": null,
                     "updated": null,
@@ -493,7 +493,7 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
             {
                 "orderTime": "2026-06-01T00:00:00Z",
                 "entry": {
-                    "id": "synd:entry:v1:0000000000000000000000000000000000000000000000000000000000000002",
+                    "id": "0000000000000000000000000000000000000000000000000000000000000002",
                     "title": "Async GraphQL testing",
                     "published": null,
                     "updated": null,

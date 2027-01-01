@@ -1,9 +1,10 @@
 use bon::Builder;
+use synd_domain::feed::entry::EntryId;
 use thiserror::Error;
 
 use crate::types::Time;
 
-use super::{Entry, EntryId};
+use super::Entry;
 
 /// Canonical ordering context assigned when an entry is first observed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,8 +54,8 @@ impl SyndEntry {
     pub fn compute_diff(&self, observed: &Entry) -> Result<SyndEntryDiff, EntryIdMismatch> {
         if self.entry.id() != observed.id() {
             return Err(EntryIdMismatch {
-                current: self.entry.id().clone(),
-                observed: observed.id().clone(),
+                current: *self.entry.id(),
+                observed: *observed.id(),
             });
         }
 
@@ -158,8 +159,8 @@ mod tests {
     fn synd_entry_diff_rejects_different_entry_ids() {
         let current_id = entry_id('a');
         let observed_id = entry_id('b');
-        let current = Entry::builder().id(current_id.clone()).build();
-        let observed = Entry::builder().id(observed_id.clone()).build();
+        let current = Entry::builder().id(current_id).build();
+        let observed = Entry::builder().id(observed_id).build();
         let synd_entry = SyndEntry::builder()
             .entry(current)
             .order_key(EntryOrderKey::from_datetime(time("2026-07-20T12:00:00Z")))
@@ -175,7 +176,7 @@ mod tests {
     }
 
     fn entry_id(digit: char) -> EntryId {
-        EntryId::parse(format!("synd:entry:v1:{}", digit.to_string().repeat(64))).unwrap()
+        digit.to_string().repeat(64).parse().unwrap()
     }
 
     fn time(value: &str) -> Time {

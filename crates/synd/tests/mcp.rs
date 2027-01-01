@@ -376,7 +376,7 @@ async fn check_timeline_entry_pages(
     )));
 
     let newest = &page["items"][0];
-    assert_eq!(newest["id"], first_entry.id.as_str());
+    assert_eq!(newest["id"], first_entry.id.to_string());
     assert_eq!(newest["title"], "This Week in Rust 549");
     assert_eq!(
         newest["feed"],

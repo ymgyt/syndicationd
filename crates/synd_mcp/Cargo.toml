@@ -15,7 +15,6 @@ version.workspace = true
 [dependencies]
 synd-client  = { workspace = true, features = ["jsonschema"] }
 synd-daemon  = { workspace = true }
-synd-feed    = { workspace = true, features = ["jsonschema"] }
 synd-html    = { workspace = true }
 
 anyhow    = { workspace = true }

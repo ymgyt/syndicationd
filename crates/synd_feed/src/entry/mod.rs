@@ -8,8 +8,5 @@ pub use content::Content;
 mod entry;
 pub use entry::{Entry, EntryCategory};
 
-mod id;
-pub use id::{EntryId, EntryIdError};
-
 mod synd;
 pub use synd::{EntryIdMismatch, EntryOrderKey, SyndEntry, SyndEntryDiff};
