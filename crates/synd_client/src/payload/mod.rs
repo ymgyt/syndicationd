@@ -15,8 +15,8 @@ pub use event::TimelineChangeEvent;
 pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
-    ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeFeedInput, SubscribeFeedOutput,
-    SubscribeOutcome, SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedOutput,
+    ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeInput, SubscribeOutcome,
+    SubscribeOutput, SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedOutput,
 };
 pub use timeline::{
     CreateTimelineInput, CreateTimelineOutput, EntryPayload, ListTimelineChangesOutput,

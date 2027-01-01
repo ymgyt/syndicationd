@@ -723,7 +723,7 @@ fn subscribe_keeps_the_default_interval_as_a_placeholder() {
     let _ = compositor.apply_terminal_event(&previous);
     let submit = compositor.apply_terminal_event(&key!(enter));
     assert!(matches!(submit.operations.as_slice(),
-        [Operation::SubscribeFeed { input, .. }] if input.crawl_policy.is_none()));
+        [Operation::Subscribe { input, .. }] if input.crawl_policy.is_none()));
 }
 
 #[test]
@@ -749,7 +749,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
         let _ = compositor.apply_terminal_event(&event);
     }
     let submit = compositor.apply_terminal_event(&key!(enter));
-    let [Operation::SubscribeFeed { input }] = submit.operations.as_slice() else {
+    let [Operation::Subscribe { input }] = submit.operations.as_slice() else {
         panic!("expected a subscription");
     };
     assert_eq!(
@@ -759,7 +759,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
 
     let finish = |compositor: &mut Compositor, id, url, result| {
         let request_id = RequestId::new(id);
-        let kind = RequestKind::SubscribeFeed { url };
+        let kind = RequestKind::Subscribe { url };
         let _ = compositor.apply_event(&Event::RequestEmitted {
             request_id,
             kind: kind.clone(),
@@ -811,7 +811,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
 
     let retry = compositor.apply_terminal_event(&key!(enter));
     assert!(matches!(retry.operations.as_slice(),
-        [Operation::SubscribeFeed { input: retried }] if retried == input
+        [Operation::Subscribe { input: retried }] if retried == input
     ));
     finish(&mut compositor, 3, input.url.clone(), Ok(()));
     let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
@@ -864,7 +864,7 @@ fn narrow_subscribe_keeps_the_invalid_label_and_its_error_together() {
         let _ = compositor.apply_terminal_event(&event);
     }
     let submit = compositor.apply_terminal_event(&key!(enter));
-    let [Operation::SubscribeFeed { input, .. }] = submit.operations.as_slice() else {
+    let [Operation::Subscribe { input, .. }] = submit.operations.as_slice() else {
         panic!("expected the corrected label to be accepted");
     };
     assert_eq!(input.url.as_str(), url);
@@ -897,7 +897,7 @@ fn edit_removes_category_and_preserves_other_labels_and_disabled_polling() {
         let _ = compositor.apply_terminal_event(&key);
     }
     let save = compositor.apply_terminal_event(&key!(enter));
-    let [Operation::SubscribeFeed { input }] = save.operations.as_slice() else {
+    let [Operation::Subscribe { input }] = save.operations.as_slice() else {
         panic!(
             "expected Save to edit the selected subscription, got {:?}",
             save.operations

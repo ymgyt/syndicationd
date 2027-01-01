@@ -23,7 +23,7 @@ impl Generation {
 /// Safe application-visible description of one logical external request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RequestKind {
-    SubscribeFeed {
+    Subscribe {
         url: FeedUrl,
     },
     UnsubscribeFeed {
@@ -67,7 +67,7 @@ pub(crate) enum RequestKind {
 impl RequestKind {
     pub(crate) fn label(&self) -> Cow<'static, str> {
         match self {
-            Self::SubscribeFeed { url } => Cow::Owned(format!("Save subscription {url}")),
+            Self::Subscribe { url } => Cow::Owned(format!("Save subscription {url}")),
             Self::UnsubscribeFeed { url, .. } => Cow::Owned(format!("Unsubscribe feed {url}")),
             Self::GetSubscription => Cow::Borrowed("Fetch subscription"),
             Self::ListSubscriptions { .. } => Cow::Borrowed("Fetch subscriptions"),

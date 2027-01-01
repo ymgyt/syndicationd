@@ -31,8 +31,8 @@ pub(crate) enum FeedsEvent {
 /// Successful feed fact produced by a registered request.
 #[derive(Debug)]
 pub(crate) enum FeedRequestEvent {
-    SubscribeFeedCompleted {
-        input: payload::SubscribeFeedInput,
+    SubscribeCompleted {
+        input: payload::SubscribeInput,
         outcome: payload::SubscribeOutcome,
     },
     FeedUnsubscribed {
@@ -99,7 +99,7 @@ pub(crate) enum Event {
     GhFilterEditingFinished,
     SubscriptionSubmitted {
         mode: crate::command::SubscriptionMode,
-        input: payload::SubscribeFeedInput,
+        input: payload::SubscribeInput,
     },
     SubscriptionDuplicate,
     UnsubscriptionRequested(crate::command::UnsubscribeTarget),
@@ -197,7 +197,7 @@ impl Display for Event {
 impl FeedRequestEvent {
     fn name(&self) -> &'static str {
         match self {
-            Self::SubscribeFeedCompleted { .. } => "SubscribeFeedCompleted",
+            Self::SubscribeCompleted { .. } => "SubscribeCompleted",
             Self::FeedUnsubscribed { .. } => "FeedUnsubscribed",
             Self::SubscriptionFetched { .. } => "SubscriptionFetched",
             Self::SubscriptionsFetched { .. } => "SubscriptionsFetched",

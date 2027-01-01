@@ -5,7 +5,7 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeFeedInput, SubscribeFeedOutput,
+        ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeInput, SubscribeOutput,
         SubscriptionPayload, UnsubscribeFeedOutput,
     },
 };
@@ -18,7 +18,7 @@ const LIST_SUBSCRIPTIONS_QUERY: &str = graphql!(
     operation: "list_subscriptions",
     fragments: ["subscribed_feed", "subscription", "feed", "entry", "link"],
 );
-const SUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "subscribe_feed");
+const SUBSCRIBE_MUTATION: &str = graphql!(operation: "subscribe_feed");
 const UNSUBSCRIBE_MUTATION: &str = graphql!(operation: "unsubscribe");
 const UNSUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "unsubscribe_feed");
 
@@ -43,14 +43,14 @@ struct ListSubscriptionsFields {
 }
 
 #[derive(Debug, serde::Serialize)]
-struct SubscribeFeedVariables {
-    input: SubscribeFeedInput,
+struct SubscribeVariables {
+    input: SubscribeInput,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct SubscribeFeedData {
-    #[serde(deserialize_with = "SubscribeFeedOutput::deserialize_graphql")]
-    subscribe: SubscribeFeedOutput,
+struct SubscribeData {
+    #[serde(deserialize_with = "SubscribeOutput::deserialize_graphql")]
+    subscribe: SubscribeOutput,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -103,14 +103,11 @@ impl Client {
     }
 
     #[instrument(skip(self))]
-    pub async fn subscribe_feed(
-        &self,
-        input: SubscribeFeedInput,
-    ) -> Result<SubscribeFeedOutput, SyndApiError> {
-        let data: SubscribeFeedData = self
+    pub async fn subscribe(&self, input: SubscribeInput) -> Result<SubscribeOutput, SyndApiError> {
+        let data: SubscribeData = self
             .execute_graphql(&GraphqlRequest::new(
-                SUBSCRIBE_FEED_MUTATION,
-                SubscribeFeedVariables { input },
+                SUBSCRIBE_MUTATION,
+                SubscribeVariables { input },
             ))
             .await?;
         Ok(data.subscribe)

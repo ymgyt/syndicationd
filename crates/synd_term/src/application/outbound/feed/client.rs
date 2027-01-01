@@ -37,12 +37,12 @@ impl FeedApi for FeedClient {
         async move { client.list_subscriptions(request).await }.boxed()
     }
 
-    fn subscribe_feed(
+    fn subscribe(
         &self,
-        input: payload::SubscribeFeedInput,
-    ) -> BoxFuture<'static, Result<payload::SubscribeFeedOutput, SyndApiError>> {
+        input: payload::SubscribeInput,
+    ) -> BoxFuture<'static, Result<payload::SubscribeOutput, SyndApiError>> {
         let client = self.client.clone();
-        async move { client.subscribe_feed(input).await }.boxed()
+        async move { client.subscribe(input).await }.boxed()
     }
 
     fn unsubscribe_feed(&self, url: FeedUrl) -> BoxFuture<'static, Result<(), SyndApiError>> {

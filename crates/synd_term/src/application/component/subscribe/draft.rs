@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::{config::Categories, ui::widgets::prompt::Prompt};
-use client::{FeedUrl, payload::SubscribeFeedInput};
+use client::{FeedUrl, payload::SubscribeInput};
 use domain::labels::Labels;
 use domain::legacy::Category;
 use domain::subscription::{CrawlPolicy, PollingPolicy};
@@ -157,10 +157,7 @@ impl Draft {
         }
     }
 
-    pub(super) fn input(
-        &self,
-        categories: &Categories,
-    ) -> Result<SubscribeFeedInput, (Field, String)> {
+    pub(super) fn input(&self, categories: &Categories) -> Result<SubscribeInput, (Field, String)> {
         let url = FeedUrl::parse(self.url.line().trim()).map_err(|_| {
             (
                 Field::Url,
@@ -176,7 +173,7 @@ impl Draft {
                 return Err((Field::Key(i), format!("Duplicate label key: {key}")));
             }
         }
-        Ok(SubscribeFeedInput {
+        Ok(SubscribeInput {
             url,
             labels,
             crawl_policy,

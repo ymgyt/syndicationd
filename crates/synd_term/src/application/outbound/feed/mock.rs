@@ -11,7 +11,7 @@ pub enum MockFeedApiResponse {
         Result<Option<Box<payload::SubscriptionPayload>>, SyndApiError>,
     ),
     Subscription(Result<payload::ListSubscriptionsOutput, SyndApiError>),
-    SubscribeFeed(Result<payload::SubscribeFeedOutput, SyndApiError>),
+    Subscribe(Result<payload::SubscribeOutput, SyndApiError>),
     UnsubscribeFeed(Result<(), SyndApiError>),
     Timelines(Result<Vec<payload::Timeline>, SyndApiError>),
     CreateTimeline(
@@ -116,14 +116,14 @@ impl FeedApi for MockFeedApi {
         future::ready(result).boxed()
     }
 
-    fn subscribe_feed(
+    fn subscribe(
         &self,
-        _input: payload::SubscribeFeedInput,
-    ) -> BoxFuture<'static, Result<payload::SubscribeFeedOutput, SyndApiError>> {
+        _input: payload::SubscribeInput,
+    ) -> BoxFuture<'static, Result<payload::SubscribeOutput, SyndApiError>> {
         let result = match self
-            .pop_response(|response| matches!(response, MockFeedApiResponse::SubscribeFeed(_)))
+            .pop_response(|response| matches!(response, MockFeedApiResponse::Subscribe(_)))
         {
-            Ok(MockFeedApiResponse::SubscribeFeed(result)) => result,
+            Ok(MockFeedApiResponse::Subscribe(result)) => result,
             Ok(_) => Err(Self::mismatch()),
             Err(err) => Err(err),
         };

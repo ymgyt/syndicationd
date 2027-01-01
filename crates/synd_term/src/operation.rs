@@ -10,8 +10,8 @@ use crate::{
 /// External side-effect request emitted by application state transitions.
 #[derive(Debug)]
 pub(crate) enum Operation {
-    SubscribeFeed {
-        input: payload::SubscribeFeedInput,
+    Subscribe {
+        input: payload::SubscribeInput,
     },
     UnsubscribeFeed {
         subscription_id: payload::SubscriptionId,

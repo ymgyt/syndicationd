@@ -123,7 +123,7 @@ impl Component<Components> for SubscriptionForm {
                     && self.mode == SubscriptionMode::Create
             }
             Event::RequestCompleted {
-                kind: RequestKind::SubscribeFeed { url },
+                kind: RequestKind::Subscribe { url },
                 ..
             } => {
                 matches!(&self.state, FormState::Submitting(pending) if pending == url)

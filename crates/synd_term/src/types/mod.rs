@@ -245,7 +245,7 @@ impl From<payload::SubscriptionPayload> for ExportedFeed {
     }
 }
 
-impl TryFrom<ExportedFeed> for client::payload::SubscribeFeedInput {
+impl TryFrom<ExportedFeed> for client::payload::SubscribeInput {
     type Error = ExportedPollingPolicyError;
 
     fn try_from(feed: ExportedFeed) -> Result<Self, Self::Error> {

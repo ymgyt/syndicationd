@@ -1,6 +1,6 @@
 use client::{
     Event,
-    payload::{CreateTimelineInput, ListTimelineEntriesInput, SubscribeFeedInput, TimelineChange},
+    payload::{CreateTimelineInput, ListTimelineEntriesInput, SubscribeInput, TimelineChange},
 };
 use domain::labels::Labels;
 
@@ -25,7 +25,7 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
             Event::EventsReady
         ));
         client
-            .subscribe_feed(SubscribeFeedInput {
+            .subscribe(SubscribeInput {
                 url: case.feed_url("rust"),
                 labels: Labels::default(),
                 crawl_policy: None,

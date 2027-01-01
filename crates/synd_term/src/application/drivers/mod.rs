@@ -85,8 +85,8 @@ impl Driver for Drivers {
     }
     fn dispatch(&mut self, operation: Operation, context: &mut DriverContext<Event>) {
         match operation {
-            Operation::SubscribeFeed { input } => {
-                Self::register_request(context, |cx| self.feed.subscribe_feed(cx, input));
+            Operation::Subscribe { input } => {
+                Self::register_request(context, |cx| self.feed.subscribe(cx, input));
             }
             Operation::UnsubscribeFeed {
                 subscription_id,

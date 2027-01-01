@@ -55,7 +55,7 @@ impl FeedsComponent {
 
     fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
         match event {
-            FeedRequestEvent::SubscribeFeedCompleted { input, outcome } => match outcome {
+            FeedRequestEvent::SubscribeCompleted { input, outcome } => match outcome {
                 payload::SubscribeOutcome::Requested {
                     request_id,
                     requested_at,
@@ -145,7 +145,7 @@ impl Component<Components> for FeedsComponent {
                 if *mode == SubscriptionMode::Create && self.is_already_subscribed(&input.url) {
                     effects.emit(Event::SubscriptionDuplicate);
                 } else {
-                    effects.operation(Operation::SubscribeFeed {
+                    effects.operation(Operation::Subscribe {
                         input: input.clone(),
                     });
                 }

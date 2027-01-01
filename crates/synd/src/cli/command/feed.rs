@@ -3,7 +3,7 @@ use std::io::{self, Write as _};
 use clap::{Args, Subcommand};
 use client::{
     FeedUrl,
-    payload::{SubscribeFeedInput, SubscribeOutcome, UnsubscribeDisposition},
+    payload::{SubscribeInput, SubscribeOutcome, UnsubscribeDisposition},
 };
 use domain::labels::Labels;
 use domain::legacy::{Category, LabelsExt, Requirement};
@@ -57,7 +57,7 @@ impl SubscribeCommand {
         let input = self.input()?;
         let url = input.url.clone();
         let response = FeedRuntime::new(config)?
-            .with_session(async |client| client.subscribe_feed(input).await)
+            .with_session(async |client| client.subscribe(input).await)
             .await?;
         let mut stdout = io::stdout().lock();
         match response.outcome {
@@ -70,7 +70,7 @@ impl SubscribeCommand {
         Ok(())
     }
 
-    fn input(self) -> anyhow::Result<SubscribeFeedInput> {
+    fn input(self) -> anyhow::Result<SubscribeInput> {
         let Self {
             url,
             category,
@@ -89,7 +89,7 @@ impl SubscribeCommand {
             );
         }
 
-        Ok(SubscribeFeedInput {
+        Ok(SubscribeInput {
             url,
             labels,
             crawl_policy: None,

@@ -37,25 +37,25 @@ impl FeedDriver {
         self.watcher.start(self.api.clone());
     }
 
-    pub(super) fn subscribe_feed(
+    pub(super) fn subscribe(
         &self,
         context: RequestContext,
-        input: payload::SubscribeFeedInput,
+        input: payload::SubscribeInput,
     ) -> (RequestKind, RequestFuture) {
         let api = self.api.clone();
 
         (
-            RequestKind::SubscribeFeed {
+            RequestKind::Subscribe {
                 url: input.url.clone(),
             },
             async move {
                 let response = api
-                    .subscribe_feed(input.clone())
+                    .subscribe(input.clone())
                     .await
                     .map_err(RequestError::SyndApi)?;
                 emit_feed_event(
                     &context,
-                    FeedRequestEvent::SubscribeFeedCompleted {
+                    FeedRequestEvent::SubscribeCompleted {
                         input,
                         outcome: response.outcome,
                     },

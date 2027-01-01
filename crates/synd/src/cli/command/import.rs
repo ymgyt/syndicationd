@@ -13,7 +13,7 @@ use anyhow::Context as _;
 use clap::Args;
 use client::{
     Client, SyndApiError,
-    payload::{SubscribeFeedInput, SubscribeFeedOutput},
+    payload::{SubscribeInput, SubscribeOutput},
 };
 use domain::legacy::LabelsExt;
 use either::Either;
@@ -79,19 +79,13 @@ impl ImportCommand {
 }
 
 #[cfg_attr(test, mockall::automock)]
-trait SubscribeFeed {
-    async fn subscribe_feed(
-        &self,
-        input: SubscribeFeedInput,
-    ) -> Result<SubscribeFeedOutput, SyndApiError>;
+trait Subscribe {
+    async fn subscribe(&self, input: SubscribeInput) -> Result<SubscribeOutput, SyndApiError>;
 }
 
-impl SubscribeFeed for Client {
-    async fn subscribe_feed(
-        &self,
-        input: SubscribeFeedInput,
-    ) -> Result<SubscribeFeedOutput, SyndApiError> {
-        Client::subscribe_feed(self, input).await
+impl Subscribe for Client {
+    async fn subscribe(&self, input: SubscribeInput) -> Result<SubscribeOutput, SyndApiError> {
+        Client::subscribe(self, input).await
     }
 }
 
@@ -105,7 +99,7 @@ struct Import<'a, Client, Out> {
 
 impl<Client, Out> Import<'_, Client, Out>
 where
-    Client: SubscribeFeed,
+    Client: Subscribe,
     Out: io::Write,
 {
     async fn import(self) -> anyhow::Result<()> {
@@ -139,14 +133,14 @@ where
                 .labels
                 .category()
                 .unwrap_or_else(|| ui::default_category().clone());
-            let input = match SubscribeFeedInput::try_from(feed) {
+            let input = match SubscribeInput::try_from(feed) {
                 Ok(input) => input,
                 Err(error) => {
                     writeln!(&mut out, "ERROR {url} {error}")?;
                     continue;
                 }
             };
-            match client.subscribe_feed(input).await {
+            match client.subscribe(input).await {
                 Ok(_) => {
                     writeln!(
                         &mut out,
@@ -210,9 +204,9 @@ mod tests {
 
         let interval = Duration::from_millis(100);
         let mut prev = None;
-        let mut client = MockSubscribeFeed::new();
+        let mut client = MockSubscribe::new();
 
-        client.expect_subscribe_feed().returning(move |input| {
+        client.expect_subscribe().returning(move |input| {
             let now = Instant::now();
             if let Some(prev) = prev {
                 assert!(
@@ -227,14 +221,14 @@ mod tests {
             }
             prev = Some(now);
             match input.url.as_str() {
-                "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeFeedOutput {
+                "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeOutput {
                     url: url_ok1.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),
                         requested_at: Timestamp::UNIX_EPOCH,
                     },
                 }),
-                "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedOutput {
+                "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeOutput {
                     url: url_ok2.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),

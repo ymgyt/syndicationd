@@ -120,7 +120,7 @@ impl SubscriptionWidget {
 
     pub(crate) fn add_request(
         &mut self,
-        input: &payload::SubscribeFeedInput,
+        input: &payload::SubscribeInput,
         request_id: payload::SubscriptionRequestId,
         requested_at: Timestamp,
     ) {

@@ -22,10 +22,10 @@ pub trait FeedApi: Send + Sync + 'static {
         request: payload::ListSubscriptionsInput,
     ) -> BoxFuture<'static, Result<payload::ListSubscriptionsOutput, SyndApiError>>;
 
-    fn subscribe_feed(
+    fn subscribe(
         &self,
-        input: payload::SubscribeFeedInput,
-    ) -> BoxFuture<'static, Result<payload::SubscribeFeedOutput, SyndApiError>>;
+        input: payload::SubscribeInput,
+    ) -> BoxFuture<'static, Result<payload::SubscribeOutput, SyndApiError>>;
 
     fn unsubscribe_feed(&self, url: FeedUrl) -> BoxFuture<'static, Result<(), SyndApiError>>;
 

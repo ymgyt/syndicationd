@@ -70,7 +70,7 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct SubscribeFeedInput {
+pub struct SubscribeInput {
     /// HTTP or HTTPS feed URL.
     pub url: FeedUrl,
     /// Labels as a JSON object. Defaults to an empty object.
@@ -101,18 +101,18 @@ where
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-pub struct SubscribeFeedOutput {
+pub struct SubscribeOutput {
     pub url: FeedUrl,
     pub outcome: SubscribeOutcome,
 }
 
-impl SubscribeFeedOutput {
+impl SubscribeOutput {
     /// Validates the flat subscription fields returned by GraphQL.
     pub(crate) fn deserialize_graphql<'de, D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let response = SubscribeFeedResponse::deserialize(deserializer)?;
+        let response = SubscribeResponse::deserialize(deserializer)?;
         Self::try_from(response).map_err(D::Error::custom)
     }
 }
@@ -132,17 +132,17 @@ pub enum SubscribeOutcome {
 }
 
 #[derive(Deserialize)]
-struct SubscribeFeedResponse {
+struct SubscribeResponse {
     url: FeedUrl,
     disposition: String,
     request_id: Option<SubscriptionRequestId>,
     requested_at: Option<Timestamp>,
 }
 
-impl TryFrom<SubscribeFeedResponse> for SubscribeFeedOutput {
+impl TryFrom<SubscribeResponse> for SubscribeOutput {
     type Error = &'static str;
 
-    fn try_from(response: SubscribeFeedResponse) -> Result<Self, Self::Error> {
+    fn try_from(response: SubscribeResponse) -> Result<Self, Self::Error> {
         let outcome = match response.disposition.as_str() {
             "REQUESTED" => SubscribeOutcome::Requested {
                 request_id: response
