@@ -67,7 +67,6 @@ impl McpServer {
 
 #[derive(Serialize, JsonSchema)]
 struct Subscription {
-    #[schemars(with = "String", extend("format" = "uuid"))]
     id: SubscriptionId,
     url: String,
     title: Option<String>,
@@ -85,12 +84,10 @@ impl From<payload::SubscriptionPayload> for Subscription {
 
 #[derive(Deserialize, JsonSchema)]
 struct UnsubscribeInput {
-    #[schemars(with = "String", extend("format" = "uuid"))]
     subscription_id: SubscriptionId,
 }
 
 #[derive(Serialize, JsonSchema)]
 struct UnsubscribeOutput {
-    #[schemars(with = "String", extend("format" = "uuid"))]
     subscription_id: SubscriptionId,
 }
