@@ -143,5 +143,8 @@ mod tests {
         entry.title = Some("Revised Rust guide".parse().unwrap());
 
         assert_eq!(EntryId::generate(feed_id, &entry).unwrap(), id);
+
+        entry.original_id = Some(OriginalEntryId::try_from("def".to_owned()).unwrap());
+        assert_ne!(EntryId::generate(feed_id, &entry).unwrap(), id);
     }
 }
