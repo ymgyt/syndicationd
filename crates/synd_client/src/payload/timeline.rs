@@ -71,15 +71,7 @@ impl TimelineEntriesRequest {
     }
 }
 
-/// Entry as it appears on one timeline: display position + content.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TimelineEntry {
-    pub order_time: Time,
-    pub entry: Entry,
-}
-
-pub type TimelineEntryConnection = Connection<TimelineEntry>;
+pub type TimelineEntryConnection = Connection<Entry>;
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]
@@ -96,8 +88,8 @@ pub struct TimelineChangesPayload {
 #[serde(tag = "__typename")]
 pub enum TimelineChange {
     /// Insert or overwrite the entry at its `(order_time, entry.id)` position
-    #[serde(rename = "TimelineChangeUpsert", rename_all = "camelCase")]
-    Upsert { timeline_entry: Box<TimelineEntry> },
+    #[serde(rename = "TimelineChangeUpsert")]
+    Upsert { entry: Box<Entry> },
     /// Remove the entry identified by `entry_id`
     #[serde(rename = "TimelineChangeRemove", rename_all = "camelCase")]
     Remove { entry_id: EntryId },
@@ -107,9 +99,10 @@ pub enum TimelineChange {
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
     pub id: EntryId,
+    pub order_time: Time,
     pub title: Option<String>,
-    pub published: Option<Time>,
-    pub updated: Option<Time>,
+    pub published_at: Option<Time>,
+    pub updated_at: Option<Time>,
     pub website_url: Option<String>,
     pub excerpt: Option<EntryExcerpt>,
     /// Categories declared by the publisher of this entry.
@@ -126,6 +119,12 @@ pub struct EntryExcerpt {
 pub struct FeedMeta {
     pub title: Option<String>,
     pub url: FeedUrl,
+    pub subscription: Option<SubscriptionMeta>,
+}
+
+/// Subscription details included with an entry’s feed.
+#[derive(Debug, Clone, Deserialize)]
+pub struct SubscriptionMeta {
     pub labels: SubscriptionLabels,
 }
 

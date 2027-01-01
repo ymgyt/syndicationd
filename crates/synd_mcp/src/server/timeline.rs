@@ -124,17 +124,16 @@ struct TimelineEntry {
     order_time: Rfc3339Time,
 }
 
-impl From<payload::TimelineEntry> for TimelineEntry {
-    fn from(node: payload::TimelineEntry) -> Self {
-        let entry = node.entry;
+impl From<payload::Entry> for TimelineEntry {
+    fn from(entry: payload::Entry) -> Self {
         Self {
             id: entry.id,
             title: entry.title,
             excerpt: entry.excerpt.map(|excerpt| excerpt.text),
             url: entry.website_url,
             feed: entry.feed.into(),
-            published: entry.published,
-            order_time: node.order_time,
+            published: entry.published_at,
+            order_time: entry.order_time,
         }
     }
 }

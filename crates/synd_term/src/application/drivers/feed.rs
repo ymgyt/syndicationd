@@ -403,7 +403,7 @@ enum TimelineWindowAdvance {
 
 /// Application-visible portion of one validated timeline window page.
 struct TimelineWindowChunk {
-    entries: Vec<payload::TimelineEntry>,
+    entries: Vec<payload::Entry>,
     populate: Populate,
 }
 

@@ -52,7 +52,7 @@ pub(crate) enum FeedRequestEvent {
         last_seq: i64,
     },
     TimelineWindowChunkFetched {
-        entries: Vec<payload::TimelineEntry>,
+        entries: Vec<payload::Entry>,
         populate: Populate,
     },
     TimelineChangesFetched {

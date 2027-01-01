@@ -287,7 +287,7 @@ async fn check_timeline_entry_pages(
         .await?
         .nodes;
     assert_eq!(entries.len(), 5);
-    let first_entry = &entries[0].entry;
+    let first_entry = &entries[0];
     assert!(
         matches!(first_entry.categories.as_slice(), [category] if category.term() == "This Week in Rust")
     );
@@ -307,9 +307,9 @@ async fn check_timeline_entry_pages(
         .await?;
     assert!(changes.changes.iter().any(|change| matches!(
         change,
-        TimelineChange::Upsert { timeline_entry }
-            if timeline_entry.entry.id == first_entry.id
-                && timeline_entry.entry.categories == first_entry.categories
+        TimelineChange::Upsert { entry }
+            if entry.id == first_entry.id
+                && entry.categories == first_entry.categories
     )));
 
     let newest = &page["items"][0];
@@ -339,7 +339,7 @@ async fn check_timeline_entry_pages(
         page,
         json!({
             "items": [{
-                "id": entries[4].entry.id,
+                "id": entries[4].id,
                 "title": "Updated only",
                 "excerpt": "Hello",
                 "url": null,

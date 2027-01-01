@@ -20,7 +20,7 @@ pub use synd_domain::{
 };
 pub use synd_registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use timeline::{
-    CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta, Timeline,
-    TimelineChange, TimelineChangesPayload, TimelineEntriesRequest, TimelineEntry,
+    CreateTimelineInput, CreateTimelinePayload, Entry, EntryExcerpt, Feed, FeedMeta,
+    SubscriptionMeta, Timeline, TimelineChange, TimelineChangesPayload, TimelineEntriesRequest,
     TimelineEntryConnection, TimelineId,
 };

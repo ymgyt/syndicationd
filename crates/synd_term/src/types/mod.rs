@@ -271,15 +271,17 @@ pub trait EntryExt {
 impl EntryExt for payload::Entry {
     fn requirement(&self) -> Requirement {
         self.feed
-            .labels
-            .requirement()
+            .subscription
+            .as_ref()
+            .and_then(|subscription| subscription.labels.requirement())
             .unwrap_or(ui::DEFAULT_REQUIREMENT)
     }
 
     fn category(&self) -> Category<'static> {
         self.feed
-            .labels
-            .category()
+            .subscription
+            .as_ref()
+            .and_then(|subscription| subscription.labels.category())
             .unwrap_or_else(|| ui::default_category().clone())
     }
 }

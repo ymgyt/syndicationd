@@ -59,7 +59,7 @@ async fn space_reads_the_selected_article_url_and_escape_returns_to_the_entry() 
     );
     let server = tokio::spawn(async move { axum::serve(listener, publisher).await.unwrap() });
     let mut entries = timeline_entries();
-    entries.nodes[1].entry.website_url = Some(article_url);
+    entries.nodes[1].website_url = Some(article_url);
     let (_cache_dir, mut app) = start_app_with_entries(entries, None);
     let tx = app.input();
     app.wait_until_jobs_completed().await;
@@ -126,8 +126,7 @@ async fn reader_passes_the_final_url_to_the_converter_and_displays_its_error() {
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let mut entries = timeline_entries();
-    entries.nodes[1].entry.website_url =
-        Some(format!("http://{}/link", listener.local_addr().unwrap()));
+    entries.nodes[1].website_url = Some(format!("http://{}/link", listener.local_addr().unwrap()));
     let publisher = Router::new()
         .route(
             "/link",
@@ -209,8 +208,8 @@ mod bootstrapped_app {
         let [short, long] = entries.nodes.as_mut_slice() else {
             unreachable!()
         };
-        long.entry.categories.clone_from(&short.entry.categories);
-        long.entry.excerpt.as_mut().unwrap().text = "More about this entry.\n".repeat(20);
+        long.categories.clone_from(&short.categories);
+        long.excerpt.as_mut().unwrap().text = "More about this entry.\n".repeat(20);
         let (_cache_dir, mut app) = start_app_with_entries(entries, None);
         let tx = app.input();
         app.wait_until_jobs_completed().await;
@@ -468,41 +467,37 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
         "nodes": [
             {
                 "orderTime": "2026-06-02T00:00:00Z",
-                "entry": {
-                    "id": "0000000000000000000000000000000000000000000000000000000000000001",
-                    "title": "Rust feed architecture",
-                    "published": null,
-                    "updated": null,
-                    "websiteUrl": "https://example.com/rust-feed-architecture",
-                    "excerpt": { "text": "A note about feed architecture." },
-                    "categories": [
-                        { "term": "architecture:event-sourcing" },
-                        { "term": "programming:languages/rust" },
-                        { "term": "syndication:feed-formats/atom" },
-                        { "term": "syndication:feed-formats/rss-2.0" }
-                    ],
-                    "feed": {
-                        "title": "Engineering Notes",
-                        "url": "https://example.com/feed.xml",
-                        "labels": { "requirement": "should", "category": "rust" }
-                    }
+                "id": "0000000000000000000000000000000000000000000000000000000000000001",
+                "title": "Rust feed architecture",
+                "publishedAt": null,
+                "updatedAt": null,
+                "websiteUrl": "https://example.com/rust-feed-architecture",
+                "excerpt": { "text": "A note about feed architecture." },
+                "categories": [
+                    { "term": "architecture:event-sourcing" },
+                    { "term": "programming:languages/rust" },
+                    { "term": "syndication:feed-formats/atom" },
+                    { "term": "syndication:feed-formats/rss-2.0" }
+                ],
+                "feed": {
+                    "title": "Engineering Notes",
+                    "url": "https://example.com/feed.xml",
+                    "subscription": { "labels": { "requirement": "should", "category": "rust" } }
                 }
             },
             {
                 "orderTime": "2026-06-01T00:00:00Z",
-                "entry": {
-                    "id": "0000000000000000000000000000000000000000000000000000000000000002",
-                    "title": "Async GraphQL testing",
-                    "published": null,
-                    "updated": null,
-                    "websiteUrl": "https://example.com/async-graphql-testing",
-                    "excerpt": { "text": "Testing a GraphQL Result<T>." },
-                    "categories": [],
-                    "feed": {
-                        "title": "Engineering Notes",
-                        "url": "https://example.com/feed.xml",
-                        "labels": { "requirement": "should", "category": "rust" }
-                    }
+                "id": "0000000000000000000000000000000000000000000000000000000000000002",
+                "title": "Async GraphQL testing",
+                "publishedAt": null,
+                "updatedAt": null,
+                "websiteUrl": "https://example.com/async-graphql-testing",
+                "excerpt": { "text": "Testing a GraphQL Result<T>." },
+                "categories": [],
+                "feed": {
+                    "title": "Engineering Notes",
+                    "url": "https://example.com/feed.xml",
+                    "subscription": { "labels": { "requirement": "should", "category": "rust" } }
                 }
             }
         ],
