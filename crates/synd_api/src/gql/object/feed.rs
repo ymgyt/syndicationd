@@ -174,10 +174,21 @@ impl Gql<&feed::Generator> {
     }
 }
 
+#[derive(Enum, Clone, Copy, PartialEq, Eq)]
+#[graphql(remote = "synd_domain::feed::LinkTarget")]
+enum LinkTarget {
+    Comments,
+    CommentsFeed,
+}
+
 #[Object(name = "Link")]
 impl Gql<&feed::Link> {
     async fn href(&self) -> &str {
         &self.0.href
+    }
+
+    async fn target(&self) -> Option<LinkTarget> {
+        self.0.target.map(Into::into)
     }
 
     async fn rel(&self) -> Option<&str> {

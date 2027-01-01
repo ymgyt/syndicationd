@@ -13,6 +13,11 @@ impl Gql<Entry> {
         ID(self.0.id().to_string())
     }
 
+    /// Identifier supplied by the publisher, such as an Atom ID or RSS GUID.
+    async fn original_id(&self) -> Option<ID> {
+        self.0.original_id().map(|id| ID::from(id.as_str()))
+    }
+
     async fn feed(&self, cx: &Context<'_>) -> Result<Gql<Feed>> {
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let feed = loader
