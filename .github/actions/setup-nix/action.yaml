@@ -1,0 +1,16 @@
+name: Set up Nix
+description: Install Nix and configure the syndicationd Cachix cache
+inputs:
+  cachix-auth-token:
+    description: Token for pushing build results to Cachix
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@v32
+      with:
+        github_access_token: ${{ github.token }}
+    - uses: cachix/cachix-action@v18
+      with:
+        name: syndicationd
+        authToken: ${{ inputs.cachix-auth-token }}

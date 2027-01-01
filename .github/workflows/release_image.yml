@@ -19,13 +19,9 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
+      - uses: ./.github/actions/setup-nix
         with:
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: cachix/cachix-action@v18
-        with:
-          name: syndicationd
-          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - name: Login to ghcr.io
         uses: docker/login-action@v4
         with:

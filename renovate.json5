@@ -4,6 +4,7 @@
   "timezone": "Asia/Tokyo",
   "dependencyDashboard": true,
   "semanticCommits": "enabled",
+  // github-actions scans both .github/workflows/ and .github/actions/ by default.
   "enabledManagers": ["cargo", "github-actions"],
   "automerge": true,
   "reviewersFromCodeOwners": true,
