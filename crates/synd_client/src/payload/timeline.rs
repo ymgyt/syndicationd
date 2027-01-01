@@ -96,7 +96,6 @@ pub enum TimelineChange {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Entry {
     pub id: EntryId,
     pub order_time: Time,

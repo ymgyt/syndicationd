@@ -1,13 +1,13 @@
 fragment TimelineEntryFields on Entry {
   id
-  orderTime
+  order_time
   title
-  publishedAt
-  updatedAt
-  websiteUrl
+  published_at
+  updated_at
+  website_url
   categories { term scheme label }
-  summary { content_type: contentType body }
-  content { content_type: contentType body }
+  summary { content_type body }
+  content { content_type body }
   feed {
     title
     url

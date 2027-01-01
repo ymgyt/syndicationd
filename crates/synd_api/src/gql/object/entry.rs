@@ -7,7 +7,7 @@ use synd_feed::types::Time;
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
-#[Object(name = "Entry")]
+#[Object(name = "Entry", rename_fields = "snake_case")]
 impl Gql<Entry> {
     async fn id(&self) -> ID {
         ID(self.0.id().to_string())
@@ -70,7 +70,7 @@ impl Gql<Entry> {
     }
 }
 
-#[Object(name = "Content")]
+#[Object(name = "Content", rename_fields = "snake_case")]
 impl Gql<&Content> {
     async fn content_type(&self) -> &str {
         &self.0.content_type

@@ -119,7 +119,6 @@ pub struct EntryMetaConnection {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct EntryMeta {
     pub title: Option<String>,
     pub published_at: Option<Time>,

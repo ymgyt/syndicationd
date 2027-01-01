@@ -14,10 +14,10 @@ fragment SubscriptionFields on Subscription {
     entries(sort: { key: ORDER_TIME, direction: DESC }, first: 10) {
       nodes {
         title
-        publishedAt
-        updatedAt
-        summary { content_type: contentType body }
-        content { content_type: contentType body }
+        published_at
+        updated_at
+        summary { content_type body }
+        content { content_type body }
       }
     }
     links { ...LinkFields }

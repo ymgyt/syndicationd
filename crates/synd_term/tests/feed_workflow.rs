@@ -466,12 +466,12 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
     serde_json::from_value(json!({
         "nodes": [
             {
-                "orderTime": "2026-06-02T00:00:00Z",
+                "order_time": "2026-06-02T00:00:00Z",
                 "id": "0000000000000000000000000000000000000000000000000000000000000001",
                 "title": "Rust feed architecture",
-                "publishedAt": null,
-                "updatedAt": null,
-                "websiteUrl": "https://example.com/rust-feed-architecture",
+                "published_at": null,
+                "updated_at": null,
+                "website_url": "https://example.com/rust-feed-architecture",
                 "excerpt": { "text": "A note about feed architecture." },
                 "categories": [
                     { "term": "architecture:event-sourcing" },
@@ -486,12 +486,12 @@ fn timeline_entries() -> payload::TimelineEntryConnection {
                 }
             },
             {
-                "orderTime": "2026-06-01T00:00:00Z",
+                "order_time": "2026-06-01T00:00:00Z",
                 "id": "0000000000000000000000000000000000000000000000000000000000000002",
                 "title": "Async GraphQL testing",
-                "publishedAt": null,
-                "updatedAt": null,
-                "websiteUrl": "https://example.com/async-graphql-testing",
+                "published_at": null,
+                "updated_at": null,
+                "website_url": "https://example.com/async-graphql-testing",
                 "excerpt": { "text": "Testing a GraphQL Result<T>." },
                 "categories": [],
                 "feed": {
