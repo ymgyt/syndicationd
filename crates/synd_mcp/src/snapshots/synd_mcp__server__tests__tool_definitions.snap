@@ -255,7 +255,7 @@ expression: "McpServer::tool_router().list_all()"
             $ref: "#/$defs/Filter"
           id:
             $ref: "#/$defs/TimelineId"
-          lastSeq:
+          last_seq:
             description: "Sequence number of the latest entry addition, update, or removal on this timeline."
             format: int64
             type: integer
@@ -265,7 +265,7 @@ expression: "McpServer::tool_router().list_all()"
           - id
           - name
           - filter
-          - lastSeq
+          - last_seq
         type: object
       TimelineId:
         description: "Stable identity of a timeline, independent of its name."

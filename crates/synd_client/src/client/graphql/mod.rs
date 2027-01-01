@@ -24,10 +24,6 @@ mod timeline;
 
 const GRAPHQL_PATH: &str = "/graphql";
 
-/// Decodes GraphQL fields into a domain value.
-#[derive(Debug)]
-struct Gql<T>(T);
-
 #[derive(Debug, Serialize)]
 pub(super) struct GraphqlRequest<V> {
     query: &'static str,

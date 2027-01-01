@@ -6,7 +6,7 @@ use async_graphql::{
     dataloader::DataLoader,
 };
 use domain::feed::entry::Entry;
-use domain::timeline::{Timeline, TimelineName};
+use domain::timeline::{Filter, Timeline, TimelineName};
 use feed::types::Time;
 use registry::query::{
     self, EntryCursor, Pagination, TimelineChangesQuery, TimelineCursor, TimelineEntries,
@@ -21,7 +21,14 @@ use crate::gql::{
     registry,
 };
 
-#[Object(name = "Timeline")]
+#[Object(name = "TimelineFilter")]
+impl Gql<&Filter> {
+    async fn expression(&self) -> &str {
+        self.0.expression().as_str()
+    }
+}
+
+#[Object(name = "Timeline", rename_fields = "snake_case")]
 impl Gql<Timeline> {
     async fn id(&self) -> ID {
         ID(self.0.id().to_string())
@@ -31,11 +38,11 @@ impl Gql<Timeline> {
         Gql(self.0.attrs().name.clone())
     }
 
-    async fn filter_expression(&self) -> &str {
-        self.0.attrs().filter.expression().as_str()
+    async fn filter(&self) -> Gql<&Filter> {
+        Gql(&self.0.attrs().filter)
     }
 
-    /// Latest committed change when this timeline was read.
+    /// Sequence number of the latest entry addition, update, or removal on this timeline.
     async fn last_seq(&self) -> i64 {
         self.0.last_seq()
     }

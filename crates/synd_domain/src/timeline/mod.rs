@@ -12,9 +12,8 @@ mod filter;
 pub use filter::{CelSrc, Filter};
 
 /// A named timeline and its membership rule.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase")]
 pub struct Timeline {
     id: TimelineId,
     #[serde(flatten)]
@@ -24,7 +23,7 @@ pub struct Timeline {
 }
 
 /// Editable attributes of a timeline.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct TimelineAttrs {
     pub name: TimelineName,

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The rule that determines which entries belong to a timeline.
-// Deserialization trusts previously validated event data.
+// Deserialization trusts expressions already validated by the registry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Filter {

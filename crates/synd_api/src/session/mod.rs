@@ -376,7 +376,7 @@ mod tests {
 
         let opened = sessions
             .open(&OpenSessionRequest::new(CapabilitySet::new([
-                "timeline.read",
+                capability::TIMELINE_READ,
             ])))
             .unwrap();
 

@@ -2,7 +2,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-pub const TIMELINE_READ: &str = "timeline.read";
+/// Timeline queries expose `filter { expression }` and `last_seq`.
+pub const TIMELINE_READ: &str = "timeline.read.v2";
 /// Subscription mutations report failures through GraphQL errors and omit `status`.
 pub const SUBSCRIPTION_WRITE: &str = "subscription.write.v3";
 pub const FEED_REFRESH: &str = "feed.refresh";

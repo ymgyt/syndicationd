@@ -4,8 +4,8 @@ query ListTimelines($after: String) {
       nodes {
         id
         name
-        filterExpression
-        lastSeq
+        filter { expression }
+        last_seq
       }
       pageInfo {
         hasNextPage
