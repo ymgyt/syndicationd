@@ -117,6 +117,7 @@ impl Component<Components> for FeedsComponent {
                     return;
                 };
                 effects.emit(Event::UnsubscriptionRequested(UnsubscribeTarget {
+                    subscription_id: feed.subscription_id,
                     url: feed.url.clone(),
                     title: feed.title.clone(),
                 }));

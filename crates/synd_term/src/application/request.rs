@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use itertools::Itertools;
-use synd_client::{FeedUrl, SyndApiError};
+use synd_client::{FeedUrl, SyndApiError, payload};
 
 use crate::{
     client::gh::GhError,
@@ -27,6 +27,7 @@ pub(crate) enum RequestKind {
         url: FeedUrl,
     },
     UnsubscribeFeed {
+        subscription_id: payload::SubscriptionId,
         url: FeedUrl,
     },
     GetSubscription,
@@ -67,7 +68,7 @@ impl RequestKind {
     pub(crate) fn label(&self) -> Cow<'static, str> {
         match self {
             Self::SubscribeFeed { url } => Cow::Owned(format!("Save subscription {url}")),
-            Self::UnsubscribeFeed { url } => Cow::Owned(format!("Unsubscribe feed {url}")),
+            Self::UnsubscribeFeed { url, .. } => Cow::Owned(format!("Unsubscribe feed {url}")),
             Self::GetSubscription => Cow::Borrowed("Fetch subscription"),
             Self::ListSubscriptions { .. } => Cow::Borrowed("Fetch subscriptions"),
             Self::OpenInitialTimeline => Cow::Borrowed("Open timeline"),

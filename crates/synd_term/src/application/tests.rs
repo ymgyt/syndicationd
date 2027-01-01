@@ -6,6 +6,7 @@ use crate::{
     ui::theme::Theme,
 };
 use std::sync::Arc;
+use synd_client::payload::SubscriptionId;
 
 type Compositor = tuiframework::testing::TestScreen<Components>;
 fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
@@ -504,7 +505,7 @@ fn deliver_subscription_page(
     fetch: &[Operation],
     url: &str,
     next_cursor: Option<&str>,
-) -> Vec<Operation> {
+) -> (SubscriptionId, Vec<Operation>) {
     use crate::event::{FeedRequestEvent, FeedsEvent};
 
     let [
@@ -518,9 +519,10 @@ fn deliver_subscription_page(
         panic!("expected a subscription page request, got {fetch:?}");
     };
     let request_id = RequestId::new(id);
+    let subscription_id = SubscriptionId::generate();
     let subscription = serde_json::from_value(serde_json::json!({
         "nodes": [{
-            "id": "00000000-0000-0000-0000-000000000001",
+            "id": subscription_id,
             "subscribedAt": "2026-01-01T00:00:00Z",
             "labels": {"category": "rust", "issue": "3"},
             "crawlPolicy": { "intervalSeconds": null },
@@ -554,7 +556,7 @@ fn deliver_subscription_page(
         kind,
         result: Ok(()),
     });
-    next
+    (subscription_id, next)
 }
 
 #[test]
@@ -570,6 +572,7 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
                 "https://example.com/first",
                 Some("next"),
             )
+            .1
         } else {
             first
         };
@@ -577,13 +580,14 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         let refresh = compositor.apply_terminal_event(&key!('r')).operations;
         let current = "https://example.com/current";
         let obsolete = "https://example.com/obsolete";
-        let next =
+        let (_, next) =
             deliver_subscription_page(&mut compositor, 2, &refresh, current, Some("current-next"));
         assert!(matches!(next.as_slice(), [Operation::ListSubscriptions {
             after: Some(cursor), populate: Populate::Append, ..
         }] if cursor == "current-next"));
         assert!(matches!(
             deliver_subscription_page(&mut compositor, 3, &old, obsolete, Some("obsolete-next"))
+                .1
                 .as_slice(),
             []
         ));
@@ -910,7 +914,7 @@ fn edit_removes_category_and_preserves_other_labels_and_manual_polling() {
 fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
     let mut compositor = new_compositor(Config::default());
     let first = compositor.apply_terminal_event(&key!(tab)).operations;
-    let _ = deliver_subscription_page(
+    let (original, _) = deliver_subscription_page(
         &mut compositor,
         1,
         &first,
@@ -919,7 +923,7 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
     );
     let _ = compositor.apply_terminal_event(&key!('d'));
     let refresh = [compositor.components.feeds.reload_subscription()];
-    let _ = deliver_subscription_page(
+    let (other, _) = deliver_subscription_page(
         &mut compositor,
         2,
         &refresh,
@@ -928,9 +932,16 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
     );
     let _ = compositor.apply_terminal_event(&key!(tab));
     let submit = compositor.apply_terminal_event(&key!(enter));
-    let [Operation::UnsubscribeFeed { url }] = submit.operations.as_slice() else {
+    let [
+        Operation::UnsubscribeFeed {
+            subscription_id,
+            url,
+        },
+    ] = submit.operations.as_slice()
+    else {
         panic!("expected unsubscribe");
     };
+    assert_eq!(*subscription_id, original);
     assert_eq!(url.as_str(), "https://example.com/first");
     assert!(
         compositor
@@ -939,8 +950,11 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
             .is_empty()
     );
 
-    let kind = RequestKind::UnsubscribeFeed { url: url.clone() };
-    let finish = |compositor: &mut Compositor, id, result| {
+    let finish = |compositor: &mut Compositor, id, subscription_id, result| {
+        let kind = RequestKind::UnsubscribeFeed {
+            subscription_id,
+            url: url.clone(),
+        };
         let request_id = RequestId::new(id);
         let _ = compositor.apply_event(&Event::RequestEmitted {
             request_id,
@@ -948,13 +962,15 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
         });
         let _ = compositor.apply_event(&Event::RequestCompleted {
             request_id,
-            kind: kind.clone(),
+            kind,
             result,
         });
     };
+    finish(&mut compositor, 3, other, Ok(()));
     finish(
         &mut compositor,
-        3,
+        4,
+        original,
         Err(crate::application::RequestError::SyndApi(
             synd_client::SyndApiError::UnexpectedResponse {
                 context: "try again",
@@ -966,9 +982,11 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
     assert!(crate::test_support::screen::Screen::new(frame.buffer).contains_text("try again"));
     let retry = compositor.apply_terminal_event(&key!(enter));
     assert!(
-        matches!(retry.operations.as_slice(), [Operation::UnsubscribeFeed { url: retried }] if retried == url)
+        matches!(retry.operations.as_slice(), [Operation::UnsubscribeFeed {
+            url: retried, subscription_id
+        }] if retried == url && *subscription_id == original)
     );
-    finish(&mut compositor, 4, Ok(()));
+    finish(&mut compositor, 5, original, Ok(()));
     let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
     assert!(
         !crate::test_support::screen::Screen::new(frame.buffer).contains_text("[ Unsubscribe ]")

@@ -1,5 +1,5 @@
 use std::fmt::Display;
-use synd_client::FeedUrl;
+use synd_client::{FeedUrl, payload};
 use synd_feed::types::Category;
 
 use crate::{
@@ -113,6 +113,7 @@ pub(crate) enum ReaderCommand {
 
 #[derive(Debug, Clone)]
 pub(crate) struct UnsubscribeTarget {
+    pub(crate) subscription_id: payload::SubscriptionId,
     pub(crate) url: FeedUrl,
     pub(crate) title: Option<String>,
 }

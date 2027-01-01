@@ -67,12 +67,16 @@ impl FeedDriver {
     pub(super) fn unsubscribe_feed(
         &self,
         context: RequestContext,
+        subscription_id: payload::SubscriptionId,
         url: FeedUrl,
     ) -> (RequestKind, RequestFuture) {
         let api = self.api.clone();
 
         (
-            RequestKind::UnsubscribeFeed { url: url.clone() },
+            RequestKind::UnsubscribeFeed {
+                subscription_id,
+                url: url.clone(),
+            },
             async move {
                 api.unsubscribe_feed(url.clone())
                     .await

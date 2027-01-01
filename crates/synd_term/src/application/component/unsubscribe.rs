@@ -62,6 +62,7 @@ impl Component<Components> for UnsubscribePopup {
                 confirmation.state = ConfirmationState::Submitting;
                 confirmation.error = None;
                 effects.operation(Operation::UnsubscribeFeed {
+                    subscription_id: confirmation.target.subscription_id,
                     url: confirmation.target.url.clone(),
                 });
             }
@@ -76,11 +77,14 @@ impl Component<Components> for UnsubscribePopup {
         match event {
             Event::UnsubscriptionRequested(_) => true,
             Event::RequestCompleted {
-                kind: RequestKind::UnsubscribeFeed { url },
+                kind:
+                    RequestKind::UnsubscribeFeed {
+                        subscription_id, ..
+                    },
                 ..
             } => self.active.as_ref().is_some_and(|confirmation| {
                 confirmation.state == ConfirmationState::Submitting
-                    && confirmation.target.url == *url
+                    && confirmation.target.subscription_id == *subscription_id
             }),
             _ => false,
         }
