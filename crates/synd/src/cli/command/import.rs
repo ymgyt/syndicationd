@@ -13,7 +13,7 @@ use anyhow::Context as _;
 use clap::Args;
 use client::{
     Client, SyndApiError,
-    payload::{SubscribeFeedInput, SubscribeFeedPayload},
+    payload::{SubscribeFeedInput, SubscribeFeedOutput},
 };
 use domain::legacy::LabelsExt;
 use either::Either;
@@ -83,14 +83,14 @@ trait SubscribeFeed {
     async fn subscribe_feed(
         &self,
         input: SubscribeFeedInput,
-    ) -> Result<SubscribeFeedPayload, SyndApiError>;
+    ) -> Result<SubscribeFeedOutput, SyndApiError>;
 }
 
 impl SubscribeFeed for Client {
     async fn subscribe_feed(
         &self,
         input: SubscribeFeedInput,
-    ) -> Result<SubscribeFeedPayload, SyndApiError> {
+    ) -> Result<SubscribeFeedOutput, SyndApiError> {
         Client::subscribe_feed(self, input).await
     }
 }
@@ -227,14 +227,14 @@ mod tests {
             }
             prev = Some(now);
             match input.url.as_str() {
-                "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
+                "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeFeedOutput {
                     url: url_ok1.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),
                         requested_at: Timestamp::UNIX_EPOCH,
                     },
                 }),
-                "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedPayload {
+                "https://ok2.ymgyt.io/feed.xml" => Ok(SubscribeFeedOutput {
                     url: url_ok2.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {
                         request_id: client::payload::SubscriptionRequestId::generate(),

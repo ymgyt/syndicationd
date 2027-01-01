@@ -18,7 +18,7 @@ pub struct CreateTimelineInput {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CreateTimelinePayload {
+pub struct CreateTimelineOutput {
     pub timeline_id: TimelineId,
 }
 

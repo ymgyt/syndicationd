@@ -109,12 +109,12 @@ where
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-pub struct SubscribeFeedPayload {
+pub struct SubscribeFeedOutput {
     pub url: FeedUrl,
     pub outcome: SubscribeOutcome,
 }
 
-impl SubscribeFeedPayload {
+impl SubscribeFeedOutput {
     /// Validates the flat subscription fields returned by GraphQL.
     pub(crate) fn deserialize_graphql<'de, D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -148,7 +148,7 @@ struct SubscribeFeedResponse {
     requested_at: Option<Timestamp>,
 }
 
-impl TryFrom<SubscribeFeedResponse> for SubscribeFeedPayload {
+impl TryFrom<SubscribeFeedResponse> for SubscribeFeedOutput {
     type Error = &'static str;
 
     fn try_from(response: SubscribeFeedResponse) -> Result<Self, Self::Error> {

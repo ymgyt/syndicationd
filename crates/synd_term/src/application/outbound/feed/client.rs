@@ -40,7 +40,7 @@ impl FeedApi for FeedClient {
     fn subscribe_feed(
         &self,
         input: payload::SubscribeFeedInput,
-    ) -> BoxFuture<'static, Result<payload::SubscribeFeedPayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::SubscribeFeedOutput, SyndApiError>> {
         let client = self.client.clone();
         async move { client.subscribe_feed(input).await }.boxed()
     }
@@ -58,7 +58,7 @@ impl FeedApi for FeedClient {
     fn create_timeline(
         &self,
         input: payload::CreateTimelineInput,
-    ) -> BoxFuture<'static, Result<payload::CreateTimelinePayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::CreateTimelineOutput, SyndApiError>> {
         let client = self.client.clone();
         async move { client.create_timeline(input).await }.boxed()
     }

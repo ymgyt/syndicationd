@@ -1,5 +1,5 @@
 use client::payload::{
-    self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput, SubscribeFeedPayload,
+    self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput, SubscribeFeedOutput,
     SubscriptionId, SubscriptionSortKey, SubscriptionsRequest,
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
@@ -41,7 +41,7 @@ impl McpServer {
     async fn subscribe_feed(
         &self,
         Parameters(input): Parameters<SubscribeFeedInput>,
-    ) -> Result<Json<SubscribeFeedPayload>, ToolError> {
+    ) -> Result<Json<SubscribeFeedOutput>, ToolError> {
         let response = self.session.client().await?.subscribe_feed(input).await?;
         Ok(Json(response))
     }

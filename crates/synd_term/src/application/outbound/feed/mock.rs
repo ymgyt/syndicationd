@@ -11,12 +11,12 @@ pub enum MockFeedApiResponse {
         Result<Option<Box<payload::SubscriptionPayload>>, SyndApiError>,
     ),
     Subscription(Result<payload::SubscriptionConnection, SyndApiError>),
-    SubscribeFeed(Result<payload::SubscribeFeedPayload, SyndApiError>),
+    SubscribeFeed(Result<payload::SubscribeFeedOutput, SyndApiError>),
     UnsubscribeFeed(Result<(), SyndApiError>),
     Timelines(Result<Vec<payload::Timeline>, SyndApiError>),
     CreateTimeline(
         payload::TimelineName,
-        Result<payload::CreateTimelinePayload, SyndApiError>,
+        Result<payload::CreateTimelineOutput, SyndApiError>,
     ),
     TimelineEntries(
         payload::TimelineId,
@@ -119,7 +119,7 @@ impl FeedApi for MockFeedApi {
     fn subscribe_feed(
         &self,
         _input: payload::SubscribeFeedInput,
-    ) -> BoxFuture<'static, Result<payload::SubscribeFeedPayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::SubscribeFeedOutput, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::SubscribeFeed(_)))
         {
@@ -155,7 +155,7 @@ impl FeedApi for MockFeedApi {
     fn create_timeline(
         &self,
         input: payload::CreateTimelineInput,
-    ) -> BoxFuture<'static, Result<payload::CreateTimelinePayload, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::CreateTimelineOutput, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::CreateTimeline(name, _) if name == &input.name))
         {

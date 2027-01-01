@@ -4,7 +4,7 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        Connection, CreateTimelineInput, CreateTimelinePayload, Timeline, TimelineChangesPayload,
+        Connection, CreateTimelineInput, CreateTimelineOutput, Timeline, TimelineChangesPayload,
         TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
     },
 };
@@ -48,7 +48,7 @@ struct CreateTimelineVariables {
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateTimelineData {
-    create_timeline: CreateTimelinePayload,
+    create_timeline: CreateTimelineOutput,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -105,7 +105,7 @@ impl Client {
     pub async fn create_timeline(
         &self,
         input: CreateTimelineInput,
-    ) -> Result<CreateTimelinePayload, SyndApiError> {
+    ) -> Result<CreateTimelineOutput, SyndApiError> {
         let data: CreateTimelineData = self
             .execute_graphql(&GraphqlRequest::new(
                 CREATE_TIMELINE_MUTATION,
