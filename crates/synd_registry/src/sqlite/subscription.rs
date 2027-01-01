@@ -6,8 +6,8 @@ use super::{
     model::{self, AsDb},
 };
 use crate::{
-    CrawlRequestId, FeedId, RegistryDbResult,
-    subscription::{SubscriptionRequest, SubscriptionRequestId},
+    CrawlRequestId, FeedId, FeedRegistryError, RegistryDbResult,
+    subscription::{SubscriptionReject, SubscriptionRequest, SubscriptionRequestId},
 };
 
 impl Transaction<'_> {
@@ -39,12 +39,21 @@ impl Transaction<'_> {
         Ok(())
     }
 
-    pub(crate) async fn delete_subscription(&mut self, id: SubscriptionId) -> RegistryDbResult<()> {
+    pub(crate) async fn delete_subscription(
+        &mut self,
+        id: SubscriptionId,
+    ) -> Result<FeedId, FeedRegistryError> {
+        let feed_id = model::Subscription::filter_by_id(id.as_uuid())
+            .select(model::Subscription::fields().feed_id())
+            .first()
+            .exec(&mut self.inner)
+            .await?
+            .ok_or(SubscriptionReject::NotSubscribed(id))?;
         model::Subscription::filter_by_id(id.as_uuid())
             .delete()
             .exec(&mut self.inner)
             .await?;
-        Ok(())
+        Ok(feed_id.into())
     }
 }
 

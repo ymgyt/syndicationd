@@ -1,15 +1,12 @@
 use synd_domain::{
+    SubscriptionId,
     feed::FeedUrl,
     labels::Labels,
     subscription::CrawlPolicy,
     timeline::{CelSrc, TimelineName},
 };
 
-use crate::{
-    crawl::request::CrawlRequestId,
-    subscription::{SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome},
-    timeline::TimelineId,
-};
+use crate::{crawl::request::CrawlRequestId, subscription::SubscribeOutcome, timeline::TimelineId};
 
 pub use crate::timeline::CreateParams as CreateTimelineCommand;
 
@@ -46,25 +43,16 @@ pub struct SubscribeFeedOutput {
     pub outcome: SubscribeOutcome,
 }
 
-/// Request to end one subscriber/feed relation.
+/// Request to end an established subscription.
 #[derive(Debug, Clone)]
 pub struct UnsubscribeFeedCommand {
-    pub subscriber_id: SubscriberId,
-    pub feed_url: FeedUrl,
+    pub subscription_id: SubscriptionId,
 }
 
 /// Result returned after handling an unsubscribe request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnsubscribeFeedOutput {
-    pub outcome: UnsubscribeOutcome,
-}
-
-impl UnsubscribeFeedOutput {
-    pub fn subscription(&self) -> &SubscriptionKey {
-        match &self.outcome {
-            UnsubscribeOutcome::Unsubscribed(subscription) => subscription,
-        }
-    }
+    pub subscription_id: SubscriptionId,
 }
 
 /// Request to trigger one crawl outside the periodic schedule.

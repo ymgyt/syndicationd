@@ -3,9 +3,7 @@ use std::sync::Arc;
 use synd_domain::subscription::{CrawlPolicy, SubscriptionAttrs};
 use synd_stdx::time::Clock;
 
-use super::{
-    SubscribeOutcome, SubscriptionKey, SubscriptionReject, SubscriptionRequest, UnsubscribeOutcome,
-};
+use super::{SubscribeOutcome, SubscriptionReject, SubscriptionRequest};
 use crate::{
     FeedRegistryError,
     command::{
@@ -92,23 +90,20 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubscriptionHandler {
         &self,
         command: UnsubscribeFeedCommand,
     ) -> Result<HandledCommand<Self::Output>, Self::Error> {
-        let key = SubscriptionKey::new(command.subscriber_id, command.feed_url);
+        let subscription_id = command.subscription_id;
         let recorded_events = self
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
-                let subscription = tx
-                    .find_subscription_by_feed_url(&key.feed_url)
-                    .await?
-                    .ok_or_else(|| SubscriptionReject::NotSubscribed(key.clone()))?;
-                let event = UnsubscribedEvent::from(&subscription);
-                tx.delete_subscription(subscription.id).await?;
+                let feed_id = tx.delete_subscription(subscription_id).await?;
+                let event = UnsubscribedEvent {
+                    subscription_id,
+                    feed_id,
+                };
                 Ok(tx.record_event(event, self.clock.now()).await?)
             })
             .await?;
         Ok(HandledCommand {
-            output: UnsubscribeFeedOutput {
-                outcome: UnsubscribeOutcome::Unsubscribed(key),
-            },
+            output: UnsubscribeFeedOutput { subscription_id },
             recorded_events,
         })
     }
