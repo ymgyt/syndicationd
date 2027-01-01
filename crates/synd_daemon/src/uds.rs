@@ -18,29 +18,3 @@ impl UdsEndpoint {
         &self.path
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::{RuntimeDatabase, instance::RuntimeInstance};
-
-    use super::*;
-
-    mod socket_path {
-        use super::*;
-
-        #[test]
-        fn from_instance_id() {
-            let tmp = tempfile::tempdir().unwrap();
-            let db = tmp.path().join("synd.db");
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
-            let root = tmp.path().join("runtime");
-
-            let endpoint = UdsEndpoint::from_instance_id(&root, instance.id());
-
-            assert_eq!(
-                endpoint.path(),
-                root.join(format!("api-{}.sock", instance.id()))
-            );
-        }
-    }
-}

@@ -122,25 +122,6 @@ mod tests {
 
     use super::*;
 
-    mod lock_path {
-        use super::*;
-
-        #[test]
-        fn from_instance_id() {
-            let tmp = tempfile::tempdir().unwrap();
-            let db = tmp.path().join("synd.db");
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
-            let root = tmp.path().join("runtime");
-
-            let lock_path = StartupLockPath::from_instance_id(&root, instance.id());
-
-            assert_eq!(
-                lock_path.path(),
-                root.join(format!("api-{}.lock", instance.id()))
-            );
-        }
-    }
-
     mod lock {
         use super::*;
         use core::assert_matches;

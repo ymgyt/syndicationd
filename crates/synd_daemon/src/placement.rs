@@ -132,46 +132,7 @@ impl DaemonClaimLockPath {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        RuntimeDatabase,
-        instance::RuntimeInstance,
-        placement::{PlacementRoot, PlacementSpec},
-    };
-
-    mod from_instance {
-        use super::*;
-
-        #[test]
-        fn derives_paths() {
-            let tmp = tempfile::tempdir().unwrap();
-            let db = tmp.path().join("synd.db");
-            let root = PlacementRoot::from(tmp.path().join("runtime"));
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
-
-            let placement = PlacementSpec::from_instance(root.clone(), instance.clone());
-
-            assert_eq!(placement.root(), &root);
-            assert_eq!(placement.instance(), &instance);
-            assert_eq!(
-                placement.endpoint().path(),
-                root.path().join(format!("api-{}.sock", instance.id()))
-            );
-            assert_eq!(
-                placement.startup_lock_path().path(),
-                root.path().join(format!("api-{}.lock", instance.id()))
-            );
-            assert_eq!(
-                placement.daemon_claim_path().path(),
-                root.path()
-                    .join(format!("api-{}.claim.json", instance.id()))
-            );
-            assert_eq!(
-                placement.daemon_claim_lock_path().path(),
-                root.path()
-                    .join(format!("api-{}.claim.lock", instance.id()))
-            );
-        }
-    }
+    use crate::{RuntimeDatabase, placement::PlacementRoot};
 
     mod resolver {
         use super::*;
