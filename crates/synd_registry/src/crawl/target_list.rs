@@ -1,4 +1,9 @@
-use domain::{FeedId, feed::FeedUrl, subscription::CrawlPolicy};
+use domain::{
+    FeedId,
+    event::{Subscribed, Unsubscribed},
+    feed::FeedUrl,
+    subscription::CrawlPolicy,
+};
 use jiff::Timestamp;
 use tracing::{debug, info};
 
@@ -6,8 +11,7 @@ use crate::{
     journal::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         EventInput, EventType, InternalEvent, Processor, ProcessorError, ProcessorId,
-        ProcessorResult, Projector, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent,
-        UnsubscribedEvent,
+        ProcessorResult, Projector, RegistryEvent, SubscriptionChangedEvent,
     },
     sqlite::Transaction,
 };
@@ -108,9 +112,9 @@ pub struct CrawlTargetProjInput {
 
 impl EventInput for CrawlTargetProjInput {
     const INTERESTS: &'static [EventType] = &[
-        SubscribedEvent::TYPE,
+        Subscribed::TYPE,
         SubscriptionChangedEvent::TYPE,
-        UnsubscribedEvent::TYPE,
+        Unsubscribed::TYPE,
     ];
 
     fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {

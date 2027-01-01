@@ -1,18 +1,16 @@
-use domain::event::{
-    CrawlJobQueued, Event, SubscriptionState, SubscriptionStateChanged, TimelineChanged,
-};
+use domain::event::{CrawlJobQueued, Event, Subscribed, TimelineChanged, Unsubscribed};
 use jiff::Timestamp;
 
 use crate::journal::{
     CrawlJobQueuedEvent, EventInput, EventType, InternalEvent, ProcessorError, ProcessorResult,
-    RegistryEvent, SubscribedEvent, TimelineChangedEvent, UnsubscribedEvent,
+    RegistryEvent, TimelineChangedEvent,
 };
 
 impl EventInput for Event {
     const INTERESTS: &'static [EventType] = &[
         TimelineChangedEvent::TYPE,
-        SubscribedEvent::TYPE,
-        UnsubscribedEvent::TYPE,
+        Subscribed::TYPE,
+        Unsubscribed::TYPE,
         CrawlJobQueuedEvent::TYPE,
     ];
 
@@ -21,23 +19,8 @@ impl EventInput for Event {
             InternalEvent::TimelineChanged(event) => Ok(Self::TimelineChanged(
                 TimelineChanged::new(occurred_at, event.affected_timeline_ids),
             )),
-            InternalEvent::Subscribed(event) => {
-                Ok(Self::SubscriptionStateChanged(SubscriptionStateChanged {
-                    subscription_id: event.subscription_id,
-                    feed_id: event.feed_id,
-                    state: SubscriptionState::Subscribed {
-                        request_id: event.request_id,
-                        subscribed_at: event.subscribed_at,
-                    },
-                }))
-            }
-            InternalEvent::Unsubscribed(event) => {
-                Ok(Self::SubscriptionStateChanged(SubscriptionStateChanged {
-                    subscription_id: event.subscription_id,
-                    feed_id: event.feed_id,
-                    state: SubscriptionState::Unsubscribed,
-                }))
-            }
+            InternalEvent::Subscribed(event) => Ok(Self::Subscribed(event)),
+            InternalEvent::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
             InternalEvent::CrawlJobQueued(event) => Ok(Self::CrawlJobQueued(CrawlJobQueued {
                 feed_url: event.feed_url,
             })),

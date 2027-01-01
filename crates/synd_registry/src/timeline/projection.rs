@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use domain::FeedId;
+use domain::{
+    FeedId,
+    event::{Subscribed, Unsubscribed},
+};
 use jiff::Timestamp;
 use tracing::warn;
 
@@ -13,8 +16,7 @@ use crate::{
     journal::{
         EntryChangedEvent, EntryDiscoveredEvent, EventInput, EventType, InputBatch, InternalEvent,
         Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
-        SubscribedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
-        TimelineUpdatedEvent, UnsubscribedEvent,
+        TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
     },
     sqlite::Transaction,
 };
@@ -25,8 +27,8 @@ pub enum TimelineProjInput {
     TimelineCreated(TimelineCreatedEvent),
     TimelineUpdated(TimelineUpdatedEvent),
     TimelineDeleted(TimelineDeletedEvent),
-    Subscribed(SubscribedEvent),
-    Unsubscribed(UnsubscribedEvent),
+    Subscribed(Subscribed),
+    Unsubscribed(Unsubscribed),
     EntryDiscovered(EntryDiscoveredEvent),
     EntryChanged(EntryChangedEvent),
 }
@@ -36,8 +38,8 @@ impl EventInput for TimelineProjInput {
         TimelineCreatedEvent::TYPE,
         TimelineUpdatedEvent::TYPE,
         TimelineDeletedEvent::TYPE,
-        SubscribedEvent::TYPE,
-        UnsubscribedEvent::TYPE,
+        Subscribed::TYPE,
+        Unsubscribed::TYPE,
         EntryDiscoveredEvent::TYPE,
         EntryChangedEvent::TYPE,
     ];

@@ -1,6 +1,7 @@
 use derive_more::From;
 use domain::{
     EntryId, Subscription, SubscriptionId, Timeline,
+    event::{Subscribed, Unsubscribed},
     feed::FeedUrl,
     subscription::{CrawlPolicy, SubscriptionRequestId},
     timeline::{Filter, TimelineId, TimelineName},
@@ -29,13 +30,13 @@ pub enum InternalEvent {
     SubscriptionRequested(SubscriptionRequestedEvent),
     #[serde(rename = "sub.feed.subscribed")]
     #[strum_discriminants(strum(serialize = "sub.feed.subscribed"))]
-    Subscribed(SubscribedEvent),
+    Subscribed(Subscribed),
     #[serde(rename = "sub.subscription.changed")]
     #[strum_discriminants(strum(serialize = "sub.subscription.changed"))]
     SubscriptionChanged(SubscriptionChangedEvent),
     #[serde(rename = "sub.feed.unsubscribed")]
     #[strum_discriminants(strum(serialize = "sub.feed.unsubscribed"))]
-    Unsubscribed(UnsubscribedEvent),
+    Unsubscribed(Unsubscribed),
     #[serde(rename = "crawl.target.activated")]
     #[strum_discriminants(strum(serialize = "crawl.target.activated"))]
     CrawlTargetActivated(CrawlTargetActivatedEvent),
@@ -126,15 +127,6 @@ impl EventInterests {
     }
 }
 
-/// A subscription relation was created and became active.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SubscribedEvent {
-    pub request_id: SubscriptionRequestId,
-    pub subscription_id: SubscriptionId,
-    pub feed_id: FeedId,
-    pub subscribed_at: Timestamp,
-}
-
 /// An active subscription was updated without ending the subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionChangedEvent {
@@ -143,22 +135,6 @@ pub struct SubscriptionChangedEvent {
 }
 
 impl From<&Subscription> for SubscriptionChangedEvent {
-    fn from(subscription: &Subscription) -> Self {
-        Self {
-            subscription_id: subscription.id,
-            feed_id: subscription.feed_id,
-        }
-    }
-}
-
-/// A subscription relation was ended and is no longer active.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UnsubscribedEvent {
-    pub subscription_id: SubscriptionId,
-    pub feed_id: FeedId,
-}
-
-impl From<&Subscription> for UnsubscribedEvent {
     fn from(subscription: &Subscription) -> Self {
         Self {
             subscription_id: subscription.id,
@@ -362,7 +338,7 @@ impl RegistryEvent for SubscriptionRequestedEvent {
     const TYPE: EventType = EventType::SubscriptionRequested;
 }
 
-impl RegistryEvent for SubscribedEvent {
+impl RegistryEvent for Subscribed {
     const TYPE: EventType = EventType::Subscribed;
 }
 
@@ -370,7 +346,7 @@ impl RegistryEvent for SubscriptionChangedEvent {
     const TYPE: EventType = EventType::SubscriptionChanged;
 }
 
-impl RegistryEvent for UnsubscribedEvent {
+impl RegistryEvent for Unsubscribed {
     const TYPE: EventType = EventType::Unsubscribed;
 }
 

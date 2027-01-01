@@ -1,10 +1,11 @@
 use domain::{
-    FeedId, Subscription, SubscriptionId, feed::FeedUrl, subscription::SubscriptionAttrs,
+    FeedId, Subscription, SubscriptionId, event::Subscribed, feed::FeedUrl,
+    subscription::SubscriptionAttrs,
 };
 use jiff::Timestamp;
 
 use super::SubscriptionRequestId;
-use crate::journal::{SubscribedEvent, SubscriptionRequestedEvent};
+use crate::journal::SubscriptionRequestedEvent;
 
 /// A pending request to follow a feed.
 #[derive(Debug)]
@@ -36,14 +37,14 @@ impl SubscriptionRequest {
         self,
         feed_id: FeedId,
         subscribed_at: Timestamp,
-    ) -> (Subscription, SubscribedEvent) {
+    ) -> (Subscription, Subscribed) {
         let subscription = Subscription {
             id: SubscriptionId::generate(),
             feed_id,
             attrs: self.attrs,
             subscribed_at,
         };
-        let event = SubscribedEvent {
+        let event = Subscribed {
             request_id: self.id,
             subscription_id: subscription.id,
             feed_id,

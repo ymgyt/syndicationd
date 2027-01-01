@@ -17,9 +17,9 @@ pub use types::{
     CrawlJobFinishedEvent, CrawlJobQueuedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
     EntryDiscoveredEvent, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
-    FeedFetchedEvent, InternalEvent, RegistryEvent, SubscribedEvent, SubscriptionChangedEvent,
+    FeedFetchedEvent, InternalEvent, RegistryEvent, SubscriptionChangedEvent,
     SubscriptionRequestedEvent, TimelineChangedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
-    TimelineUpdatedEvent, UnsubscribedEvent,
+    TimelineUpdatedEvent,
 };
 
 pub use processor::{

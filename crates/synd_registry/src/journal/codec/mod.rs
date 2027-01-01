@@ -57,8 +57,7 @@ impl EventEncoding for InternalEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::journal::SubscribedEvent;
-    use domain::{SubscriptionId, subscription::SubscriptionRequestId};
+    use domain::{SubscriptionId, event::Subscribed, subscription::SubscriptionRequestId};
     use jiff::Timestamp;
 
     #[test]
@@ -88,7 +87,7 @@ mod tests {
         let feed_id = crate::FeedId::generate();
         let subscription_id = SubscriptionId::generate();
         let request_id = SubscriptionRequestId::generate();
-        let event = InternalEvent::from(SubscribedEvent {
+        let event = InternalEvent::from(Subscribed {
             request_id,
             subscription_id,
             feed_id,

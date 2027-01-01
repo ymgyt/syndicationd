@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use domain::subscription::{CrawlPolicy, SubscriptionAttrs};
+use domain::{
+    event::Unsubscribed,
+    subscription::{CrawlPolicy, SubscriptionAttrs},
+};
 use stdx::time::Clock;
 
 use super::{SubscribeOutcome, SubscriptionReject, SubscriptionRequest};
@@ -10,7 +13,7 @@ use crate::{
         SubscribeCommand, SubscribeFeedOutput, UnsubscribeFeedCommand, UnsubscribeFeedOutput,
     },
     handler::{CommandHandler, HandledCommand},
-    journal::{RecordedEvents, UnsubscribedEvent},
+    journal::RecordedEvents,
     sqlite::Db,
 };
 
@@ -90,7 +93,7 @@ impl CommandHandler<UnsubscribeFeedCommand> for SubscriptionHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 let feed_id = tx.delete_subscription(subscription_id).await?;
-                let event = UnsubscribedEvent {
+                let event = Unsubscribed {
                     subscription_id,
                     feed_id,
                 };
