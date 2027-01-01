@@ -6,9 +6,11 @@ use serde::{Deserialize, Serialize};
 use crate::{feed::FeedId, labels::Labels, macros::define_uuid_id};
 
 /// An established subscription to a registered feed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Subscription {
     pub id: SubscriptionId,
+    #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
     pub subscribed_at: Timestamp,
     pub attrs: SubscriptionAttrs,
     pub feed_id: FeedId,
@@ -17,6 +19,7 @@ pub struct Subscription {
 define_uuid_id! {
     /// Identifies one subscription from establishment until cancellation.
     /// Resubscribing to the same feed creates a new identity.
+    #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
     pub struct SubscriptionId;
 }
 
@@ -27,6 +30,7 @@ define_uuid_id! {
 
 /// Attributes supplied when requesting or updating a subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct SubscriptionAttrs {
     pub labels: Labels,
     pub crawl_policy: CrawlPolicy,

@@ -26,7 +26,8 @@ define_uuid_id! {
 }
 
 /// A registered feed with its latest successfully parsed fields.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Feed {
     id: FeedId,
     #[serde(flatten)]
@@ -35,11 +36,14 @@ pub struct Feed {
 
 /// Feed fields available from a single observation before registration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct FeedInner {
     pub url: FeedUrl,
     pub feed_type: FeedType,
     pub title: Option<Title>,
+    #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
     pub updated_at: Option<Timestamp>,
+    #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
     pub published_at: Option<Timestamp>,
     pub authors: Vec<Person>,
     /// Plain text with line breaks preserved.
@@ -129,6 +133,7 @@ impl Feed {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub enum FeedType {
     Atom,
     Json,
