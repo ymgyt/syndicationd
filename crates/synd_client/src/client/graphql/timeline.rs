@@ -11,15 +11,15 @@ use crate::{
 
 const TIMELINE_CHANGES_QUERY: &str = graphql!(
     operation: "timeline_changes",
-    fragments: ["timeline_entry"],
+    fragments: ["timeline_entry", "entry", "link"],
 );
 const TIMELINE_ENTRIES_QUERY: &str = graphql!(
     operation: "timeline_entries",
-    fragments: ["timeline_entries_page", "timeline_entry"],
+    fragments: ["timeline_entries_page", "timeline_entry", "entry", "link"],
 );
 const TIMELINE_ENTRIES_IN_RANGE_QUERY: &str = graphql!(
     operation: "timeline_entries_in_range",
-    fragments: ["timeline_entries_page", "timeline_entry"],
+    fragments: ["timeline_entries_page", "timeline_entry", "entry", "link"],
 );
 const LIST_TIMELINES_QUERY: &str = graphql!(operation: "list_timelines");
 const CREATE_TIMELINE_MUTATION: &str = graphql!(operation: "create_timeline");
