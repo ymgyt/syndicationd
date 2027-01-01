@@ -3,7 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use synd_client::{
     Rfc3339Time,
-    payload::{self, EntryId, Feed, TimelineEntriesRequest, TimelineEntryConnection, TimelineId},
+    payload::{self, EntryId, Feed, TimelineEntriesRequest, TimelineId},
 };
 
 use super::{
@@ -136,11 +136,5 @@ impl From<payload::TimelineEntry> for TimelineEntry {
             published: entry.published,
             order_time: node.order_time,
         }
-    }
-}
-
-impl From<TimelineEntryConnection> for Page<TimelineEntry> {
-    fn from(connection: TimelineEntryConnection) -> Self {
-        Self::from_nodes(connection.nodes, connection.page_info)
     }
 }

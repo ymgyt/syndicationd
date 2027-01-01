@@ -6,7 +6,7 @@ use synd_domain::{
 use synd_feed::types::{FeedType, SubscriptionLabels, Time};
 use synd_registry::query::{Sort, SubscriptionSortKey};
 
-use super::PageInfo;
+use super::Connection;
 
 /// Page through established subscriptions in the requested order.
 #[derive(Debug, Serialize)]
@@ -16,12 +16,7 @@ pub struct SubscriptionsRequest {
     pub first: Option<i64>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SubscriptionConnection {
-    pub nodes: Vec<Subscription>,
-    pub page_info: PageInfo,
-}
+pub type SubscriptionConnection = Connection<Subscription>;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

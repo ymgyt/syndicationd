@@ -4,7 +4,7 @@ mod subscription;
 mod timeline;
 
 pub use event::TimelineChangeEvent;
-pub use page::PageInfo;
+pub use page::{Connection, PageInfo};
 pub use subscription::{
     CrawlPolicy, CrawlPolicyInput, EntryMeta, EntryMetaConnection, FeedDetails, GraphqlFeedType,
     InvalidPollingInterval, Link, PollingIntervalSeconds, PollingPolicy, PollingPolicyInput,

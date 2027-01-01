@@ -6,7 +6,7 @@ use synd_domain::{
 };
 use synd_feed::types::{SubscriptionLabels, Time};
 
-use super::{EntryCategory, EntryId, PageInfo};
+use super::{Connection, EntryCategory, EntryId};
 
 pub use uuid::Uuid as TimelineId;
 
@@ -79,12 +79,7 @@ pub struct TimelineEntry {
     pub entry: Entry,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TimelineEntryConnection {
-    pub nodes: Vec<TimelineEntry>,
-    pub page_info: PageInfo,
-}
+pub type TimelineEntryConnection = Connection<TimelineEntry>;
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]

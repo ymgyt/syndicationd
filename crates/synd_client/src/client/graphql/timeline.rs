@@ -4,8 +4,8 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        CreateTimelineInput, CreateTimelinePayload, PageInfo, Timeline, TimelineChangesPayload,
-        TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
+        Connection, CreateTimelineInput, CreateTimelinePayload, PageInfo, Timeline,
+        TimelineChangesPayload, TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
     },
 };
 
@@ -37,14 +37,7 @@ struct ListTimelinesData {
 
 #[derive(Debug, serde::Deserialize)]
 struct Timelines {
-    timelines: TimelineConnection,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct TimelineConnection {
-    nodes: Vec<Timeline>,
-    page_info: PageInfo,
+    timelines: Connection<Timeline>,
 }
 
 #[derive(Debug, serde::Serialize)]

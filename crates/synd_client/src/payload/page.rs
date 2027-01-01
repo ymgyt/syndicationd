@@ -1,5 +1,13 @@
 use serde::{Deserialize, Deserializer};
 
+/// One page of nodes and the cursor state returned by GraphQL.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Connection<T> {
+    pub nodes: Vec<T>,
+    pub page_info: PageInfo,
+}
+
 /// Validated continuation state of a GraphQL connection page.
 #[derive(Debug, Clone)]
 pub enum PageInfo {

@@ -1,6 +1,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use synd_client::payload::PageInfo;
+use synd_client::payload::{Connection, PageInfo};
 
 use crate::error::ToolError;
 
@@ -33,17 +33,14 @@ pub(super) struct Page<T> {
     next_cursor: Option<String>,
 }
 
-impl<T> Page<T> {
-    pub(super) fn from_nodes<N>(nodes: Vec<N>, page_info: PageInfo) -> Self
-    where
-        T: From<N>,
-    {
-        let next_cursor = match page_info {
+impl<N, T: From<N>> From<Connection<N>> for Page<T> {
+    fn from(connection: Connection<N>) -> Self {
+        let next_cursor = match connection.page_info {
             PageInfo::Complete { .. } => None,
             PageInfo::More { next_cursor } => Some(next_cursor),
         };
         Self {
-            items: nodes.into_iter().map(T::from).collect(),
+            items: connection.nodes.into_iter().map(T::from).collect(),
             next_cursor,
         }
     }
