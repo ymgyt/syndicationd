@@ -10,8 +10,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: ./.github/actions/setup-nix
       - name: "Update advisory db"
         run: nix develop .#ci --accept-flake-config --command just audit update-advisory-db
       - name: "Run cargo-audit"
