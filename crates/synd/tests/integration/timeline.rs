@@ -35,10 +35,7 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
 
         loop {
             if let Event::TimelineEntryChanged(change) = events.next_event().await.unwrap() {
-                assert_eq!(
-                    change.affected_timeline_ids.as_deref(),
-                    Some([timeline].as_slice())
-                );
+                assert_eq!(change.affected_timeline_ids, [timeline]);
                 break;
             }
         }

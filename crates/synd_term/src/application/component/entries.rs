@@ -272,10 +272,9 @@ impl Component<Components> for EntriesComponent {
                 event: client::Event::TimelineEntryChanged(event),
             }) => {
                 debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline entries changed");
-                if let (Some(active), Some(ids)) =
-                    (self.timeline.timeline_id(), &event.affected_timeline_ids)
-                    && !ids.contains(&active)
-                {
+                let ids = &event.affected_timeline_ids;
+                let active = self.timeline.timeline_id();
+                if ids.is_empty() || active.is_some_and(|id| !ids.contains(&id)) {
                     return;
                 }
                 effects.operations(self.refresh_timeline());

@@ -1,5 +1,4 @@
-use domain::event::{CrawlJobQueued, Subscribed, Unsubscribed};
-use jiff::Timestamp;
+use domain::event::{CrawlJobQueued, Subscribed, TimelineEntryChanged, Unsubscribed};
 use serde::Deserialize;
 
 /// Notifications received on the GraphQL feed event stream.
@@ -11,11 +10,4 @@ pub enum Event {
     Subscribed(Subscribed),
     Unsubscribed(Unsubscribed),
     CrawlJobQueued(CrawlJobQueued),
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct TimelineEntryChanged {
-    pub changed_at: Timestamp,
-    /// Older journal events do not identify the affected timelines.
-    pub affected_timeline_ids: Option<Vec<super::TimelineId>>,
 }

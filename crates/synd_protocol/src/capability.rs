@@ -2,8 +2,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// Timeline queries use `TimelineEntryChange` and notifications use `TimelineEntryChanged`.
-pub const TIMELINE_READ: &str = "timeline.read.v4";
+/// `TimelineEntryChanged` always includes a non-null list of affected timeline IDs.
+pub const TIMELINE_READ: &str = "timeline.read.v5";
 /// Subscription queries expose `snake_case` fields on Subscription and Feed.
 pub const SUBSCRIPTION_READ: &str = "subscription.read.v1";
 /// Subscription mutations use `snake_case` input and output fields.

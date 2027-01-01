@@ -84,10 +84,13 @@ impl Gql<TimelineEntryChanged> {
         Gql(self.0.changed_at)
     }
 
-    /// Timelines to sync. Older journal events did not record their IDs.
-    async fn affected_timeline_ids(&self) -> Option<Vec<ID>> {
-        let ids = &self.0.affected_timeline_ids;
-        (!ids.is_empty()).then(|| ids.iter().map(|id| ID(id.to_string())).collect())
+    /// Timelines to sync. Ignore notifications with an empty list.
+    async fn affected_timeline_ids(&self) -> Vec<ID> {
+        self.0
+            .affected_timeline_ids
+            .iter()
+            .map(|id| ID(id.to_string()))
+            .collect()
     }
 }
 

@@ -62,7 +62,7 @@ fn rotating_the_palette_preserves_the_transparent_background() {
 
 #[test]
 fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
-    use client::payload::{TimelineEntryChanged, TimelineId};
+    use domain::{TimelineId, event::TimelineEntryChanged};
 
     let mut compositor = new_compositor(Config::default());
     let active = TimelineId::generate();
@@ -84,7 +84,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     }));
     assert!(
         compositor
-            .apply_event(&notify(Some(vec![active])))
+            .apply_event(&notify(vec![active]))
             .operations
             .is_empty()
     );
@@ -108,12 +108,12 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     );
     assert!(
         compositor
-            .apply_event(&notify(Some(vec![other])))
+            .apply_event(&notify(vec![other]))
             .operations
             .is_empty()
     );
     assert!(
-        matches!(compositor.apply_event(&notify(Some(vec![active, other]))).operations.as_slice(),
+        matches!(compositor.apply_event(&notify(vec![active, other])).operations.as_slice(),
         [Operation::CatchUpTimeline { timeline_id, since: 16 }] if *timeline_id == active)
     );
 
@@ -133,10 +133,12 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
             .complete_timeline_catch_up()
             .is_none()
     );
-    assert!(matches!(
-        compositor.apply_event(&notify(None)).operations.as_slice(),
-        [Operation::CatchUpTimeline { since: 16, .. }]
-    ));
+    assert!(
+        compositor
+            .apply_event(&notify(vec![]))
+            .operations
+            .is_empty()
+    );
 }
 
 #[test]
