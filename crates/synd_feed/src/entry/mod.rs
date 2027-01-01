@@ -7,6 +7,3 @@ pub use content::Content;
 )]
 mod entry;
 pub use entry::{Entry, EntryCategory};
-
-mod synd;
-pub use synd::{EntryIdMismatch, EntryOrderKey, SyndEntry, SyndEntryDiff};
