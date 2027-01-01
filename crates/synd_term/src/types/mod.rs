@@ -1,6 +1,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use synd_client::{FeedUrl, payload};
+use synd_client::{Entry, FeedUrl, payload};
 use synd_feed::types::{Category, FeedType, Requirement, SubscriptionLabels};
 use synd_html::{DefaultHtmlConverter, Excerpt, ExcerptRequest, HtmlConverter};
 
@@ -19,16 +19,22 @@ pub(crate) mod gh;
 
 /// Preview shown in the subscription details.
 #[derive(Debug, Clone)]
-pub struct EntryMeta {
-    pub title: Option<String>,
-    pub published: Option<Time>,
-    pub updated: Option<Time>,
+pub struct EntryPreview {
+    pub entry: Entry,
     pub excerpt: Option<String>,
 }
 
-impl From<payload::EntryMeta> for EntryMeta {
-    fn from(entry: payload::EntryMeta) -> Self {
-        let excerpt = [entry.summary, entry.content]
+impl EntryPreview {
+    pub(crate) fn date(&self) -> Option<Time> {
+        self.entry
+            .published_at()
+            .or_else(|| self.entry.updated_at())
+    }
+}
+
+impl From<Entry> for EntryPreview {
+    fn from(entry: Entry) -> Self {
+        let excerpt = [entry.summary(), entry.content()]
             .into_iter()
             .flatten()
             .find_map(|content| {
@@ -56,12 +62,7 @@ impl From<payload::EntryMeta> for EntryMeta {
                     .ok()
                     .map(Excerpt::into_text)
             });
-        Self {
-            title: entry.title,
-            published: entry.published_at,
-            updated: entry.updated_at,
-            excerpt,
-        }
+        Self { entry, excerpt }
     }
 }
 
@@ -76,18 +77,15 @@ pub struct Feed {
     pub website_url: Option<String>,
     pub description: Option<String>,
     pub generator: Option<String>,
-    pub entries: Vec<EntryMeta>,
+    pub entries: Vec<EntryPreview>,
     pub authors: Vec<String>,
     pub crawl_policy: payload::CrawlPolicy,
     pub labels: SubscriptionLabels,
 }
 
 impl Feed {
-    pub(crate) fn updated_at(&self) -> Option<&Time> {
-        self.updated.as_ref().or_else(|| {
-            let entry = self.entries.first()?;
-            entry.published.as_ref().or(entry.updated.as_ref())
-        })
+    pub(crate) fn updated_at(&self) -> Option<Time> {
+        self.updated.or_else(|| self.entries.first()?.date())
     }
 
     pub fn requirement(&self) -> Requirement {
@@ -292,12 +290,16 @@ mod tests {
 
     #[test]
     fn feed_preview_uses_inline_html_when_summary_has_no_text() {
-        let entry: payload::EntryMeta = serde_json::from_value(serde_json::json!({
+        let entry: Entry = serde_json::from_value(serde_json::json!({
+            "id": "0000000000000000000000000000000000000000000000000000000000000001",
+            "feed_id": "00000000-0000-0000-0000-000000000001",
+            "order_time": "2026-01-01T00:00:00Z",
+            "authors": [], "links": [], "categories": [],
             "summary": { "content_type": "text/html", "body": "<br>" },
             "content": { "content_type": "text/html", "body": "<p>Read <b>this</b></p>" }
         }))
         .unwrap();
-        let preview = EntryMeta::from(entry);
+        let preview = EntryPreview::from(entry);
         assert_eq!(preview.excerpt.as_deref(), Some("Read this"));
     }
 }

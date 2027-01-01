@@ -1,0 +1,14 @@
+fragment EntryFields on Entry {
+  id
+  feed_id
+  order_time
+  original_id
+  title
+  published_at
+  updated_at
+  authors { name uri email }
+  links { ...LinkFields }
+  summary { content_type body src { ...LinkFields } }
+  content { content_type body src { ...LinkFields } }
+  categories { term scheme label }
+}

@@ -328,7 +328,7 @@ impl SubscriptionWidget {
                 ),
                 Cell::from(url),
                 Cell::from(poll),
-                table::relative_time_cell(updated, cx.now),
+                table::relative_time_cell(updated.as_ref(), cx.now),
             ])
         };
 
@@ -451,6 +451,7 @@ impl SubscriptionWidget {
                 Cell::new(Span::from(concat!(icon!(calendar), " Updated")).bold()),
                 Cell::new(
                     feed.updated_at()
+                        .as_ref()
                         .map_or_else(|| ui::UNKNOWN_SYMBOL.to_owned(), TimeExt::local_ymd_hm),
                 )
                 .column_span(2),
@@ -466,14 +467,17 @@ impl SubscriptionWidget {
             .style(cx.theme.subscription.background);
         Widget::render(table, meta_area, buf);
 
-        let rows = feed.entries.iter().map(|entry| {
-            let title = entry.title.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
-            let excerpt = entry.excerpt.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
+        let rows = feed.entries.iter().map(|preview| {
+            let title = preview
+                .entry
+                .title()
+                .map_or(ui::UNKNOWN_SYMBOL, |title| title.as_str());
+            let excerpt = preview.excerpt.as_deref().unwrap_or(ui::UNKNOWN_SYMBOL);
 
             Row::new([
                 Cell::new(Span::from(title)),
                 Cell::new(Span::from(excerpt)),
-                table::date_cell(entry.published.as_ref().or(entry.updated.as_ref())),
+                table::date_cell(preview.date().as_ref()),
             ])
         });
 

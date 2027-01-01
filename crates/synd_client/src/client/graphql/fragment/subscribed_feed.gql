@@ -12,13 +12,8 @@ fragment SubscriptionFields on Subscription {
     description
     generator { content }
     entries(sort: { key: ORDER_TIME, direction: DESC }, first: 10) {
-      nodes {
-        title
-        published_at
-        updated_at
-        summary { content_type body }
-        content { content_type body }
-      }
+      nodes { ...EntryFields }
+      pageInfo { hasNextPage endCursor }
     }
     links { ...LinkFields }
     authors { name }

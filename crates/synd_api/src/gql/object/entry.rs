@@ -18,6 +18,10 @@ impl Gql<Entry> {
         self.0.original_id().map(|id| ID::from(id.as_str()))
     }
 
+    async fn feed_id(&self) -> ID {
+        ID(self.0.feed_id().to_string())
+    }
+
     async fn feed(&self, cx: &Context<'_>) -> Result<Gql<Feed>> {
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let feed = loader

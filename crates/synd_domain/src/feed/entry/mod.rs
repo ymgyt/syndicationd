@@ -12,14 +12,16 @@ mod id;
 pub use id::{EmptyOriginalEntryId, EntryId, EntryIdError, InvalidEntryId, OriginalEntryId};
 
 /// An article with a stable position determined when first observed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Entry {
+    #[serde(flatten)]
     ctx: EntryContext,
+    #[serde(flatten)]
     inner: EntryInner,
 }
 
 /// Identity and ordering assigned by synd when the article is first observed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct EntryContext {
     pub id: EntryId,
     pub feed_id: FeedId,
@@ -27,7 +29,7 @@ pub struct EntryContext {
 }
 
 /// The timestamp that fixes an article's position when first observed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 pub struct OrderTime(Timestamp);
 
 impl OrderTime {
