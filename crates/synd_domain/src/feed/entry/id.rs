@@ -126,7 +126,7 @@ impl<'de> Deserialize<'de> for EntryId {
 #[cfg(test)]
 mod tests {
     use super::{EntryId, EntryInner, FeedId, OriginalEntryId};
-    use crate::test_support::{alternate_link, empty_entry};
+    use crate::_test::{alternate_link, empty_entry};
 
     #[test]
     fn respect_original_id() {
