@@ -127,7 +127,7 @@ in
       // {
         inherit cargoArtifacts;
         cargoExtraArgs = "--locked";
-        cargoNextestExtraArgs = "--features integration";
+        cargoNextestExtraArgs = "--features integration --show-progress=none --status-level=slow";
         CARGO_PROFILE = "";
         RUST_LOG = "synd,integration=debug";
         RUST_BACKTRACE = "1";
