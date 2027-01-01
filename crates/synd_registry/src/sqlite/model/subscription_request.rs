@@ -1,4 +1,7 @@
-use domain::{labels::Labels, subscription::SubscriptionAttrs};
+use domain::{
+    labels::Labels,
+    subscription::{CrawlPolicy, SubscriptionAttrs},
+};
 use jiff::Timestamp;
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
@@ -60,7 +63,7 @@ impl TryFrom<SubscriptionRequest> for subscription::SubscriptionRequest {
             feed_url: row.url.parse().map_err(RegistryDbError::permanent)?,
             attrs: SubscriptionAttrs {
                 labels: row.labels.0,
-                crawl_policy: row.polling.try_into()?,
+                crawl_policy: CrawlPolicy::new(row.polling.try_into()?),
             },
             requested_at: row.requested_at,
         })

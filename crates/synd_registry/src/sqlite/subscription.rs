@@ -32,7 +32,9 @@ impl Transaction<'_> {
             .id(subscription.id.as_uuid())
             .feed_id(subscription.feed_id.as_db())
             .labels(Json(subscription.attrs.labels.clone()))
-            .polling(model::PollingPolicy::from(subscription.attrs.crawl_policy))
+            .polling(model::PollingPolicy::try_from(
+                subscription.attrs.crawl_policy.polling,
+            )?)
             .subscribed_at(subscription.subscribed_at)
             .exec(&mut self.inner)
             .await?;
@@ -80,7 +82,9 @@ impl Transaction<'_> {
             .id(request.id.as_db())
             .url(request.feed_url.as_str())
             .labels(Json(request.attrs.labels.clone()))
-            .polling(model::PollingPolicy::from(request.attrs.crawl_policy))
+            .polling(model::PollingPolicy::try_from(
+                request.attrs.crawl_policy.polling,
+            )?)
             .requested_at(request.requested_at)
             .state(model::RequestState::Pending)
             .exec(&mut self.inner)
