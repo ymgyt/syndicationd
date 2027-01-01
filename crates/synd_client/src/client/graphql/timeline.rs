@@ -25,8 +25,8 @@ const LIST_TIMELINES_QUERY: &str = graphql!(operation: "list_timelines");
 const CREATE_TIMELINE_MUTATION: &str = graphql!(operation: "create_timeline");
 
 #[derive(Debug, serde::Serialize)]
-struct ListTimelinesVariables {
-    after: Option<String>,
+struct ListTimelinesVariables<'a> {
+    after: Option<&'a str>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -89,10 +89,13 @@ impl Client {
             let data: ListTimelinesData = self
                 .execute_graphql(&GraphqlRequest::new(
                     LIST_TIMELINES_QUERY,
-                    ListTimelinesVariables { after },
+                    ListTimelinesVariables {
+                        after: after.as_deref(),
+                    },
                 ))
                 .await?;
             let page = data.feed_registry.timelines;
+            debug_assert!(page.page_info.advances_from(after.as_deref()));
             timelines.extend(page.nodes);
             match page.page_info.next_cursor() {
                 None => return Ok(timelines),
@@ -133,6 +136,7 @@ impl Client {
             .output
             .timeline
             .ok_or(SyndApiError::TimelineNotFound(request.timeline_id()))?;
+        debug_assert!(timeline.entries.page_info.advances_from(request.after()));
         Ok(timeline.entries)
     }
 

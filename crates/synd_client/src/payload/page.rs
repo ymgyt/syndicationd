@@ -29,6 +29,14 @@ pub struct PageInfo {
 }
 
 impl PageInfo {
+    pub(crate) fn advances_from(&self, after: Option<&str>) -> bool {
+        !self.has_next_page
+            || self
+                .end_cursor
+                .as_deref()
+                .is_some_and(|cursor| Some(cursor) != after)
+    }
+
     /// Returns the cursor to pass as `after` when another page is available.
     pub fn next_cursor(&self) -> Option<&str> {
         if self.has_next_page {

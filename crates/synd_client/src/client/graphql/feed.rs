@@ -103,9 +103,11 @@ impl Client {
         request: SubscriptionsRequest,
     ) -> Result<SubscriptionConnection, SyndApiError> {
         let data: SubscriptionQueryData<ListSubscriptionsOutput> = self
-            .execute_graphql(&GraphqlRequest::new(LIST_SUBSCRIPTIONS_QUERY, request))
+            .execute_graphql(&GraphqlRequest::new(LIST_SUBSCRIPTIONS_QUERY, &request))
             .await?;
-        Ok(data.output.subscriptions)
+        let page = data.output.subscriptions;
+        debug_assert!(page.page_info.advances_from(request.after.as_deref()));
+        Ok(page)
     }
 
     #[instrument(skip(self))]
