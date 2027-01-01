@@ -14,7 +14,7 @@ version.workspace = true
 
 [dependencies]
 domain   = { workspace = true }
-feed     = { workspace = true, features = ["graphql"] }
+feed     = { workspace = true }
 o11y     = { workspace = true }
 protocol = { workspace = true }
 registry = { workspace = true }

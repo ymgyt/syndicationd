@@ -1,7 +1,7 @@
 use client::{Entry, Excerpt, FeedUrl, payload};
+use domain::feed::FeedType;
 use domain::labels::Labels;
 use domain::legacy::{Category, LabelsExt, Requirement};
-use feed::types::FeedType;
 use html::DefaultExcerptGenerator;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -50,7 +50,7 @@ pub(crate) fn display_date(entry: &Entry<Excerpt>) -> Option<Time> {
 #[derive(Debug, Clone)]
 pub struct Feed {
     pub subscription_id: payload::SubscriptionId,
-    pub feed_type: Option<FeedType>,
+    pub feed_type: FeedType,
     pub title: Option<String>,
     pub url: FeedUrl,
     pub updated: Option<Time>,
@@ -85,7 +85,7 @@ impl From<payload::SubscriptionPayload> for Feed {
         let payload::SubscriptionPayload { subscription, feed } = payload;
         Self {
             subscription_id: subscription.id,
-            feed_type: feed.feed_type.try_into().ok(),
+            feed_type: feed.feed_type,
             title: feed.title,
             url: feed.url,
             updated: feed.updated_at,

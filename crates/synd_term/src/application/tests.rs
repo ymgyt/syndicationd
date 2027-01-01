@@ -528,7 +528,7 @@ fn deliver_subscription_page(
             "crawlPolicy": { "polling": { "kind": "Never" } },
             "feed": {
                 "id": "00000000-0000-4000-8000-000000000001",
-                "url": url, "type": "RSS2",
+                "url": url, "type": "Rss2",
                 "entries": { "nodes": [], "pageInfo": { "hasNextPage": false } },
                 "links": [], "authors": []
             }

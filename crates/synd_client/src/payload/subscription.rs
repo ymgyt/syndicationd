@@ -1,12 +1,12 @@
 use domain::{
     Entry,
-    feed::{FeedId, FeedUrl, Generator, Link, Person},
+    feed::{FeedId, FeedType, FeedUrl, Generator, Link, Person},
     labels::Labels,
     subscription::{
         CrawlPolicy, Subscription, SubscriptionAttrs, SubscriptionId, SubscriptionRequestId,
     },
 };
-use feed::types::{FeedType, Time};
+use feed::types::Time;
 use registry::query::{Sort, SubscriptionSortKey};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::Value;
@@ -64,7 +64,7 @@ pub struct FeedDetails {
     pub id: FeedId,
     pub url: FeedUrl,
     #[serde(rename = "type")]
-    pub feed_type: GraphqlFeedType,
+    pub feed_type: FeedType,
     pub title: Option<String>,
     pub updated_at: Option<Time>,
     pub website_url: Option<String>,
@@ -73,52 +73,6 @@ pub struct FeedDetails {
     pub entries: Connection<Entry>,
     pub links: Vec<Link>,
     pub authors: Vec<Person>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GraphqlFeedType {
-    Atom,
-    Json,
-    Rss0,
-    Rss1,
-    Rss2,
-    Other(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("unsupported GraphQL feed type: {0}")]
-pub struct UnsupportedFeedType(pub String);
-
-impl TryFrom<GraphqlFeedType> for FeedType {
-    type Error = UnsupportedFeedType;
-
-    fn try_from(value: GraphqlFeedType) -> Result<Self, Self::Error> {
-        match value {
-            GraphqlFeedType::Atom => Ok(Self::Atom),
-            GraphqlFeedType::Json => Ok(Self::JSON),
-            GraphqlFeedType::Rss0 => Ok(Self::RSS0),
-            GraphqlFeedType::Rss1 => Ok(Self::RSS1),
-            GraphqlFeedType::Rss2 => Ok(Self::RSS2),
-            GraphqlFeedType::Other(value) => Err(UnsupportedFeedType(value)),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for GraphqlFeedType {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = String::deserialize(deserializer)?;
-        Ok(match value.as_str() {
-            "ATOM" => Self::Atom,
-            "JSON" => Self::Json,
-            "RSS0" => Self::Rss0,
-            "RSS1" => Self::Rss1,
-            "RSS2" => Self::Rss2,
-            _ => Self::Other(value),
-        })
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

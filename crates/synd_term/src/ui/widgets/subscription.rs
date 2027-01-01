@@ -4,9 +4,9 @@ use client::{
     FeedUrl,
     payload::{self, SubscriptionConnection},
 };
+use domain::feed::FeedType;
 use domain::labels::Labels;
 use domain::legacy::{Category, LabelsExt, Requirement};
-use feed::types::FeedType;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use ratatui::{
@@ -429,12 +429,11 @@ impl SubscriptionWidget {
                 Cell::new(Line::from(vec![
                     Span::styled("󰈙 Type ", Style::default().add_modifier(Modifier::BOLD)),
                     Span::from(match feed.feed_type {
-                        Some(FeedType::RSS0) => "RSS 0",
-                        Some(FeedType::RSS1) => "RSS 1",
-                        Some(FeedType::RSS2) => "RSS 2",
-                        Some(FeedType::Atom) => "Atom",
-                        Some(FeedType::JSON) => "JSON Feed",
-                        None => ui::UNKNOWN_SYMBOL,
+                        FeedType::Rss0 => "RSS 0",
+                        FeedType::Rss1 => "RSS 1",
+                        FeedType::Rss2 => "RSS 2",
+                        FeedType::Atom => "Atom",
+                        FeedType::Json => "JSON Feed",
                     }),
                 ])),
             ]),
@@ -515,7 +514,7 @@ pub(super) fn test_feed(url: &str) -> Feed {
         crawl_policy: payload::CrawlPolicy {
             polling: payload::PollingPolicy::Never,
         },
-        feed_type: None,
+        feed_type: FeedType::Rss2,
         title: None,
         updated: None,
         links: vec![],

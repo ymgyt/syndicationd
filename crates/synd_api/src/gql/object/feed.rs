@@ -24,7 +24,7 @@ use crate::gql::{
 const DEFAULT_FIRST: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 
 #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-#[graphql(remote = "domain::feed::FeedType")]
+#[graphql(remote = "domain::feed::FeedType", rename_items = "PascalCase")]
 enum FeedType {
     Atom,
     Json,

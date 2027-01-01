@@ -15,7 +15,6 @@ version.workspace = true
 [dependencies]
 domain = { workspace = true }
 
-async-graphql = { workspace = true, optional = true }
 dom_query     = { workspace = true }
 feed-rs       = { workspace = true }
 futures-util  = { workspace = true }
@@ -28,7 +27,6 @@ thiserror     = { workspace = true }
 url           = { workspace = true, features = ["serde"] }
 
 [features]
-graphql    = ["dep:async-graphql"]
 jsonschema = ["dep:schemars", "domain/jsonschema"]
 
 [lints]
