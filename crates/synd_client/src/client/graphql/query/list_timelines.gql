@@ -1,9 +1,15 @@
-query ListTimelines {
+query ListTimelines($after: String) {
   feedRegistry {
-    timelines {
-      id
-      name
-      lastSeq
+    timelines(sort: { key: NAME, direction: ASC }, after: $after) {
+      nodes {
+        id
+        name
+        lastSeq
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
     }
   }
 }

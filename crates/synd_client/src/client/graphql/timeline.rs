@@ -4,7 +4,7 @@ use super::{GraphqlOutcome, GraphqlRequest};
 use crate::{
     Client, SyndApiError,
     payload::{
-        CreateTimelineInput, CreateTimelinePayload, Timeline, TimelineChangesPayload,
+        CreateTimelineInput, CreateTimelinePayload, PageInfo, Timeline, TimelineChangesPayload,
         TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
     },
 };
@@ -21,6 +21,11 @@ const TIMELINE_ENTRIES_IN_RANGE_QUERY: &str = concat!(
 const LIST_TIMELINES_QUERY: &str = include_str!("query/list_timelines.gql");
 const CREATE_TIMELINE_MUTATION: &str = include_str!("query/create_timeline.gql");
 
+#[derive(Debug, serde::Serialize)]
+struct ListTimelinesVariables {
+    after: Option<String>,
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ListTimelinesData {
@@ -29,7 +34,14 @@ struct ListTimelinesData {
 
 #[derive(Debug, serde::Deserialize)]
 struct Timelines {
-    timelines: Vec<Timeline>,
+    timelines: TimelineConnection,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TimelineConnection {
+    nodes: Vec<Timeline>,
+    page_info: PageInfo,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -87,16 +99,26 @@ struct TimelineChanges {
 }
 
 impl Client {
+    /// Return all timelines in ascending name order.
     #[instrument(skip(self))]
     pub async fn list_timelines(&self) -> Result<Vec<Timeline>, SyndApiError> {
-        let data: ListTimelinesData = self
-            .execute_graphql(&GraphqlRequest::new(
-                LIST_TIMELINES_QUERY,
-                serde_json::json!({}),
-            ))
-            .await?
-            .require_complete()?;
-        Ok(data.feed_registry.timelines)
+        let mut timelines = Vec::new();
+        let mut after = None;
+        loop {
+            let data: ListTimelinesData = self
+                .execute_graphql(&GraphqlRequest::new(
+                    LIST_TIMELINES_QUERY,
+                    ListTimelinesVariables { after },
+                ))
+                .await?
+                .require_complete()?;
+            let page = data.feed_registry.timelines;
+            timelines.extend(page.nodes);
+            match page.page_info {
+                PageInfo::Complete { .. } => return Ok(timelines),
+                PageInfo::More { next_cursor } => after = Some(next_cursor),
+            }
+        }
     }
 
     #[instrument(skip(self))]
