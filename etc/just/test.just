@@ -5,24 +5,22 @@ alias cov := coverage
 # Run tests
 default: unit integration
 
-# Run unitest
+# Run unit tests
 [no-cd]
 unit *flags:
-    cargo nextest run {{ flags }}
+    cargo nextest run --lib --bins {{ flags }}
 
-# Run integration test by insta
+# Run integration tests
 [no-cd]
 integration *test_filter:
-    @nu etc/scripts/integration.nu {{ test_filter }}
+    cargo nextest run -p synd --test integration {{ test_filter }}
 
 # Run integration test with debugging
 [no-cd]
 integration-debug *case:
 	RUST_LOG="synd=debug,octocrab=debug" SYND_LOG_LOCATION="true" \
 	cargo nextest run \
-		--package synd-term \
-		--features integration \
-		--test feed_workflow {{ case }} \
+		-p synd --test integration {{ case }} \
 		--no-capture
 
 # Run cargo insta review
