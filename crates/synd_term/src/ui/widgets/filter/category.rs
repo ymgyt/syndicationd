@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use client::{Excerpt, payload};
+use client::{Excerpt, payload::EntryPayload};
 use domain::legacy::Category;
 
 use crate::{
@@ -140,8 +140,8 @@ impl CategoryFilterer {
     }
 }
 
-impl Filterable<payload::Entry<Excerpt>> for CategoryFilterer {
-    fn filter(&self, entry: &payload::Entry<Excerpt>) -> super::FilterResult {
+impl Filterable<EntryPayload<Excerpt>> for CategoryFilterer {
+    fn filter(&self, entry: &EntryPayload<Excerpt>) -> super::FilterResult {
         self.filter_by_category(&entry.category())
     }
 }

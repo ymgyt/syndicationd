@@ -29,10 +29,11 @@ fn preview(entry: Entry) -> Entry<Excerpt> {
     entry.map_excerpt(&GENERATOR)
 }
 
-pub(crate) fn preview_entry(entry: payload::Entry) -> payload::Entry<Excerpt> {
-    payload::Entry {
-        article: preview(entry.article),
-        feed: entry.feed,
+pub(crate) fn preview_entry(payload: payload::EntryPayload) -> payload::EntryPayload<Excerpt> {
+    payload::EntryPayload {
+        entry: preview(payload.entry),
+        feed: payload.feed,
+        subscription: payload.subscription,
     }
 }
 
@@ -265,20 +266,18 @@ pub trait EntryExt {
     fn category(&self) -> Category<'static>;
 }
 
-impl<B> EntryExt for payload::Entry<B> {
+impl<B> EntryExt for payload::EntryPayload<B> {
     fn requirement(&self) -> Requirement {
-        self.feed
-            .subscription
+        self.subscription
             .as_ref()
-            .and_then(|subscription| subscription.labels.requirement())
+            .and_then(|subscription| subscription.attrs.labels.requirement())
             .unwrap_or(ui::DEFAULT_REQUIREMENT)
     }
 
     fn category(&self) -> Category<'static> {
-        self.feed
-            .subscription
+        self.subscription
             .as_ref()
-            .and_then(|subscription| subscription.labels.category())
+            .and_then(|subscription| subscription.attrs.labels.category())
             .unwrap_or_else(|| ui::default_category().clone())
     }
 }

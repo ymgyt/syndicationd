@@ -47,19 +47,19 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
             .timeline_id(timeline)
             .build();
         let page = client.fetch_timeline_entries(request).await.unwrap();
-        let [entry] = page.nodes.as_slice() else {
+        let [payload] = page.nodes.as_slice() else {
             panic!(
                 "expected one article after TimelineChanged, got {:?}",
                 page.nodes
             );
         };
-        assert_eq!(entry.article.title().unwrap().as_str(), "Rust news");
+        assert_eq!(payload.entry.title().unwrap().as_str(), "Rust news");
 
         let changes = client.fetch_timeline_changes(timeline, 0, 1).await.unwrap();
         let [TimelineChange::Upsert { entry: upsert }] = changes.changes.as_slice() else {
             panic!("expected one upsert, got {:?}", changes.changes);
         };
-        assert_eq!(upsert.article, entry.article);
+        assert_eq!(upsert.entry, payload.entry);
     };
 
     TestCase::default()

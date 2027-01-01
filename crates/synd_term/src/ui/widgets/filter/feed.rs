@@ -1,4 +1,4 @@
-use client::{Excerpt, payload};
+use client::{Excerpt, payload::EntryPayload};
 use domain::legacy::Requirement;
 
 use crate::{
@@ -45,8 +45,8 @@ impl RequirementFilterer {
     }
 }
 
-impl Filterable<payload::Entry<Excerpt>> for RequirementFilterer {
-    fn filter(&self, entry: &payload::Entry<Excerpt>) -> FilterResult {
+impl Filterable<EntryPayload<Excerpt>> for RequirementFilterer {
+    fn filter(&self, entry: &EntryPayload<Excerpt>) -> FilterResult {
         if entry.requirement().is_satisfied(self.requirement) {
             FilterResult::Use
         } else {

@@ -93,8 +93,8 @@ impl EntriesComponent {
         effects.operation(Operation::ForceRedrawTerminal);
     }
 
-    fn entry_url(entry: &payload::Entry<Excerpt>) -> Option<Url> {
-        parse_website_url(entry.article.website_url()?, "entry")
+    fn entry_url(payload: &payload::EntryPayload<Excerpt>) -> Option<Url> {
+        parse_website_url(payload.entry.website_url()?, "entry")
     }
 
     fn open_initial_timeline(&mut self) -> Operation {
