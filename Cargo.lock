@@ -6391,6 +6391,7 @@ dependencies = [
  "clap",
  "directories",
  "either",
+ "futures-util",
  "insta",
  "mockall",
  "rustls",

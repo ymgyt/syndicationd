@@ -1,0 +1,11 @@
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:example:feed</id>
+  <title>News</title>
+  <updated>2026-01-01T00:00:00Z</updated>
+  <author><name>Editor</name></author>
+  <entry>
+    <id>urn:example:article</id>
+    <title>Rust news</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+  </entry>
+</feed>

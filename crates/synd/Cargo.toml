@@ -43,11 +43,12 @@ update-informer    = { version = "1.4.0", default-features = false, features = [
 integration = ["term/integration"]
 
 [dev-dependencies]
-axum       = { workspace = true, features = ["http1", "tokio"] }
-insta      = { workspace = true }
-mockall    = { workspace = true }
-tempfile   = { workspace = true }
-tokio      = { workspace = true, features = ["io-util", "net", "process"] }
+axum         = { workspace = true, features = ["http1", "tokio"] }
+futures-util = { workspace = true, features = ["std"] }
+insta        = { workspace = true }
+mockall      = { workspace = true }
+tempfile     = { workspace = true }
+tokio        = { workspace = true, features = ["io-util", "net", "process"] }
 
 [lints]
 workspace = true
