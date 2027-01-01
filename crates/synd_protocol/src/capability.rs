@@ -2,14 +2,21 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// Timeline queries expose `filter { expression }` and `last_seq`.
-pub const TIMELINE_READ: &str = "timeline.read.v2";
-/// Subscription mutations report failures through GraphQL errors and omit `status`.
-pub const SUBSCRIPTION_WRITE: &str = "subscription.write.v3";
+/// Timeline queries use `feed_registry`, `timeline_id`, `entry_id` and `has_more`.
+pub const TIMELINE_READ: &str = "timeline.read.v3";
+/// Subscription queries expose `snake_case` fields on Subscription and Feed.
+pub const SUBSCRIPTION_READ: &str = "subscription.read.v1";
+/// Subscription mutations use `snake_case` input and output fields.
+pub const SUBSCRIPTION_WRITE: &str = "subscription.write.v4";
 pub const FEED_REFRESH: &str = "feed.refresh";
 
 pub fn local_api_capabilities() -> CapabilitySet {
-    CapabilitySet::new([TIMELINE_READ, SUBSCRIPTION_WRITE, FEED_REFRESH])
+    CapabilitySet::new([
+        TIMELINE_READ,
+        SUBSCRIPTION_READ,
+        SUBSCRIPTION_WRITE,
+        FEED_REFRESH,
+    ])
 }
 
 /// Capability names negotiated across the client/server protocol.
