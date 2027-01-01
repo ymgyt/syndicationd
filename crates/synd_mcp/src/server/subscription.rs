@@ -1,6 +1,6 @@
 use client::payload::{
-    self, Connection, Pagination, Sort, SortDirection, SubscribeFeedInput, SubscribeFeedOutput,
-    SubscriptionId, SubscriptionSortKey, SubscriptionsRequest,
+    self, Connection, ListSubscriptionsInput, Pagination, Sort, SortDirection, SubscribeFeedInput,
+    SubscribeFeedOutput, SubscriptionId, SubscriptionSortKey,
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
@@ -19,7 +19,7 @@ impl McpServer {
         &self,
         Parameters(pagination): Parameters<Pagination>,
     ) -> Result<Json<Connection<Subscription>>, ToolError> {
-        let request = SubscriptionsRequest {
+        let request = ListSubscriptionsInput {
             sort: Sort {
                 key: SubscriptionSortKey::SubscribedAt,
                 direction: SortDirection::Desc,

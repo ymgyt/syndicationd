@@ -19,8 +19,8 @@ pub trait FeedApi: Send + Sync + 'static {
 
     fn list_subscriptions(
         &self,
-        request: payload::SubscriptionsRequest,
-    ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>>;
+        request: payload::ListSubscriptionsInput,
+    ) -> BoxFuture<'static, Result<payload::ListSubscriptionsOutput, SyndApiError>>;
 
     fn subscribe_feed(
         &self,
@@ -36,17 +36,17 @@ pub trait FeedApi: Send + Sync + 'static {
         input: payload::CreateTimelineInput,
     ) -> BoxFuture<'static, Result<payload::CreateTimelineOutput, SyndApiError>>;
 
-    fn fetch_timeline_entries(
+    fn list_timeline_entries(
         &self,
-        request: payload::TimelineEntriesRequest,
-    ) -> BoxFuture<'static, Result<payload::TimelineEntryConnection, SyndApiError>>;
+        request: payload::ListTimelineEntriesInput,
+    ) -> BoxFuture<'static, Result<payload::ListTimelineEntriesOutput, SyndApiError>>;
 
-    fn fetch_timeline_changes(
+    fn list_timeline_changes(
         &self,
         timeline_id: payload::TimelineId,
         since: i64,
         first: i64,
-    ) -> BoxFuture<'static, Result<payload::TimelineChangesOutput, SyndApiError>>;
+    ) -> BoxFuture<'static, Result<payload::ListTimelineChangesOutput, SyndApiError>>;
 
     fn watch_feed_events(
         &self,

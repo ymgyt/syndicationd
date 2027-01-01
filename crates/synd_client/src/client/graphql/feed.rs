@@ -5,8 +5,8 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        SubscribeFeedInput, SubscribeFeedOutput, SubscriptionConnection, SubscriptionPayload,
-        SubscriptionsRequest, UnsubscribeFeedPayload,
+        ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeFeedInput, SubscribeFeedOutput,
+        SubscriptionPayload, UnsubscribeFeedOutput,
     },
 };
 
@@ -33,13 +33,13 @@ struct SubscriptionIdFields {
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct GetSubscriptionOutput {
+struct GetSubscriptionFields {
     subscription: Option<SubscriptionPayload>,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct ListSubscriptionsOutput {
-    subscriptions: SubscriptionConnection,
+struct ListSubscriptionsFields {
+    subscriptions: ListSubscriptionsOutput,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -66,10 +66,10 @@ struct UnsubscribeFeedInput {
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UnsubscribeFeedData {
-    unsubscribe_feed: UnsubscribeFeedPayload,
+    unsubscribe_feed: UnsubscribeFeedOutput,
 }
 
-impl From<UnsubscribeFeedData> for UnsubscribeFeedPayload {
+impl From<UnsubscribeFeedData> for UnsubscribeFeedOutput {
     fn from(data: UnsubscribeFeedData) -> Self {
         data.unsubscribe_feed
     }
@@ -82,7 +82,7 @@ impl Client {
         &self,
         subscription_id: SubscriptionId,
     ) -> Result<Option<SubscriptionPayload>, SyndApiError> {
-        let data: SubscriptionData<GetSubscriptionOutput> = self
+        let data: SubscriptionData<GetSubscriptionFields> = self
             .execute_graphql(&GraphqlRequest::new(
                 GET_SUBSCRIPTION_QUERY,
                 SubscriptionIdFields { subscription_id },
@@ -94,9 +94,9 @@ impl Client {
     #[instrument(skip(self))]
     pub async fn list_subscriptions(
         &self,
-        request: SubscriptionsRequest,
-    ) -> Result<SubscriptionConnection, SyndApiError> {
-        let data: SubscriptionData<ListSubscriptionsOutput> = self
+        request: ListSubscriptionsInput,
+    ) -> Result<ListSubscriptionsOutput, SyndApiError> {
+        let data: SubscriptionData<ListSubscriptionsFields> = self
             .execute_graphql(&GraphqlRequest::new(LIST_SUBSCRIPTIONS_QUERY, request))
             .await?;
         Ok(data.output.subscriptions)
@@ -132,7 +132,7 @@ impl Client {
     pub async fn unsubscribe_feed(
         &self,
         url: FeedUrl,
-    ) -> Result<UnsubscribeFeedPayload, SyndApiError> {
+    ) -> Result<UnsubscribeFeedOutput, SyndApiError> {
         let data: UnsubscribeFeedData = self
             .execute_graphql(&GraphqlRequest::new(
                 UNSUBSCRIBE_FEED_MUTATION,

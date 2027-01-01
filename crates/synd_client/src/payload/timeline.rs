@@ -22,7 +22,7 @@ pub struct CreateTimelineOutput {
 
 /// Request one page of entries from a timeline.
 #[derive(Debug, Builder, Serialize)]
-pub struct TimelineEntriesRequest {
+pub struct ListTimelineEntriesInput {
     timeline_id: TimelineId,
     #[builder(default)]
     #[serde(flatten)]
@@ -35,7 +35,7 @@ pub struct TimelineEntriesRequest {
     until: Option<Timestamp>,
 }
 
-impl TimelineEntriesRequest {
+impl ListTimelineEntriesInput {
     pub fn timeline_id(&self) -> TimelineId {
         self.timeline_id
     }
@@ -45,11 +45,11 @@ impl TimelineEntriesRequest {
     }
 }
 
-pub type TimelineEntryConnection = Connection<EntryPayload>;
+pub type ListTimelineEntriesOutput = Connection<EntryPayload>;
 
 /// Page of timeline changes for incremental sync, ordered by seq.
 #[derive(Debug, Clone, Deserialize)]
-pub struct TimelineChangesOutput {
+pub struct ListTimelineChangesOutput {
     pub changes: Vec<TimelineChange>,
     /// Seq the client remembers after applying this page
     pub seq: i64,

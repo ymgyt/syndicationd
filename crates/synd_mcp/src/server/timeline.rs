@@ -1,6 +1,6 @@
 use client::{
     Excerpt,
-    payload::{self, Connection, EntryPayload, Pagination, TimelineEntriesRequest, TimelineId},
+    payload::{self, Connection, EntryPayload, Pagination, TimelineId},
 };
 use html::DefaultExcerptGenerator;
 use jiff::Timestamp;
@@ -31,12 +31,12 @@ impl McpServer {
         Parameters(input): Parameters<ListTimelineEntriesInput>,
     ) -> Result<Json<Connection<EntryPayload<Excerpt>>>, ToolError> {
         let generator = DefaultExcerptGenerator::new(input.max_unicode_width.unwrap_or(200));
-        let request = TimelineEntriesRequest::from(input);
+        let request = payload::ListTimelineEntriesInput::from(input);
         let entries = self
             .session
             .client()
             .await?
-            .fetch_timeline_entries(request)
+            .list_timeline_entries(request)
             .await?;
         Ok(Json(entries.map(|payload| payload.map_excerpt(&generator))))
     }
@@ -64,7 +64,7 @@ struct ListTimelineEntriesInput {
     pagination: Pagination,
 }
 
-impl From<ListTimelineEntriesInput> for TimelineEntriesRequest {
+impl From<ListTimelineEntriesInput> for payload::ListTimelineEntriesInput {
     fn from(input: ListTimelineEntriesInput) -> Self {
         Self::builder()
             .timeline_id(input.timeline_id)

@@ -2,7 +2,7 @@ use std::{borrow::Cow, ops::ControlFlow};
 
 use client::{
     FeedUrl,
-    payload::{self, SubscriptionConnection},
+    payload::{self, ListSubscriptionsOutput},
 };
 use domain::feed::FeedType;
 use domain::labels::Labels;
@@ -174,7 +174,7 @@ impl SubscriptionWidget {
     pub(crate) fn update_subscription(
         &mut self,
         populate: Populate,
-        subscriptions: SubscriptionConnection,
+        subscriptions: ListSubscriptionsOutput,
     ) {
         let mut page: IndexMap<_, _> = subscriptions
             .nodes

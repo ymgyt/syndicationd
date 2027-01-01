@@ -4,8 +4,8 @@ use super::GraphqlRequest;
 use crate::{
     Client, SyndApiError,
     payload::{
-        Connection, CreateTimelineInput, CreateTimelineOutput, Timeline, TimelineChangesOutput,
-        TimelineEntriesRequest, TimelineEntryConnection, TimelineId,
+        Connection, CreateTimelineInput, CreateTimelineOutput, ListTimelineChangesOutput,
+        ListTimelineEntriesInput, ListTimelineEntriesOutput, Timeline, TimelineId,
     },
 };
 
@@ -61,7 +61,7 @@ struct TimelineQueryOutput<T> {
 
 #[derive(Debug, serde::Deserialize)]
 struct TimelineEntries {
-    entries: TimelineEntryConnection,
+    entries: ListTimelineEntriesOutput,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -73,7 +73,7 @@ struct TimelineChangesVariables {
 
 #[derive(Debug, serde::Deserialize)]
 struct TimelineChanges {
-    changes: TimelineChangesOutput,
+    changes: ListTimelineChangesOutput,
 }
 
 impl Client {
@@ -113,10 +113,10 @@ impl Client {
     }
 
     #[instrument(skip(self))]
-    pub async fn fetch_timeline_entries(
+    pub async fn list_timeline_entries(
         &self,
-        request: TimelineEntriesRequest,
-    ) -> Result<TimelineEntryConnection, SyndApiError> {
+        request: ListTimelineEntriesInput,
+    ) -> Result<ListTimelineEntriesOutput, SyndApiError> {
         // Older daemons reject unknown field arguments even when their values are null.
         let query = if request.has_time_range() {
             TIMELINE_ENTRIES_IN_RANGE_QUERY
@@ -134,12 +134,12 @@ impl Client {
     }
 
     #[instrument(skip(self))]
-    pub async fn fetch_timeline_changes(
+    pub async fn list_timeline_changes(
         &self,
         timeline_id: TimelineId,
         since: i64,
         first: i64,
-    ) -> Result<TimelineChangesOutput, SyndApiError> {
+    ) -> Result<ListTimelineChangesOutput, SyndApiError> {
         let data: TimelineQueryData<TimelineChanges> = self
             .execute_graphql(&GraphqlRequest::new(
                 TIMELINE_CHANGES_QUERY,

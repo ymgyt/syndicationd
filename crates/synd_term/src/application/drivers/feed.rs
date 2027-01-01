@@ -132,7 +132,7 @@ impl FeedDriver {
         (
             RequestKind::ListSubscriptions { generation },
             async move {
-                let request = payload::SubscriptionsRequest {
+                let request = payload::ListSubscriptionsInput {
                     sort: payload::Sort {
                         key: payload::SubscriptionSortKey::SubscribedAt,
                         direction: payload::SortDirection::Desc,
@@ -206,7 +206,7 @@ impl FeedDriver {
                         has_after = after.is_some(),
                         "fetch timeline window chunk"
                     );
-                    let request = payload::TimelineEntriesRequest::builder()
+                    let request = payload::ListTimelineEntriesInput::builder()
                         .timeline_id(timeline_id)
                         .pagination(payload::Pagination {
                             after: after.clone(),
@@ -214,7 +214,7 @@ impl FeedDriver {
                         })
                         .build();
                     let mut page = api
-                        .fetch_timeline_entries(request)
+                        .list_timeline_entries(request)
                         .await
                         .map_err(RequestError::SyndApi)?;
 
@@ -261,7 +261,7 @@ impl FeedDriver {
                 let mut changes = Vec::new();
                 loop {
                     let page = api
-                        .fetch_timeline_changes(timeline_id, seq, TIMELINE_CHANGES_PAGE_SIZE)
+                        .list_timeline_changes(timeline_id, seq, TIMELINE_CHANGES_PAGE_SIZE)
                         .await
                         .map_err(RequestError::SyndApi)?;
                     changes.extend(generate_previews(page.changes, preview_change).await?);

@@ -45,7 +45,7 @@ pub(crate) enum FeedRequestEvent {
     SubscriptionsFetched {
         generation: Generation,
         populate: Populate,
-        subscription: payload::SubscriptionConnection,
+        subscription: payload::ListSubscriptionsOutput,
     },
     InitialTimelineOpened {
         timeline_id: payload::TimelineId,

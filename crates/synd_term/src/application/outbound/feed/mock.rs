@@ -10,7 +10,7 @@ pub enum MockFeedApiResponse {
         payload::SubscriptionId,
         Result<Option<Box<payload::SubscriptionPayload>>, SyndApiError>,
     ),
-    Subscription(Result<payload::SubscriptionConnection, SyndApiError>),
+    Subscription(Result<payload::ListSubscriptionsOutput, SyndApiError>),
     SubscribeFeed(Result<payload::SubscribeFeedOutput, SyndApiError>),
     UnsubscribeFeed(Result<(), SyndApiError>),
     Timelines(Result<Vec<payload::Timeline>, SyndApiError>),
@@ -20,11 +20,11 @@ pub enum MockFeedApiResponse {
     ),
     TimelineEntries(
         payload::TimelineId,
-        Result<payload::TimelineEntryConnection, SyndApiError>,
+        Result<payload::ListTimelineEntriesOutput, SyndApiError>,
     ),
     TimelineChanges(
         payload::TimelineId,
-        Result<payload::TimelineChangesOutput, SyndApiError>,
+        Result<payload::ListTimelineChangesOutput, SyndApiError>,
     ),
     FeedEvents(Result<Vec<client::Event>, SyndApiError>),
 }
@@ -104,8 +104,8 @@ impl FeedApi for MockFeedApi {
 
     fn list_subscriptions(
         &self,
-        _request: payload::SubscriptionsRequest,
-    ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>> {
+        _request: payload::ListSubscriptionsInput,
+    ) -> BoxFuture<'static, Result<payload::ListSubscriptionsOutput, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::Subscription(_)))
         {
@@ -166,10 +166,10 @@ impl FeedApi for MockFeedApi {
         future::ready(result).boxed()
     }
 
-    fn fetch_timeline_entries(
+    fn list_timeline_entries(
         &self,
-        request: payload::TimelineEntriesRequest,
-    ) -> BoxFuture<'static, Result<payload::TimelineEntryConnection, SyndApiError>> {
+        request: payload::ListTimelineEntriesInput,
+    ) -> BoxFuture<'static, Result<payload::ListTimelineEntriesOutput, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::TimelineEntries(id, _) if *id == request.timeline_id()))
         {
@@ -180,12 +180,12 @@ impl FeedApi for MockFeedApi {
         future::ready(result).boxed()
     }
 
-    fn fetch_timeline_changes(
+    fn list_timeline_changes(
         &self,
         timeline_id: payload::TimelineId,
         _since: i64,
         _first: i64,
-    ) -> BoxFuture<'static, Result<payload::TimelineChangesOutput, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::ListTimelineChangesOutput, SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::TimelineChanges(id, _) if *id == timeline_id))
         {

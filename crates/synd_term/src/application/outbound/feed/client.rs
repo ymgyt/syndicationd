@@ -31,8 +31,8 @@ impl FeedApi for FeedClient {
 
     fn list_subscriptions(
         &self,
-        request: payload::SubscriptionsRequest,
-    ) -> BoxFuture<'static, Result<payload::SubscriptionConnection, SyndApiError>> {
+        request: payload::ListSubscriptionsInput,
+    ) -> BoxFuture<'static, Result<payload::ListSubscriptionsOutput, SyndApiError>> {
         let client = self.client.clone();
         async move { client.list_subscriptions(request).await }.boxed()
     }
@@ -63,24 +63,24 @@ impl FeedApi for FeedClient {
         async move { client.create_timeline(input).await }.boxed()
     }
 
-    fn fetch_timeline_entries(
+    fn list_timeline_entries(
         &self,
-        request: payload::TimelineEntriesRequest,
-    ) -> BoxFuture<'static, Result<payload::TimelineEntryConnection, SyndApiError>> {
+        request: payload::ListTimelineEntriesInput,
+    ) -> BoxFuture<'static, Result<payload::ListTimelineEntriesOutput, SyndApiError>> {
         let client = self.client.clone();
-        async move { client.fetch_timeline_entries(request).await }.boxed()
+        async move { client.list_timeline_entries(request).await }.boxed()
     }
 
-    fn fetch_timeline_changes(
+    fn list_timeline_changes(
         &self,
         timeline_id: payload::TimelineId,
         since: i64,
         first: i64,
-    ) -> BoxFuture<'static, Result<payload::TimelineChangesOutput, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<payload::ListTimelineChangesOutput, SyndApiError>> {
         let client = self.client.clone();
         async move {
             client
-                .fetch_timeline_changes(timeline_id, since, first)
+                .list_timeline_changes(timeline_id, since, first)
                 .await
         }
         .boxed()

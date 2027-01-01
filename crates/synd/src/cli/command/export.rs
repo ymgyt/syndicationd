@@ -3,7 +3,7 @@ use std::io;
 use clap::Args;
 use client::{
     Client, SyndApiError,
-    payload::{Pagination, Sort, SortDirection, SubscriptionSortKey, SubscriptionsRequest},
+    payload::{ListSubscriptionsInput, Pagination, Sort, SortDirection, SubscriptionSortKey},
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -50,7 +50,7 @@ impl Export {
         let mut after = None;
         loop {
             let page = client
-                .list_subscriptions(SubscriptionsRequest {
+                .list_subscriptions(ListSubscriptionsInput {
                     sort: Sort {
                         key: SubscriptionSortKey::SubscribedAt,
                         direction: SortDirection::Asc,

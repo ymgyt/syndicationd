@@ -15,13 +15,13 @@ use super::{Connection, Pagination};
 
 /// Page through established subscriptions in the requested order.
 #[derive(Debug, Serialize)]
-pub struct SubscriptionsRequest {
+pub struct ListSubscriptionsInput {
     pub sort: Sort<SubscriptionSortKey>,
     #[serde(flatten)]
     pub pagination: Pagination,
 }
 
-pub type SubscriptionConnection = Connection<SubscriptionPayload>;
+pub type ListSubscriptionsOutput = Connection<SubscriptionPayload>;
 
 /// A subscription with its feed details and a page of recent entries.
 #[derive(Debug, Clone)]
@@ -164,7 +164,7 @@ impl TryFrom<SubscribeFeedResponse> for SubscribeFeedOutput {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UnsubscribeFeedPayload {
+pub struct UnsubscribeFeedOutput {
     pub url: FeedUrl,
     pub disposition: UnsubscribeDisposition,
 }
