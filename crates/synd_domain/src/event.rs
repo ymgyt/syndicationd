@@ -9,7 +9,8 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
     TimelineChanged(TimelineChanged),
-    SubscriptionStateChanged(SubscriptionStateChanged),
+    Subscribed(Subscribed),
+    Unsubscribed(Unsubscribed),
     CrawlJobQueued(CrawlJobQueued),
 }
 
@@ -36,19 +37,18 @@ impl TimelineChanged {
     }
 }
 
-/// A change to the subscription for a feed.
+/// A subscription request was fulfilled for a feed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SubscriptionStateChanged {
+pub struct Subscribed {
     pub subscription_id: SubscriptionId,
     pub feed_id: FeedId,
-    pub state: SubscriptionState,
+    pub request_id: SubscriptionRequestId,
+    pub subscribed_at: Timestamp,
 }
 
+/// An established subscription ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SubscriptionState {
-    Subscribed {
-        request_id: SubscriptionRequestId,
-        subscribed_at: Timestamp,
-    },
-    Unsubscribed,
+pub struct Unsubscribed {
+    pub subscription_id: SubscriptionId,
+    pub feed_id: FeedId,
 }
