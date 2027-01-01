@@ -1,8 +1,7 @@
 fragment TimelineEntryFields on Entry {
   ...EntryFields
   feed {
-    title
-    url
+    ...FeedFields
     subscription { labels }
   }
 }
