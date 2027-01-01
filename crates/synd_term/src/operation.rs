@@ -17,6 +17,7 @@ pub(crate) enum Operation {
         url: FeedUrl,
     },
     GetSubscription {
+        request_id: payload::SubscriptionRequestId,
         subscription_id: payload::SubscriptionId,
     },
     FetchSubscription {

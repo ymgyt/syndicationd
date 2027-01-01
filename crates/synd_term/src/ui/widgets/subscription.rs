@@ -43,6 +43,7 @@ pub(super) enum Subscription {
 /// The accepted request and its progress before feed details are available.
 #[derive(Debug, Clone)]
 pub(super) struct PendingSubscription {
+    request_id: payload::SubscriptionRequestId,
     pub(super) url: FeedUrl,
     requested_at: Time,
     labels: SubscriptionLabels,
@@ -119,12 +120,18 @@ impl SubscriptionWidget {
         }
     }
 
-    pub(crate) fn add_request(&mut self, input: &payload::SubscribeFeedInput, requested_at: Time) {
+    pub(crate) fn add_request(
+        &mut self,
+        input: &payload::SubscribeFeedInput,
+        request_id: payload::SubscriptionRequestId,
+        requested_at: Time,
+    ) {
         if self.is_already_subscribed(&input.url) {
             return;
         }
 
         let request = PendingSubscription {
+            request_id,
             url: input.url.clone(),
             requested_at,
             labels: input.labels.clone(),
@@ -148,14 +155,19 @@ impl SubscriptionWidget {
         });
     }
 
-    pub(crate) fn upsert_subscribed_feed(&mut self, subscription: payload::SubscribedFeed) {
+    pub(crate) fn upsert_subscribed_feed(
+        &mut self,
+        request_id: payload::SubscriptionRequestId,
+        subscription: payload::SubscribedFeed,
+    ) {
         self.feeds.update_items(|rows| {
-            if let Some(row) = rows
-                .iter_mut()
-                .find(|row| row.url() == &subscription.feed.url)
-            {
+            let existing = rows.iter_mut().find(|row| match row {
+                Subscription::Requested(request) => request.request_id == request_id,
+                Subscription::Subscribed(feed) => feed.subscription_id == subscription.id,
+            });
+            if let Some(row) = existing {
                 *row = Subscription::from(subscription);
-            } else {
+            } else if !rows.iter().any(|row| row.url() == &subscription.feed.url) {
                 // The notification can arrive before the subscribe response.
                 rows.insert(0, Subscription::from(subscription));
             }

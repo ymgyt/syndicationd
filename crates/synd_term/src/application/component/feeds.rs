@@ -56,8 +56,12 @@ impl FeedsComponent {
     fn apply_feed_request(&mut self, event: &FeedRequestEvent, effects: &mut Effects) {
         match event {
             FeedRequestEvent::SubscribeFeedCompleted { input, outcome } => match outcome {
-                payload::SubscribeOutcome::Requested { requested_at, .. } => {
-                    self.subscription.add_request(input, *requested_at);
+                payload::SubscribeOutcome::Requested {
+                    request_id,
+                    requested_at,
+                } => {
+                    self.subscription
+                        .add_request(input, *request_id, *requested_at);
                 }
                 payload::SubscribeOutcome::Changed
                 | payload::SubscribeOutcome::Unchanged
@@ -65,9 +69,9 @@ impl FeedsComponent {
                     effects.operation(self.reload_subscription());
                 }
             },
-            FeedRequestEvent::SubscribedFeedFetched(feed) => {
+            FeedRequestEvent::SubscribedFeedFetched { request_id, feed } => {
                 self.subscription
-                    .upsert_subscribed_feed(feed.as_ref().clone());
+                    .upsert_subscribed_feed(*request_id, feed.as_ref().clone());
             }
             FeedRequestEvent::SubscriptionFetched {
                 generation,
@@ -168,8 +172,9 @@ impl Component<Components> for FeedsComponent {
             Event::Feeds(FeedsEvent::Push {
                 event: synd_client::Event::SubscriptionStateChanged(change),
             }) => match change.state {
-                payload::SubscriptionState::Subscribed { .. } => {
+                payload::SubscriptionState::Subscribed { request_id, .. } => {
                     effects.operation(Operation::GetSubscription {
+                        request_id,
                         subscription_id: change.subscription_id,
                     });
                 }

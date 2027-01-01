@@ -87,6 +87,7 @@ impl FeedDriver {
     pub(super) fn get_subscription(
         &self,
         context: RequestContext,
+        request_id: payload::SubscriptionRequestId,
         subscription_id: payload::SubscriptionId,
     ) -> (RequestKind, RequestFuture) {
         let api = self.api.clone();
@@ -100,7 +101,10 @@ impl FeedDriver {
                 {
                     emit_feed_event(
                         &context,
-                        FeedRequestEvent::SubscribedFeedFetched(Box::new(feed)),
+                        FeedRequestEvent::SubscribedFeedFetched {
+                            request_id,
+                            feed: Box::new(feed),
+                        },
                     );
                 }
                 Ok(())

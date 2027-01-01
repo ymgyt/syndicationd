@@ -38,7 +38,10 @@ pub(crate) enum FeedRequestEvent {
     FeedUnsubscribed {
         url: FeedUrl,
     },
-    SubscribedFeedFetched(Box<payload::SubscribedFeed>),
+    SubscribedFeedFetched {
+        request_id: payload::SubscriptionRequestId,
+        feed: Box<payload::SubscribedFeed>,
+    },
     SubscriptionFetched {
         generation: Generation,
         populate: Populate,
@@ -196,7 +199,7 @@ impl FeedRequestEvent {
         match self {
             Self::SubscribeFeedCompleted { .. } => "SubscribeFeedCompleted",
             Self::FeedUnsubscribed { .. } => "FeedUnsubscribed",
-            Self::SubscribedFeedFetched(_) => "SubscribedFeedFetched",
+            Self::SubscribedFeedFetched { .. } => "SubscribedFeedFetched",
             Self::SubscriptionFetched { .. } => "SubscriptionFetched",
             Self::InitialTimelineOpened { .. } => "InitialTimelineOpened",
             Self::TimelineWindowChunkFetched { .. } => "TimelineWindowChunkFetched",
