@@ -14,8 +14,8 @@ use crate::{
         scheduler::{CrawlScheduler, ScheduleContext, ScheduleStatus},
     },
     journal::{
-        CrawlJobQueuedEvent, EventInterests, Reaction, Reconciler, RecordedEvents, WakeRequest,
-        WorkerId, WorkerResult,
+        CrawlJobQueuedEvent, EventInterests, InternalEvent, Reaction, Reconciler, RecordedEvents,
+        WakeRequest, WorkerId, WorkerResult,
     },
     sqlite::Db,
 };
@@ -57,8 +57,8 @@ impl CrawlDispatcher {
             .with_write_tx(async |tx| -> RegistryDbResult<_> {
                 let queued = self.enqueue(jobs);
                 let mut recorded = RecordedEvents::with_capacity(queued.len());
-                for (event, queued_at) in queued {
-                    recorded.extend(tx.record_event(event, queued_at).await?);
+                for event in queued {
+                    recorded.extend(tx.record_event(event).await?);
                 }
                 Ok(recorded)
             })
@@ -70,7 +70,7 @@ impl CrawlDispatcher {
             })
     }
 
-    fn enqueue(&self, jobs: Vec<CrawlJob>) -> Vec<(CrawlJobQueuedEvent, Timestamp)> {
+    fn enqueue(&self, jobs: Vec<CrawlJob>) -> Vec<InternalEvent> {
         let mut queued = Vec::with_capacity(jobs.len());
         for job in jobs {
             let Some(inflight) = self.inflight.try_claim(&job.feed_url, &job.job_id) else {
@@ -85,7 +85,7 @@ impl CrawlDispatcher {
                 warn!(error = ?err, "crawl dispatch queue push failed");
                 continue;
             }
-            queued.push((event, queued_at));
+            queued.push(InternalEvent::new(queued_at, event));
         }
         queued
     }

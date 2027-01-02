@@ -12,7 +12,10 @@ use crate::{
         queue::{DispatchEntry, DispatchQueueReader},
         result::{CrawlOutcome, CrawlResult},
     },
-    journal::{CrawlJobFinishedEvent, EventWakePublisher, WorkerHandle, WorkerId, WorkerResult},
+    journal::{
+        CrawlJobFinishedEvent, EventWakePublisher, InternalEvent, WorkerHandle, WorkerId,
+        WorkerResult,
+    },
     sqlite::Db,
 };
 
@@ -258,7 +261,8 @@ where
                     job_id: job.job_id,
                     request_ids: job.request_ids,
                 };
-                tx.record_event(event, finished_at).await
+                tx.record_event(InternalEvent::new(finished_at, event))
+                    .await
             })
             .await?;
         info!(
