@@ -7,5 +7,11 @@ pub type FeedEntriesQuery = Query<EntrySortKey, EntryCursor, FeedEntriesConditio
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FeedEntriesCondition {
-    pub feed_id: FeedId,
+    pub(crate) feed_id: FeedId,
+}
+
+impl FeedEntriesCondition {
+    pub fn new(feed_id: FeedId) -> Self {
+        Self { feed_id }
+    }
 }

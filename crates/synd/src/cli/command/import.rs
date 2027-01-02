@@ -220,7 +220,7 @@ mod tests {
                 );
             }
             prev = Some(now);
-            match input.url.as_str() {
+            match input.url().as_str() {
                 "https://ok1.ymgyt.io/feed.xml" => Ok(SubscribeOutput {
                     url: url_ok1.clone(),
                     outcome: client::payload::SubscribeOutcome::Requested {

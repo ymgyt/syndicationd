@@ -173,11 +173,11 @@ impl Draft {
                 return Err((Field::Key(i), format!("Duplicate label key: {key}")));
             }
         }
-        Ok(SubscribeInput {
-            url,
-            labels,
-            crawl_policy,
-        })
+        Ok(SubscribeInput::builder()
+            .url(url)
+            .labels(labels)
+            .maybe_crawl_policy(crawl_policy)
+            .build())
     }
 
     fn crawl_policy(&self) -> Result<Option<CrawlPolicy>, (Field, String)> {
@@ -221,9 +221,9 @@ mod tests {
             .value = "k8s".into();
         let input = draft.input(&Categories::default_toml()).unwrap();
         labels.insert("category", json!("kubernetes"));
-        assert_eq!(input.labels, labels);
+        assert_eq!(input.labels(), &labels);
         assert_eq!(
-            input.crawl_policy,
+            input.crawl_policy(),
             Some(CrawlPolicy::new(PollingPolicy::Every(interval)))
         );
     }
@@ -252,7 +252,7 @@ mod tests {
         };
         let input = draft.input(&Categories::default_toml()).unwrap();
         assert_eq!(
-            serde_json::to_value(input.labels).unwrap(),
+            serde_json::to_value(input.labels()).unwrap(),
             json!({
                 "priority": 3, "code": "3", "issue": "003", "topic": "rust",
                 "archived": false, "tags": ["rust", "releases"], "category": "2026"

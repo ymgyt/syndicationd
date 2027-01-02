@@ -1,3 +1,4 @@
+use bon::Builder;
 use domain::{
     Timeline,
     feed::entry::{Entry, EntryId},
@@ -45,13 +46,13 @@ pub enum EntrySortKey {
 pub type TimelineEntriesQuery = Query<EntrySortKey, EntryCursor, TimelineEntriesCondition>;
 
 /// Timeline and optional time range to read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Builder, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TimelineEntriesCondition {
-    pub timeline_id: TimelineId,
+    pub(crate) timeline_id: TimelineId,
     /// Inclusive lower bound on the entry's timeline order time.
-    pub since: Option<Time>,
+    pub(crate) since: Option<Time>,
     /// Exclusive upper bound on the entry's timeline order time.
-    pub until: Option<Time>,
+    pub(crate) until: Option<Time>,
 }
 
 /// Position in feed or timeline entry order.
@@ -75,11 +76,11 @@ impl From<&Entry> for EntryCursor {
 }
 
 /// Query for timeline entry changes observed after a known seq.
-#[derive(Debug, Clone)]
+#[derive(Debug, Builder, Clone)]
 pub struct TimelineEntryChangesQuery {
-    pub timeline_id: TimelineId,
-    pub since: i64,
-    pub limit: usize,
+    pub(crate) timeline_id: TimelineId,
+    pub(crate) since: i64,
+    pub(crate) limit: usize,
 }
 
 pub(crate) trait TimelineEntryChangeIteratorExt<E>:

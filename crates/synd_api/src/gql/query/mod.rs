@@ -51,11 +51,10 @@ struct SubscriptionsCondition {
 
 impl From<SubscriptionsCondition> for registry::query::SubscriptionsCondition {
     fn from(condition: SubscriptionsCondition) -> Self {
-        Self {
-            feed_urls: condition
-                .feed_urls
-                .map(|urls| urls.into_iter().map(|Gql(url)| url).collect()),
-        }
+        let urls = condition
+            .feed_urls
+            .map(|urls| urls.into_iter().map(|Gql(url)| url).collect());
+        Self::builder().maybe_feed_urls(urls).build()
     }
 }
 
@@ -81,12 +80,16 @@ impl FeedRegistry {
     ) -> Result<Connection<OpaqueCursor<SubscriptionCursor>, Gql<Subscription>>> {
         let after = after.as_deref().map(decode_cursor).transpose()?;
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let query = SubscriptionsQuery::builder()
+            .sort(sort.into())
+            .pagination(Pagination::new(
+                after,
+                first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+            ))
+            .condition(condition.map_or_default(Into::into))
+            .build();
         let page = loader
-            .load_one(SubscriptionsQuery {
-                sort: sort.into(),
-                pagination: Pagination::new(after, first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST)),
-                condition: condition.map_or_default(Into::into),
-            })
+            .load_one(query)
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing subscriptions page"))??;
         Ok(Gql(page).into())
@@ -101,12 +104,16 @@ impl FeedRegistry {
     ) -> Result<Connection<OpaqueCursor<TimelineCursor>, Gql<Timeline>>> {
         let after = after.as_deref().map(decode_cursor).transpose()?;
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let query = TimelinesQuery::builder()
+            .sort(sort.into())
+            .pagination(Pagination::new(
+                after,
+                first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+            ))
+            .condition(())
+            .build();
         let page = loader
-            .load_one(TimelinesQuery {
-                sort: sort.into(),
-                pagination: Pagination::new(after, first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST)),
-                condition: (),
-            })
+            .load_one(query)
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing timelines page"))??;
         Ok(Gql(page).into())

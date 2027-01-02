@@ -1,3 +1,4 @@
+use bon::Builder;
 use domain::feed::FeedUrl;
 use domain::subscription::{Subscription, SubscriptionId};
 use serde::{Deserialize, Serialize};
@@ -30,10 +31,10 @@ impl From<&Subscription> for SubscriptionCursor {
 }
 
 /// Conditions applied before paginating current subscriptions.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Hash, Serialize)]
+#[derive(Debug, Builder, Default, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct SubscriptionsCondition {
     /// Match any supplied URL. None includes all feeds, while an empty list matches none.
-    pub feed_urls: Option<Vec<FeedUrl>>,
+    pub(crate) feed_urls: Option<Vec<FeedUrl>>,
 }
 
 /// Query for current subscriptions.

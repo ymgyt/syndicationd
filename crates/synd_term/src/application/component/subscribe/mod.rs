@@ -217,7 +217,7 @@ impl SubscriptionForm {
         match self.focus {
             Field::Url | Field::Submit => match self.draft.input(&self.categories) {
                 Ok(input) => {
-                    self.state = FormState::Submitting(input.url.clone());
+                    self.state = FormState::Submitting(input.url().clone());
                     effects.emit(Event::SubscriptionSubmitted {
                         mode: self.mode,
                         input,

@@ -277,12 +277,11 @@ impl FeedRegistry {
     }
 
     /// Deletes the timeline and releases its name when the command commits.
-    pub async fn delete_timeline(&self, timeline_id: TimelineId) -> Result<(), FeedRegistryError> {
-        let handled = self
-            .handlers
-            .timelines
-            .handle(DeleteTimelineCommand { timeline_id })
-            .await?;
+    pub async fn delete_timeline(
+        &self,
+        command: DeleteTimelineCommand,
+    ) -> Result<(), FeedRegistryError> {
+        let handled = self.handlers.timelines.handle(command).await?;
         self.event_dispatch
             .wake_publisher
             .publish(handled.recorded_events);

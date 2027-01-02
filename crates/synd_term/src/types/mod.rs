@@ -251,11 +251,11 @@ impl TryFrom<ExportedFeed> for client::payload::SubscribeInput {
     type Error = ExportedPollingPolicyError;
 
     fn try_from(feed: ExportedFeed) -> Result<Self, Self::Error> {
-        Ok(Self {
-            url: feed.url,
-            labels: feed.labels,
-            crawl_policy: feed.crawl_policy.map(TryInto::try_into).transpose()?,
-        })
+        Ok(Self::builder()
+            .url(feed.url)
+            .labels(feed.labels)
+            .maybe_crawl_policy(feed.crawl_policy.map(TryInto::try_into).transpose()?)
+            .build())
     }
 }
 

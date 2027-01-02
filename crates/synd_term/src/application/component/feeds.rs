@@ -143,7 +143,7 @@ impl Component<Ui> for FeedsComponent {
     fn apply_event(&mut self, event: &Event, effects: &mut Effects) {
         match event {
             Event::SubscriptionSubmitted { input, mode } => {
-                if *mode == SubscriptionMode::Create && self.is_already_subscribed(&input.url) {
+                if *mode == SubscriptionMode::Create && self.is_already_subscribed(input.url()) {
                     effects.emit(Event::SubscriptionDuplicate);
                 } else {
                     effects.operation(Operation::Subscribe {

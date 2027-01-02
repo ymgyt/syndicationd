@@ -72,18 +72,34 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Feed URL and settings for a subscription request.
+#[derive(Debug, Builder, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SubscribeInput {
     /// HTTP or HTTPS feed URL.
-    pub url: FeedUrl,
+    url: FeedUrl,
     /// Labels as a JSON object. Defaults to an empty object.
     #[serde(default)]
-    pub labels: Labels,
+    #[builder(default)]
+    labels: Labels,
     /// Omit to use the server's default crawl policy. Every requires positive whole seconds (secs >= 1, nanos = 0).
     #[serde(default, deserialize_with = "deserialize_crawl_policy")]
-    pub crawl_policy: Option<CrawlPolicy>,
+    crawl_policy: Option<CrawlPolicy>,
+}
+
+impl SubscribeInput {
+    pub fn url(&self) -> &FeedUrl {
+        &self.url
+    }
+
+    pub fn labels(&self) -> &Labels {
+        &self.labels
+    }
+
+    pub fn crawl_policy(&self) -> Option<CrawlPolicy> {
+        self.crawl_policy
+    }
 }
 
 fn deserialize_crawl_policy<'de, D>(deserializer: D) -> Result<Option<CrawlPolicy>, D::Error>

@@ -55,7 +55,7 @@ struct SubscribeCommand {
 impl SubscribeCommand {
     async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
         let input = self.input()?;
-        let url = input.url.clone();
+        let url = input.url().clone();
         let response = FeedRuntime::new(config)?
             .with_session(async |client| client.subscribe(input).await)
             .await?;
@@ -86,11 +86,7 @@ impl SubscribeCommand {
             );
         }
 
-        Ok(SubscribeInput {
-            url,
-            labels,
-            crawl_policy: None,
-        })
+        Ok(SubscribeInput::builder().url(url).labels(labels).build())
     }
 }
 

@@ -33,11 +33,12 @@ impl MutationRoot {
         cx: &Context<'_>,
         input: CreateTimelineInput,
     ) -> async_graphql::Result<Gql<CreateTimelineOutput>> {
+        let command = CreateTimelineCommand::builder()
+            .name(input.name.0)
+            .filter_expression(input.filter_expression.into())
+            .build();
         let output = registry(cx)
-            .create_timeline(CreateTimelineCommand {
-                name: input.name.0,
-                filter_expression: input.filter_expression.into(),
-            })
+            .create_timeline(command)
             .await
             .map_err(registry_error)?;
         Ok(Gql(output))
@@ -49,12 +50,13 @@ impl MutationRoot {
         input: SubscribeInput,
     ) -> async_graphql::Result<Gql<SubscribeOutput>> {
         let crawl_policy = input.crawl_policy()?;
+        let command = SubscribeCommand::builder()
+            .feed_url(input.url.0)
+            .labels(input.labels.unwrap_or_default().0)
+            .maybe_crawl_policy(crawl_policy)
+            .build();
         let out = registry(cx)
-            .subscribe(SubscribeCommand {
-                feed_url: input.url.0,
-                labels: input.labels.unwrap_or_default().0,
-                crawl_policy,
-            })
+            .subscribe(command)
             .await
             .map_err(registry_error)?;
 
@@ -66,10 +68,11 @@ impl MutationRoot {
         cx: &Context<'_>,
         input: UnsubscribeInput,
     ) -> async_graphql::Result<Gql<UnsubscribeOutput>> {
+        let command = UnsubscribeCommand::builder()
+            .subscription_id(parse_subscription_id(&input.subscription_id)?)
+            .build();
         let out = registry(cx)
-            .unsubscribe(UnsubscribeCommand {
-                subscription_id: parse_subscription_id(&input.subscription_id)?,
-            })
+            .unsubscribe(command)
             .await
             .map_err(registry_error)?;
         Ok(Gql(out))

@@ -1,3 +1,5 @@
+use bon::Builder;
+
 mod pagination;
 mod sort;
 
@@ -20,9 +22,9 @@ pub use crate::{
 };
 
 /// A page request for a list with an explicit order and query-specific conditions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Builder, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Query<S, C, Cond = ()> {
-    pub sort: Sort<S>,
-    pub pagination: Pagination<C>,
-    pub condition: Cond,
+    pub(crate) sort: Sort<S>,
+    pub(crate) pagination: Pagination<C>,
+    pub(crate) condition: Cond,
 }

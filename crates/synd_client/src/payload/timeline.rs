@@ -9,10 +9,17 @@ use stdx::time::Time;
 
 use super::{Connection, EntryId, Pagination, TimelineId};
 
-#[derive(Debug, Serialize)]
+/// Name and filter expression for a new timeline.
+#[derive(Debug, Builder, Serialize)]
 pub struct CreateTimelineInput {
-    pub name: TimelineName,
-    pub filter_expression: CelSrc,
+    name: TimelineName,
+    filter_expression: CelSrc,
+}
+
+impl CreateTimelineInput {
+    pub fn name(&self) -> &TimelineName {
+        &self.name
+    }
 }
 
 #[derive(Debug, Deserialize)]

@@ -83,17 +83,16 @@ impl Gql<Feed> {
         #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
     ) -> async_graphql::Result<FeedEntriesConnection> {
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
+        let query = FeedEntriesQuery::builder()
+            .sort(sort.into())
+            .pagination(Pagination::new(
+                after.as_deref().map(decode_cursor).transpose()?,
+                first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+            ))
+            .condition(FeedEntriesCondition::new(self.0.id()))
+            .build();
         let page = loader
-            .load_one(FeedEntriesQuery {
-                sort: sort.into(),
-                pagination: Pagination::new(
-                    after.as_deref().map(decode_cursor).transpose()?,
-                    first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
-                ),
-                condition: FeedEntriesCondition {
-                    feed_id: self.0.id(),
-                },
-            })
+            .load_one(query)
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing feed entries page"))??;
         Ok(Gql(page).into())

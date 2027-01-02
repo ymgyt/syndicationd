@@ -161,7 +161,7 @@ impl FeedApi for MockFeedApi {
         input: payload::CreateTimelineInput,
     ) -> BoxFuture<'static, Result<payload::CreateTimelineOutput, SyndApiError>> {
         let result = match self
-            .pop_response(|response| matches!(response, MockFeedApiResponse::CreateTimeline(name, _) if name == &input.name))
+            .pop_response(|response| matches!(response, MockFeedApiResponse::CreateTimeline(name, _) if name == input.name()))
         {
             Ok(MockFeedApiResponse::CreateTimeline(_, result)) => result,
             Ok(_) => Err(Self::mismatch()),

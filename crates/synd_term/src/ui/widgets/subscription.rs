@@ -124,15 +124,15 @@ impl SubscriptionWidget {
         request_id: payload::SubscriptionRequestId,
         requested_at: Time,
     ) {
-        if self.is_already_subscribed(&input.url) {
+        if self.is_already_subscribed(input.url()) {
             return;
         }
 
         let request = PendingSubscription {
             request_id,
-            url: input.url.clone(),
+            url: input.url().clone(),
             requested_at,
-            labels: input.labels.clone(),
+            labels: input.labels().clone(),
             initial_crawl: InitialCrawlState::Awaiting,
         };
         let visible = self.feeds.len();

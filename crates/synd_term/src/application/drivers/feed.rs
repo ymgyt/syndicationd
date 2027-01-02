@@ -46,7 +46,7 @@ impl FeedDriver {
 
         (
             RequestKind::Subscribe {
-                url: input.url.clone(),
+                url: input.url().clone(),
             },
             async move {
                 let response = api
@@ -291,13 +291,11 @@ async fn initial_timeline(api: &dyn FeedApi) -> Result<payload::Timeline, SyndAp
         name: INITIAL_NAME.into(),
         filter: payload::TimelineFilter::match_all(),
     };
-    match api
-        .create_timeline(payload::CreateTimelineInput {
-            name: attrs.name.clone(),
-            filter_expression: attrs.filter.expression().clone(),
-        })
-        .await
-    {
+    let input = payload::CreateTimelineInput::builder()
+        .name(attrs.name.clone())
+        .filter_expression(attrs.filter.expression().clone())
+        .build();
+    match api.create_timeline(input).await {
         Ok(created) => Ok(payload::Timeline::new_unchecked(
             created.timeline_id,
             attrs,

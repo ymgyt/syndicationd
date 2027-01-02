@@ -1,3 +1,4 @@
+use bon::Builder;
 use domain::{
     SubscriptionId,
     feed::FeedUrl,
@@ -9,10 +10,10 @@ use domain::{
 use crate::{crawl::request::CrawlRequestId, subscription::SubscribeOutcome, timeline::TimelineId};
 
 /// Name and membership rule for a new timeline.
-#[derive(Debug, Clone)]
+#[derive(Debug, Builder, Clone)]
 pub struct CreateTimelineCommand {
-    pub name: TimelineName,
-    pub filter_expression: CelSrc,
+    pub(crate) name: TimelineName,
+    pub(crate) filter_expression: CelSrc,
 }
 
 /// Identity of the timeline saved by the create command.
@@ -22,23 +23,25 @@ pub struct CreateTimelineOutput {
 }
 
 /// Edits the supplied fields of a timeline.
-#[derive(Debug, Clone)]
+#[derive(Debug, Builder, Clone)]
 pub struct UpdateTimelineCommand {
-    pub timeline_id: TimelineId,
-    pub name: Option<TimelineName>,
-    pub filter_expression: Option<CelSrc>,
+    pub(crate) timeline_id: TimelineId,
+    pub(crate) name: Option<TimelineName>,
+    pub(crate) filter_expression: Option<CelSrc>,
 }
 
-pub(crate) struct DeleteTimelineCommand {
+/// Requests deletion of an existing timeline.
+#[derive(Debug, Builder, Clone)]
+pub struct DeleteTimelineCommand {
     pub(crate) timeline_id: TimelineId,
 }
 
 /// Requests a subscription or updates its settings.
-#[derive(Debug, Clone)]
+#[derive(Debug, Builder, Clone)]
 pub struct SubscribeCommand {
-    pub feed_url: FeedUrl,
-    pub labels: Labels,
-    pub crawl_policy: Option<CrawlPolicy>,
+    pub(crate) feed_url: FeedUrl,
+    pub(crate) labels: Labels,
+    pub(crate) crawl_policy: Option<CrawlPolicy>,
 }
 
 /// Result returned after handling a subscribe request.
@@ -49,9 +52,9 @@ pub struct SubscribeOutput {
 }
 
 /// Request to end an established subscription.
-#[derive(Debug, Clone)]
+#[derive(Debug, Builder, Clone)]
 pub struct UnsubscribeCommand {
-    pub subscription_id: SubscriptionId,
+    pub(crate) subscription_id: SubscriptionId,
 }
 
 /// Result returned after handling an unsubscribe request.
@@ -61,9 +64,9 @@ pub struct UnsubscribeOutput {
 }
 
 /// Request to trigger one crawl outside the periodic schedule.
-#[derive(Debug, Clone)]
+#[derive(Debug, Builder, Clone)]
 pub struct RequestCrawlCommand {
-    pub feed_url: FeedUrl,
+    pub(crate) feed_url: FeedUrl,
 }
 
 /// Result returned after handling a crawl request.

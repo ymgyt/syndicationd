@@ -5,7 +5,6 @@ use crate::{
     ui::theme::Theme,
 };
 use client::payload::SubscriptionId;
-use domain::labels::Labels;
 use std::sync::Arc;
 use stdx::time::Time;
 
@@ -632,11 +631,9 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         let _ = deliver_subscription_page(&mut compositor, 4, &next, last, None);
         let submit = |url: &str| Event::SubscriptionSubmitted {
             mode: SubscriptionMode::Create,
-            input: client::payload::SubscribeInput {
-                url: url.parse().unwrap(),
-                labels: Labels::default(),
-                crawl_policy: None,
-            },
+            input: client::payload::SubscribeInput::builder()
+                .url(url.parse().unwrap())
+                .build(),
         };
         assert!(
             compositor
@@ -647,7 +644,7 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         assert!(compositor.apply_event(&submit(last)).operations.is_empty());
         assert!(matches!(
             compositor.apply_event(&submit(obsolete)).operations.as_slice(),
-            [Operation::Subscribe { input }] if input.url.as_str() == obsolete
+            [Operation::Subscribe { input }] if input.url().as_str() == obsolete
         ));
     }
 }
@@ -773,7 +770,7 @@ fn subscribe_keeps_the_default_interval_as_a_placeholder() {
     let _ = compositor.apply_terminal_event(&previous);
     let submit = compositor.apply_terminal_event(&key!(enter));
     assert!(matches!(submit.operations.as_slice(),
-        [Operation::Subscribe { input, .. }] if input.crawl_policy.is_none()));
+        [Operation::Subscribe { input, .. }] if input.crawl_policy().is_none()));
 }
 
 #[test]
@@ -803,7 +800,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
         panic!("expected a subscription");
     };
     assert_eq!(
-        input.labels.get("category"),
+        input.labels().get("category"),
         Some(&serde_json::json!("kubernetes"))
     );
 
@@ -841,7 +838,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
     finish(
         &mut compositor,
         2,
-        input.url.clone(),
+        input.url().clone(),
         Err(RequestError::SyndApi(
             client::SyndApiError::UnexpectedResponse {
                 context: "try again",
@@ -863,7 +860,7 @@ fn failed_subscribe_keeps_the_draft_for_one_retry() {
     assert!(matches!(retry.operations.as_slice(),
         [Operation::Subscribe { input: retried }] if retried == input
     ));
-    finish(&mut compositor, 3, input.url.clone(), Ok(()));
+    finish(&mut compositor, 3, input.url().clone(), Ok(()));
     let frame = terminal.draw(|frame| compositor.render(frame)).unwrap();
     assert!(Screen::new(frame.buffer).contains_text("a:"));
     assert!(!Screen::new(frame.buffer).contains_text("Subscribe to feed"));
@@ -917,9 +914,9 @@ fn narrow_subscribe_keeps_the_invalid_label_and_its_error_together() {
     let [Operation::Subscribe { input, .. }] = submit.operations.as_slice() else {
         panic!("expected the corrected label to be accepted");
     };
-    assert_eq!(input.url.as_str(), url);
+    assert_eq!(input.url().as_str(), url);
     assert_eq!(
-        serde_json::to_value(&input.labels).unwrap(),
+        serde_json::to_value(input.labels()).unwrap(),
         serde_json::json!({ "priority": {} })
     );
 }
@@ -953,13 +950,13 @@ fn edit_removes_category_and_preserves_other_labels_and_disabled_polling() {
             save.operations
         );
     };
-    assert_eq!(input.url.as_str(), url);
+    assert_eq!(input.url().as_str(), url);
     assert_eq!(
-        serde_json::to_value(&input.labels).unwrap(),
+        serde_json::to_value(input.labels()).unwrap(),
         serde_json::json!({"issue": "3"})
     );
     assert_eq!(
-        input.crawl_policy,
+        input.crawl_policy(),
         Some(CrawlPolicy::new(PollingPolicy::Never))
     );
 }

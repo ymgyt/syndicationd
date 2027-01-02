@@ -56,18 +56,19 @@ impl Gql<Timeline> {
         #[graphql(desc = "Include entries at or after this order_time.")] since: Option<Gql<Time>>,
         #[graphql(desc = "Include entries before this order_time.")] until: Option<Gql<Time>>,
     ) -> Result<Connection<OpaqueCursor<EntryCursor>, Gql<Entry>>> {
-        let query = TimelineEntriesQuery {
-            sort: sort.into(),
-            pagination: Pagination::new(
+        let condition = TimelineEntriesCondition::builder()
+            .timeline_id(self.0.id())
+            .maybe_since(since.map(|time| time.0))
+            .maybe_until(until.map(|time| time.0))
+            .build();
+        let query = TimelineEntriesQuery::builder()
+            .sort(sort.into())
+            .pagination(Pagination::new(
                 after.as_deref().map(decode_cursor).transpose()?,
                 first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
-            ),
-            condition: TimelineEntriesCondition {
-                timeline_id: self.0.id(),
-                since: since.map(|time| time.0),
-                until: until.map(|time| time.0),
-            },
-        };
+            ))
+            .condition(condition)
+            .build();
         let loader = cx.data::<DataLoader<RegistryLoader>>()?;
         let page = loader
             .load_one(query)
@@ -83,12 +84,13 @@ impl Gql<Timeline> {
         #[graphql(default = 100)] first: Option<i32>,
     ) -> Result<TimelineEntryChanges> {
         let limit = usize::try_from(first.unwrap_or(100).clamp(0, 500)).unwrap_or(0);
+        let query = TimelineEntryChangesQuery::builder()
+            .timeline_id(self.0.id())
+            .since(since)
+            .limit(limit)
+            .build();
         let page = registry(cx)
-            .list_timeline_entry_changes(TimelineEntryChangesQuery {
-                timeline_id: self.0.id(),
-                since,
-                limit,
-            })
+            .list_timeline_entry_changes(query)
             .await
             .map_err(registry_error)?;
 

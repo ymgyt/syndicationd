@@ -1,7 +1,7 @@
 use client::payload::{
     CreateTimelineInput, ListTimelineEntriesInput, SubscribeInput, TimelineEntryChange,
 };
-use domain::{event::EventKind, labels::Labels};
+use domain::event::EventKind;
 
 use super::support::{RunningTestCase, TestCase};
 
@@ -9,24 +9,15 @@ use super::support::{RunningTestCase, TestCase};
 async fn subscribed_article_appears_in_timeline_and_changes() {
     let scenario = async |case: &RunningTestCase| {
         let client = case.client();
-        let timeline = client
-            .create_timeline(CreateTimelineInput {
-                name: "Reading".into(),
-                filter_expression: "true".into(),
-            })
-            .await
-            .unwrap()
-            .timeline_id;
+        let input = CreateTimelineInput::builder()
+            .name("Reading".into())
+            .filter_expression("true".into())
+            .build();
+        let timeline = client.create_timeline(input).await.unwrap().timeline_id;
 
         let mut events = client.watch_events().await.unwrap();
-        client
-            .subscribe(SubscribeInput {
-                url: case.feed_url("rust"),
-                labels: Labels::default(),
-                crawl_policy: None,
-            })
-            .await
-            .unwrap();
+        let input = SubscribeInput::builder().url(case.feed_url("rust")).build();
+        client.subscribe(input).await.unwrap();
 
         loop {
             if let EventKind::TimelineEntryChanged(change) = events.next_event().await.unwrap().kind
