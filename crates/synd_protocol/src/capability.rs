@@ -2,8 +2,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// The events subscription reports registration before timestamped domain events.
-pub const TIMELINE_READ: &str = "timeline.read.v6";
+/// The events subscription reports registration through Protocol.kind.
+pub const TIMELINE_READ: &str = "timeline.read.v7";
 /// Subscription queries expose `snake_case` fields on Subscription and Feed.
 pub const SUBSCRIPTION_READ: &str = "subscription.read.v1";
 /// Subscription mutations use `snake_case` input and output fields.

@@ -1,6 +1,9 @@
 subscription Events {
   events(include_ready: true) {
     __typename
+    ... on Protocol {
+      protocol_kind: kind
+    }
     ... on Event {
       occurred_at
       kind {

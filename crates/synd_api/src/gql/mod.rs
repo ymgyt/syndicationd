@@ -15,7 +15,6 @@ mod subscription;
 pub(crate) use subscription::SubscriptionRoot;
 
 use crate::dependency::LiveFeedRegistry;
-use registry::SubscriberId;
 
 pub(crate) mod object;
 mod scalar;
@@ -103,8 +102,4 @@ pub(crate) fn schema_builder() -> SchemaBuilder<QueryRoot, MutationRoot, Subscri
 
 pub(crate) fn registry<'a>(cx: &'a async_graphql::Context<'_>) -> &'a LiveFeedRegistry {
     cx.data_unchecked::<LiveFeedRegistry>()
-}
-
-pub(crate) fn local_subscriber_id() -> SubscriberId {
-    SubscriberId::new("local")
 }

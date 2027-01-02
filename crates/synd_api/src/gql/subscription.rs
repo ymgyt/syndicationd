@@ -4,19 +4,17 @@ use domain::{
     feed::FeedUrl,
 };
 use futures_util::{Stream, StreamExt as _, stream};
-use protocol::event::EventsReady;
 use registry::journal::publish::ApiEventRecvError;
 
-use crate::gql::{adaptor::Gql, local_subscriber_id, registry};
+use crate::gql::{adaptor::Gql, registry};
 
 pub(crate) struct SubscriptionRoot;
 
 mod event {
-    use async_graphql::{Object, Union};
+    use async_graphql::{Enum, Object, Union};
     use domain::event::{
         self, CrawlJobQueued, Event, Subscribed, TimelineEntryChanged, Unsubscribed,
     };
-    use protocol::event::EventsReady;
     use stdx::time::Time;
 
     use crate::gql::adaptor::Gql;
@@ -24,8 +22,22 @@ mod event {
     /// A stream control message or a change published by the registry.
     #[derive(Union)]
     pub(super) enum Message {
-        Protocol(Gql<EventsReady>),
+        Protocol(Gql<protocol::event::Message>),
         Event(Gql<Event>),
+    }
+
+    #[Object(name = "Protocol")]
+    impl Gql<protocol::event::Message> {
+        async fn kind(&self) -> ProtocolKind {
+            self.0.into()
+        }
+    }
+
+    #[derive(Enum, Clone, Copy, PartialEq, Eq)]
+    #[graphql(remote = "protocol::event::Message")]
+    enum ProtocolKind {
+        /// The event receiver is registered and missed changes can now be read.
+        EventsReady,
     }
 
     #[Object(name = "Event", rename_fields = "snake_case")]
@@ -95,14 +107,6 @@ impl Gql<CrawlJobQueued> {
     }
 }
 
-/// The subscriber's event receiver is registered. Changes missed before this point can now be read.
-#[Object(name = "EventsReady", rename_fields = "snake_case")]
-impl Gql<EventsReady> {
-    async fn subscriber_id(&self) -> ID {
-        ID(self.0.subscriber_id.clone())
-    }
-}
-
 #[Object(name = "TimelineEntryChanged", rename_fields = "snake_case")]
 impl Gql<TimelineEntryChanged> {
     /// Timelines to sync. Ignore notifications with an empty list.
@@ -125,11 +129,9 @@ impl SubscriptionRoot {
         #[graphql(default)] include_ready: bool,
     ) -> Result<impl Stream<Item = Result<event::Message>>> {
         let subscriber = registry(cx).subscribe_events();
-        let ready = include_ready.then(|| {
-            event::Message::Protocol(Gql(EventsReady {
-                subscriber_id: local_subscriber_id().as_str().to_owned(),
-            }))
-        });
+        let ready = include_ready.then_some(event::Message::Protocol(Gql(
+            protocol::event::Message::EventsReady,
+        )));
 
         let events = stream::unfold(subscriber, move |mut subscriber| async move {
             match subscriber.recv().await {

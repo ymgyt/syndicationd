@@ -111,7 +111,9 @@ where
             operation_id: EVENTS_OPERATION_ID,
         };
         match connection.next_message().await? {
-            event::Message::EventsReady => Ok(connection),
+            event::Message::Protocol {
+                protocol_kind: protocol::event::Message::EventsReady,
+            } => Ok(connection),
             event::Message::Event(_) => Err(SyndApiError::SubscriptionProtocol {
                 message: "received an event before EventsReady".to_owned(),
             }),
