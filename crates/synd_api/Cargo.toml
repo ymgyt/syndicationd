@@ -37,8 +37,7 @@ thiserror          = { workspace = true }
 # Integration test
 integration = []
 # Enable graphql introspection
-introspection        = []
-opentelemetry-stdout = ["o11y/opentelemetry-stdout"]
+introspection = []
 
 [lints]
 workspace = true

@@ -1,4 +1,4 @@
-//! Tracing, metrics, and OpenTelemetry propagation for syndicationd.
+//! Tracing and OpenTelemetry propagation for syndicationd.
 #![warn(rustdoc::broken_intra_doc_links)]
 
 use ::opentelemetry::KeyValue;

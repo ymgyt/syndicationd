@@ -17,4 +17,3 @@ This crate is a library. The local daemon process is started through
 | Feature                | Description                          | Default |
 | --                     | ---                                  | ---     |
 | `introspection`        | Enable graphql introspection         | false   |
-| `opentelemetry-stdout` | Enable opentelemetry stdout exporter | false   |

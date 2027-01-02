@@ -2,10 +2,8 @@ use jiff::ZonedDateTime;
 use tracing_subscriber::fmt::{format::Writer, time::FormatTime};
 
 use crate::{
-    OpenTelemetryGuard,
-    opentelemetry::init_propagation,
-    opentelemetry_layer,
-    tracing_subscriber::{audit, otel_metrics::metrics_event_filter},
+    OpenTelemetryGuard, opentelemetry::init_propagation, opentelemetry_layer,
+    tracing_subscriber::audit,
 };
 
 const LOG_DIRECTIVE_ENV: &str = "SYND_LOG";
@@ -90,7 +88,6 @@ impl TracingInitializer {
                     .with_file(show_code_location)
                     .with_line_number(show_code_location)
                     .with_target(show_target)
-                    .with_filter(metrics_event_filter())
                     .and_then(otel_layer)
                     .with_filter(
                         EnvFilter::try_from_env(log_directive_env.unwrap_or(LOG_DIRECTIVE_ENV))

@@ -13,11 +13,9 @@ fn init_tracing(
     config: &ConfigResolver,
     command: &cli::Command,
 ) -> anyhow::Result<Option<WorkerGuard>> {
-    use o11y::{
-        opentelemetry::init_propagation, tracing_subscriber::otel_metrics::metrics_event_filter,
-    };
+    use o11y::opentelemetry::init_propagation;
     use tracing_subscriber::{
-        Layer as _, Registry,
+        Registry,
         filter::EnvFilter,
         fmt::{self, writer::BoxMakeWriter},
         layer::SubscriberExt,
@@ -61,8 +59,7 @@ fn init_tracing(
                 .with_file(false)
                 .with_line_number(false)
                 .with_target(true)
-                .with_writer(writer)
-                .with_filter(metrics_event_filter()),
+                .with_writer(writer),
         )
         .with(
             EnvFilter::try_from_env(config::env::LOG_DIRECTIVE)
