@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::SyndApiError;
 
-/// Cursor and page size for subscription and timeline entry queries.
+/// Cursor and page size for a single page of results.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Pagination {

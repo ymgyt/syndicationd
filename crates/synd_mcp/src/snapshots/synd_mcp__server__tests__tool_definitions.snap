@@ -841,15 +841,41 @@ expression: "McpServer::tool_router().list_all()"
     readOnlyHint: true
     openWorldHint: false
 - name: list_timelines
-  description: "List timelines with their IDs, names, filters, and latest entry change sequence numbers. Use an ID with list_timeline_entries."
+  description: "List one page of timelines in ascending name order with their IDs, names, filters, and latest entry change sequence numbers. Use an ID with list_timeline_entries."
   inputSchema:
-    properties: {}
+    $schema: "https://json-schema.org/draft/2020-12/schema"
+    properties:
+      after:
+        description: "Pass `pageInfo.endCursor` from the previous response when `pageInfo.hasNextPage` is true."
+        type:
+          - string
+          - "null"
+      first:
+        description: Requested page size. Defaults to 20. The server returns at most 100 items per page.
+        format: int64
+        minimum: 1
+        type:
+          - integer
+          - "null"
     type: object
   outputSchema:
     $defs:
       CelSrc:
         description: Source text of a Common Expression Language (CEL) expression.
         type: string
+      PageInfo:
+        description: Cursor information for a GraphQL connection.
+        properties:
+          endCursor:
+            type:
+              - string
+              - "null"
+          hasNextPage:
+            type: boolean
+        required:
+          - hasNextPage
+          - endCursor
+        type: object
       Timeline:
         description: A named timeline and its membership rule.
         properties:
@@ -886,12 +912,15 @@ expression: "McpServer::tool_router().list_all()"
         type: string
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
-      items:
+      nodes:
         items:
           $ref: "#/$defs/Timeline"
         type: array
+      pageInfo:
+        $ref: "#/$defs/PageInfo"
     required:
-      - items
+      - nodes
+      - pageInfo
     type: object
   annotations:
     readOnlyHint: true

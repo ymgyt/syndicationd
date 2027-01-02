@@ -1,11 +1,9 @@
 use client::{
     Excerpt,
-    payload::{Connection, EntryPayload, ListTimelineEntriesInput, Timeline},
+    payload::{Connection, EntryPayload, ListTimelineEntriesInput, Pagination, Timeline},
 };
 use html::DefaultExcerptGenerator;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
-use schemars::JsonSchema;
-use serde::Serialize;
 
 use super::McpServer;
 use crate::error::ToolError;
@@ -13,12 +11,20 @@ use crate::error::ToolError;
 #[tool_router(router = timeline_tools, vis = "pub(super)")]
 impl McpServer {
     #[tool(
-        description = "List timelines with their IDs, names, filters, and latest entry change sequence numbers. Use an ID with list_timeline_entries.",
+        description = "List one page of timelines in ascending name order with their IDs, names, filters, and latest entry change sequence numbers. Use an ID with list_timeline_entries.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
-    async fn list_timelines(&self) -> Result<Json<ListTimelinesOutput>, ToolError> {
-        let items = self.session.client().await?.list_timelines().await?;
-        Ok(Json(ListTimelinesOutput { items }))
+    async fn list_timelines(
+        &self,
+        Parameters(pagination): Parameters<Pagination>,
+    ) -> Result<Json<Connection<Timeline>>, ToolError> {
+        let timelines = self
+            .session
+            .client()
+            .await?
+            .list_timelines(pagination)
+            .await?;
+        Ok(Json(timelines))
     }
 
     #[tool(
@@ -38,9 +44,4 @@ impl McpServer {
         let generator = DefaultExcerptGenerator::new(200);
         Ok(Json(entries.map(|payload| payload.map_excerpt(&generator))))
     }
-}
-
-#[derive(Serialize, JsonSchema)]
-struct ListTimelinesOutput {
-    items: Vec<Timeline>,
 }

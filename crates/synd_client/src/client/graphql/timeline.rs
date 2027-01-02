@@ -5,7 +5,8 @@ use crate::{
     Client, SyndApiError,
     payload::{
         Connection, CreateTimelineInput, CreateTimelineOutput, ListTimelineEntriesInput,
-        ListTimelineEntriesOutput, ListTimelineEntryChangesOutput, Timeline, TimelineId,
+        ListTimelineEntriesOutput, ListTimelineEntryChangesOutput, Pagination, Timeline,
+        TimelineId,
     },
 };
 
@@ -23,11 +24,6 @@ const TIMELINE_ENTRIES_IN_RANGE_QUERY: &str = graphql!(
 );
 const LIST_TIMELINES_QUERY: &str = graphql!(operation: "list_timelines");
 const CREATE_TIMELINE_MUTATION: &str = graphql!(operation: "create_timeline");
-
-#[derive(Debug, serde::Serialize)]
-struct ListTimelinesVariables {
-    after: Option<String>,
-}
 
 #[derive(Debug, serde::Deserialize)]
 struct ListTimelinesData {
@@ -77,25 +73,16 @@ struct TimelineEntryChanges {
 }
 
 impl Client {
-    /// Return all timelines in ascending name order.
+    /// Return one page of timelines in ascending name order.
     #[instrument(skip(self))]
-    pub async fn list_timelines(&self) -> Result<Vec<Timeline>, SyndApiError> {
-        let mut timelines = Vec::new();
-        let mut after = None;
-        loop {
-            let data: ListTimelinesData = self
-                .execute_graphql(&GraphqlRequest::new(
-                    LIST_TIMELINES_QUERY,
-                    ListTimelinesVariables { after },
-                ))
-                .await?;
-            let page = data.feed_registry.timelines;
-            timelines.extend(page.nodes);
-            match page.page_info.next_cursor() {
-                None => return Ok(timelines),
-                Some(cursor) => after = Some(cursor.to_owned()),
-            }
-        }
+    pub async fn list_timelines(
+        &self,
+        pagination: Pagination,
+    ) -> Result<Connection<Timeline>, SyndApiError> {
+        let data: ListTimelinesData = self
+            .execute_graphql(&GraphqlRequest::new(LIST_TIMELINES_QUERY, pagination))
+            .await?;
+        Ok(data.feed_registry.timelines)
     }
 
     #[instrument(skip(self))]
