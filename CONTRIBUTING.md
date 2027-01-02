@@ -66,6 +66,8 @@ use an absolute path such as `::feed::feed::service` for the dependency.
 
 * Use the same operation names across the registry, GraphQL, client, and MCP
   (e.g. `subscribe` and `unsubscribe`).
+* Use the same type names in GraphQL as in Rust. Discuss exceptions
+  explicitly before introducing a different name.
 * Use `get_` for a single item (e.g. `get_subscription`).
 * Use `list_` for a collection (e.g. `list_subscriptions`), even when
   requesting only one page.
