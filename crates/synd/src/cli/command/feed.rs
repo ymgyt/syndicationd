@@ -114,26 +114,27 @@ impl UnsubscribeCommand {
             .sort(SubscriptionSortKey::SubscribedAt.asc())
             .pagination(Pagination::first(1))
             .build();
-        let unsubscribed = FeedRuntime::new(config)?
-            .with_session(async |client| -> anyhow::Result<bool> {
+        let message = FeedRuntime::new(config)?
+            .with_session(async |client| -> anyhow::Result<&'static str> {
                 let page = client.list_subscriptions(request).await?;
                 ensure!(
                     !page.page_info.has_next_page,
                     "multiple subscriptions match {url}"
                 );
                 let Some(payload) = page.nodes.first() else {
-                    return Ok(false);
+                    return Ok("not subscribed");
                 };
-                client.unsubscribe(payload.subscription.id).await?;
-                Ok(true)
+                match client.unsubscribe(payload.subscription.id).await {
+                    Ok(()) => Ok("unsubscribed"),
+                    Err(error) if error.is_not_subscribed() => {
+                        Ok("original subscription already removed")
+                    }
+                    Err(error) => Err(error.into()),
+                }
             })
             .await?;
         let mut stdout = io::stdout().lock();
-        if unsubscribed {
-            writeln!(stdout, "{url} unsubscribed.")?;
-        } else {
-            writeln!(stdout, "{url} not subscribed.")?;
-        }
+        writeln!(stdout, "{url} {message}.")?;
         Ok(())
     }
 }

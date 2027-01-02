@@ -1,5 +1,5 @@
 use protocol::{
-    graphql::ErrorExtensions,
+    graphql::{ErrorCode, ErrorExtensions},
     session::{CloseSessionErrorResponse, OpenSessionErrorResponse, RenewSessionErrorResponse},
 };
 use reqwest::StatusCode;
@@ -134,13 +134,20 @@ impl SyndApiError {
         }
     }
 
+    /// True only for an unambiguous rejection of a missing subscription.
+    pub fn is_not_subscribed(&self) -> bool {
+        matches!(self, Self::Graphql { errors } if matches!(errors.as_slice(), [error]
+            if Self::graphql_extensions(error).is_some_and(|ext| ext.code == ErrorCode::NotSubscribed)))
+    }
+
     fn graphql_error_is_retryable(error: &graphql_client::Error) -> bool {
-        let Some(extensions) = &error.extensions else {
-            return false;
-        };
+        Self::graphql_extensions(error).is_some_and(|extensions| extensions.retryable)
+    }
+
+    fn graphql_extensions(error: &graphql_client::Error) -> Option<ErrorExtensions> {
+        let extensions = error.extensions.as_ref()?;
         let fields = extensions.iter().map(|(key, value)| (key.as_str(), value));
-        ErrorExtensions::deserialize(MapDeserializer::new(fields))
-            .is_ok_and(|extensions| extensions.retryable)
+        ErrorExtensions::deserialize(MapDeserializer::new(fields)).ok()
     }
 
     fn websocket_error_is_retryable(error: &tungstenite::Error) -> bool {
