@@ -8,8 +8,8 @@ use async_graphql::{
 use domain::feed::entry::Entry;
 use domain::timeline::{Timeline, TimelineFilter, TimelineName};
 use registry::query::{
-    self, EntryCursor, Pagination, TimelineCursor, TimelineEntries, TimelineEntriesCondition,
-    TimelineEntriesQuery, TimelineEntryChangesQuery, Timelines,
+    self, EntryCursor, Pagination, TimelineCursor, TimelineEntriesCondition, TimelineEntriesQuery,
+    TimelineEntryChangesQuery,
 };
 use stdx::time::Time;
 
@@ -100,8 +100,10 @@ impl Gql<Timeline> {
     }
 }
 
-impl From<Gql<Timelines>> for Connection<OpaqueCursor<TimelineCursor>, Gql<Timeline>> {
-    fn from(Gql(page): Gql<Timelines>) -> Self {
+impl From<Gql<query::Connection<Timeline>>>
+    for Connection<OpaqueCursor<TimelineCursor>, Gql<Timeline>>
+{
+    fn from(Gql(page): Gql<query::Connection<Timeline>>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = OpaqueCursor(TimelineCursor::from(&node));
@@ -111,8 +113,8 @@ impl From<Gql<Timelines>> for Connection<OpaqueCursor<TimelineCursor>, Gql<Timel
     }
 }
 
-impl From<Gql<TimelineEntries>> for Connection<OpaqueCursor<EntryCursor>, Gql<Entry>> {
-    fn from(Gql(page): Gql<TimelineEntries>) -> Self {
+impl From<Gql<query::Connection<Entry>>> for Connection<OpaqueCursor<EntryCursor>, Gql<Entry>> {
+    fn from(Gql(page): Gql<query::Connection<Entry>>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = OpaqueCursor(EntryCursor::from(&node));

@@ -8,7 +8,7 @@ use domain::{
     labels::Labels,
     subscription::{CrawlPolicy, Subscription},
 };
-use registry::query::{SubscriptionCursor, Subscriptions};
+use registry::query::{self, SubscriptionCursor};
 use stdx::time::Time;
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
@@ -41,8 +41,10 @@ impl Gql<Subscription> {
     }
 }
 
-impl From<Gql<Subscriptions>> for Connection<OpaqueCursor<SubscriptionCursor>, Gql<Subscription>> {
-    fn from(Gql(page): Gql<Subscriptions>) -> Self {
+impl From<Gql<query::Connection<Subscription>>>
+    for Connection<OpaqueCursor<SubscriptionCursor>, Gql<Subscription>>
+{
+    fn from(Gql(page): Gql<query::Connection<Subscription>>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = OpaqueCursor(SubscriptionCursor::from(&node));

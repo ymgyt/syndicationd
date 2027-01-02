@@ -8,15 +8,14 @@ pub use sort::{Sort, SortDirection};
 pub(crate) use crate::timeline::query::TimelineEntryChangeIteratorExt;
 
 pub use crate::{
-    feed::query::{FeedEntries, FeedEntriesCondition, FeedEntriesQuery},
+    feed::query::{FeedEntriesCondition, FeedEntriesQuery},
     subscription::query::{
-        SubscriptionCursor, SubscriptionSortKey, Subscriptions, SubscriptionsCondition,
-        SubscriptionsQuery,
+        SubscriptionCursor, SubscriptionSortKey, SubscriptionsCondition, SubscriptionsQuery,
     },
     timeline::query::{
-        EntryCursor, EntrySortKey, TimelineCursor, TimelineEntries, TimelineEntriesCondition,
-        TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangesPage,
-        TimelineEntryChangesQuery, TimelineSortKey, Timelines, TimelinesQuery,
+        EntryCursor, EntrySortKey, TimelineCursor, TimelineEntriesCondition, TimelineEntriesQuery,
+        TimelineEntryChange, TimelineEntryChangesPage, TimelineEntryChangesQuery, TimelineSortKey,
+        TimelinesQuery,
     },
 };
 

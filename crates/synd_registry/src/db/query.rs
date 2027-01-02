@@ -7,9 +7,9 @@ use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
-        ConnectionIteratorExt, FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery,
-        TimelineEntries, TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangeIteratorExt,
-        TimelineEntryChangesPage, TimelineEntryChangesQuery, Timelines, TimelinesQuery,
+        Connection, ConnectionIteratorExt, FeedEntriesQuery, SubscriptionsQuery,
+        TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangeIteratorExt,
+        TimelineEntryChangesPage, TimelineEntryChangesQuery, TimelinesQuery,
     },
 };
 
@@ -72,7 +72,7 @@ impl Db {
     pub(crate) async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
-    ) -> RegistryDbResult<Subscriptions> {
+    ) -> RegistryDbResult<Connection<Subscription>> {
         self.with_read_tx(async |tx| {
             model::Subscription::page(&query)
                 .exec(&mut tx.inner)
@@ -136,7 +136,7 @@ impl Db {
     pub(crate) async fn list_feed_entries(
         &self,
         query: FeedEntriesQuery,
-    ) -> RegistryDbResult<FeedEntries> {
+    ) -> RegistryDbResult<Connection<Entry>> {
         self.with_read_tx(async |tx| {
             model::Feed::entries_for(&query)
                 .exec(&mut tx.inner)
@@ -152,7 +152,7 @@ impl Db {
     pub(crate) async fn list_timelines(
         &self,
         query: TimelinesQuery,
-    ) -> RegistryDbResult<Timelines> {
+    ) -> RegistryDbResult<Connection<Timeline>> {
         self.with_read_tx(async |tx| {
             model::Timeline::page(&query)
                 .exec(&mut tx.inner)
@@ -186,7 +186,7 @@ impl Db {
     pub(crate) async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
-    ) -> RegistryDbResult<TimelineEntries> {
+    ) -> RegistryDbResult<Connection<Entry>> {
         self.with_read_tx(async |tx| {
             model::TimelineEntry::for_timeline(&query)
                 .exec(&mut tx.inner)

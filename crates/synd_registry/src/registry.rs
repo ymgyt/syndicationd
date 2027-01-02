@@ -1,6 +1,7 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use domain::{
+    Entry,
     feed::{Feed, FeedUrl},
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
@@ -37,9 +38,8 @@ use crate::{
         publish::{ApiEventPublisher, ApiEventSubscriber},
     },
     query::{
-        FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
-        TimelineEntriesQuery, TimelineEntryChangesPage, TimelineEntryChangesQuery, Timelines,
-        TimelinesQuery,
+        Connection, FeedEntriesQuery, SubscriptionsQuery, TimelineEntriesQuery,
+        TimelineEntryChangesPage, TimelineEntryChangesQuery, TimelinesQuery,
     },
     subscription::{SubscriptionHandler, SubscriptionProj},
     timeline::{TimelineHandler, TimelineProj},
@@ -191,7 +191,7 @@ impl FeedRegistry {
     pub async fn list_subscriptions(
         &self,
         query: SubscriptionsQuery,
-    ) -> Result<Subscriptions, FeedRegistryError> {
+    ) -> Result<Connection<Subscription>, FeedRegistryError> {
         Ok(self.db.list_subscriptions(query).await?)
     }
 
@@ -215,7 +215,7 @@ impl FeedRegistry {
     pub async fn list_feed_entries(
         &self,
         query: FeedEntriesQuery,
-    ) -> Result<FeedEntries, FeedRegistryError> {
+    ) -> Result<Connection<Entry>, FeedRegistryError> {
         Ok(self.db.list_feed_entries(query).await?)
     }
 
@@ -223,7 +223,7 @@ impl FeedRegistry {
     pub async fn list_timelines(
         &self,
         query: TimelinesQuery,
-    ) -> Result<Timelines, FeedRegistryError> {
+    ) -> Result<Connection<Timeline>, FeedRegistryError> {
         Ok(self.db.list_timelines(query).await?)
     }
 
@@ -241,7 +241,7 @@ impl FeedRegistry {
     pub async fn list_timeline_entries(
         &self,
         query: TimelineEntriesQuery,
-    ) -> Result<TimelineEntries, FeedRegistryError> {
+    ) -> Result<Connection<Entry>, FeedRegistryError> {
         Ok(self.db.list_timeline_entries(query).await?)
     }
 

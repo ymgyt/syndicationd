@@ -2,14 +2,14 @@ use std::collections::HashMap;
 
 use async_graphql::{Error, Result, dataloader::Loader};
 use domain::{
+    Entry,
     feed::{Feed, FeedId},
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
 use registry::FeedRegistry;
 use registry::query::{
-    FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
-    TimelineEntriesQuery, Timelines, TimelinesQuery,
+    Connection, FeedEntriesQuery, SubscriptionsQuery, TimelineEntriesQuery, TimelinesQuery,
 };
 
 use crate::gql::error::registry_error;
@@ -54,7 +54,7 @@ impl Loader<SubscriptionByFeedId> for RegistryLoader {
 }
 
 impl Loader<SubscriptionsQuery> for RegistryLoader {
-    type Value = Result<Subscriptions>;
+    type Value = Result<Connection<Subscription>>;
     type Error = Error;
 
     async fn load(
@@ -75,7 +75,7 @@ impl Loader<SubscriptionsQuery> for RegistryLoader {
 }
 
 impl Loader<TimelinesQuery> for RegistryLoader {
-    type Value = Result<Timelines>;
+    type Value = Result<Connection<Timeline>>;
     type Error = Error;
 
     async fn load(
@@ -108,7 +108,7 @@ impl Loader<TimelineId> for RegistryLoader {
 }
 
 impl Loader<TimelineEntriesQuery> for RegistryLoader {
-    type Value = Result<TimelineEntries>;
+    type Value = Result<Connection<Entry>>;
     type Error = Error;
 
     async fn load(
@@ -139,7 +139,7 @@ impl Loader<FeedId> for RegistryLoader {
 
 impl Loader<FeedEntriesQuery> for RegistryLoader {
     // A failed read must not fail unrelated feeds in the same batch.
-    type Value = Result<FeedEntries>;
+    type Value = Result<Connection<Entry>>;
     type Error = Error;
 
     async fn load(

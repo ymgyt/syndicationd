@@ -3,7 +3,7 @@ use domain::subscription::{Subscription, SubscriptionId};
 use serde::{Deserialize, Serialize};
 use stdx::time::Time;
 
-use crate::query::{Connection, Query};
+use crate::query::Query;
 
 /// Key for ordering established subscriptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -38,6 +38,3 @@ pub struct SubscriptionsCondition {
 
 /// Query for current subscriptions.
 pub type SubscriptionsQuery = Query<SubscriptionSortKey, SubscriptionCursor>;
-
-/// Page of current subscriptions returned by a subscription query.
-pub type Subscriptions = Connection<Subscription>;

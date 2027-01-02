@@ -6,10 +6,7 @@ use domain::{
 use serde::{Deserialize, Serialize};
 use stdx::time::Time;
 
-use crate::{
-    query::{Connection, Query},
-    timeline::TimelineId,
-};
+use crate::{query::Query, timeline::TimelineId};
 
 /// Key for ordering active timelines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -36,7 +33,6 @@ impl From<&Timeline> for TimelineCursor {
 }
 
 pub type TimelinesQuery = Query<TimelineSortKey, TimelineCursor>;
-pub type Timelines = Connection<Timeline>;
 
 /// Key for ordering entries, with entry ID breaking ties.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -77,9 +73,6 @@ impl From<&Entry> for EntryCursor {
         }
     }
 }
-
-/// A page of entries in timeline display order.
-pub type TimelineEntries = Connection<Entry>;
 
 /// Query for timeline entry changes observed after a known seq.
 #[derive(Debug, Clone)]

@@ -9,9 +9,7 @@ use domain::{
     feed::{self, Feed, FeedUrl, entry::Entry},
     subscription::Subscription,
 };
-use registry::query::{
-    EntryCursor, FeedEntries, FeedEntriesCondition, FeedEntriesQuery, Pagination,
-};
+use registry::query::{self, EntryCursor, FeedEntriesCondition, FeedEntriesQuery, Pagination};
 use stdx::time::Time;
 
 use crate::gql::{
@@ -132,8 +130,8 @@ impl Gql<Feed> {
     }
 }
 
-impl From<Gql<FeedEntries>> for FeedEntriesConnection {
-    fn from(Gql(page): Gql<FeedEntries>) -> Self {
+impl From<Gql<query::Connection<Entry>>> for FeedEntriesConnection {
+    fn from(Gql(page): Gql<query::Connection<Entry>>) -> Self {
         let mut connection = Self::new(false, page.has_next_page);
         connection.edges.extend(page.nodes.into_iter().map(|node| {
             let cursor = OpaqueCursor(EntryCursor::from(&node));
@@ -236,7 +234,7 @@ mod tests {
         Entry, EntryId, FeedId,
         feed::entry::{Body, EntryContext, EntryInner, OrderTime},
     };
-    use registry::query::{EntryCursor, FeedEntries, TimelineEntries};
+    use registry::query::{self, EntryCursor};
 
     use super::{FeedEntriesConnection, Gql, decode_cursor};
 
@@ -263,12 +261,12 @@ mod tests {
                 categories: BTreeSet::new(),
             },
         );
-        let feed = FeedEntriesConnection::from(Gql(FeedEntries {
+        let feed = FeedEntriesConnection::from(Gql(query::Connection {
             nodes: vec![entry.clone()],
             has_next_page: false,
         }));
         let timeline =
-            Connection::<OpaqueCursor<EntryCursor>, Gql<Entry>>::from(Gql(TimelineEntries {
+            Connection::<OpaqueCursor<EntryCursor>, Gql<Entry>>::from(Gql(query::Connection {
                 nodes: vec![entry],
                 has_next_page: false,
             }));

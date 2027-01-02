@@ -1,6 +1,6 @@
-use domain::{Entry, FeedId};
+use domain::FeedId;
 
-use crate::query::{Connection, EntryCursor, EntrySortKey, Query};
+use crate::query::{EntryCursor, EntrySortKey, Query};
 
 /// Entries in a feed's latest snapshot.
 pub type FeedEntriesQuery = Query<EntrySortKey, EntryCursor, FeedEntriesCondition>;
@@ -9,6 +9,3 @@ pub type FeedEntriesQuery = Query<EntrySortKey, EntryCursor, FeedEntriesConditio
 pub struct FeedEntriesCondition {
     pub feed_id: FeedId,
 }
-
-/// A page of current feed entries in the requested order.
-pub type FeedEntries = Connection<Entry>;
