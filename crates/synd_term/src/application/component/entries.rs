@@ -129,10 +129,7 @@ impl EntriesComponent {
         }
     }
 
-    pub(in crate::application) fn complete_timeline_window(
-        &mut self,
-        succeeded: bool,
-    ) -> Option<Operation> {
+    fn complete_timeline_window(&mut self, succeeded: bool) -> Option<Operation> {
         let TimelineState::FetchingWindow { timeline_id, seq } = self.timeline else {
             panic!("timeline window completed outside window bootstrap");
         };
@@ -167,7 +164,7 @@ impl EntriesComponent {
         *current_seq = seq;
     }
 
-    pub(in crate::application) fn complete_timeline_catch_up(&mut self) -> Option<Operation> {
+    fn complete_timeline_catch_up(&mut self) -> Option<Operation> {
         let TimelineState::CatchingUp {
             timeline_id,
             seq,

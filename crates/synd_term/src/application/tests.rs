@@ -5,6 +5,7 @@ use crate::{
     ui::theme::Theme,
 };
 use client::payload::SubscriptionId;
+use domain::labels::Labels;
 use jiff::Timestamp;
 use std::sync::Arc;
 
@@ -21,7 +22,8 @@ fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
 }
 
 use crate::{
-    application::{Features, Generation, Populate, RequestId, RequestKind},
+    application::{ComponentId, Features, Generation, Populate, RequestId, RequestKind},
+    command::{Command, FeedsCommand, GhCommand, SubscriptionMode},
     event::{Event, FeedRequestEvent, FeedsEvent, GhEvent},
     key,
     operation::Operation,
@@ -64,7 +66,21 @@ fn rotating_the_palette_preserves_the_transparent_background() {
 fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
     use domain::{TimelineId, event::TimelineEntryChanged};
 
-    let mut compositor = new_compositor(Config::default());
+    let config = Config::default();
+    let limit = config.entries_limit;
+    let mut compositor = new_compositor(config);
+    let start = |compositor: &mut Compositor, id, kind: RequestKind| {
+        let request_id = RequestId::new(id);
+        let _ = compositor.apply_event(&Event::RequestEmitted {
+            request_id,
+            kind: kind.clone(),
+        });
+        Event::RequestCompleted {
+            request_id,
+            kind,
+            result: Ok(()),
+        }
+    };
     let active = TimelineId::generate();
     let other = TimelineId::generate();
     let notify = |ids| {
@@ -82,33 +98,35 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
             last_seq: 15,
         },
     }));
+    let window_done = start(
+        &mut compositor,
+        2,
+        RequestKind::FetchTimelineWindow { limit },
+    );
     assert!(
         compositor
             .apply_event(&notify(vec![active]))
             .operations
             .is_empty()
     );
+    let window = compositor.apply_event(&window_done);
     assert!(matches!(
-        compositor
-            .application
-            .entries
-            .complete_timeline_window(true),
-        Some(Operation::CatchUpTimeline { since: 15, .. })
+        window.operations.as_slice(),
+        [Operation::CatchUpTimeline { since: 15, .. }]
     ));
+    let catch_up_done = start(
+        &mut compositor,
+        3,
+        RequestKind::CatchUpTimeline { since: 15 },
+    );
     let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
-        request_id: RequestId::new(2),
+        request_id: RequestId::new(3),
         event: FeedRequestEvent::TimelineEntryChangesFetched {
             changes: Vec::new(),
             seq: 16,
         },
     }));
-    assert!(
-        compositor
-            .application
-            .entries
-            .complete_timeline_catch_up()
-            .is_none()
-    );
+    assert!(compositor.apply_event(&catch_up_done).operations.is_empty());
     assert!(
         compositor
             .apply_event(&notify(vec![other]))
@@ -120,22 +138,27 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
         [Operation::CatchUpTimeline { timeline_id, since: 16 }] if *timeline_id == active)
     );
 
+    let catch_up_done = start(
+        &mut compositor,
+        4,
+        RequestKind::CatchUpTimeline { since: 16 },
+    );
     // A reconnect while catching up must check once more for changes missed in the gap.
     let ready = Event::Feeds(FeedsEvent::Push {
         event: client::Event::EventsReady,
     });
     assert!(compositor.apply_event(&ready).operations.is_empty());
+    let catch_up = compositor.apply_event(&catch_up_done);
     assert!(matches!(
-        compositor.application.entries.complete_timeline_catch_up(),
-        Some(Operation::CatchUpTimeline { since: 16, .. })
+        catch_up.operations.as_slice(),
+        [Operation::CatchUpTimeline { since: 16, .. }]
     ));
-    assert!(
-        compositor
-            .application
-            .entries
-            .complete_timeline_catch_up()
-            .is_none()
+    let retry_done = start(
+        &mut compositor,
+        5,
+        RequestKind::CatchUpTimeline { since: 16 },
     );
+    assert!(compositor.apply_event(&retry_done).operations.is_empty());
     assert!(
         compositor
             .apply_event(&notify(vec![]))
@@ -319,9 +342,20 @@ fn previous_lists_next_page_arriving_after_reload_is_ignored() {
         deliver_page(&mut compositor, append, 3).as_slice(),
         []
     ));
-    let list = &compositor.application.gh.notifications;
-    assert_eq!(list.notification_ids(), vec![2u64.into()]);
-    assert_eq!(list.fetch_next_if_needed().unwrap().page, 2);
+    let mark_all = compositor.apply_command(
+        ComponentId::GhNotifications,
+        Command::Gh(GhCommand::MarkAllNotificationsAsDone),
+    );
+    assert!(matches!(
+        mark_all.operations.as_slice(),
+        [Operation::MarkGhNotificationAsDone { id }] if *id == 2u64.into()
+    ));
+
+    let second = start_page(&mut compositor, RequestId::new(4), &next);
+    assert!(matches!(
+        deliver_page(&mut compositor, second, 4).as_slice(),
+        [Operation::FetchGhNotifications { params, .. }] if params.page == 3
+    ));
 }
 
 #[test]
@@ -600,10 +634,25 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         ));
         let last = "https://example.com/last";
         let _ = deliver_subscription_page(&mut compositor, 4, &next, last, None);
-        let feeds = &compositor.application.feeds;
-        assert!(feeds.is_already_subscribed(&current.parse().unwrap()));
-        assert!(feeds.is_already_subscribed(&last.parse().unwrap()));
-        assert!(!feeds.is_already_subscribed(&obsolete.parse().unwrap()));
+        let submit = |url: &str| Event::SubscriptionSubmitted {
+            mode: SubscriptionMode::Create,
+            input: client::payload::SubscribeInput {
+                url: url.parse().unwrap(),
+                labels: Labels::default(),
+                crawl_policy: None,
+            },
+        };
+        assert!(
+            compositor
+                .apply_event(&submit(current))
+                .operations
+                .is_empty()
+        );
+        assert!(compositor.apply_event(&submit(last)).operations.is_empty());
+        assert!(matches!(
+            compositor.apply_event(&submit(obsolete)).operations.as_slice(),
+            [Operation::Subscribe { input }] if input.url.as_str() == obsolete
+        ));
     }
 }
 
@@ -931,11 +980,14 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
         None,
     );
     let _ = compositor.apply_terminal_event(&key!('d'));
-    let refresh = [compositor.application.feeds.reload_subscription()];
+    let refresh = compositor.apply_command(
+        ComponentId::Feeds,
+        Command::Feeds(FeedsCommand::ReloadSubscription),
+    );
     let (other, _) = deliver_subscription_page(
         &mut compositor,
         2,
-        &refresh,
+        &refresh.operations,
         "https://example.com/second",
         None,
     );

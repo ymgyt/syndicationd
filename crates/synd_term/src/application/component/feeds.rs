@@ -33,7 +33,7 @@ impl FeedsComponent {
         }
     }
 
-    pub(in crate::application) fn is_already_subscribed(&self, url: &FeedUrl) -> bool {
+    fn is_already_subscribed(&self, url: &FeedUrl) -> bool {
         self.subscription.is_already_subscribed(url)
     }
 
@@ -43,7 +43,7 @@ impl FeedsComponent {
         Some(Operation::OpenBrowser { url })
     }
 
-    pub(in crate::application) fn reload_subscription(&mut self) -> Operation {
+    fn reload_subscription(&mut self) -> Operation {
         self.subscription_generation.advance();
         Operation::ListSubscriptions {
             generation: self.subscription_generation,

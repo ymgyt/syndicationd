@@ -47,7 +47,7 @@ pub(crate) struct Ui {
     pub(in crate::application) shell: ShellComponent,
     pub(in crate::application) filter: FilterWidget,
     pub(in crate::application) tabs: TabsWidget,
-    pub(super) feeds: FeedsComponent,
+    feeds: FeedsComponent,
     pub(super) entries: EntriesComponent,
     activity_line: ActivityLine,
     reader: ReaderComponent,
