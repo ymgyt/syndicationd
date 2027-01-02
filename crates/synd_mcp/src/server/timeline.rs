@@ -1,12 +1,11 @@
 use client::{
     Excerpt,
-    payload::{self, Connection, EntryPayload, Pagination, TimelineId},
+    payload::{Connection, EntryPayload, ListTimelineEntriesInput, Timeline},
 };
 use html::DefaultExcerptGenerator;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use stdx::time::Time;
+use serde::Serialize;
 
 use super::McpServer;
 use crate::error::ToolError;
@@ -30,47 +29,18 @@ impl McpServer {
         &self,
         Parameters(input): Parameters<ListTimelineEntriesInput>,
     ) -> Result<Json<Connection<EntryPayload<Excerpt>>>, ToolError> {
-        let generator = DefaultExcerptGenerator::new(input.max_unicode_width.unwrap_or(200));
-        let request = payload::ListTimelineEntriesInput::from(input);
         let entries = self
             .session
             .client()
             .await?
-            .list_timeline_entries(request)
+            .list_timeline_entries(input)
             .await?;
+        let generator = DefaultExcerptGenerator::new(200);
         Ok(Json(entries.map(|payload| payload.map_excerpt(&generator))))
     }
 }
 
 #[derive(Serialize, JsonSchema)]
 struct ListTimelinesOutput {
-    items: Vec<payload::Timeline>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-struct ListTimelineEntriesInput {
-    /// ID returned by `list_timelines`.
-    timeline_id: TimelineId,
-    /// Include entries with `entry.order_time` at or after this RFC 3339 timestamp.
-    #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    since: Option<Time>,
-    /// Include entries with `entry.order_time` before this RFC 3339 timestamp.
-    #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    until: Option<Time>,
-    /// Maximum Unicode display width per excerpt. Defaults to 200.
-    #[serde(rename = "maxUnicodeWidth")]
-    max_unicode_width: Option<usize>,
-    #[serde(flatten)]
-    pagination: Pagination,
-}
-
-impl From<ListTimelineEntriesInput> for payload::ListTimelineEntriesInput {
-    fn from(input: ListTimelineEntriesInput) -> Self {
-        Self::builder()
-            .timeline_id(input.timeline_id)
-            .pagination(input.pagination)
-            .maybe_since(input.since)
-            .maybe_until(input.until)
-            .build()
-    }
+    items: Vec<Timeline>,
 }

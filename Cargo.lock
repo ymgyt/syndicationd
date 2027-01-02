@@ -6547,7 +6547,6 @@ dependencies = [
  "synd-client",
  "synd-daemon",
  "synd-html",
- "synd-stdx",
  "thiserror 2.0.32",
  "tokio",
  "tracing",

@@ -21,17 +21,21 @@ pub struct CreateTimelineOutput {
 }
 
 /// Request one page of entries from a timeline.
-#[derive(Debug, Builder, Serialize)]
+#[derive(Debug, Builder, Deserialize, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct ListTimelineEntriesInput {
+    /// ID returned by `list_timelines`.
     timeline_id: TimelineId,
     #[builder(default)]
     #[serde(flatten)]
     pagination: Pagination,
-    /// Include entries whose order time is at or after this instant.
+    /// Include entries with `entry.order_time` at or after this RFC 3339 timestamp.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
     since: Option<Time>,
-    /// Include entries whose order time is before this instant.
+    /// Include entries with `entry.order_time` before this RFC 3339 timestamp.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
     until: Option<Time>,
 }
 

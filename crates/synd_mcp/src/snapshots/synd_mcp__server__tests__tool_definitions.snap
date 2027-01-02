@@ -464,13 +464,6 @@ expression: "McpServer::tool_router().list_all()"
         type:
           - integer
           - "null"
-      maxUnicodeWidth:
-        description: Maximum Unicode display width per excerpt. Defaults to 200.
-        format: uint
-        minimum: 0
-        type:
-          - integer
-          - "null"
       since:
         description: "Include entries with `entry.order_time` at or after this RFC 3339 timestamp."
         format: date-time

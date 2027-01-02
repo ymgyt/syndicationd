@@ -16,7 +16,6 @@ version.workspace = true
 client = { workspace = true, features = ["jsonschema"] }
 daemon = { workspace = true }
 html   = { workspace = true }
-stdx   = { workspace = true }
 
 anyhow    = { workspace = true }
 rmcp      = { workspace = true }
