@@ -30,7 +30,8 @@ pub(crate) mod handler {
     use tokio_metrics::TaskMonitor;
     use tracing::{Instrument, warn};
 
-    use crate::serve::Context;
+    use crate::{serve::Context, shutdown::Shutdown};
+    use tokio_util::task::TaskTracker;
 
     pub(crate) async fn graphiql() -> impl IntoResponse {
         axum::response::Html(
@@ -74,14 +75,24 @@ pub(crate) mod handler {
 
     pub(crate) async fn graphql_ws(
         Extension(Context { schema, .. }): Extension<Context>,
+        Extension(shutdown): Extension<Shutdown>,
+        Extension(graphql_tasks): Extension<TaskTracker>,
         protocol: GraphQLProtocol,
         ws: WebSocketUpgrade,
     ) -> impl IntoResponse {
+        // Register before returning the upgrade response, even if the connection
+        // task starts only after the HTTP server has finished draining.
+        let connection = graphql_tasks.token();
+        let requested = shutdown.cancellation_token();
         ws.protocols(async_graphql::http::ALL_WEBSOCKET_PROTOCOLS)
-            .on_upgrade(move |stream| {
-                GraphQLWebSocket::new(stream, schema, protocol)
-                    .serve()
-                    .instrument(audit_span!())
+            .on_upgrade(move |stream| async move {
+                let _connection = connection;
+                tokio::select! {
+                    biased;
+                    () = requested.cancelled() => {}
+                    () = GraphQLWebSocket::new(stream, schema, protocol)
+                        .serve().instrument(audit_span!()) => {}
+                }
             })
     }
 }

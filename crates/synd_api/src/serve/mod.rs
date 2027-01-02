@@ -11,6 +11,7 @@ use axum::{
 #[cfg(unix)]
 use tokio::net::UnixListener;
 use tokio_metrics::TaskMonitor;
+use tokio_util::task::TaskTracker;
 use tower::{ServiceBuilder, limit::ConcurrencyLimitLayer, timeout::TimeoutLayer};
 use tower_http::{
     cors::CorsLayer, limit::RequestBodyLimitLayer, sensitive_headers::SetSensitiveHeadersLayer,
@@ -61,7 +62,8 @@ pub async fn serve_unix(
     sessions: DaemonSessions,
     shutdown: Shutdown,
 ) -> Result<()> {
-    let router = build_service(dep, &shutdown);
+    let graphql_tasks = TaskTracker::new();
+    let router = build_service(dep, &shutdown, graphql_tasks.clone());
     let shutdown_requested = shutdown.cancellation_token();
     let _session_sweeper =
         DaemonSessionSweeper::new(sessions.clone(), shutdown_requested.clone()).spawn();
@@ -72,22 +74,28 @@ pub async fn serve_unix(
         .route(protocol::daemon::STATUS_PATH, get(control::status))
         .route("/daemon/shutdown", post(control::shutdown))
         .layer(Extension(sessions))
-        .layer(Extension(shutdown));
+        .layer(Extension(graphql_tasks.clone()))
+        .layer(Extension(shutdown.clone()));
 
     debug!("Serving on Unix socket");
 
-    axum::serve(listener, router)
+    let result = axum::serve(listener, router)
         .with_graceful_shutdown(async move {
             shutdown_requested.cancelled().await;
         })
-        .await?;
+        .await;
 
+    // Upgraded connections and data loader batches can outlive HTTP requests.
+    shutdown.shutdown();
+    graphql_tasks.close();
+    graphql_tasks.wait().await;
+    result?;
     debug!("Unix socket server shutdown complete");
 
     Ok(())
 }
 
-fn build_service(dep: Dependency, shutdown: &Shutdown) -> Router {
+fn build_service(dep: Dependency, shutdown: &Shutdown, graphql_tasks: TaskTracker) -> Router {
     let Dependency {
         registry,
         serve_options:
@@ -104,7 +112,7 @@ fn build_service(dep: Dependency, shutdown: &Shutdown) -> Router {
         schema: gql::schema_builder()
             .data(DataLoader::new(
                 gql::RegistryLoader(registry.clone()),
-                tokio::spawn,
+                move |batch| graphql_tasks.spawn(batch),
             ))
             .data(registry)
             .finish(),
