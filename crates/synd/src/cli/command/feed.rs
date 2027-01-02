@@ -63,9 +63,6 @@ impl SubscribeCommand {
         match response.outcome {
             SubscribeOutcome::Requested { .. } => writeln!(stdout, "{url} subscription requested."),
             SubscribeOutcome::Unchanged => writeln!(stdout, "{url} subscription unchanged."),
-            SubscribeOutcome::Other(disposition) => {
-                writeln!(stdout, "{url} subscription outcome: {disposition}.")
-            }
         }?;
         Ok(())
     }

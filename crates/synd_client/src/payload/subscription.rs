@@ -3,7 +3,8 @@ use domain::{
     feed::FeedUrl,
     labels::Labels,
     subscription::{
-        CrawlPolicy, Subscription, SubscriptionAttrs, SubscriptionId, SubscriptionRequestId,
+        CrawlPolicy, SubscribeOutcome, Subscription, SubscriptionAttrs, SubscriptionId,
+        SubscriptionRequestId,
     },
 };
 use jiff::Timestamp;
@@ -112,52 +113,46 @@ impl SubscribeOutput {
     where
         D: Deserializer<'de>,
     {
-        let response = SubscribeResponse::deserialize(deserializer)?;
-        Self::try_from(response).map_err(D::Error::custom)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "snake_case")]
-pub enum SubscribeOutcome {
-    Requested {
-        #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "uuid")))]
-        request_id: SubscriptionRequestId,
-        #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
-        requested_at: Timestamp,
-    },
-    Unchanged,
-    Other(String),
-}
-
-#[derive(Deserialize)]
-struct SubscribeResponse {
-    url: FeedUrl,
-    disposition: String,
-    request_id: Option<SubscriptionRequestId>,
-    requested_at: Option<Timestamp>,
-}
-
-impl TryFrom<SubscribeResponse> for SubscribeOutput {
-    type Error = &'static str;
-
-    fn try_from(response: SubscribeResponse) -> Result<Self, Self::Error> {
-        let outcome = match response.disposition.as_str() {
-            "REQUESTED" => SubscribeOutcome::Requested {
-                request_id: response
-                    .request_id
-                    .ok_or("missing request_id for REQUESTED")?,
-                requested_at: response
-                    .requested_at
-                    .ok_or("missing requested_at for REQUESTED")?,
+        #[derive(Deserialize)]
+        #[serde(tag = "disposition", rename_all = "SCREAMING_SNAKE_CASE")]
+        enum Fields {
+            Requested {
+                url: FeedUrl,
+                request_id: SubscriptionRequestId,
+                requested_at: Timestamp,
             },
-            "UNCHANGED" => SubscribeOutcome::Unchanged,
-            _ => SubscribeOutcome::Other(response.disposition),
-        };
-        Ok(Self {
-            url: response.url,
-            outcome,
+            Unchanged {
+                url: FeedUrl,
+                request_id: Value,
+                requested_at: Value,
+            },
+        }
+
+        Ok(match Fields::deserialize(deserializer)? {
+            Fields::Requested {
+                url,
+                request_id,
+                requested_at,
+            } => Self {
+                url,
+                outcome: SubscribeOutcome::Requested {
+                    request_id,
+                    requested_at,
+                },
+            },
+            Fields::Unchanged {
+                url,
+                request_id: Value::Null,
+                requested_at: Value::Null,
+            } => Self {
+                url,
+                outcome: SubscribeOutcome::Unchanged,
+            },
+            Fields::Unchanged { .. } => {
+                return Err(D::Error::custom(
+                    "UNCHANGED requires null request_id and requested_at",
+                ));
+            }
         })
     }
 }

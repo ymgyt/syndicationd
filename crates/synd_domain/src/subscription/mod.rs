@@ -29,6 +29,20 @@ define_uuid_id! {
     pub struct SubscriptionRequestId;
 }
 
+/// Result of requesting a subscription.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum SubscribeOutcome {
+    Requested {
+        #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "uuid")))]
+        request_id: SubscriptionRequestId,
+        #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
+        requested_at: Timestamp,
+    },
+    Unchanged,
+}
+
 /// Attributes supplied when requesting or updating a subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]

@@ -3,7 +3,6 @@
 use std::fmt;
 
 use domain::feed::FeedUrl;
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 pub mod decider;
@@ -13,7 +12,7 @@ pub mod query;
 mod request;
 
 pub use decider::SubscriptionReject;
-pub use domain::subscription::SubscriptionRequestId;
+pub use domain::subscription::{SubscribeOutcome, SubscriptionRequestId};
 pub(crate) use handler::SubscriptionHandler;
 pub(crate) use projection::SubscriptionProj;
 pub(crate) use request::SubscriptionRequest;
@@ -55,16 +54,6 @@ impl SubscriptionKey {
             feed_url,
         }
     }
-}
-
-/// Result of applying a subscribe operation to current subscription state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SubscribeOutcome {
-    Requested {
-        request_id: SubscriptionRequestId,
-        requested_at: Timestamp,
-    },
-    Unchanged,
 }
 
 impl From<&SubscriptionRequest> for SubscribeOutcome {

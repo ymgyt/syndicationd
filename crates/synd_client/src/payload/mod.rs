@@ -8,14 +8,16 @@ pub use domain::{
         Link, LinkTarget,
         entry::{Category as EntryCategory, EntryId},
     },
-    subscription::{CrawlPolicy, PollingPolicy, SubscriptionId, SubscriptionRequestId},
+    subscription::{
+        CrawlPolicy, PollingPolicy, SubscribeOutcome, SubscriptionId, SubscriptionRequestId,
+    },
     timeline::{Filter as TimelineFilter, Timeline, TimelineAttrs, TimelineId, TimelineName},
 };
 pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
 pub use subscription::{
-    ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeInput, SubscribeOutcome,
-    SubscribeOutput, SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedOutput,
+    ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeInput, SubscribeOutput,
+    SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedOutput,
 };
 pub use timeline::{
     CreateTimelineInput, CreateTimelineOutput, EntryPayload, ListTimelineEntriesInput,

@@ -642,6 +642,7 @@ expression: "McpServer::tool_router().list_all()"
         format: uri
         type: string
       SubscribeOutcome:
+        description: Result of requesting a subscription.
         oneOf:
           - enum:
               - unchanged
@@ -662,13 +663,6 @@ expression: "McpServer::tool_router().list_all()"
                 type: object
             required:
               - requested
-            type: object
-          - additionalProperties: false
-            properties:
-              other:
-                type: string
-            required:
-              - other
             type: object
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
