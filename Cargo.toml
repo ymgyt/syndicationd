@@ -27,7 +27,7 @@ registry = { package = "synd-registry", path = "crates/synd_registry", version =
 stdx     = { package = "synd-stdx", path = "crates/synd_stdx", version = "=0.4.0" }
 term     = { package = "synd-term", path = "crates/synd_term", version = "=0.4.0" }
 
-anyhow               = { version = "1.0.106", default-features = false, features = ["std"] }
+anyhow               = { version = "1.0.107", default-features = false, features = ["std"] }
 async-graphql        = { version = "7.2.1" }
 axum                 = { version = "0.8.9", default-features = false }
 bon                  = { version = "3.11.0" }
@@ -36,7 +36,7 @@ clap                 = { version = "4.6.10", default-features = false }
 criterion            = { version = "0.8.2", features = ["async_tokio"] }
 derive_more          = { version = "2.1.1", default-features = false, features = ["from"] }
 dom_query            = { version = "0.30.1", default-features = false }
-dom_smoothie         = { version = "0.20.0" }
+dom_smoothie         = { version = "0.20.1" }
 either               = { version = "1.19.0" }
 feed-rs              = { version = "3.1.1", default-features = false }
 futures-util         = { version = "0.3.34", default-features = false }
