@@ -80,6 +80,12 @@ use an absolute path such as `::feed::feed::service` for the dependency.
 * Use `Fields` for internal client types that mirror the response during
   deserialization. Keep them local to `deserialize` when only that function
   needs them.
+* Do not rename items with `use ... as` or `pub use ... as`. Anonymous
+  imports (`as _`) are allowed.
+  * Resolve name conflicts with a module path (e.g. `foo::Foo`).
+  * For types we own, consider renaming the type at its definition first.
+  * If a type needs another name, agree on the name and define a single
+    shared `type` alias.
 
 ### Running Locally
 
