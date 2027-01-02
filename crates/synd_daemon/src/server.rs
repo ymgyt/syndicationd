@@ -324,8 +324,8 @@ mod tests {
     use tokio::sync::mpsc;
 
     use crate::{
-        Client, Executable, LaunchConfig, LaunchLog, RuntimeDatabase, SessionConfig,
-        SessionRequirements, State, client, instance::RuntimeInstance, placement::PlacementRoot,
+        ApiClientConfig, Client, Executable, LaunchConfig, LaunchLog, RuntimeDatabase,
+        SessionConfig, SessionRequirements, State, instance::RuntimeInstance,
         session::SessionRenewalObserver, uds::UdsEndpoint,
     };
 
@@ -417,7 +417,6 @@ mod tests {
         fn spawn_with_config(root: &Path, config: StartedConfig) -> crate::Result<Self> {
             let database = RuntimeDatabase::sqlite(root.join("synd.db"));
             let runtime_root = root.join("runtime");
-            let placement = PlacementRoot::from(runtime_root.as_path()).resolve(&database)?;
             let session_config = {
                 let session_config = SessionConfig::new(Duration::from_secs(2));
                 match config.renewal_observer {
@@ -425,30 +424,27 @@ mod tests {
                     None => session_config,
                 }
             };
-            let client_config = {
-                let client_config = client::Config::new(
-                    database.clone(),
-                    &runtime_root,
-                    LaunchConfig::new(
-                        Executable::path("unused"),
-                        LaunchLog::file(root.join("daemon.log")),
-                    ),
-                )
-                .with_api_timeout(Duration::from_secs(2), "synd-daemon-test")
-                .with_session(session_config);
-                match config.session_requirements {
-                    Some(requirements) => client_config.with_requirements(requirements),
-                    None => client_config,
-                }
-            };
-            let client = Client::try_new(client_config)?;
+            let client = Client::builder()
+                .database(&database)
+                .runtime_root(&runtime_root)
+                .launch(LaunchConfig::new(
+                    Executable::path("unused"),
+                    LaunchLog::file(root.join("daemon.log")),
+                ))
+                .api(ApiClientConfig::new(
+                    Duration::from_secs(2),
+                    "synd-daemon-test",
+                ))
+                .session(session_config)
+                .maybe_requirements(config.session_requirements)
+                .build()?;
             let mut daemon_config = Config::new(database, runtime_root);
             if let Some(lease_policy) = config.session_lease_policy {
                 daemon_config = daemon_config.with_session_lease_policy(lease_policy);
             }
             let daemon = Server::new(daemon_config);
-            let probe =
-                DaemonLifecycleProbe::new(client, placement.endpoint().path().to_path_buf());
+            let endpoint = client.placement().endpoint().path().to_path_buf();
+            let probe = DaemonLifecycleProbe::new(client, endpoint);
             let daemon_task = tokio::spawn(daemon.serve());
 
             Ok(Self { probe, daemon_task })

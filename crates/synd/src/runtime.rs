@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use client::Client;
-use daemon::{LaunchConfig, RuntimeDatabase, Session, ShutdownResult, Status};
+use daemon::{
+    ApiClientConfig, LaunchConfig, RuntimeDatabase, Session, SessionConfig, ShutdownResult, Status,
+};
 use tracing::warn;
 
 use crate::config::ConfigResolver;
@@ -16,16 +18,16 @@ pub(crate) struct FeedRuntime {
 
 impl FeedRuntime {
     pub(crate) fn new(config: &ConfigResolver) -> anyhow::Result<Self> {
-        let client_config = daemon::client::Config::new(
-            RuntimeDatabase::sqlite(config.sqlite_db()),
-            config.daemon_runtime_root(),
-            LaunchConfig::current(config.log_file()),
-        )
-        .with_api_timeout(config.api_timeout(), API_USER_AGENT)
-        .with_session_timeout(SESSION_ACQUIRE_TIMEOUT)
-        .with_daemon_session_lease_duration(config.daemon_session_lease_duration())
-        .with_daemon_session_idle_shutdown_grace(config.daemon_session_idle_shutdown_grace());
-        let daemon = daemon::Client::try_new(client_config)
+        let launch = LaunchConfig::current(config.log_file())
+            .with_session_lease_duration(config.daemon_session_lease_duration())
+            .with_session_idle_shutdown_grace(config.daemon_session_idle_shutdown_grace());
+        let daemon = daemon::Client::builder()
+            .database(&RuntimeDatabase::sqlite(config.sqlite_db()))
+            .runtime_root(config.daemon_runtime_root())
+            .launch(launch)
+            .api(ApiClientConfig::new(config.api_timeout(), API_USER_AGENT))
+            .session(SessionConfig::new(SESSION_ACQUIRE_TIMEOUT))
+            .build()
             .context("Failed to resolve runtime placement")?;
 
         Ok(Self { daemon })

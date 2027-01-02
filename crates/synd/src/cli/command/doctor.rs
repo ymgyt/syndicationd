@@ -504,12 +504,12 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let runtime_root = tmp.path().join("runtime");
         let database = tmp.path().join("synd.db");
-        let config = daemon::client::Config::new(
-            RuntimeDatabase::sqlite(database),
-            &runtime_root,
-            LaunchConfig::current(runtime_root.join("daemon.log")),
-        );
-        let daemon = daemon::Client::try_new(config).unwrap();
+        let daemon = daemon::Client::builder()
+            .database(&RuntimeDatabase::sqlite(database))
+            .runtime_root(&runtime_root)
+            .launch(LaunchConfig::current(runtime_root.join("daemon.log")))
+            .build()
+            .unwrap();
         let placement = daemon.placement_summary();
         let endpoint = placement.endpoint().to_path_buf();
         let report = RuntimeDoctorReport {

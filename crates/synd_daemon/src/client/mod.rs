@@ -5,143 +5,306 @@ mod control;
 mod launch;
 mod status;
 
-pub use crate::session::Session;
-use acquisition::SessionAcquisition;
-pub use launch::{Executable, LaunchConfig, LaunchInfo, LaunchLog};
-pub use status::{PlacementSummary, ShutdownResult, State, Status};
 use std::{path::PathBuf, time::Duration};
 
+use bon::bon;
+#[cfg(unix)]
+use rustix::process::Signal;
+
 use crate::{
-    Result, RuntimeDatabase, SessionConfig, SessionRequirements,
+    Error, Result, RuntimeDatabase, SessionConfig, SessionRequirements,
+    connection::{RuntimeEndpointConnectionStatus, RuntimeEndpointConnector},
     placement::{PlacementRoot, PlacementSpec},
 };
+#[cfg(unix)]
+use crate::{
+    claim::{
+        DaemonClaim, DaemonClaimLockAcquirer, SignalTarget, remove_stale_claim,
+        wait_until_claim_released,
+    },
+    startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
+};
+
+use acquisition::Acquisition;
+use control::{
+    DaemonControlContext, DaemonShutdownDecision, DaemonShutdownWaiter, DaemonStatusDecision,
+    daemon_status_endpoint_missing,
+};
+
+pub use crate::session::Session;
+pub use launch::{Executable, LaunchConfig, LaunchInfo, LaunchLog};
+pub use status::{PlacementSummary, ShutdownResult, State, Status};
 
 /// Controls the daemon for one database, even before it starts.
 #[derive(Debug, Clone)]
 pub struct Client {
-    config: Config,
     placement: PlacementSpec,
+    api: ApiClientConfig,
+    session: SessionConfig,
+    launch: LaunchConfig,
+    requirements: SessionRequirements,
 }
 
+#[bon]
 impl Client {
-    pub fn try_new(config: Config) -> Result<Self> {
-        let placement = config.root.resolve(config.database())?;
-
-        Ok(Self { config, placement })
-    }
-
-    pub fn config(&self) -> &Config {
-        &self.config
+    /// Resolves the daemon paths without starting the daemon.
+    #[builder]
+    pub fn new(
+        database: &RuntimeDatabase,
+        #[builder(into)] runtime_root: PathBuf,
+        launch: LaunchConfig,
+        #[builder(default)] api: ApiClientConfig,
+        #[builder(default)] session: SessionConfig,
+        #[builder(default)] requirements: SessionRequirements,
+    ) -> Result<Self> {
+        let placement = PlacementRoot::from(runtime_root).resolve(database)?;
+        Ok(Self {
+            placement,
+            api,
+            session,
+            launch,
+            requirements,
+        })
     }
 
     pub(crate) fn placement(&self) -> &PlacementSpec {
         &self.placement
     }
 
-    pub fn placement_summary(&self) -> PlacementSummary {
-        PlacementSummary::from_placement(&self.placement)
+    #[cfg(unix)]
+    fn api_client(&self) -> Result<client::Client> {
+        Ok(client::Client::new_unix(
+            self.placement.endpoint().path(),
+            client::ClientOptions::new(self.api.request_timeout(), self.api.user_agent()),
+        )?)
+    }
+
+    #[cfg(not(unix))]
+    fn api_client(&self) -> Result<client::Client> {
+        Err(Error::UnsupportedTransport {
+            context: "daemon API transport",
+        })
     }
 
     /// Opens a session, starting or replacing the daemon if needed.
     pub async fn acquire_session(&self) -> Result<Session> {
-        SessionAcquisition::new(self).acquire().await
+        Acquisition::new(self).acquire().await
     }
-}
 
-/// Connection, session and launch settings for a daemon client.
-#[derive(Debug, Clone)]
-pub struct Config {
-    database: RuntimeDatabase,
-    client: ApiClientConfig,
-    session: SessionConfig,
-    launch: LaunchConfig,
-    requirements: SessionRequirements,
-    root: PlacementRoot,
-}
+    pub fn placement_summary(&self) -> PlacementSummary {
+        PlacementSummary::from_placement(&self.placement)
+    }
 
-impl Config {
-    pub fn new(
-        database: RuntimeDatabase,
-        runtime_root: impl Into<PathBuf>,
-        launch: LaunchConfig,
-    ) -> Self {
-        Self {
-            database,
-            client: ApiClientConfig::default(),
-            session: SessionConfig::default(),
-            launch,
-            requirements: SessionRequirements::default(),
-            root: PlacementRoot::from(runtime_root.into()),
+    /// Reports daemon status without starting it.
+    pub async fn inspect(&self) -> Result<Status> {
+        let context = self.resolve_context().await?;
+        let decision = DaemonStatusDecision::from(context);
+
+        match decision {
+            DaemonStatusDecision::RequestStatus { placement } => {
+                let summary = PlacementSummary::from_placement(&placement);
+                match self.api_client()?.daemon_status().await {
+                    Ok(status) => Ok(Status::running(summary, status.sessions().clone())),
+                    Err(error) if daemon_status_endpoint_missing(&error) => {
+                        Ok(Status::new(State::Running, summary))
+                    }
+                    Err(error) => Err(error.into()),
+                }
+            }
+            DaemonStatusDecision::AlreadyStopped { placement } => Ok(Status::new(
+                State::NotRunning,
+                PlacementSummary::from_placement(&placement),
+            )),
+            DaemonStatusDecision::FailUnavailableEndpoint { placement } => {
+                Err(Error::EndpointUnavailable {
+                    context: "daemon endpoint",
+                    endpoint: placement.endpoint().path().to_path_buf(),
+                })
+            }
+            #[cfg(not(unix))]
+            DaemonStatusDecision::FailUnsupportedTransport { .. } => {
+                Err(Error::UnsupportedTransport {
+                    context: "daemon control transport",
+                })
+            }
         }
     }
 
-    #[must_use]
-    pub fn with_api_client(mut self, client: ApiClientConfig) -> Self {
-        self.client = client;
-        self
+    /// Requests shutdown and waits for the endpoint to stop accepting connections.
+    pub async fn shutdown(&self) -> Result<ShutdownResult> {
+        let context = self.resolve_context().await?;
+        let decision = DaemonShutdownDecision::from(context);
+
+        match decision {
+            DaemonShutdownDecision::RequestShutdown { placement } => {
+                let summary = PlacementSummary::from_placement(&placement);
+                self.api_client()?.shutdown_daemon().await?;
+                DaemonShutdownWaiter::new(placement, self.session.acquire_timeout())
+                    .wait()
+                    .await?;
+
+                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
+            }
+            DaemonShutdownDecision::AlreadyStopped { placement } => {
+                Ok(ShutdownResult::new(Status::new(
+                    State::NotRunning,
+                    PlacementSummary::from_placement(&placement),
+                )))
+            }
+            DaemonShutdownDecision::FailUnavailableEndpoint { placement } => {
+                Err(Error::EndpointUnavailable {
+                    context: "daemon endpoint",
+                    endpoint: placement.endpoint().path().to_path_buf(),
+                })
+            }
+            #[cfg(not(unix))]
+            DaemonShutdownDecision::FailUnsupportedTransport { .. } => {
+                Err(Error::UnsupportedTransport {
+                    context: "daemon control transport",
+                })
+            }
+        }
     }
 
-    #[must_use]
-    pub fn with_api_timeout(
-        self,
-        request_timeout: Duration,
-        user_agent: impl Into<String>,
-    ) -> Self {
-        self.with_api_client(ApiClientConfig::new(request_timeout, user_agent))
+    /// Stops the daemon by signal after verifying the process owns this instance.
+    pub async fn force_shutdown(&self) -> Result<ShutdownResult> {
+        #[cfg(unix)]
+        {
+            return self.force_shutdown_unix().await;
+        }
+
+        #[cfg(not(unix))]
+        {
+            Err(Error::UnsupportedTransport {
+                context: "daemon control transport",
+            })
+        }
     }
 
-    #[must_use]
-    pub fn with_session(mut self, session: SessionConfig) -> Self {
-        self.session = session;
-        self
+    #[cfg(unix)]
+    async fn force_shutdown_unix(&self) -> Result<ShutdownResult> {
+        let placement = self.placement().clone();
+        let summary = PlacementSummary::from_placement(&placement);
+        let _startup_lock = acquire_startup_lock(&placement)?;
+
+        let Some(claim) = DaemonClaim::read(placement.daemon_claim_path())? else {
+            return self.shutdown_without_claim(placement, summary).await;
+        };
+
+        let claim_lock = DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path());
+        if !claim_lock.is_held()? {
+            return self
+                .shutdown_with_stale_claim(placement, summary, "daemon claim lock is not held")
+                .await;
+        }
+
+        let target = SignalTarget::validate(&placement, &claim)?;
+        if !target.send(Signal::TERM)? {
+            remove_stale_claim(placement.daemon_claim_path())?;
+            return Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)));
+        }
+
+        let timeout = self.session.acquire_timeout();
+        if !wait_until_claim_released(placement.daemon_claim_lock_path(), timeout).await? {
+            let target = SignalTarget::validate(&placement, &claim)?;
+            let _ = target.send(Signal::KILL)?;
+            if !wait_until_claim_released(placement.daemon_claim_lock_path(), timeout).await? {
+                return Err(Error::ForceShutdownTimeout { pid: claim.pid() });
+            }
+        }
+
+        remove_stale_claim(placement.daemon_claim_path())?;
+
+        Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
     }
 
-    #[must_use]
-    pub fn with_session_timeout(self, acquire_timeout: Duration) -> Self {
-        self.with_session(SessionConfig::new(acquire_timeout))
+    #[cfg(unix)]
+    async fn shutdown_without_claim(
+        &self,
+        placement: PlacementSpec,
+        summary: PlacementSummary,
+    ) -> Result<ShutdownResult> {
+        match RuntimeEndpointConnector::new(placement.endpoint())
+            .try_connect()
+            .await
+        {
+            RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
+                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
+            }
+            RuntimeEndpointConnectionStatus::Connected
+            | RuntimeEndpointConnectionStatus::Unavailable => Err(Error::ForceShutdownRefused {
+                reason: format!(
+                    "daemon claim is missing at {}; cannot prove endpoint owner",
+                    placement.daemon_claim_path().path().display()
+                ),
+            }),
+            #[cfg(not(unix))]
+            RuntimeEndpointConnectionStatus::UnsupportedTransport => {
+                Err(Error::UnsupportedTransport {
+                    context: "daemon control transport",
+                })
+            }
+        }
     }
 
-    #[must_use]
-    pub fn with_daemon_session_lease_duration(mut self, lease_duration: Duration) -> Self {
-        self.launch = self.launch.with_session_lease_duration(lease_duration);
-        self
+    #[cfg(unix)]
+    async fn shutdown_with_stale_claim(
+        &self,
+        placement: PlacementSpec,
+        summary: PlacementSummary,
+        reason: &'static str,
+    ) -> Result<ShutdownResult> {
+        match RuntimeEndpointConnector::new(placement.endpoint())
+            .try_connect()
+            .await
+        {
+            RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
+                remove_stale_claim(placement.daemon_claim_path())?;
+                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
+            }
+            RuntimeEndpointConnectionStatus::Connected
+            | RuntimeEndpointConnectionStatus::Unavailable => Err(Error::ForceShutdownRefused {
+                reason: format!(
+                    "{reason}; refusing to use stale daemon claim while endpoint {} is not stopped",
+                    placement.endpoint().path().display()
+                ),
+            }),
+            #[cfg(not(unix))]
+            RuntimeEndpointConnectionStatus::UnsupportedTransport => {
+                Err(Error::UnsupportedTransport {
+                    context: "daemon control transport",
+                })
+            }
+        }
     }
 
-    #[must_use]
-    pub fn with_daemon_session_idle_shutdown_grace(
-        mut self,
-        idle_shutdown_grace: Duration,
-    ) -> Self {
-        self.launch = self
-            .launch
-            .with_session_idle_shutdown_grace(idle_shutdown_grace);
-        self
-    }
+    async fn resolve_context(&self) -> Result<DaemonControlContext> {
+        let placement = self.placement().clone();
+        let endpoint_connection = RuntimeEndpointConnector::new(placement.endpoint())
+            .try_connect()
+            .await;
 
-    #[must_use]
-    pub fn with_requirements(mut self, requirements: SessionRequirements) -> Self {
-        self.requirements = requirements;
-        self
+        Ok(DaemonControlContext {
+            placement,
+            endpoint_connection,
+        })
     }
+}
 
-    pub fn database(&self) -> &RuntimeDatabase {
-        &self.database
-    }
-
-    pub fn client(&self) -> &ApiClientConfig {
-        &self.client
-    }
-
-    pub fn session(&self) -> &SessionConfig {
-        &self.session
-    }
-
-    pub fn launch(&self) -> &LaunchConfig {
-        &self.launch
-    }
-
-    pub fn requirements(&self) -> &SessionRequirements {
-        &self.requirements
+#[cfg(unix)]
+fn acquire_startup_lock(placement: &PlacementSpec) -> Result<StartupLock> {
+    match StartupLockAcquirer::new(placement.startup_lock_path()).try_acquire()? {
+        StartupLockAcquisition::Acquired(lock) => Ok(lock),
+        StartupLockAcquisition::AlreadyHeld => Err(Error::ForceShutdownRefused {
+            reason: format!(
+                "startup lock is already held at {}",
+                placement.startup_lock_path().path().display()
+            ),
+        }),
+        #[cfg(not(unix))]
+        StartupLockAcquisition::UnsupportedTransport => Err(Error::UnsupportedTransport {
+            context: "daemon startup lock",
+        }),
     }
 }
 

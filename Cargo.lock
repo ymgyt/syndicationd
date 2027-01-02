@@ -6472,6 +6472,7 @@ dependencies = [
 name = "synd-daemon"
 version = "0.4.0"
 dependencies = [
+ "bon",
  "rustix 1.1.7",
  "serde",
  "serde_json",

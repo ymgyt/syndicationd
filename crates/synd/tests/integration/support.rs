@@ -49,7 +49,11 @@ impl TestCase {
             Executable::path(root.join("unused")),
             LaunchLog::file(root.join("daemon.log")),
         );
-        let daemon = daemon::Client::try_new(daemon::client::Config::new(db.clone(), &run, launch))
+        let daemon = daemon::Client::builder()
+            .database(&db)
+            .runtime_root(&run)
+            .launch(launch)
+            .build()
             .expect("configure daemon client");
         let (listener, router, urls) = self.bind_feeds().await;
         let server = Server::new(server::Config::new(db, run));
