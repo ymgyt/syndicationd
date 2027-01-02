@@ -12,6 +12,8 @@ use crate::{
     ui::{self, Context},
 };
 
+pub(super) type RatatuiTable<'a> = ratatui::widgets::Table<'a>;
+
 pub(super) const RELATIVE_TIME_WIDTH: Constraint = Constraint::Length(8);
 pub(super) const DATE_WIDTH: Constraint = Constraint::Length(5);
 
@@ -131,7 +133,7 @@ impl<'a> TableBuilder<Row<'a>, Vec<Row<'a>>, Vec<Constraint>, usize> {
             ..Style::new()
         };
 
-        let table = ratatui::widgets::Table::new(rows, widths)
+        let table = RatatuiTable::new(rows, widths)
             .header(header.style(cx.theme.entries.header))
             .column_spacing(2)
             .row_highlight_style(row_highlight)
@@ -145,7 +147,7 @@ impl<'a> TableBuilder<Row<'a>, Vec<Row<'a>>, Vec<Constraint>, usize> {
 }
 
 pub(crate) struct Table<'a> {
-    table: ratatui::widgets::Table<'a>,
+    table: RatatuiTable<'a>,
     state: TableState,
 }
 

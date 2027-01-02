@@ -13,7 +13,7 @@ use ratatui::{
     prelude::{Buffer, Constraint, Layout, Rect},
     style::{Modifier, Style, Stylize},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Cell, Padding, Row, Table as RatatuiTable, Widget},
+    widgets::{Block, BorderType, Borders, Cell, Padding, Row, Widget},
 };
 use stdx::time::Time;
 
@@ -27,7 +27,7 @@ use crate::{
             collections::FilterableVec,
             filter::FeedFilterer,
             scrollbar::Scrollbar,
-            table::{self, Table},
+            table::{self, RatatuiTable, Table},
         },
     },
 };
