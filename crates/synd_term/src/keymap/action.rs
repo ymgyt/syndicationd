@@ -1,5 +1,5 @@
 use crate::application::{ComponentId, component::Ui};
-use domain::legacy::Category;
+use domain::legacy;
 use tuiframework::KeyAction;
 
 use crate::command::{Command, FilterCommand, FilterTarget, PromptAction};
@@ -42,7 +42,7 @@ impl From<CommandId> for KeymapAction {
 pub(crate) enum FilterAction {
     ToggleCategory {
         target: FilterTarget,
-        category: Category<'static>,
+        category: legacy::Category<'static>,
     },
     ActivateAllCategories {
         target: FilterTarget,

@@ -6,7 +6,7 @@ use client::{
 };
 use domain::feed::FeedType;
 use domain::labels::Labels;
-use domain::legacy::{Category, LabelsExt, Requirement};
+use domain::legacy::{self, LabelsExt, Requirement};
 use indexmap::IndexMap;
 use itertools::Itertools;
 use ratatui::{
@@ -80,7 +80,7 @@ impl Subscription {
             .unwrap_or(ui::DEFAULT_REQUIREMENT)
     }
 
-    pub(super) fn category(&self) -> Category<'static> {
+    pub(super) fn category(&self) -> legacy::Category<'static> {
         self.labels()
             .category()
             .unwrap_or_else(|| ui::default_category().clone())

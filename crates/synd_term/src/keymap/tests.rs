@@ -10,7 +10,7 @@ fn stack<const N: usize>(layers: [Layer; N]) -> LayerStack {
 }
 
 use crate::command::FilterTarget;
-use domain::legacy::Category;
+use domain::legacy;
 
 use super::{default::default_keymap_config, *};
 
@@ -232,7 +232,7 @@ fn search_prompt_layer_turns_text_input_into_actions() {
 
 #[test]
 fn dynamic_category_filter_layer_resolves_runtime_category_actions() {
-    let rust = Category::new("rust").unwrap();
+    let rust = legacy::Category::new("rust").unwrap();
     let mut category = LayerKeymap::default();
     category
         .bind(tuiframework::keymap::Binding {

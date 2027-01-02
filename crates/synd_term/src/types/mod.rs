@@ -3,7 +3,7 @@ use std::time::Duration;
 use client::{Entry, Excerpt, FeedUrl, payload};
 use domain::feed::FeedType;
 use domain::labels::Labels;
-use domain::legacy::{Category, LabelsExt, Requirement};
+use domain::legacy::{self, LabelsExt, Requirement};
 use domain::subscription::{CrawlPolicy, PollingPolicy};
 use html::DefaultExcerptGenerator;
 use schemars::JsonSchema;
@@ -76,7 +76,7 @@ impl Feed {
         self.labels.requirement().unwrap_or(ui::DEFAULT_REQUIREMENT)
     }
 
-    pub fn category(&self) -> Category<'static> {
+    pub fn category(&self) -> legacy::Category<'static> {
         self.labels
             .category()
             .unwrap_or_else(|| ui::default_category().clone())
@@ -132,7 +132,7 @@ struct ImportedFeed {
     title: Option<String>,
     url: FeedUrl,
     labels: Option<Labels>,
-    category: Option<Category<'static>>,
+    category: Option<legacy::Category<'static>>,
     requirement: Option<Requirement>,
     crawl_policy: Option<ExportedCrawlPolicy>,
 }
@@ -261,7 +261,7 @@ impl TryFrom<ExportedFeed> for client::payload::SubscribeInput {
 
 pub trait EntryExt {
     fn requirement(&self) -> Requirement;
-    fn category(&self) -> Category<'static>;
+    fn category(&self) -> legacy::Category<'static>;
 }
 
 impl<B> EntryExt for payload::EntryPayload<B> {
@@ -272,7 +272,7 @@ impl<B> EntryExt for payload::EntryPayload<B> {
             .unwrap_or(ui::DEFAULT_REQUIREMENT)
     }
 
-    fn category(&self) -> Category<'static> {
+    fn category(&self) -> legacy::Category<'static> {
         self.subscription
             .as_ref()
             .and_then(|subscription| subscription.attrs.labels.category())

@@ -6,7 +6,7 @@ use std::{
 use crate::ui::widgets::{filter::FilterCriteria, tabs::Tab};
 use client::{Excerpt, FeedUrl, payload};
 use domain::labels::Labels;
-use domain::legacy::{Category, Requirement};
+use domain::legacy::{self, Requirement};
 use html::Article;
 use url::Url;
 
@@ -109,10 +109,10 @@ pub(crate) enum Event {
         criteria: FilterCriteria,
     },
     GhFilterChanged(FilterCriteria),
-    FeedCategoriesChanged(Vec<Category<'static>>),
+    FeedCategoriesChanged(Vec<legacy::Category<'static>>),
     GhCategoriesChanged {
         populate: Populate,
-        categories: Vec<Category<'static>>,
+        categories: Vec<legacy::Category<'static>>,
     },
     ApiAccessReady,
     RequestEmitted {

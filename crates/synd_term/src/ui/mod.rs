@@ -1,7 +1,7 @@
 use std::{str::FromStr, sync::OnceLock};
 use tuiframework::TerminalFocus;
 
-use domain::legacy::{Category, Requirement};
+use domain::legacy::{self, Requirement};
 use ratatui::style::{Color, Modifier, Style};
 use stdx::time::Time;
 
@@ -21,10 +21,10 @@ pub const UNKNOWN_SYMBOL: &str = "-";
 pub const TABLE_HIGHLIGHT_SYMBOL: &str = " ";
 pub const DEFAULT_REQUIREMENT: Requirement = Requirement::Should;
 
-pub fn default_category() -> &'static Category<'static> {
-    static DEFAULT_CATEGORY: OnceLock<Category<'static>> = OnceLock::new();
+pub fn default_category() -> &'static legacy::Category<'static> {
+    static DEFAULT_CATEGORY: OnceLock<legacy::Category<'static>> = OnceLock::new();
 
-    DEFAULT_CATEGORY.get_or_init(|| Category::new("default").unwrap())
+    DEFAULT_CATEGORY.get_or_init(|| legacy::Category::new("default").unwrap())
 }
 
 pub fn default_icon() -> &'static Icon {

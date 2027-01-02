@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use client::{Excerpt, payload::EntryPayload};
-use domain::legacy::Category;
+use domain::legacy;
 
 use crate::{
     application::Populate,
@@ -47,8 +47,8 @@ pub(super) struct CategoryState {
 #[derive(Debug)]
 pub(super) struct CategoriesState {
     // TODO: make private
-    pub(super) categories: Vec<Category<'static>>,
-    pub(super) state: HashMap<Category<'static>, CategoryState>,
+    pub(super) categories: Vec<legacy::Category<'static>>,
+    pub(super) state: HashMap<legacy::Category<'static>, CategoryState>,
 }
 
 impl CategoriesState {
@@ -63,7 +63,7 @@ impl CategoriesState {
         &mut self,
         config: &Categories,
         populate: Populate,
-        categories: impl IntoIterator<Item = Category<'static>>,
+        categories: impl IntoIterator<Item = legacy::Category<'static>>,
     ) {
         let new = categories.into_iter().collect::<HashSet<_>>();
         let mut prev = self.categories.drain(..).collect::<HashSet<_>>();
@@ -122,17 +122,17 @@ impl CategoriesState {
 
 #[derive(Default, Clone, Debug)]
 pub(crate) struct CategoryFilterer {
-    state: HashMap<Category<'static>, FilterCategoryState>,
+    state: HashMap<legacy::Category<'static>, FilterCategoryState>,
 }
 
 impl Composable for CategoryFilterer {}
 
 impl CategoryFilterer {
-    pub(crate) fn new(state: HashMap<Category<'static>, FilterCategoryState>) -> Self {
+    pub(crate) fn new(state: HashMap<legacy::Category<'static>, FilterCategoryState>) -> Self {
         Self { state }
     }
 
-    fn filter_by_category(&self, category: &Category<'_>) -> FilterResult {
+    fn filter_by_category(&self, category: &legacy::Category<'_>) -> FilterResult {
         match self.state.get(category) {
             Some(FilterCategoryState::Inactive) => FilterResult::Discard,
             _ => FilterResult::Use,
@@ -174,14 +174,18 @@ mod tests {
     fn inserting_a_category_releases_labels_that_move_past_z() {
         let config = Categories::default_toml();
         let mut categories = CategoriesState::new();
-        let initial = (0..26).map(|n| Category::new(format!("topic{n:02}")).unwrap());
+        let initial = (0..26).map(|n| legacy::Category::new(format!("topic{n:02}")).unwrap());
         categories.update(&config, Populate::Replace, initial);
-        let last = Category::new("topic25").unwrap();
+        let last = legacy::Category::new("topic25").unwrap();
         assert_eq!(categories.state[&last].label, 'z');
-        categories.update(&config, Populate::Append, [Category::new("first").unwrap()]);
+        categories.update(
+            &config,
+            Populate::Append,
+            [legacy::Category::new("first").unwrap()],
+        );
         assert_eq!(categories.state[&last].label, ' ');
         assert_eq!(
-            categories.state[&Category::new("topic24").unwrap()].label,
+            categories.state[&legacy::Category::new("topic24").unwrap()].label,
             'z'
         );
     }

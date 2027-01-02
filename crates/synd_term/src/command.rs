@@ -1,5 +1,5 @@
 use client::{FeedUrl, payload};
-use domain::legacy::Category;
+use domain::legacy;
 use std::fmt::Display;
 
 use crate::{
@@ -139,7 +139,7 @@ pub(crate) enum FilterCommand {
     DeactivateFiltering,
     ToggleFilterCategory {
         target: FilterTarget,
-        category: Category<'static>,
+        category: legacy::Category<'static>,
     },
     ActivateAllFilterCategories {
         target: FilterTarget,

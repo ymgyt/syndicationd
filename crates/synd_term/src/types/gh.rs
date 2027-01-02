@@ -1,6 +1,6 @@
 use std::{fmt::Display, ops::Deref, str::FromStr};
 
-use domain::legacy::Category;
+use domain::legacy;
 use octocrab::models::{self, activity::Subject};
 use ratatui::{
     style::{Color, Stylize},
@@ -142,7 +142,7 @@ pub(crate) struct Notification {
     pub(crate) last_read_at: Option<Time>,
     pub(crate) repository: Repository,
     pub(crate) subject_context: Option<SubjectContext>,
-    categories: Vec<Category<'static>>,
+    categories: Vec<legacy::Category<'static>>,
     subject_type: Option<SubjectType>,
     subject: Subject,
 }
@@ -435,7 +435,7 @@ impl Notification {
         url
     }
 
-    pub(crate) fn categories(&self) -> impl Iterator<Item = &Category<'static>> {
+    pub(crate) fn categories(&self) -> impl Iterator<Item = &legacy::Category<'static>> {
         self.categories.iter()
     }
 

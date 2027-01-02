@@ -3,7 +3,7 @@ use std::time::Duration;
 use crate::{config::Categories, ui::widgets::prompt::Prompt};
 use client::{FeedUrl, payload::SubscribeInput};
 use domain::labels::Labels;
-use domain::legacy::Category;
+use domain::legacy;
 use domain::subscription::{CrawlPolicy, PollingPolicy};
 use serde_json::Value;
 
@@ -90,12 +90,12 @@ impl LabelRow {
             if raw.trim().is_empty() {
                 return Ok(None);
             }
-            let category = Category::new(raw.to_owned()).map_err(|_| {
+            let category = legacy::Category::new(raw.to_owned()).map_err(|_| {
                 (
                     Field::Value(index),
                     format!(
                         "Use at most {} bytes for a category name.",
-                        Category::MAX_LEN
+                        legacy::Category::MAX_LEN
                     ),
                 )
             })?;

@@ -6,7 +6,7 @@ use client::{
     payload::{SubscribeInput, SubscribeOutcome, UnsubscribeDisposition},
 };
 use domain::labels::Labels;
-use domain::legacy::{Category, LabelsExt, Requirement};
+use domain::legacy::{self, LabelsExt, Requirement};
 
 use crate::{config::ConfigResolver, runtime::FeedRuntime};
 
@@ -76,7 +76,7 @@ impl SubscribeCommand {
         let url = FeedUrl::parse(&url)?;
         let mut labels = Labels::default();
         if let Some(category) = category {
-            labels.set_category(Category::new(category)?);
+            labels.set_category(legacy::Category::new(category)?);
         }
         if let Some(requirement) = requirement {
             labels.set_requirement(

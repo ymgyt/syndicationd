@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::Path};
 
 use anyhow::Context;
-use domain::legacy::Category;
+use domain::legacy;
 use ratatui::style::Color;
 use serde::{Deserialize, Serialize};
 
@@ -29,15 +29,15 @@ impl Categories {
         Ok(c)
     }
 
-    pub fn icon(&self, category: &Category<'_>) -> Option<&Icon> {
+    pub fn icon(&self, category: &legacy::Category<'_>) -> Option<&Icon> {
         self.categories
             .get(category.as_str())
             .map(|entry| &entry.icon)
     }
 
-    pub fn normalize(&self, category: Category<'static>) -> Category<'static> {
+    pub fn normalize(&self, category: legacy::Category<'static>) -> legacy::Category<'static> {
         match self.aliases.get(category.as_str()) {
-            Some(normalized) => Category::new(normalized.to_owned()).unwrap_or(category),
+            Some(normalized) => legacy::Category::new(normalized.to_owned()).unwrap_or(category),
             None => category,
         }
     }
@@ -56,14 +56,14 @@ impl Categories {
         self.aliases = new_map;
     }
 
-    pub(crate) fn lookup(&self, category: &str) -> Option<Category<'static>> {
+    pub(crate) fn lookup(&self, category: &str) -> Option<legacy::Category<'static>> {
         let normalized = match self.aliases.get(category) {
             Some(normalized) => normalized,
             None => category,
         };
 
         if self.categories.contains_key(normalized) {
-            Category::new(normalized.to_owned()).ok()
+            legacy::Category::new(normalized.to_owned()).ok()
         } else {
             None
         }
@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn should_parse_default_toml() {
         let c = Categories::default_toml();
-        let icon = c.icon(&Category::new("rust").unwrap()).unwrap();
+        let icon = c.icon(&legacy::Category::new("rust").unwrap()).unwrap();
 
         assert_eq!(icon.symbol(), "");
         assert_eq!(icon.color(), Some(Color::Rgb(247, 76, 0)));

@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use domain::legacy::{Category, Requirement};
+use domain::legacy::{self, Requirement};
 use itertools::Itertools;
 use ratatui::{
     buffer::Buffer,
@@ -253,7 +253,7 @@ impl FilterWidget {
     #[must_use]
     pub fn toggle_category_state(
         &mut self,
-        category: &Category<'static>,
+        category: &legacy::Category<'static>,
         target: FilterTarget,
     ) -> bool {
         let Some(category) = self.categories_state_mut(target).state.get_mut(category) else {
@@ -301,7 +301,7 @@ impl FilterWidget {
         &mut self,
         target: FilterTarget,
         populate: Populate,
-        categories: &[Category<'static>],
+        categories: &[legacy::Category<'static>],
     ) {
         let state = match target {
             FilterTarget::Feeds => &mut self.feed.categories_state,
