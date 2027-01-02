@@ -1,3 +1,4 @@
+use bon::Builder;
 use domain::{
     Entry, Feed,
     feed::FeedUrl,
@@ -15,12 +16,13 @@ use stdx::time::Time;
 use super::{Connection, Pagination};
 
 /// Page through established subscriptions in the requested order.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Builder, Serialize)]
 pub struct ListSubscriptionsInput {
-    pub condition: Option<SubscriptionsCondition>,
-    pub sort: Sort<SubscriptionSortKey>,
+    condition: Option<SubscriptionsCondition>,
+    sort: Sort<SubscriptionSortKey>,
+    #[builder(default)]
     #[serde(flatten)]
-    pub pagination: Pagination,
+    pagination: Pagination,
 }
 
 pub type ListSubscriptionsOutput = Connection<SubscriptionPayload>;

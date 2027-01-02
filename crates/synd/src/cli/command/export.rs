@@ -49,18 +49,17 @@ impl Export {
         let mut feeds = Vec::new();
         let mut after = None;
         loop {
-            let page = client
-                .list_subscriptions(ListSubscriptionsInput {
-                    sort: Sort {
-                        key: SubscriptionSortKey::SubscribedAt,
-                        direction: SortDirection::Asc,
-                    },
-                    pagination: Pagination {
-                        after,
-                        first: Some(50),
-                    },
+            let request = ListSubscriptionsInput::builder()
+                .sort(Sort {
+                    key: SubscriptionSortKey::SubscribedAt,
+                    direction: SortDirection::Asc,
                 })
-                .await?;
+                .pagination(Pagination {
+                    after,
+                    first: Some(50),
+                })
+                .build();
+            let page = client.list_subscriptions(request).await?;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));
             match page.page_info.next_cursor() {
                 None => break,

@@ -19,13 +19,13 @@ impl McpServer {
         &self,
         Parameters(pagination): Parameters<Pagination>,
     ) -> Result<Json<ListSubscriptionsOutput>, ToolError> {
-        let request = ListSubscriptionsInput {
-            sort: Sort {
+        let request = ListSubscriptionsInput::builder()
+            .sort(Sort {
                 key: SubscriptionSortKey::SubscribedAt,
                 direction: SortDirection::Desc,
-            },
-            pagination,
-        };
+            })
+            .pagination(pagination)
+            .build();
         let subscriptions = self
             .session
             .client()
