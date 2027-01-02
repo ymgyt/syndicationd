@@ -1,22 +1,26 @@
 subscription FeedEvents {
   feed_events(include_ready: true) {
     __typename
-    ... on TimelineEntryChanged {
-      changed_at
-      affected_timeline_ids
-    }
-    ... on Subscribed {
-      subscription_id
-      feed_id
-      request_id
-      subscribed_at
-    }
-    ... on Unsubscribed {
-      subscription_id
-      feed_id
-    }
-    ... on CrawlJobQueued {
-      feed_url
+    ... on Event {
+      occurred_at
+      kind {
+        type: __typename
+        ... on TimelineEntryChanged {
+          affected_timeline_ids
+        }
+        ... on Subscribed {
+          subscription_id
+          feed_id
+          request_id
+        }
+        ... on Unsubscribed {
+          subscription_id
+          feed_id
+        }
+        ... on CrawlJobQueued {
+          feed_url
+        }
+      }
     }
   }
 }

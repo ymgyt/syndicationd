@@ -1,3 +1,4 @@
+use domain::event::Event;
 use reqwest::header::{self, HeaderValue};
 use tokio::net::TcpStream;
 #[cfg(unix)]
@@ -11,8 +12,8 @@ use tokio_tungstenite::{
 use url::Url;
 
 use super::protocol::FeedEventConnection;
+use crate::SyndApiError;
 use crate::client::{Client, FeedEventTransport};
-use crate::{Event, SyndApiError};
 
 const FEED_EVENTS_PATH: &str = "/graphql/ws";
 
@@ -28,6 +29,7 @@ enum FeedEventWatchConnection {
 }
 
 impl FeedEventWatch {
+    /// Receives the next domain event on this watch.
     pub async fn next_event(&mut self) -> Result<Event, SyndApiError> {
         match &mut self.connection {
             FeedEventWatchConnection::Tcp(connection) => connection.next_event().await,
@@ -38,6 +40,7 @@ impl FeedEventWatch {
 }
 
 impl Client {
+    /// Returns once the registry has registered the receiver, so callers can fetch missed changes.
     pub async fn watch_feed_events(&self) -> Result<FeedEventWatch, SyndApiError> {
         let request = self.feed_event_request()?;
         match &self.feed_event_transport {

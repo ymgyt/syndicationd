@@ -1,13 +1,10 @@
-use domain::event::{CrawlJobQueued, Subscribed, TimelineEntryChanged, Unsubscribed};
+use domain::event::Event;
 use serde::Deserialize;
 
-/// Notifications received on the GraphQL feed event stream.
-#[derive(Debug, Clone, Deserialize)]
+/// Messages received on the GraphQL event stream.
+#[derive(Deserialize)]
 #[serde(tag = "__typename")]
-pub enum Event {
+pub(crate) enum Message {
     EventsReady,
-    TimelineEntryChanged(TimelineEntryChanged),
-    Subscribed(Subscribed),
-    Unsubscribed(Unsubscribed),
-    CrawlJobQueued(CrawlJobQueued),
+    Event(Event),
 }

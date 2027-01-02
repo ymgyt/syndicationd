@@ -1,9 +1,10 @@
+use domain::event::Event;
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_tungstenite::{WebSocketStream, tungstenite::Message};
 
-use crate::{Event, SyndApiError};
+use crate::{SyndApiError, payload::event};
 
 const FEED_EVENTS_OPERATION_ID: &str = "feed_events";
 const FEED_EVENTS_SUBSCRIPTION: &str = include_str!("feed_events.gql");
@@ -105,13 +106,28 @@ where
             })
             .await?;
 
-        Ok(Self {
+        let mut connection = Self {
             socket,
             operation_id: FEED_EVENTS_OPERATION_ID,
-        })
+        };
+        match connection.next_message().await? {
+            event::Message::EventsReady => Ok(connection),
+            event::Message::Event(_) => Err(SyndApiError::SubscriptionProtocol {
+                message: "received an event before EventsReady".to_owned(),
+            }),
+        }
     }
 
     pub(super) async fn next_event(&mut self) -> Result<Event, SyndApiError> {
+        match self.next_message().await? {
+            event::Message::Event(event) => Ok(event),
+            event::Message::EventsReady => Err(SyndApiError::SubscriptionProtocol {
+                message: "received EventsReady twice".to_owned(),
+            }),
+        }
+    }
+
+    async fn next_message(&mut self) -> Result<event::Message, SyndApiError> {
         loop {
             match self.socket.receive().await? {
                 GraphqlWsMessage::Next {
@@ -227,7 +243,7 @@ struct FeedEventPayload {
     data: Option<FeedEventData>,
 }
 
-impl TryFrom<FeedEventPayload> for Event {
+impl TryFrom<FeedEventPayload> for event::Message {
     type Error = SyndApiError;
 
     fn try_from(payload: FeedEventPayload) -> Result<Self, Self::Error> {
@@ -247,5 +263,5 @@ impl TryFrom<FeedEventPayload> for Event {
 
 #[derive(Deserialize)]
 struct FeedEventData {
-    feed_events: Option<Event>,
+    feed_events: Option<event::Message>,
 }
