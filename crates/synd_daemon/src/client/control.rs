@@ -6,12 +6,12 @@ use rustix::process::Signal;
 use tokio::time::sleep;
 
 #[cfg(unix)]
-use crate::daemon::{
+use crate::claim::{
     DaemonClaim, DaemonClaimLockAcquirer, SignalTarget, remove_stale_claim,
     wait_until_claim_released,
 };
 use crate::{
-    DaemonState, DaemonStatus, Error, PlacementSummary, Result, Runtime, ShutdownResult,
+    Client, Error, PlacementSummary, Result, ShutdownResult, State, Status,
     connection::{RuntimeEndpointConnectionStatus, RuntimeEndpointConnector},
     placement::PlacementSpec,
     startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
@@ -19,40 +19,25 @@ use crate::{
 
 const SHUTDOWN_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 
-#[derive(Debug, Clone, Copy)]
-pub struct Control<'a> {
-    runtime: &'a Runtime,
-}
-
-impl<'a> Control<'a> {
-    pub(crate) fn new(runtime: &'a Runtime) -> Self {
-        Self { runtime }
-    }
-
-    pub fn runtime(&self) -> &Runtime {
-        self.runtime
-    }
-
-    pub async fn inspect(&self) -> Result<DaemonStatus> {
+impl Client {
+    /// Reports daemon status without starting it.
+    pub async fn inspect(&self) -> Result<Status> {
         let context = self.resolve_context().await?;
         let decision = DaemonStatusDecision::from(context);
 
         match decision {
             DaemonStatusDecision::RequestStatus { placement } => {
                 let summary = PlacementSummary::from_placement(&placement);
-                match DaemonControlClient::new(self.runtime, &placement)?
-                    .status()
-                    .await
-                {
-                    Ok(status) => Ok(DaemonStatus::running(summary, status.sessions().clone())),
+                match DaemonControlClient::new(self, &placement)?.status().await {
+                    Ok(status) => Ok(Status::running(summary, status.sessions().clone())),
                     Err(error) if daemon_status_endpoint_missing(&error) => {
-                        Ok(DaemonStatus::new(DaemonState::Running, summary))
+                        Ok(Status::new(State::Running, summary))
                     }
                     Err(error) => Err(error.into()),
                 }
             }
-            DaemonStatusDecision::AlreadyStopped { placement } => Ok(DaemonStatus::new(
-                DaemonState::NotRunning,
+            DaemonStatusDecision::AlreadyStopped { placement } => Ok(Status::new(
+                State::NotRunning,
                 PlacementSummary::from_placement(&placement),
             )),
             DaemonStatusDecision::FailUnavailableEndpoint { placement } => {
@@ -70,6 +55,7 @@ impl<'a> Control<'a> {
         }
     }
 
+    /// Requests shutdown and waits for the endpoint to stop accepting connections.
     pub async fn shutdown(&self) -> Result<ShutdownResult> {
         let context = self.resolve_context().await?;
         let decision = DaemonShutdownDecision::from(context);
@@ -77,24 +63,18 @@ impl<'a> Control<'a> {
         match decision {
             DaemonShutdownDecision::RequestShutdown { placement } => {
                 let summary = PlacementSummary::from_placement(&placement);
-                DaemonControlClient::new(self.runtime, &placement)?
+                DaemonControlClient::new(self, &placement)?
                     .shutdown()
                     .await?;
-                DaemonShutdownWaiter::new(
-                    placement,
-                    self.runtime.config().session().acquire_timeout(),
-                )
-                .wait()
-                .await?;
+                DaemonShutdownWaiter::new(placement, self.config().session().acquire_timeout())
+                    .wait()
+                    .await?;
 
-                Ok(ShutdownResult::new(DaemonStatus::new(
-                    DaemonState::NotRunning,
-                    summary,
-                )))
+                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
             }
             DaemonShutdownDecision::AlreadyStopped { placement } => {
-                Ok(ShutdownResult::new(DaemonStatus::new(
-                    DaemonState::NotRunning,
+                Ok(ShutdownResult::new(Status::new(
+                    State::NotRunning,
                     PlacementSummary::from_placement(&placement),
                 )))
             }
@@ -113,6 +93,7 @@ impl<'a> Control<'a> {
         }
     }
 
+    /// Stops the daemon by signal after verifying the process owns this instance.
     pub async fn force_shutdown(&self) -> Result<ShutdownResult> {
         #[cfg(unix)]
         {
@@ -129,7 +110,7 @@ impl<'a> Control<'a> {
 
     #[cfg(unix)]
     async fn force_shutdown_unix(&self) -> Result<ShutdownResult> {
-        let placement = self.runtime.placement().clone();
+        let placement = self.placement().clone();
         let summary = PlacementSummary::from_placement(&placement);
         let _startup_lock = acquire_startup_lock(&placement)?;
 
@@ -147,13 +128,10 @@ impl<'a> Control<'a> {
         let target = SignalTarget::validate(&placement, &claim)?;
         if !target.send(Signal::TERM)? {
             remove_stale_claim(placement.daemon_claim_path())?;
-            return Ok(ShutdownResult::new(DaemonStatus::new(
-                DaemonState::NotRunning,
-                summary,
-            )));
+            return Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)));
         }
 
-        let timeout = self.runtime.config().session().acquire_timeout();
+        let timeout = self.config().session().acquire_timeout();
         if !wait_until_claim_released(placement.daemon_claim_lock_path(), timeout).await? {
             let target = SignalTarget::validate(&placement, &claim)?;
             let _ = target.send(Signal::KILL)?;
@@ -164,10 +142,7 @@ impl<'a> Control<'a> {
 
         remove_stale_claim(placement.daemon_claim_path())?;
 
-        Ok(ShutdownResult::new(DaemonStatus::new(
-            DaemonState::NotRunning,
-            summary,
-        )))
+        Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
     }
 
     #[cfg(unix)]
@@ -181,10 +156,7 @@ impl<'a> Control<'a> {
             .await
         {
             RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
-                Ok(ShutdownResult::new(DaemonStatus::new(
-                    DaemonState::NotRunning,
-                    summary,
-                )))
+                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
             }
             RuntimeEndpointConnectionStatus::Connected
             | RuntimeEndpointConnectionStatus::Unavailable => Err(Error::ForceShutdownRefused {
@@ -215,10 +187,7 @@ impl<'a> Control<'a> {
         {
             RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
                 remove_stale_claim(placement.daemon_claim_path())?;
-                Ok(ShutdownResult::new(DaemonStatus::new(
-                    DaemonState::NotRunning,
-                    summary,
-                )))
+                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
             }
             RuntimeEndpointConnectionStatus::Connected
             | RuntimeEndpointConnectionStatus::Unavailable => Err(Error::ForceShutdownRefused {
@@ -237,7 +206,7 @@ impl<'a> Control<'a> {
     }
 
     async fn resolve_context(&self) -> Result<DaemonControlContext> {
-        let placement = self.runtime.placement().clone();
+        let placement = self.placement().clone();
         let endpoint_connection = RuntimeEndpointConnector::new(placement.endpoint())
             .try_connect()
             .await;
@@ -357,19 +326,19 @@ impl From<DaemonControlContext> for DaemonShutdownDecision {
     }
 }
 
-/// Sends daemon control requests over the resolved runtime endpoint.
+/// Sends daemon control requests over the resolved daemon endpoint.
 struct DaemonControlClient {
     client: client::Client,
 }
 
 impl DaemonControlClient {
     #[cfg(unix)]
-    fn new(runtime: &Runtime, placement: &PlacementSpec) -> Result<Self> {
+    fn new(daemon: &Client, placement: &PlacementSpec) -> Result<Self> {
         let client = client::Client::new_unix(
             placement.endpoint().path(),
             client::ClientOptions::new(
-                runtime.config().client().request_timeout(),
-                runtime.config().client().user_agent(),
+                daemon.config().client().request_timeout(),
+                daemon.config().client().user_agent(),
             ),
         )?;
 
@@ -377,8 +346,8 @@ impl DaemonControlClient {
     }
 
     #[cfg(not(unix))]
-    fn new(runtime: &Runtime, placement: &PlacementSpec) -> Result<Self> {
-        let _ = (runtime, placement);
+    fn new(daemon: &Client, placement: &PlacementSpec) -> Result<Self> {
+        let _ = (daemon, placement);
 
         Err(Error::UnsupportedTransport {
             context: "daemon control transport",

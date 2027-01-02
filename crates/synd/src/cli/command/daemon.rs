@@ -2,8 +2,7 @@ use std::{io, path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
 use daemon::{
-    Daemon, DaemonConfig, DaemonIdleShutdownStatus, DaemonSessionStatus, DaemonState, DaemonStatus,
-    RuntimeDatabase,
+    DaemonIdleShutdownStatus, DaemonSessionStatus, RuntimeDatabase, Server, State, Status, server,
 };
 use serde::Serialize;
 use stdx::time::humantime::{HumanDuration, parse_duration};
@@ -61,13 +60,13 @@ impl DaemonServeCommand {
         let grace = self
             .session_idle_shutdown_grace
             .unwrap_or_else(|| config.daemon_session_idle_shutdown_grace());
-        let daemon_config = DaemonConfig::new(
+        let daemon_config = server::Config::new(
             RuntimeDatabase::sqlite(sqlite_db),
             config.daemon_runtime_root(),
         )
         .with_session_lease_duration(lease)
         .with_session_idle_shutdown_grace(grace);
-        Daemon::new(daemon_config).serve().await?;
+        Server::new(daemon_config).serve().await?;
         Ok(())
     }
 }
@@ -107,10 +106,10 @@ impl DaemonShutdownCommand {
     }
 }
 
-fn daemon_state_label(state: DaemonState) -> &'static str {
+fn daemon_state_label(state: State) -> &'static str {
     match state {
-        DaemonState::Running => "running",
-        DaemonState::NotRunning => "not-running",
+        State::Running => "running",
+        State::NotRunning => "not-running",
     }
 }
 
@@ -168,8 +167,8 @@ impl DaemonStatusOutput {
     }
 }
 
-impl From<&DaemonStatus> for DaemonStatusOutput {
-    fn from(status: &DaemonStatus) -> Self {
+impl From<&Status> for DaemonStatusOutput {
+    fn from(status: &Status) -> Self {
         let placement = status.placement();
 
         Self {

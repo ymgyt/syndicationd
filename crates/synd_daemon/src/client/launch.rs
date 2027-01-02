@@ -17,18 +17,18 @@ use crate::{
 
 /// Configuration for starting a daemon process for a runtime instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DaemonLaunchConfig {
-    executable: DaemonExecutable,
-    log: DaemonLaunchLog,
+pub struct LaunchConfig {
+    executable: Executable,
+    log: LaunchLog,
     session: DaemonSessionConfig,
 }
 
-impl DaemonLaunchConfig {
+impl LaunchConfig {
     pub fn current(log: impl Into<PathBuf>) -> Self {
-        Self::new(DaemonExecutable::current(), DaemonLaunchLog::file(log))
+        Self::new(Executable::current(), LaunchLog::file(log))
     }
 
-    pub fn new(executable: DaemonExecutable, log: DaemonLaunchLog) -> Self {
+    pub fn new(executable: Executable, log: LaunchLog) -> Self {
         Self {
             executable,
             log,
@@ -36,11 +36,11 @@ impl DaemonLaunchConfig {
         }
     }
 
-    pub fn executable(&self) -> &DaemonExecutable {
+    pub fn executable(&self) -> &Executable {
         &self.executable
     }
 
-    pub fn log(&self) -> &DaemonLaunchLog {
+    pub fn log(&self) -> &LaunchLog {
         &self.log
     }
 
@@ -69,11 +69,11 @@ impl DaemonLaunchConfig {
 
 /// Executable used to start a daemon process.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DaemonExecutable {
+pub struct Executable {
     kind: DaemonExecutableKind,
 }
 
-impl DaemonExecutable {
+impl Executable {
     pub fn current() -> Self {
         Self {
             kind: DaemonExecutableKind::Current,
@@ -102,11 +102,11 @@ enum DaemonExecutableKind {
 
 /// File target for daemon stdout and stderr.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DaemonLaunchLog {
+pub struct LaunchLog {
     path: PathBuf,
 }
 
-impl DaemonLaunchLog {
+impl LaunchLog {
     pub fn file(path: impl Into<PathBuf>) -> Self {
         Self { path: path.into() }
     }
@@ -137,14 +137,14 @@ struct OpenedDaemonLaunchLog {
 
 /// Information about a daemon process launch attempt.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DaemonLaunchInfo {
+pub struct LaunchInfo {
     executable: PathBuf,
     arguments: Vec<OsString>,
     environment: Vec<(OsString, OsString)>,
     log: PathBuf,
 }
 
-impl DaemonLaunchInfo {
+impl LaunchInfo {
     fn new(
         executable: PathBuf,
         arguments: Vec<OsString>,
@@ -283,12 +283,12 @@ impl IntoIterator for DaemonSessionServeArguments {
 
 /// Starts a daemon process for a resolved runtime placement.
 pub(crate) struct DaemonLauncher<'a> {
-    config: &'a DaemonLaunchConfig,
+    config: &'a LaunchConfig,
     placement: PlacementSpec,
 }
 
 impl<'a> DaemonLauncher<'a> {
-    pub(crate) fn new(config: &'a DaemonLaunchConfig, placement: PlacementSpec) -> Self {
+    pub(crate) fn new(config: &'a LaunchConfig, placement: PlacementSpec) -> Self {
         Self { config, placement }
     }
 
@@ -300,7 +300,7 @@ impl<'a> DaemonLauncher<'a> {
         );
         let environment = DaemonLaunchEnvironment::from_placement(&self.placement);
         let log = self.config.log().open()?;
-        let launch = DaemonLaunchInfo::new(
+        let launch = LaunchInfo::new(
             command.executable.clone(),
             command.arguments.as_slice().to_vec(),
             environment.as_slice().to_vec(),
@@ -327,11 +327,11 @@ impl<'a> DaemonLauncher<'a> {
 /// Handle for a daemon process spawned by session acquisition.
 pub(crate) struct DaemonHandle {
     child: Child,
-    launch: DaemonLaunchInfo,
+    launch: LaunchInfo,
 }
 
 impl DaemonHandle {
-    pub(crate) fn launch(&self) -> &DaemonLaunchInfo {
+    pub(crate) fn launch(&self) -> &LaunchInfo {
         &self.launch
     }
 
@@ -357,9 +357,7 @@ mod tests {
 
     use api::session::{DaemonSessionConfig, DaemonSessionLeasePolicy};
 
-    use super::{
-        DaemonExecutable, DaemonLaunchEnvironment, DaemonLaunchLog, ResolvedDaemonLaunchCommand,
-    };
+    use super::{DaemonLaunchEnvironment, Executable, LaunchLog, ResolvedDaemonLaunchCommand};
 
     mod daemon_serve_command {
         use super::*;
@@ -367,7 +365,7 @@ mod tests {
         #[test]
         fn uses_database_path() {
             let command = ResolvedDaemonLaunchCommand::daemon_serve(
-                DaemonExecutable::path("/usr/bin/synd").resolve().unwrap(),
+                Executable::path("/usr/bin/synd").resolve().unwrap(),
                 Path::new("/tmp/synd.db"),
                 DaemonSessionConfig::default(),
             );
@@ -391,7 +389,7 @@ mod tests {
         #[test]
         fn includes_session_config() {
             let command = ResolvedDaemonLaunchCommand::daemon_serve(
-                DaemonExecutable::path("/usr/bin/synd").resolve().unwrap(),
+                Executable::path("/usr/bin/synd").resolve().unwrap(),
                 Path::new("/tmp/synd.db"),
                 DaemonSessionConfig::new(
                     DaemonSessionLeasePolicy::new(Duration::from_mins(1), Duration::from_secs(5)),
@@ -421,7 +419,7 @@ mod tests {
         #[test]
         fn creates_parent_dir() {
             let tmp = tempfile::tempdir().unwrap();
-            let log = DaemonLaunchLog::file(tmp.path().join("nested").join("daemon.log"));
+            let log = LaunchLog::file(tmp.path().join("nested").join("daemon.log"));
 
             let _opened = log.open().unwrap();
 

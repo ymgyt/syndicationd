@@ -1,3 +1,4 @@
+//! Serve the local API for one database.
 #[cfg(unix)]
 use std::{
     io::ErrorKind,
@@ -26,7 +27,7 @@ use tokio::net::UnixListener;
 use tracing::{debug, info, warn};
 
 #[cfg(unix)]
-use crate::daemon::DaemonClaimOwner;
+use crate::claim::DaemonClaimOwner;
 use crate::{
     Error, Result, RuntimeDatabase,
     api::ApiService,
@@ -36,17 +37,18 @@ use crate::{
 #[cfg(unix)]
 use crate::uds::UdsEndpoint;
 
+/// Runs the local API and manages daemon sessions.
 #[derive(Debug, Clone)]
-pub struct Daemon {
-    config: DaemonConfig,
+pub struct Server {
+    config: Config,
 }
 
-impl Daemon {
-    pub fn new(config: DaemonConfig) -> Self {
+impl Server {
+    pub fn new(config: Config) -> Self {
         Self { config }
     }
 
-    pub fn config(&self) -> &DaemonConfig {
+    pub fn config(&self) -> &Config {
         &self.config
     }
 
@@ -126,14 +128,15 @@ impl Daemon {
     }
 }
 
+/// Database, socket location and session policy for the server.
 #[derive(Debug, Clone)]
-pub struct DaemonConfig {
+pub struct Config {
     database: RuntimeDatabase,
     session: DaemonSessionConfig,
     root: PlacementRoot,
 }
 
-impl DaemonConfig {
+impl Config {
     pub fn new(database: RuntimeDatabase, runtime_root: impl Into<PathBuf>) -> Self {
         Self {
             database,
@@ -321,12 +324,12 @@ mod tests {
     use tokio::sync::mpsc;
 
     use crate::{
-        DaemonExecutable, DaemonLaunchConfig, DaemonLaunchLog, DaemonState, Runtime, RuntimeConfig,
-        RuntimeDatabase, SessionConfig, SessionRequirements, instance::RuntimeInstance,
-        placement::PlacementRoot, session::SessionRenewalObserver, uds::UdsEndpoint,
+        Client, Executable, LaunchConfig, LaunchLog, RuntimeDatabase, SessionConfig,
+        SessionRequirements, State, client, instance::RuntimeInstance, placement::PlacementRoot,
+        session::SessionRenewalObserver, uds::UdsEndpoint,
     };
 
-    use super::{Daemon, DaemonConfig, DaemonEndpointBinder};
+    use super::{Config, DaemonEndpointBinder, Server};
 
     #[cfg(unix)]
     const DAEMON_READY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -335,14 +338,14 @@ mod tests {
 
     #[cfg(unix)]
     #[derive(Debug, Default)]
-    struct StartedDaemonConfig {
+    struct StartedConfig {
         session_lease_policy: Option<DaemonSessionLeasePolicy>,
         renewal_observer: Option<SessionRenewalObserver>,
         session_requirements: Option<SessionRequirements>,
     }
 
     #[cfg(unix)]
-    impl StartedDaemonConfig {
+    impl StartedConfig {
         fn with_session_lease_policy(mut self, lease_policy: DaemonSessionLeasePolicy) -> Self {
             self.session_lease_policy = Some(lease_policy);
             self
@@ -408,10 +411,10 @@ mod tests {
     #[cfg(unix)]
     impl StartedDaemon {
         fn spawn(root: &Path) -> crate::Result<Self> {
-            Self::spawn_with_config(root, StartedDaemonConfig::default())
+            Self::spawn_with_config(root, StartedConfig::default())
         }
 
-        fn spawn_with_config(root: &Path, config: StartedDaemonConfig) -> crate::Result<Self> {
+        fn spawn_with_config(root: &Path, config: StartedConfig) -> crate::Result<Self> {
             let database = RuntimeDatabase::sqlite(root.join("synd.db"));
             let runtime_root = root.join("runtime");
             let placement = PlacementRoot::from(runtime_root.as_path()).resolve(&database)?;
@@ -422,30 +425,30 @@ mod tests {
                     None => session_config,
                 }
             };
-            let runtime_config = {
-                let runtime_config = RuntimeConfig::new(
+            let client_config = {
+                let client_config = client::Config::new(
                     database.clone(),
                     &runtime_root,
-                    DaemonLaunchConfig::new(
-                        DaemonExecutable::path("unused"),
-                        DaemonLaunchLog::file(root.join("daemon.log")),
+                    LaunchConfig::new(
+                        Executable::path("unused"),
+                        LaunchLog::file(root.join("daemon.log")),
                     ),
                 )
                 .with_api_timeout(Duration::from_secs(2), "synd-daemon-test")
                 .with_session(session_config);
                 match config.session_requirements {
-                    Some(requirements) => runtime_config.with_requirements(requirements),
-                    None => runtime_config,
+                    Some(requirements) => client_config.with_requirements(requirements),
+                    None => client_config,
                 }
             };
-            let runtime = Runtime::try_new(runtime_config)?;
-            let mut daemon_config = DaemonConfig::new(database, runtime_root);
+            let client = Client::try_new(client_config)?;
+            let mut daemon_config = Config::new(database, runtime_root);
             if let Some(lease_policy) = config.session_lease_policy {
                 daemon_config = daemon_config.with_session_lease_policy(lease_policy);
             }
-            let daemon = Daemon::new(daemon_config);
+            let daemon = Server::new(daemon_config);
             let probe =
-                DaemonLifecycleProbe::new(runtime, placement.endpoint().path().to_path_buf());
+                DaemonLifecycleProbe::new(client, placement.endpoint().path().to_path_buf());
             let daemon_task = tokio::spawn(daemon.serve());
 
             Ok(Self { probe, daemon_task })
@@ -474,22 +477,22 @@ mod tests {
 
     #[cfg(unix)]
     struct DaemonLifecycleProbe {
-        runtime: Runtime,
+        client: Client,
         endpoint: PathBuf,
     }
 
     #[cfg(unix)]
     impl DaemonLifecycleProbe {
-        fn new(runtime: Runtime, endpoint: PathBuf) -> Self {
-            Self { runtime, endpoint }
+        fn new(client: Client, endpoint: PathBuf) -> Self {
+            Self { client, endpoint }
         }
 
         async fn wait_until_running(&self) {
             let deadline = Instant::now() + DAEMON_READY_TIMEOUT;
 
             loop {
-                let last_probe_error = match self.runtime.daemon().inspect().await {
-                    Ok(status) if status.state() == DaemonState::Running => return,
+                let last_probe_error = match self.client.inspect().await {
+                    Ok(status) if status.state() == State::Running => return,
                     Ok(_) => None,
                     Err(error) => Some(format!("{error:?}")),
                 };
@@ -505,9 +508,9 @@ mod tests {
         }
 
         async fn shutdown(&self) {
-            let result = self.runtime.daemon().shutdown().await.unwrap();
+            let result = self.client.shutdown().await.unwrap();
 
-            assert_eq!(result.status().state(), DaemonState::NotRunning);
+            assert_eq!(result.status().state(), State::NotRunning);
             assert_eq!(
                 result.status().placement().endpoint(),
                 self.endpoint.as_path()
@@ -543,7 +546,7 @@ mod tests {
                 let mut daemon = StartedDaemon::spawn(tmp.path())?;
 
                 daemon.wait_until_running().await;
-                let session = daemon.probe.runtime.acquire_session().await?;
+                let session = daemon.probe.client.acquire_session().await?;
                 assert_eq!(
                     session.available_capabilities(),
                     &protocol::capability::local_api_capabilities()
@@ -564,13 +567,13 @@ mod tests {
                 let missing_capabilities = protocol::CapabilitySet::new(["test.missing"]);
                 let mut daemon = StartedDaemon::spawn_with_config(
                     tmp.path(),
-                    StartedDaemonConfig::default().with_session_requirements(
-                        SessionRequirements::new(missing_capabilities.clone()),
-                    ),
+                    StartedConfig::default().with_session_requirements(SessionRequirements::new(
+                        missing_capabilities.clone(),
+                    )),
                 )?;
 
                 daemon.wait_until_running().await;
-                let unexpected = match daemon.probe.runtime.acquire_session().await {
+                let unexpected = match daemon.probe.client.acquire_session().await {
                     Err(crate::Error::MissingSessionCapabilities {
                         missing_capabilities: actual,
                         ..
@@ -607,13 +610,13 @@ mod tests {
                 let (observer, mut renewal_probe) = SessionRenewalProbe::new();
                 let mut daemon = StartedDaemon::spawn_with_config(
                     tmp.path(),
-                    StartedDaemonConfig::default()
+                    StartedConfig::default()
                         .with_session_lease_policy(lease_policy)
                         .with_renewal_observer(observer),
                 )?;
 
                 daemon.wait_until_running().await;
-                let session = daemon.probe.runtime.acquire_session().await?;
+                let session = daemon.probe.client.acquire_session().await?;
                 let renewed_session_ids = renewal_probe
                     .wait_for_renewals(4, Duration::from_secs(8))
                     .await;

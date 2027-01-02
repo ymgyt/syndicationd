@@ -9,7 +9,7 @@ use std::{
 use std::os::unix::fs::FileTypeExt as _;
 
 use clap::Args;
-use daemon::{DaemonState, PlacementSummary, Runtime};
+use daemon::{PlacementSummary, State};
 use registry::db::Db;
 use serde::Serialize;
 
@@ -66,9 +66,10 @@ impl DoctorOutput {
             sqlite_database(&sqlite_db).await,
         ];
         match FeedRuntime::new(config) {
-            Ok(runtime) => {
+            Ok(daemon) => {
                 let report =
-                    RuntimeDoctorReport::inspect(runtime.into_runtime(), config.log_file()).await;
+                    RuntimeDoctorReport::inspect(daemon.into_daemon_client(), config.log_file())
+                        .await;
                 checks.extend(report.into_checks());
             }
             Err(err) => checks.push(DoctorCheck::fail(
@@ -209,14 +210,14 @@ fn existing_parent(
 
 struct RuntimeDoctorReport {
     placement: PlacementSummary,
-    daemon_status: daemon::Result<daemon::DaemonStatus>,
+    daemon_status: daemon::Result<daemon::Status>,
     log_file: PathBuf,
 }
 
 impl RuntimeDoctorReport {
-    async fn inspect(runtime: Runtime, log_file: PathBuf) -> Self {
-        let placement = runtime.placement_summary();
-        let daemon_status = runtime.daemon().inspect().await;
+    async fn inspect(daemon: daemon::Client, log_file: PathBuf) -> Self {
+        let placement = daemon.placement_summary();
+        let daemon_status = daemon.inspect().await;
 
         Self {
             placement,
@@ -226,11 +227,7 @@ impl RuntimeDoctorReport {
     }
 
     fn into_checks(self) -> Vec<DoctorCheck> {
-        let daemon_state = self
-            .daemon_status
-            .as_ref()
-            .ok()
-            .map(daemon::DaemonStatus::state);
+        let daemon_state = self.daemon_status.as_ref().ok().map(daemon::Status::state);
         let mut checks = vec![
             self.runtime_instance_check(),
             self.runtime_root_check(),
@@ -261,8 +258,8 @@ impl RuntimeDoctorReport {
         )
     }
 
-    fn runtime_endpoint_check(&self, daemon_state: Option<DaemonState>) -> DoctorCheck {
-        if daemon_state == Some(DaemonState::Running) {
+    fn runtime_endpoint_check(&self, daemon_state: Option<State>) -> DoctorCheck {
+        if daemon_state == Some(State::Running) {
             return DoctorCheck::pass(
                 "runtime_endpoint",
                 self.placement.endpoint().to_path_buf(),
@@ -384,7 +381,7 @@ impl RuntimeDoctorReport {
         match self.daemon_status {
             Ok(status) => {
                 let message = match status.state() {
-                    DaemonState::Running => match status.sessions() {
+                    State::Running => match status.sessions() {
                         Some(sessions) => {
                             format!(
                                 "daemon running, {} active sessions",
@@ -393,7 +390,7 @@ impl RuntimeDoctorReport {
                         }
                         None => "daemon running".to_owned(),
                     },
-                    DaemonState::NotRunning => "daemon not running".to_owned(),
+                    State::NotRunning => "daemon not running".to_owned(),
                 };
 
                 DoctorCheck::pass(
@@ -441,7 +438,7 @@ fn missing_check(
 
 #[cfg(test)]
 mod tests {
-    use daemon::{DaemonLaunchConfig, RuntimeConfig, RuntimeDatabase};
+    use daemon::{LaunchConfig, RuntimeDatabase};
     use tempfile::TempDir;
 
     use super::*;
@@ -507,13 +504,13 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let runtime_root = tmp.path().join("runtime");
         let database = tmp.path().join("synd.db");
-        let config = RuntimeConfig::new(
+        let config = daemon::client::Config::new(
             RuntimeDatabase::sqlite(database),
             &runtime_root,
-            DaemonLaunchConfig::current(runtime_root.join("daemon.log")),
+            LaunchConfig::current(runtime_root.join("daemon.log")),
         );
-        let runtime = Runtime::try_new(config).unwrap();
-        let placement = runtime.placement_summary();
+        let daemon = daemon::Client::try_new(config).unwrap();
+        let placement = daemon.placement_summary();
         let endpoint = placement.endpoint().to_path_buf();
         let report = RuntimeDoctorReport {
             placement,

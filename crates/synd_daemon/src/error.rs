@@ -4,7 +4,7 @@ use protocol::CapabilitySet;
 
 use thiserror::Error;
 
-use crate::DaemonLaunchInfo;
+use crate::LaunchInfo;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -52,7 +52,7 @@ pub enum Error {
     )]
     DaemonExitedBeforeReady {
         status: ExitStatus,
-        launch: DaemonLaunchInfo,
+        launch: LaunchInfo,
     },
 
     #[error(
@@ -62,7 +62,7 @@ pub enum Error {
     )]
     DaemonEndpointReadyTimeout {
         endpoint: PathBuf,
-        launch: DaemonLaunchInfo,
+        launch: LaunchInfo,
     },
 
     #[error("timed out waiting for daemon endpoint {} to become ready", endpoint.display())]

@@ -12,9 +12,10 @@ use tokio::time::sleep;
 use tracing::{debug, info};
 
 use crate::{
-    Error, Result, Runtime, RuntimeConfig, Session,
+    Client, Error, Result, Session,
+    client::Config,
+    client::launch::{DaemonHandle, DaemonLauncher},
     connection::{RuntimeEndpointConnectionStatus, RuntimeEndpointConnector},
-    daemon::{DaemonHandle, DaemonLauncher},
     placement::PlacementSpec,
     startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
 };
@@ -23,16 +24,16 @@ const ENDPOINT_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Controls the ordered states required to acquire a runtime session.
 pub(crate) struct SessionAcquisition<'a> {
-    runtime: &'a Runtime,
+    client: &'a Client,
 }
 
 impl<'a> SessionAcquisition<'a> {
-    pub(crate) fn new(runtime: &'a Runtime) -> Self {
-        Self { runtime }
+    pub(crate) fn new(client: &'a Client) -> Self {
+        Self { client }
     }
 
     pub(crate) async fn acquire(self) -> Result<Session> {
-        let endpoint = Endpoint::probe(self.runtime.placement().clone()).await;
+        let endpoint = Endpoint::probe(self.client.placement().clone()).await;
         endpoint.trace("Resolved runtime session acquisition state");
 
         match endpoint {
@@ -46,7 +47,7 @@ impl<'a> SessionAcquisition<'a> {
     }
 
     async fn open(&self, connected: Connected, daemon_action: DaemonAction) -> Result<Session> {
-        match connected.open(self.runtime.config(), daemon_action).await? {
+        match connected.open(self.client.config(), daemon_action).await? {
             SessionAttempt::Opened(session) => Ok(*session),
             SessionAttempt::Incompatible(incompatible) => self.recover(incompatible).await,
         }
@@ -80,13 +81,13 @@ impl<'a> SessionAcquisition<'a> {
     }
 
     async fn after_lock(&self, held: &Held) -> Result<Session> {
-        let endpoint = Endpoint::probe(self.runtime.placement().clone()).await;
+        let endpoint = Endpoint::probe(self.client.placement().clone()).await;
         endpoint.trace("Resolved runtime session acquisition state after startup lock");
 
         match endpoint {
             Endpoint::Connected(connected) => {
                 match connected
-                    .open(self.runtime.config(), DaemonAction::Existing)
+                    .open(self.client.config(), DaemonAction::Existing)
                     .await?
                 {
                     SessionAttempt::Opened(session) => Ok(*session),
@@ -107,9 +108,9 @@ impl<'a> SessionAcquisition<'a> {
     }
 
     async fn after_busy(&self, busy: Busy) -> Result<Session> {
-        let connected = busy.wait(self.runtime.config()).await?;
+        let connected = busy.wait(self.client.config()).await?;
         match connected
-            .open(self.runtime.config(), DaemonAction::Waited)
+            .open(self.client.config(), DaemonAction::Waited)
             .await?
         {
             SessionAttempt::Opened(session) => Ok(*session),
@@ -118,7 +119,7 @@ impl<'a> SessionAcquisition<'a> {
     }
 
     async fn replace(&self, incompatible: Incompatible, held: &Held) -> Result<Session> {
-        let stopped = incompatible.stop(self.runtime.config(), held).await?;
+        let stopped = incompatible.stop(self.client.config(), held).await?;
         let missing = match stopped {
             Stopped::Missing(missing) => missing,
             Stopped::Stale(stale) => stale.cleanup(held)?,
@@ -133,8 +134,8 @@ impl<'a> SessionAcquisition<'a> {
         held: &Held,
         daemon_action: DaemonAction,
     ) -> Result<Session> {
-        let connected = missing.start(self.runtime.config(), held).await?;
-        match connected.open(self.runtime.config(), daemon_action).await? {
+        let connected = missing.start(self.client.config(), held).await?;
+        match connected.open(self.client.config(), daemon_action).await? {
             SessionAttempt::Opened(session) => Ok(*session),
             SessionAttempt::Incompatible(incompatible) => incompatible.fail(),
         }
@@ -241,11 +242,7 @@ impl DaemonAction {
 }
 
 impl Connected {
-    async fn open(
-        self,
-        config: &RuntimeConfig,
-        daemon_action: DaemonAction,
-    ) -> Result<SessionAttempt> {
+    async fn open(self, config: &Config, daemon_action: DaemonAction) -> Result<SessionAttempt> {
         let client = daemon_client(config, &self.placement)?;
         let required_capabilities = config.requirements().required_capabilities().clone();
         debug!(
@@ -311,9 +308,9 @@ impl Missing {
         &self.placement
     }
 
-    async fn start(self, config: &RuntimeConfig, _held: &Held) -> Result<Connected> {
+    async fn start(self, config: &Config, _held: &Held) -> Result<Connected> {
         let mut daemon_handle =
-            DaemonLauncher::new(config.daemon(), self.placement.clone()).launch()?;
+            DaemonLauncher::new(config.launch(), self.placement.clone()).launch()?;
         let connected = wait_connected(
             self.placement,
             config.session().acquire_timeout(),
@@ -491,7 +488,7 @@ impl Incompatible {
         &self.placement
     }
 
-    async fn stop(self, config: &RuntimeConfig, _held: &Held) -> Result<Stopped> {
+    async fn stop(self, config: &Config, _held: &Held) -> Result<Stopped> {
         let suggestion = daemon_stop_suggestion(&self.placement);
         let client = daemon_client(config, &self.placement)?;
         client.shutdown_daemon().await.map_err(|source| {
@@ -567,7 +564,7 @@ struct Busy {
 }
 
 impl Busy {
-    async fn wait(self, config: &RuntimeConfig) -> Result<Connected> {
+    async fn wait(self, config: &Config) -> Result<Connected> {
         wait_connected(
             self.placement,
             config.session().acquire_timeout(),
@@ -591,7 +588,7 @@ impl UnsupportedStartup {
 }
 
 #[cfg(unix)]
-fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<client::Client> {
+fn daemon_client(config: &Config, placement: &PlacementSpec) -> Result<client::Client> {
     Ok(client::Client::new_unix(
         placement.endpoint().path(),
         client::ClientOptions::new(
@@ -602,7 +599,7 @@ fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<cl
 }
 
 #[cfg(not(unix))]
-fn daemon_client(config: &RuntimeConfig, placement: &PlacementSpec) -> Result<client::Client> {
+fn daemon_client(config: &Config, placement: &PlacementSpec) -> Result<client::Client> {
     let _ = (config, placement);
 
     Err(Error::UnsupportedTransport {
@@ -682,7 +679,7 @@ impl EndpointReadyWaitDaemon<'_> {
 
 struct ExitedDaemon {
     status: ExitStatus,
-    launch: crate::DaemonLaunchInfo,
+    launch: crate::LaunchInfo,
 }
 
 async fn wait_stopped(placement: PlacementSpec, timeout: Duration) -> Result<Stopped> {
@@ -749,7 +746,8 @@ mod tests {
     use std::os::unix::net::UnixListener;
 
     use crate::{
-        DaemonLaunchConfig, RuntimeConfig, RuntimeDatabase,
+        LaunchConfig, RuntimeDatabase,
+        client::Config,
         connection::RuntimeEndpointConnectionStatus,
         instance::RuntimeInstance,
         placement::{PlacementRoot, PlacementSpec},
@@ -837,7 +835,7 @@ mod tests {
         async fn reports_incompatible() {
             let placement = placement();
             let server = spawn_old_daemon(placement.endpoint().path().to_path_buf());
-            let config = runtime_config_for(&placement);
+            let config = client_config_for(&placement);
 
             let attempt = Connected {
                 placement: placement.clone(),
@@ -861,7 +859,7 @@ mod tests {
             let held = held();
             let placement = placement();
             let server = spawn_old_daemon(placement.endpoint().path().to_path_buf());
-            let config = runtime_config_for(&placement);
+            let config = client_config_for(&placement);
 
             let stopped = Incompatible {
                 placement: placement.clone(),
@@ -917,11 +915,11 @@ mod tests {
         PlacementSpec::from_instance(PlacementRoot::from(tmp.path().join("runtime")), instance)
     }
 
-    fn runtime_config_for(placement: &PlacementSpec) -> RuntimeConfig {
-        RuntimeConfig::new(
+    fn client_config_for(placement: &PlacementSpec) -> Config {
+        Config::new(
             RuntimeDatabase::sqlite(placement.instance().canonical_database_path()),
             placement.root().path(),
-            DaemonLaunchConfig::current(placement.root().path().join("daemon.log")),
+            LaunchConfig::current(placement.root().path().join("daemon.log")),
         )
         .with_api_timeout(Duration::from_secs(2), "synd-daemon-test")
         .with_session_timeout(Duration::from_secs(2))

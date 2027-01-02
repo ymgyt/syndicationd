@@ -1,16 +1,17 @@
-//! Runtime session and singleton daemon lifecycle.
+//! Client and server for the local daemon.
 #![warn(rustdoc::broken_intra_doc_links)]
 
-mod acquisition;
 mod api;
+#[cfg(unix)]
+mod claim;
+pub mod client;
 mod connection;
-mod daemon;
 mod database;
 mod error;
 #[allow(dead_code)]
 mod instance;
 mod placement;
-mod runtime;
+pub mod server;
 mod session;
 #[allow(dead_code)]
 mod startup;
@@ -18,16 +19,15 @@ mod startup;
 mod uds;
 
 pub use ::api::session::{DaemonSessionConfig, DaemonSessionLeasePolicy};
-pub use daemon::{
-    Control as DaemonControl, Daemon, DaemonConfig, DaemonExecutable, DaemonLaunchConfig,
-    DaemonLaunchInfo, DaemonLaunchLog, PlacementSummary, ShutdownResult, State as DaemonState,
-    Status as DaemonStatus,
+pub use client::{
+    ApiClientConfig, Client, Executable, LaunchConfig, LaunchInfo, LaunchLog, PlacementSummary,
+    ShutdownResult, State, Status,
 };
 pub use database::RuntimeDatabase;
 pub use error::{Error, Result};
 pub use protocol::CapabilitySet;
 pub use protocol::daemon::{DaemonIdleShutdownStatus, DaemonSessionStatus};
-pub use runtime::{ApiClientConfig, Config as RuntimeConfig, Runtime};
+pub use server::Server;
 pub use session::{
     Config as SessionConfig, Handle as SessionHandle, Requirements as SessionRequirements, Session,
 };

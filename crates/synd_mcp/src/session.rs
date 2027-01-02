@@ -1,7 +1,7 @@
 use std::mem;
 
 use client::{Client, SyndApiError};
-use daemon::{Runtime, Session};
+use daemon::Session;
 use tokio::sync::Mutex;
 use tracing::warn;
 
@@ -9,15 +9,15 @@ use crate::error::ToolError;
 
 /// Maintains the runtime session shared by MCP tool calls.
 pub(super) struct McpSession {
-    runtime: Runtime,
+    daemon: daemon::Client,
     session: Mutex<Option<Session>>,
 }
 
 impl McpSession {
-    pub(super) async fn acquire(runtime: Runtime) -> Result<Self, daemon::Error> {
-        let session = runtime.acquire_session().await?;
+    pub(super) async fn acquire(daemon: daemon::Client) -> Result<Self, daemon::Error> {
+        let session = daemon.acquire_session().await?;
         Ok(Self {
-            runtime,
+            daemon,
             session: Mutex::new(Some(session)),
         })
     }
@@ -34,7 +34,7 @@ impl McpSession {
                 "Reacquiring runtime session after lease renewal failed"
             );
             let replacement = self
-                .runtime
+                .daemon
                 .acquire_session()
                 .await
                 .map_err(ToolError::ReacquireSession)?;

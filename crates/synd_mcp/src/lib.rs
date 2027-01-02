@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use daemon::Runtime;
 
 use self::{server::McpServer, session::McpSession};
 
@@ -10,9 +9,9 @@ mod server;
 mod session;
 
 /// Serve tools over stdio until the MCP client closes the connection.
-pub async fn serve_stdio(runtime: Runtime) -> anyhow::Result<()> {
+pub async fn serve_stdio(daemon: daemon::Client) -> anyhow::Result<()> {
     let session = Arc::new(
-        McpSession::acquire(runtime)
+        McpSession::acquire(daemon)
             .await
             .context("Failed to acquire runtime session")?,
     );

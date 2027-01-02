@@ -7,8 +7,7 @@ use std::{
 use axum::{Router, routing::get};
 use client::{Client, FeedUrl};
 use daemon::{
-    Daemon, DaemonConfig, DaemonExecutable, DaemonLaunchConfig, DaemonLaunchLog, DaemonState,
-    Runtime, RuntimeConfig, RuntimeDatabase, Session,
+    Executable, LaunchConfig, LaunchLog, RuntimeDatabase, Server, Session, State, server,
 };
 use futures_util::FutureExt as _;
 use tokio::{
@@ -46,19 +45,19 @@ impl TestCase {
         let db = RuntimeDatabase::sqlite(root.join("synd.db"));
         let run = root.join("run");
         // A failed connection must never launch a second daemon or the test binary.
-        let launch = DaemonLaunchConfig::new(
-            DaemonExecutable::path(root.join("unused")),
-            DaemonLaunchLog::file(root.join("daemon.log")),
+        let launch = LaunchConfig::new(
+            Executable::path(root.join("unused")),
+            LaunchLog::file(root.join("daemon.log")),
         );
-        let runtime = Runtime::try_new(RuntimeConfig::new(db.clone(), &run, launch))
-            .expect("configure test runtime");
+        let daemon = daemon::Client::try_new(daemon::client::Config::new(db.clone(), &run, launch))
+            .expect("configure daemon client");
         let (listener, router, urls) = self.bind_feeds().await;
-        let daemon = Daemon::new(DaemonConfig::new(db, run));
-        let mut task = tokio::spawn(daemon.serve());
+        let server = Server::new(server::Config::new(db, run));
+        let mut task = tokio::spawn(server.serve());
 
         let session = tokio::select! {
             result = &mut task => panic!("daemon exited during startup: {result:?}"),
-            result = timeout(TIMEOUT, Self::connect(&runtime)) => result.expect("daemon startup timed out"),
+            result = timeout(TIMEOUT, Self::connect(&daemon)) => result.expect("daemon startup timed out"),
         };
         let case = RunningTestCase { session, urls };
         let result = AssertUnwindSafe(async {
@@ -71,7 +70,7 @@ impl TestCase {
         .await;
 
         let closed = case.session.close().await;
-        let stopped = runtime.daemon().shutdown().await;
+        let stopped = daemon.shutdown().await;
         let joined = timeout(TIMEOUT, task).await;
         if let Err(panic) = result {
             resume_unwind(panic);
@@ -84,16 +83,12 @@ impl TestCase {
             .expect("serve daemon");
     }
 
-    async fn connect(runtime: &Runtime) -> Session {
+    async fn connect(daemon: &daemon::Client) -> Session {
         // acquire_session starts a process if the endpoint isn't ready yet.
         loop {
-            let status = runtime
-                .daemon()
-                .inspect()
-                .await
-                .expect("inspect test daemon");
-            if status.state() == DaemonState::Running {
-                return runtime.acquire_session().await.expect("open test session");
+            let status = daemon.inspect().await.expect("inspect test daemon");
+            if status.state() == State::Running {
+                return daemon.acquire_session().await.expect("open test session");
             }
             sleep(Duration::from_millis(10)).await;
         }
