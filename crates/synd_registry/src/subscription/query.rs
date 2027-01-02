@@ -37,4 +37,5 @@ pub struct SubscriptionsCondition {
 }
 
 /// Query for current subscriptions.
-pub type SubscriptionsQuery = Query<SubscriptionSortKey, SubscriptionCursor>;
+pub type SubscriptionsQuery =
+    Query<SubscriptionSortKey, SubscriptionCursor, SubscriptionsCondition>;

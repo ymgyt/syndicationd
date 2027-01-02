@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 
 /// The events subscription reports registration through Protocol.kind.
 pub const TIMELINE_READ: &str = "timeline.read.v7";
-/// Subscription queries expose `snake_case` fields on Subscription and Feed.
-pub const SUBSCRIPTION_READ: &str = "subscription.read.v1";
+/// Subscription queries accept `SubscriptionsCondition.feed_urls`.
+pub const SUBSCRIPTION_READ: &str = "subscription.read.v2";
 /// Subscription mutations use `snake_case` input and output fields.
 pub const SUBSCRIPTION_WRITE: &str = "subscription.write.v4";
 pub const FEED_REFRESH: &str = "feed.refresh";

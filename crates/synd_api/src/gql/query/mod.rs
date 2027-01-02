@@ -1,10 +1,11 @@
 use std::num::NonZeroUsize;
 
 use async_graphql::{
-    Context, ID, Object, Result,
+    Context, ID, InputObject, Object, Result,
     connection::{Connection, CursorType, OpaqueCursor},
     dataloader::DataLoader,
 };
+use domain::feed::FeedUrl;
 use domain::subscription::Subscription;
 use domain::timeline::{Timeline, TimelineId};
 use registry::query::{
@@ -40,6 +41,23 @@ impl QueryRoot {
 
 struct FeedRegistry;
 
+#[derive(InputObject)]
+#[graphql(rename_fields = "snake_case")]
+struct SubscriptionsCondition {
+    /// Match any supplied feed URL. An empty list matches no subscriptions.
+    feed_urls: Option<Vec<Gql<FeedUrl>>>,
+}
+
+impl From<SubscriptionsCondition> for registry::query::SubscriptionsCondition {
+    fn from(condition: SubscriptionsCondition) -> Self {
+        Self {
+            feed_urls: condition
+                .feed_urls
+                .map(|urls| urls.into_iter().map(|Gql(url)| url).collect()),
+        }
+    }
+}
+
 #[Object(rename_fields = "snake_case", rename_args = "snake_case")]
 impl FeedRegistry {
     async fn subscription(
@@ -55,6 +73,7 @@ impl FeedRegistry {
     async fn subscriptions(
         &self,
         cx: &Context<'_>,
+        condition: Option<SubscriptionsCondition>,
         sort: SubscriptionSortInput,
         after: Option<String>,
         #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
@@ -68,7 +87,7 @@ impl FeedRegistry {
                     after,
                     first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
                 },
-                condition: (),
+                condition: condition.map_or_default(Into::into),
             })
             .await?
             .ok_or_else(|| async_graphql::Error::new("Missing subscriptions page"))??;

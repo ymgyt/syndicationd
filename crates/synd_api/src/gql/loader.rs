@@ -62,13 +62,13 @@ impl Loader<SubscriptionsQuery> for RegistryLoader {
         queries: &[SubscriptionsQuery],
     ) -> Result<HashMap<SubscriptionsQuery, Self::Value>> {
         let mut pages = HashMap::with_capacity(queries.len());
-        for &query in queries {
+        for query in queries {
             let page = self
                 .0
-                .list_subscriptions(query)
+                .list_subscriptions(query.clone())
                 .await
                 .map_err(registry_error);
-            pages.insert(query, page);
+            pages.insert(query.clone(), page);
         }
         Ok(pages)
     }
