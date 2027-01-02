@@ -1,4 +1,4 @@
-use domain::{feed::FeedUrl, subscription::SubscriptionId};
+use domain::subscription::SubscriptionId;
 use tracing::instrument;
 
 use super::GraphqlRequest;
@@ -6,7 +6,7 @@ use crate::{
     Client, SyndApiError,
     payload::{
         ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeInput, SubscribeOutput,
-        SubscriptionPayload, UnsubscribeFeedOutput,
+        SubscriptionPayload,
     },
 };
 
@@ -20,7 +20,6 @@ const LIST_SUBSCRIPTIONS_QUERY: &str = graphql!(
 );
 const SUBSCRIBE_MUTATION: &str = graphql!(operation: "subscribe_feed");
 const UNSUBSCRIBE_MUTATION: &str = graphql!(operation: "unsubscribe");
-const UNSUBSCRIBE_FEED_MUTATION: &str = graphql!(operation: "unsubscribe_feed");
 
 #[derive(Debug, serde::Deserialize)]
 struct SubscriptionData<T> {
@@ -51,28 +50,6 @@ struct SubscribeVariables {
 struct SubscribeData {
     #[serde(deserialize_with = "SubscribeOutput::deserialize_graphql")]
     subscribe: SubscribeOutput,
-}
-
-#[derive(Debug, serde::Serialize)]
-struct UnsubscribeFeedVariables {
-    input: UnsubscribeFeedInput,
-}
-
-#[derive(Debug, serde::Serialize)]
-struct UnsubscribeFeedInput {
-    url: FeedUrl,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct UnsubscribeFeedData {
-    unsubscribe_feed: UnsubscribeFeedOutput,
-}
-
-impl From<UnsubscribeFeedData> for UnsubscribeFeedOutput {
-    fn from(data: UnsubscribeFeedData) -> Self {
-        data.unsubscribe_feed
-    }
 }
 
 impl Client {
@@ -123,21 +100,5 @@ impl Client {
             ))
             .await?;
         Ok(())
-    }
-
-    #[instrument(skip(self))]
-    pub async fn unsubscribe_feed(
-        &self,
-        url: FeedUrl,
-    ) -> Result<UnsubscribeFeedOutput, SyndApiError> {
-        let data: UnsubscribeFeedData = self
-            .execute_graphql(&GraphqlRequest::new(
-                UNSUBSCRIBE_FEED_MUTATION,
-                UnsubscribeFeedVariables {
-                    input: UnsubscribeFeedInput { url },
-                },
-            ))
-            .await?;
-        Ok(data.into())
     }
 }

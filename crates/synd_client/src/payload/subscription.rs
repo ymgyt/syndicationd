@@ -176,29 +176,3 @@ impl SubscribeOutput {
         })
     }
 }
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UnsubscribeFeedOutput {
-    pub url: FeedUrl,
-    pub disposition: UnsubscribeDisposition,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UnsubscribeDisposition {
-    Unsubscribed,
-    Other(String),
-}
-
-impl<'de> Deserialize<'de> for UnsubscribeDisposition {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = String::deserialize(deserializer)?;
-        Ok(match value.as_str() {
-            "UNSUBSCRIBED" => Self::Unsubscribed,
-            _ => Self::Other(value),
-        })
-    }
-}

@@ -1,6 +1,0 @@
-mutation UnsubscribeFeed($input: UnsubscribeInput!) {
-  unsubscribeFeed: unsubscribe(input: $input) {
-    url
-    disposition
-  }
-}
