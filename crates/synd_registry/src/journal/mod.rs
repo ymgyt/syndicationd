@@ -7,7 +7,6 @@ mod worker;
 
 use std::future::Future;
 
-use jiff::Timestamp;
 use thiserror::Error;
 
 use crate::error::RegistryDbResult;
@@ -17,7 +16,7 @@ pub use types::{
     CrawlJobFinishedEvent, CrawlJobQueuedEvent, CrawlRequestedEvent, CrawlTargetActivatedEvent,
     CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent, EntryChangedEvent,
     EntryDiscoveredEvent, EventInterests, EventType, FeedChangedEvent, FeedDiscoveredEvent,
-    FeedFetchedEvent, InternalEvent, RegistryEvent, SubscriptionChangedEvent,
+    FeedFetchedEvent, InternalEvent, InternalEventKind, RegistryEvent, SubscriptionChangedEvent,
     SubscriptionRequestedEvent, TimelineCreatedEvent, TimelineDeletedEvent,
     TimelineEntryChangedEvent, TimelineUpdatedEvent,
 };
@@ -63,12 +62,12 @@ pub trait EventJournal {
 /// not belong to the processor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventReadBatch {
-    events: Vec<JournalRecord>,
+    events: Vec<InternalEvent>,
     scanned_cursor: EventCursor,
 }
 
 impl EventReadBatch {
-    pub fn new(events: Vec<JournalRecord>, scanned_cursor: EventCursor) -> Self {
+    pub fn new(events: Vec<InternalEvent>, scanned_cursor: EventCursor) -> Self {
         Self {
             events,
             scanned_cursor,
@@ -79,41 +78,16 @@ impl EventReadBatch {
         Self::new(Vec::new(), scanned_cursor)
     }
 
-    pub fn events(&self) -> &[JournalRecord] {
+    pub fn events(&self) -> &[InternalEvent] {
         &self.events
     }
 
-    pub fn into_events(self) -> Vec<JournalRecord> {
+    pub fn into_events(self) -> Vec<InternalEvent> {
         self.events
     }
 
     pub fn scanned_cursor(&self) -> &EventCursor {
         &self.scanned_cursor
-    }
-}
-
-/// A registry event returned from the journal with its recorded time.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JournalRecord {
-    event: InternalEvent,
-    occurred_at: Timestamp,
-}
-
-impl JournalRecord {
-    pub fn new(event: InternalEvent, occurred_at: Timestamp) -> Self {
-        Self { event, occurred_at }
-    }
-
-    pub fn event(&self) -> &InternalEvent {
-        &self.event
-    }
-
-    pub fn occurred_at(&self) -> Timestamp {
-        self.occurred_at
-    }
-
-    pub fn into_event(self) -> InternalEvent {
-        self.event
     }
 }
 

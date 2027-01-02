@@ -439,9 +439,8 @@ where
         let scanned_cursor = batch.scanned_cursor().clone();
 
         let mut inputs = Vec::with_capacity(event_count);
-        for journaled in batch.into_events() {
-            let occurred_at = journaled.occurred_at();
-            match I::from_event(journaled.into_event(), occurred_at) {
+        for event in batch.into_events() {
+            match I::from_event(event) {
                 Ok(input) => inputs.push(input),
                 Err(err) => err.skip_permanent(processor_id, "event input")?,
             }

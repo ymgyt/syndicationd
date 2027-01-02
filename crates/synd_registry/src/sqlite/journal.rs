@@ -8,7 +8,7 @@ use crate::{
     RegistryDbError, RegistryDbResult,
     journal::{
         EventCursor, EventEncoding, EventEncodingResult, EventInterests, EventJournal,
-        EventReadBatch, EventType, InternalEvent, JournalRecord, ProcessorId, RecordedEvents,
+        EventReadBatch, EventType, InternalEvent, InternalEventKind, ProcessorId, RecordedEvents,
     },
 };
 
@@ -21,24 +21,22 @@ struct StoredEvent {
 }
 
 impl StoredEvent {
-    fn decode(&self) -> EventEncodingResult<JournalRecord> {
-        let event = InternalEvent::decode(&self.event_type, &self.payload_json)?;
-        Ok(JournalRecord::new(event, self.occurred_at))
+    fn decode(&self) -> EventEncodingResult<InternalEvent> {
+        let kind = InternalEventKind::decode(&self.event_type, &self.payload_json)?;
+        Ok(InternalEvent::new(self.occurred_at, kind))
     }
 }
 
 impl Transaction<'_> {
     pub(crate) async fn record_event(
         &mut self,
-        event: impl Into<InternalEvent>,
-        occurred_at: Timestamp,
+        event: InternalEvent,
     ) -> RegistryDbResult<RecordedEvents> {
-        let event = event.into();
-        let event_type = event.event_type();
+        let event_type = event.kind.event_type();
         model::EventJournal::create()
             .event_type(Into::<&'static str>::into(event_type))
-            .occurred_at(occurred_at)
-            .payload(Json(event))
+            .occurred_at(event.occurred_at)
+            .payload(Json(event.kind))
             .exec(&mut self.inner)
             .await?;
         Ok(RecordedEvents::new(vec![event_type]))

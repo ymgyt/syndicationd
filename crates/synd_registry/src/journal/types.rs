@@ -19,12 +19,28 @@ use crate::{
     feed::{Feed, FeedId},
 };
 
-/// A typed fact recorded in the registry event journal.
+/// A registry fact and the time it occurred, supplied by its producer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InternalEvent {
+    pub occurred_at: Timestamp,
+    pub kind: InternalEventKind,
+}
+
+impl InternalEvent {
+    pub fn new(occurred_at: Timestamp, kind: impl Into<InternalEventKind>) -> Self {
+        Self {
+            occurred_at,
+            kind: kind.into(),
+        }
+    }
+}
+
+/// The tagged payload stored in the journal alongside the occurrence time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, From, EnumDiscriminants)]
 #[serde(tag = "type")]
 #[strum_discriminants(name(EventType))]
 #[strum_discriminants(derive(Hash, Display, EnumString, IntoStaticStr))]
-pub enum InternalEvent {
+pub enum InternalEventKind {
     #[serde(rename = "sub.subscription.requested")]
     #[strum_discriminants(strum(serialize = "sub.subscription.requested"))]
     SubscriptionRequested(SubscriptionRequestedEvent),
@@ -84,7 +100,7 @@ pub enum InternalEvent {
     TimelineEntryChanged(TimelineEntryChangedEvent),
 }
 
-impl InternalEvent {
+impl InternalEventKind {
     pub fn event_type(&self) -> EventType {
         EventType::from(self)
     }

@@ -1,6 +1,5 @@
-use std::{future::Future, sync::Arc};
+use std::future::Future;
 
-use stdx::time::Clock;
 use tracing::debug;
 
 use super::{EventWorker, ReadInputBatch, Trigger, WorkerId, WorkerResult};
@@ -42,16 +41,11 @@ pub(crate) trait Projector: Processor {
 pub(crate) struct JournalWorker<P> {
     db: Db,
     projector: P,
-    clock: Arc<dyn Clock>,
 }
 
 impl<P> JournalWorker<P> {
-    pub(crate) fn new(db: Db, projector: P, clock: Arc<dyn Clock>) -> Self {
-        Self {
-            db,
-            projector,
-            clock,
-        }
+    pub(crate) fn new(db: Db, projector: P) -> Self {
+        Self { db, projector }
     }
 }
 
@@ -74,7 +68,7 @@ impl<P: Projector> EventWorker for JournalWorker<P> {
                 let produced = self.projector.project_batch(tx, batch.inputs).await?;
                 let mut recorded = RecordedEvents::with_capacity(produced.len());
                 for event in produced {
-                    recorded.extend(tx.record_event(event, self.clock.now()).await?);
+                    recorded.extend(tx.record_event(event).await?);
                 }
                 tx.advance_cursor(&batch.scanned_cursor).await?;
                 Ok((recorded, batch.scanned_cursor, batch.event_count))

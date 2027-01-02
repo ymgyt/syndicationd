@@ -435,7 +435,7 @@ impl WorkerSpawnCtx {
         projector: P,
     ) -> WorkerHandle {
         EventLoop::new(
-            JournalWorker::new(self.db.clone(), projector, Arc::clone(&self.clock)),
+            JournalWorker::new(self.db.clone(), projector),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),
