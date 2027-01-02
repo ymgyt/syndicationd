@@ -1,6 +1,6 @@
 use domain::{
     feed::entry,
-    timeline::{Filter, TimelineAttrs},
+    timeline::{TimelineAttrs, TimelineFilter},
 };
 use stdx::time::Time;
 use toasty::{
@@ -106,7 +106,7 @@ impl From<Timeline> for timeline::Timeline {
             row.id.into(),
             TimelineAttrs {
                 name: row.name.0.into(),
-                filter: Filter::new_unchecked(row.filter_expression.into()),
+                filter: TimelineFilter::new_unchecked(row.filter_expression.into()),
             },
             row.last_seq,
         )

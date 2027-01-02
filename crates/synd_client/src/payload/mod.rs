@@ -8,7 +8,7 @@ pub use domain::{
     subscription::{
         CrawlPolicy, PollingPolicy, SubscribeOutcome, SubscriptionId, SubscriptionRequestId,
     },
-    timeline::{Filter as TimelineFilter, Timeline, TimelineAttrs, TimelineId, TimelineName},
+    timeline::{Timeline, TimelineAttrs, TimelineFilter, TimelineId, TimelineName},
 };
 pub use page::{Connection, PageInfo, Pagination};
 pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};

@@ -9,7 +9,7 @@ use crate::{
 
 mod filter;
 
-pub use filter::{CelSrc, Filter};
+pub use filter::{CelSrc, TimelineFilter};
 
 /// A named timeline and its membership rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,14 +27,14 @@ pub struct Timeline {
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct TimelineAttrs {
     pub name: TimelineName,
-    pub filter: Filter,
+    pub filter: TimelineFilter,
 }
 
 /// Requested changes to a timeline's attributes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TimelinePatch {
     pub name: FieldPatch<TimelineName>,
-    pub filter: FieldPatch<Filter>,
+    pub filter: FieldPatch<TimelineFilter>,
 }
 
 /// Whether a change to the definition affected the membership rule.
@@ -133,13 +133,13 @@ mod tests {
             id,
             TimelineAttrs {
                 name: "All".into(),
-                filter: Filter::match_all(),
+                filter: TimelineFilter::match_all(),
             },
             42,
         );
         let rename = TimelinePatch {
             name: FieldPatch::Set("News".into()),
-            filter: FieldPatch::Set(Filter::match_all()),
+            filter: FieldPatch::Set(TimelineFilter::match_all()),
         };
         assert_eq!(
             timeline.update(rename.clone()),
@@ -150,7 +150,7 @@ mod tests {
         assert_eq!(timeline.attrs().name.as_str(), "News");
         assert_eq!(timeline.update(rename), Update::Unchanged);
 
-        let filter = Filter::new_unchecked("false".into());
+        let filter = TimelineFilter::new_unchecked("false".into());
         let change = timeline.update(TimelinePatch {
             filter: FieldPatch::Set(filter.clone()),
             ..TimelinePatch::default()

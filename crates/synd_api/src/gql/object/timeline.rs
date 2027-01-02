@@ -6,7 +6,7 @@ use async_graphql::{
     dataloader::DataLoader,
 };
 use domain::feed::entry::Entry;
-use domain::timeline::{Filter, Timeline, TimelineName};
+use domain::timeline::{Timeline, TimelineFilter, TimelineName};
 use registry::query::{
     self, EntryCursor, Pagination, TimelineCursor, TimelineEntries, TimelineEntriesCondition,
     TimelineEntriesQuery, TimelineEntryChangesQuery, Timelines,
@@ -22,7 +22,7 @@ use crate::gql::{
 };
 
 #[Object(name = "TimelineFilter")]
-impl Gql<&Filter> {
+impl Gql<&TimelineFilter> {
     async fn expression(&self) -> &str {
         self.0.expression().as_str()
     }
@@ -38,7 +38,7 @@ impl Gql<Timeline> {
         Gql(self.0.attrs().name.clone())
     }
 
-    async fn filter(&self) -> Gql<&Filter> {
+    async fn filter(&self) -> Gql<&TimelineFilter> {
         Gql(&self.0.attrs().filter)
     }
 

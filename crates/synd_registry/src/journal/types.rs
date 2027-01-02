@@ -4,7 +4,7 @@ use domain::{
     event::{Subscribed, TimelineEntryChanged, Unsubscribed},
     feed::FeedUrl,
     subscription::{CrawlPolicy, SubscriptionRequestId},
-    timeline::{Filter, TimelineId, TimelineName},
+    timeline::{TimelineFilter, TimelineId, TimelineName},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use stdx::time::Time;
@@ -307,8 +307,8 @@ pub struct TimelineCreatedEvent {
     pub timeline_id: TimelineId,
     pub name: TimelineName,
     // Timelines created before filters were introduced included every entry.
-    #[serde(default = "Filter::match_all")]
-    pub filter: Filter,
+    #[serde(default = "TimelineFilter::match_all")]
+    pub filter: TimelineFilter,
 }
 
 impl From<&Timeline> for TimelineCreatedEvent {

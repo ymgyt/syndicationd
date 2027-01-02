@@ -857,19 +857,11 @@ expression: "McpServer::tool_router().list_all()"
       CelSrc:
         description: Source text of a Common Expression Language (CEL) expression.
         type: string
-      Filter:
-        description: The rule that determines which entries belong to a timeline.
-        properties:
-          expression:
-            $ref: "#/$defs/CelSrc"
-        required:
-          - expression
-        type: object
       Timeline:
         description: A named timeline and its membership rule.
         properties:
           filter:
-            $ref: "#/$defs/Filter"
+            $ref: "#/$defs/TimelineFilter"
           id:
             $ref: "#/$defs/TimelineId"
           last_seq:
@@ -883,6 +875,14 @@ expression: "McpServer::tool_router().list_all()"
           - name
           - filter
           - last_seq
+        type: object
+      TimelineFilter:
+        description: The rule that determines which entries belong to a timeline.
+        properties:
+          expression:
+            $ref: "#/$defs/CelSrc"
+        required:
+          - expression
         type: object
       TimelineId:
         description: "Stable identity of a timeline, independent of its name."

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use domain::{
     Timeline,
     entity::{FieldPatch, Update},
-    timeline::{CelSrc, Filter, TimelineAttrs, TimelinePatch},
+    timeline::{CelSrc, TimelineAttrs, TimelineFilter, TimelinePatch},
 };
 use stdx::time::Clock;
 
@@ -35,9 +35,9 @@ impl TimelineHandler {
         }
     }
 
-    async fn compile_filter(&self, src: &CelSrc) -> Result<Filter, FilterCompileError> {
+    async fn compile_filter(&self, src: &CelSrc) -> Result<TimelineFilter, FilterCompileError> {
         let program = self.compiler.compile(src).await?;
-        Ok(Filter::new_unchecked(program.source().into()))
+        Ok(TimelineFilter::new_unchecked(program.source().into()))
     }
 }
 

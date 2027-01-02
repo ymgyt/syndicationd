@@ -59,14 +59,16 @@ mod tests {
     use domain::{
         EntryId, FeedId, Timeline,
         feed::entry::{Body, EntryContext, EntryInner, OrderTime},
-        timeline::{Filter, TimelineAttrs},
+        timeline::{TimelineAttrs, TimelineFilter},
     };
 
     #[tokio::test]
     async fn matches_publisher_categories_by_term() {
         let timeline = Timeline::new(TimelineAttrs {
             name: "Rust".to_owned().into(),
-            filter: Filter::new_unchecked("entry.categories.exists(c, c.term == 'rust')".into()),
+            filter: TimelineFilter::new_unchecked(
+                "entry.categories.exists(c, c.term == 'rust')".into(),
+            ),
         });
         let selection = TimelineSelection::prepare(&timeline, &CelCompiler::default())
             .await

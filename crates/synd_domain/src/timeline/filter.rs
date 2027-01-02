@@ -4,11 +4,11 @@ use serde::{Deserialize, Serialize};
 // Deserialization trusts expressions already validated by the registry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
-pub struct Filter {
+pub struct TimelineFilter {
     expression: CelSrc,
 }
 
-impl Filter {
+impl TimelineFilter {
     /// The caller must ensure the expression has already been validated.
     pub fn new_unchecked(expression: CelSrc) -> Self {
         Self { expression }
