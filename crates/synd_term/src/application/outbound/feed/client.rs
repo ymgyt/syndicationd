@@ -53,7 +53,21 @@ impl FeedApi for FeedClient {
 
     fn list_timelines(&self) -> BoxFuture<'static, Result<Vec<payload::Timeline>, SyndApiError>> {
         let client = self.client.clone();
-        async move { client.list_timelines().await }.boxed()
+        async move {
+            let mut timelines = Vec::new();
+            let mut after = None;
+            loop {
+                let page = client
+                    .list_timelines(payload::Pagination { after, first: None })
+                    .await?;
+                timelines.extend(page.nodes);
+                match page.page_info.next_cursor() {
+                    Some(cursor) => after = Some(cursor.to_owned()),
+                    None => return Ok(timelines),
+                }
+            }
+        }
+        .boxed()
     }
 
     fn create_timeline(
