@@ -1,7 +1,7 @@
 use std::mem;
 
 use client::{Client, SyndApiError};
-use daemon::{Error as RuntimeError, Runtime, Session};
+use daemon::{Runtime, Session};
 use tokio::sync::Mutex;
 use tracing::warn;
 
@@ -14,7 +14,7 @@ pub(super) struct McpSession {
 }
 
 impl McpSession {
-    pub(super) async fn acquire(runtime: Runtime) -> Result<Self, RuntimeError> {
+    pub(super) async fn acquire(runtime: Runtime) -> Result<Self, daemon::Error> {
         let session = runtime.acquire_session().await?;
         Ok(Self {
             runtime,
@@ -55,7 +55,7 @@ impl McpSession {
     async fn close_runtime_session(session: Session) {
         match session.close().await {
             Ok(()) => {}
-            Err(RuntimeError::Api(error)) if matches!(*error, SyndApiError::CloseSession(_)) => {}
+            Err(daemon::Error::Api(error)) if matches!(*error, SyndApiError::CloseSession(_)) => {}
             Err(error) => warn!(?error, "Failed to close runtime session"),
         }
     }
