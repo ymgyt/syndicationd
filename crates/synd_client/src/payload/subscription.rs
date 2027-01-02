@@ -25,7 +25,8 @@ pub struct ListSubscriptionsInput {
 pub type ListSubscriptionsOutput = Connection<SubscriptionPayload>;
 
 /// A subscription with its feed details and a page of recent entries.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct SubscriptionPayload {
     pub subscription: Subscription,
     pub feed: Feed,

@@ -73,6 +73,7 @@ pub struct EntryInner<B = Body> {
 
 /// The summary and content supplied by the publisher.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Body {
     pub summary: Option<Content>,
     pub content: Option<Content>,
@@ -98,6 +99,7 @@ pub struct Excerpt {
 
 /// An article body or summary as parsed, before conversion for display.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 pub struct Content {
     pub content_type: String,
     /// Inline data, which may contain markup or Base64 depending on the media type.

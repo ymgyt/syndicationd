@@ -1,6 +1,6 @@
 use client::payload::{
-    self, Connection, ListSubscriptionsInput, Pagination, Sort, SortDirection, SubscribeInput,
-    SubscribeOutput, SubscriptionId, SubscriptionSortKey,
+    ListSubscriptionsInput, ListSubscriptionsOutput, Pagination, Sort, SortDirection,
+    SubscribeInput, SubscribeOutput, SubscriptionId, SubscriptionSortKey,
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
@@ -18,7 +18,7 @@ impl McpServer {
     async fn list_subscriptions(
         &self,
         Parameters(pagination): Parameters<Pagination>,
-    ) -> Result<Json<Connection<Subscription>>, ToolError> {
+    ) -> Result<Json<ListSubscriptionsOutput>, ToolError> {
         let request = ListSubscriptionsInput {
             sort: Sort {
                 key: SubscriptionSortKey::SubscribedAt,
@@ -32,7 +32,7 @@ impl McpServer {
             .await?
             .list_subscriptions(request)
             .await?;
-        Ok(Json(subscriptions.map(Subscription::from)))
+        Ok(Json(subscriptions))
     }
 
     #[tool(
@@ -47,7 +47,7 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Unsubscribe using the subscription ID returned by list_subscriptions.",
+        description = "Unsubscribe using subscription.id from a list_subscriptions node.",
         annotations(destructive_hint = true, open_world_hint = false)
     )]
     async fn unsubscribe(
@@ -62,23 +62,6 @@ impl McpServer {
         Ok(Json(UnsubscribeOutput {
             subscription_id: input.subscription_id,
         }))
-    }
-}
-
-#[derive(Serialize, JsonSchema)]
-struct Subscription {
-    id: SubscriptionId,
-    url: String,
-    title: Option<String>,
-}
-
-impl From<payload::SubscriptionPayload> for Subscription {
-    fn from(payload: payload::SubscriptionPayload) -> Self {
-        Self {
-            id: payload.subscription.id,
-            url: payload.feed.url().to_string(),
-            title: payload.feed.title().map(|title| title.as_str().to_owned()),
-        }
     }
 }
 

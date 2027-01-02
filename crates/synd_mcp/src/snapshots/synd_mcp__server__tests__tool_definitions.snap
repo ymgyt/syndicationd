@@ -51,6 +51,285 @@ expression: "McpServer::tool_router().list_all()"
     type: object
   outputSchema:
     $defs:
+      Category:
+        description: A category assigned to an article by its publisher.
+        properties:
+          label:
+            type:
+              - string
+              - "null"
+          scheme:
+            type:
+              - string
+              - "null"
+          term:
+            type: string
+        required:
+          - term
+        type: object
+      Connection:
+        description: One page of nodes and the cursor state returned by GraphQL.
+        properties:
+          nodes:
+            items:
+              $ref: "#/$defs/Entry"
+            type: array
+          pageInfo:
+            $ref: "#/$defs/PageInfo"
+        required:
+          - nodes
+          - pageInfo
+        type: object
+      Content:
+        description: "An article body or summary as parsed, before conversion for display."
+        properties:
+          body:
+            description: "Inline data, which may contain markup or Base64 depending on the media type."
+            type:
+              - string
+              - "null"
+          content_type:
+            type: string
+          src:
+            anyOf:
+              - $ref: "#/$defs/Link"
+              - type: "null"
+        required:
+          - content_type
+          - body
+          - src
+        type: object
+      CrawlPolicy:
+        additionalProperties: false
+        description: Crawl settings for a subscription.
+        properties:
+          polling:
+            $ref: "#/$defs/PollingPolicy"
+        required:
+          - polling
+        type: object
+      Duration:
+        properties:
+          nanos:
+            format: uint32
+            minimum: 0
+            type: integer
+          secs:
+            format: uint64
+            minimum: 0
+            type: integer
+        required:
+          - secs
+          - nanos
+        type: object
+      Entry:
+        description: An article with a stable position determined when first observed.
+        properties:
+          authors:
+            items:
+              $ref: "#/$defs/Person"
+            type: array
+          categories:
+            items:
+              $ref: "#/$defs/Category"
+            type: array
+            uniqueItems: true
+          content:
+            anyOf:
+              - $ref: "#/$defs/Content"
+              - type: "null"
+          feed_id:
+            $ref: "#/$defs/FeedId"
+          id:
+            $ref: "#/$defs/EntryId"
+          links:
+            items:
+              $ref: "#/$defs/Link"
+            type: array
+          order_time:
+            $ref: "#/$defs/OrderTime"
+          original_id:
+            anyOf:
+              - $ref: "#/$defs/OriginalEntryId"
+              - type: "null"
+          published_at:
+            format: date-time
+            type:
+              - string
+              - "null"
+          summary:
+            anyOf:
+              - $ref: "#/$defs/Content"
+              - type: "null"
+          title:
+            anyOf:
+              - $ref: "#/$defs/Title"
+              - type: "null"
+          updated_at:
+            format: date-time
+            type:
+              - string
+              - "null"
+        required:
+          - id
+          - feed_id
+          - order_time
+          - original_id
+          - title
+          - published_at
+          - updated_at
+          - authors
+          - links
+          - summary
+          - content
+          - categories
+        type: object
+      EntryId:
+        description: Identifies an article within its feed using a feed-specific SHA-256 digest.
+        pattern: "^[0-9a-f]{64}$"
+        type: string
+      Feed:
+        description: A registered feed with its latest successfully parsed fields.
+        properties:
+          authors:
+            items:
+              $ref: "#/$defs/Person"
+            type: array
+          description:
+            description: Plain text with line breaks preserved.
+            type:
+              - string
+              - "null"
+          feed_type:
+            $ref: "#/$defs/FeedType"
+          generator:
+            anyOf:
+              - $ref: "#/$defs/Generator"
+              - type: "null"
+          id:
+            $ref: "#/$defs/FeedId"
+          links:
+            items:
+              $ref: "#/$defs/Link"
+            type: array
+          published_at:
+            format: date-time
+            type:
+              - string
+              - "null"
+          title:
+            anyOf:
+              - $ref: "#/$defs/Title"
+              - type: "null"
+          updated_at:
+            format: date-time
+            type:
+              - string
+              - "null"
+          url:
+            $ref: "#/$defs/FeedUrl"
+        required:
+          - id
+          - url
+          - feed_type
+          - title
+          - updated_at
+          - published_at
+          - authors
+          - description
+          - links
+          - generator
+        type: object
+      FeedId:
+        description: Stable identity of a registered feed across subscriptions.
+        format: uuid
+        type: string
+      FeedType:
+        enum:
+          - Atom
+          - Json
+          - Rss0
+          - Rss1
+          - Rss2
+        type: string
+      FeedUrl:
+        description: The HTTP or HTTPS endpoint from which a feed is fetched.
+        format: uri
+        type: string
+      Generator:
+        description: Software that generated the feed.
+        properties:
+          content:
+            type: string
+          uri:
+            type:
+              - string
+              - "null"
+          version:
+            type:
+              - string
+              - "null"
+        required:
+          - content
+          - uri
+          - version
+        type: object
+      Labels:
+        additionalProperties: true
+        description: User-defined labels with string keys and JSON values.
+        type: object
+      Link:
+        description: A link declared by a feed or entry.
+        properties:
+          href:
+            type: string
+          href_lang:
+            type:
+              - string
+              - "null"
+          length:
+            format: uint64
+            minimum: 0
+            type:
+              - integer
+              - "null"
+          media_type:
+            type:
+              - string
+              - "null"
+          rel:
+            type:
+              - string
+              - "null"
+          target:
+            anyOf:
+              - $ref: "#/$defs/LinkTarget"
+              - type: "null"
+          title:
+            type:
+              - string
+              - "null"
+        required:
+          - href
+          - target
+          - rel
+          - media_type
+          - href_lang
+          - title
+          - length
+        type: object
+      LinkTarget:
+        enum:
+          - Comments
+          - CommentsFeed
+        type: string
+      OrderTime:
+        description: "The timestamp that fixes an article's position when first observed."
+        format: date-time
+        type: string
+      OriginalEntryId:
+        description: "An identifier supplied by the publisher, such as an Atom id or RSS guid."
+        type: string
       PageInfo:
         description: Cursor information for a GraphQL connection.
         properties:
@@ -64,30 +343,95 @@ expression: "McpServer::tool_router().list_all()"
           - hasNextPage
           - endCursor
         type: object
-      Subscription:
+      Person:
+        description: A person credited by a feed or entry.
         properties:
-          id:
-            $ref: "#/$defs/SubscriptionId"
-          title:
+          email:
             type:
               - string
               - "null"
-          url:
+          name:
+            type:
+              - string
+              - "null"
+          uri:
+            type:
+              - string
+              - "null"
+        required:
+          - name
+          - uri
+          - email
+        type: object
+      PollingPolicy:
+        description: How often the subscribed feed is polled.
+        oneOf:
+          - additionalProperties: false
+            properties:
+              kind:
+                const: Never
+                type: string
+            required:
+              - kind
+            type: object
+          - additionalProperties: false
+            properties:
+              interval:
+                $ref: "#/$defs/Duration"
+              kind:
+                const: Every
+                type: string
+            required:
+              - kind
+              - interval
+            type: object
+      Subscription:
+        description: An established subscription to a registered feed.
+        properties:
+          crawl_policy:
+            $ref: "#/$defs/CrawlPolicy"
+          feed_id:
+            $ref: "#/$defs/FeedId"
+          id:
+            $ref: "#/$defs/SubscriptionId"
+          labels:
+            $ref: "#/$defs/Labels"
+          subscribed_at:
+            format: date-time
             type: string
         required:
           - id
-          - url
-          - title
+          - subscribed_at
+          - labels
+          - crawl_policy
+          - feed_id
         type: object
       SubscriptionId:
         description: "Identifies one subscription from establishment until cancellation.\nResubscribing to the same feed creates a new identity."
         format: uuid
         type: string
+      SubscriptionPayload:
+        description: A subscription with its feed details and a page of recent entries.
+        properties:
+          entries:
+            $ref: "#/$defs/Connection"
+          feed:
+            $ref: "#/$defs/Feed"
+          subscription:
+            $ref: "#/$defs/Subscription"
+        required:
+          - subscription
+          - feed
+          - entries
+        type: object
+      Title:
+        description: A nonempty title trimmed of surrounding whitespace.
+        type: string
     $schema: "https://json-schema.org/draft/2020-12/schema"
     properties:
       nodes:
         items:
-          $ref: "#/$defs/Subscription"
+          $ref: "#/$defs/SubscriptionPayload"
         type: array
       pageInfo:
         $ref: "#/$defs/PageInfo"
@@ -675,7 +1019,7 @@ expression: "McpServer::tool_router().list_all()"
       - outcome
     type: object
 - name: unsubscribe
-  description: Unsubscribe using the subscription ID returned by list_subscriptions.
+  description: Unsubscribe using subscription.id from a list_subscriptions node.
   inputSchema:
     $defs:
       SubscriptionId:
