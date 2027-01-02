@@ -12,25 +12,6 @@ which also owns their SQLite storage.
 This crate is a library. The local daemon process is started through
 `synd daemon serve`.
 
-## OpenTelemetry
-
-synd-api is instrumented with OpenTelemetry.
-
-### Traces
-
-graphql request traces is exported
-
-### Metrics
-
-Following metrics are exported
-
-| Metrics               | Meter     | Description                          |
-| ---                   | ---       | ---                                  |
-| `http.server.request` | Counter   | http request traffic per status code |
-| `graphql.duration`    | Histogram | graphql latency                      |
-| `registry.reconcile`  | Counter   | feed registry reconciliation attempts |
-
-
 ## Features
 
 | Feature                | Description                          | Default |

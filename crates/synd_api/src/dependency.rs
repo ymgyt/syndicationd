@@ -1,11 +1,10 @@
 use registry::FeedRegistry;
 
-use crate::{monitor::Monitors, serve::ServeOptions};
+use crate::serve::ServeOptions;
 
 pub struct Dependency {
     pub registry: FeedRegistry,
     pub serve_options: ServeOptions,
-    pub monitors: Monitors,
 }
 
 impl Dependency {
@@ -13,7 +12,6 @@ impl Dependency {
         Self {
             registry,
             serve_options: serve_options.into(),
-            monitors: Monitors::new(),
         }
     }
 }

@@ -27,11 +27,11 @@ pub(crate) mod handler {
     use axum::{Extension, extract::WebSocketUpgrade, response::IntoResponse};
     use o11y::audit_span;
     use registry::RegistryDbError;
-    use tokio_metrics::TaskMonitor;
+    use tokio_util::task::TaskTracker;
     use tracing::{Instrument, warn};
 
-    use crate::{serve::Context, shutdown::Shutdown};
-    use tokio_util::task::TaskTracker;
+    use super::SyndSchema;
+    use crate::shutdown::Shutdown;
 
     pub(crate) async fn graphiql() -> impl IntoResponse {
         axum::response::Html(
@@ -43,10 +43,7 @@ pub(crate) mod handler {
     }
 
     pub(crate) async fn graphql(
-        Extension(Context {
-            schema,
-            gql_monitor,
-        }): Extension<Context>,
+        Extension(schema): Extension<SyndSchema>,
         req: GraphQLRequest,
     ) -> GraphQLResponse {
         let req = req.into_inner();
@@ -55,9 +52,7 @@ pub(crate) mod handler {
             .as_deref()
             .unwrap_or("anonymous")
             .to_owned();
-        let response =
-            TaskMonitor::instrument(&gql_monitor, schema.execute(req).instrument(audit_span!()))
-                .await;
+        let response = schema.execute(req).instrument(audit_span!()).await;
         for error in &response.errors {
             let code = error.extensions.as_ref().and_then(|ext| ext.get("code"));
             let db_failure = error
@@ -74,7 +69,7 @@ pub(crate) mod handler {
     }
 
     pub(crate) async fn graphql_ws(
-        Extension(Context { schema, .. }): Extension<Context>,
+        Extension(schema): Extension<SyndSchema>,
         Extension(shutdown): Extension<Shutdown>,
         Extension(graphql_tasks): Extension<TaskTracker>,
         protocol: GraphQLProtocol,

@@ -27,7 +27,6 @@ rand               = { workspace = true }
 serde              = { workspace = true }
 serde_json         = { workspace = true }
 tokio              = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
-tokio-metrics      = { version = "0.5.2", default-features = false, features = ["rt"] }
 tokio-util         = { workspace = true, features = ["rt"] }
 tower              = { version = "0.5.3", default-features = false, features = ["limit", "timeout"] }
 tower-http         = { version = "0.7.1", default-features = false, features = ["trace", "sensitive-headers", "cors", "limit"] }
@@ -40,10 +39,6 @@ integration = []
 # Enable graphql introspection
 introspection        = []
 opentelemetry-stdout = ["o11y/opentelemetry-stdout"]
-
-[dev-dependencies]
-insta              = { workspace = true, features = ["yaml", "redactions"] }
-tracing-subscriber = { workspace = true }
 
 [lints]
 workspace = true

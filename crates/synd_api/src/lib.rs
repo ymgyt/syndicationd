@@ -6,7 +6,6 @@ pub mod config;
 pub mod dependency;
 mod error;
 pub(crate) mod gql;
-pub mod monitor;
 pub mod serve;
 pub mod session;
 pub mod shutdown;

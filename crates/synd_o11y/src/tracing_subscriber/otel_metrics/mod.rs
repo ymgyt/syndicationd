@@ -4,9 +4,8 @@ use opentelemetry::global;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::{
     Resource,
-    metrics::{Instrument, PeriodicReader, SdkMeterProvider, Stream},
+    metrics::{PeriodicReader, SdkMeterProvider},
 };
-use tracing::debug;
 use tracing::{Metadata, Subscriber};
 use tracing_opentelemetry::MetricsLayer;
 use tracing_subscriber::{Layer, filter::filter_fn, layer::Filter, registry::LookupSpan};
@@ -50,11 +49,9 @@ fn init_meter_provider(
         .with_interval(interval)
         .build();
 
-    let view = view();
     let meter_provider_builder = SdkMeterProvider::builder()
         .with_resource(resource)
-        .with_reader(reader)
-        .with_view(view);
+        .with_reader(reader);
 
     #[cfg(feature = "opentelemetry-stdout")]
     let stdout_reader = {
@@ -71,37 +68,6 @@ fn init_meter_provider(
     global::set_meter_provider(meter_provider.clone());
 
     meter_provider
-}
-
-fn view() -> impl Fn(&Instrument) -> Option<Stream> + Send + Sync + 'static {
-    |instrument: &Instrument| -> Option<Stream> {
-        debug!("{instrument:?}");
-
-        match instrument.name() {
-            "graphql.duration" => Stream::builder()
-                .with_name(instrument.name().to_owned())
-                .with_description("graphql response duration")
-                // Currently we could not ingest metrics with Arregation::Base2ExponentialHistogram in grafanacloud
-                .with_aggregation(
-                    opentelemetry_sdk::metrics::Aggregation::ExplicitBucketHistogram {
-                        // https://opentelemetry.io/docs/specs/semconv/http/http-metrics/#http-server
-                        boundaries: vec![
-                            0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0,
-                            7.5, 10.0,
-                        ],
-                        record_min_max: false,
-                    },
-                )
-                // https://opentelemetry.io/docs/specs/semconv/general/metrics/#instrument-units
-                .with_unit("s")
-                .build()
-                .ok(),
-            name => {
-                debug!(name, "There is no explicit view");
-                None
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -146,10 +112,6 @@ mod tests {
 
     fn f1() {
         info!(monotonic_counter.f1 = 1, key1 = "val1");
-    }
-
-    fn f2() {
-        info!(histogram.graphql.duration = 0.5);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -204,25 +166,6 @@ mod tests {
             description => " metric 1 datapoint attributes",
         }, {
             insta::assert_yaml_snapshot!("layer_test_metric_1_datapoint_attributes", data.attributes);
-        });
-
-        dispatcher::with_default(&dispatcher, || {
-            f2();
-        });
-        provider.force_flush().unwrap();
-        let mut req = rx.recv().await.unwrap().into_inner();
-        for metrics in &mut req.resource_metrics {
-            super::super::normalize_sdk_version(&mut metrics.resource);
-        }
-        insta::with_settings!({
-            description => "graphql duration histogram metrics",
-        }, {
-            insta::assert_yaml_snapshot!("layer_test_metrics_graphql_histogram", req, {
-                ".**.startTimeUnixNano" => "[UNIX_TIMESTAMP]",
-                ".**.timeUnixNano" => "[UNIX_TIMESTAMP]",
-                ".**.scope.version" => "[INSTRUMENT_LIB_VERSION]",
-                ".**.attributes" => insta::sorted_redaction(),
-            });
         });
     }
 

@@ -10,7 +10,6 @@ use axum::{
 };
 #[cfg(unix)]
 use tokio::net::UnixListener;
-use tokio_metrics::TaskMonitor;
 use tokio_util::task::TaskTracker;
 use tower::{ServiceBuilder, limit::ConcurrencyLimitLayer, timeout::TimeoutLayer};
 use tower_http::{
@@ -20,13 +19,7 @@ use tracing::debug;
 
 #[cfg(unix)]
 use crate::session::{DaemonSessionSweeper, DaemonSessions};
-use crate::{
-    Result, config,
-    dependency::Dependency,
-    gql::{self, SyndSchema},
-    serve::layer::{request_metrics::RequestMetricsLayer, trace},
-    shutdown::Shutdown,
-};
+use crate::{Result, config, dependency::Dependency, gql, serve::layer::trace, shutdown::Shutdown};
 
 mod probe;
 mod session;
@@ -49,12 +42,6 @@ impl Default for ServeOptions {
     }
 }
 
-#[derive(Clone)]
-pub(crate) struct Context {
-    pub gql_monitor: TaskMonitor,
-    pub schema: SyndSchema,
-}
-
 #[cfg(unix)]
 pub async fn serve_unix(
     listener: UnixListener,
@@ -63,7 +50,7 @@ pub async fn serve_unix(
     shutdown: Shutdown,
 ) -> Result<()> {
     let graphql_tasks = TaskTracker::new();
-    let router = build_service(dep, &shutdown, graphql_tasks.clone());
+    let router = build_service(dep, graphql_tasks.clone());
     let shutdown_requested = shutdown.cancellation_token();
     let _session_sweeper =
         DaemonSessionSweeper::new(sessions.clone(), shutdown_requested.clone()).spawn();
@@ -95,7 +82,7 @@ pub async fn serve_unix(
     Ok(())
 }
 
-fn build_service(dep: Dependency, shutdown: &Shutdown, graphql_tasks: TaskTracker) -> Router {
+fn build_service(dep: Dependency, graphql_tasks: TaskTracker) -> Router {
     let Dependency {
         registry,
         serve_options:
@@ -104,29 +91,20 @@ fn build_service(dep: Dependency, shutdown: &Shutdown, graphql_tasks: TaskTracke
                 body_limit_bytes: request_body_limit_bytes,
                 concurrency_limit,
             },
-        monitors,
     } = dep;
 
-    let cx = Context {
-        gql_monitor: monitors.graphql_task_monitor(),
-        schema: gql::schema_builder()
-            .data(DataLoader::new(
-                gql::RegistryLoader(registry.clone()),
-                move |batch| graphql_tasks.spawn(batch),
-            ))
-            .data(registry)
-            .finish(),
-    };
-
-    tokio::spawn(monitors.emit_metrics(
-        config::metrics::MONITOR_INTERVAL,
-        shutdown.cancellation_token(),
-    ));
+    let schema = gql::schema_builder()
+        .data(DataLoader::new(
+            gql::RegistryLoader(registry.clone()),
+            move |batch| graphql_tasks.spawn(batch),
+        ))
+        .data(registry)
+        .finish();
 
     Router::new()
         .route("/graphql", post(gql::handler::graphql))
         .route("/graphql/ws", get(gql::handler::graphql_ws))
-        .layer(Extension(cx))
+        .layer(Extension(schema))
         .route("/graphql", get(gql::handler::graphiql))
         .layer(
             ServiceBuilder::new()
@@ -141,7 +119,6 @@ fn build_service(dep: Dependency, shutdown: &Shutdown, graphql_tasks: TaskTracke
                 .layer(CorsLayer::new()),
         )
         .route(config::serve::HEALTH_CHECK_PATH, get(probe::healthcheck))
-        .layer(RequestMetricsLayer::new())
         .fallback(not_found)
 }
 

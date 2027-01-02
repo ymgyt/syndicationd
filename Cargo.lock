@@ -6424,7 +6424,6 @@ dependencies = [
  "async-graphql-axum",
  "axum",
  "futures-util",
- "insta",
  "rand 0.10.5",
  "serde",
  "serde_json",
@@ -6435,12 +6434,10 @@ dependencies = [
  "synd-stdx",
  "thiserror 2.0.32",
  "tokio",
- "tokio-metrics",
  "tokio-util",
  "tower",
  "tower-http 0.7.1",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -7131,18 +7128,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.117",
-]
-
-[[package]]
-name = "tokio-metrics"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01f967a7d11cf59ebeb361546fcc207763de7a885db18176e7042dfc28665f1c"
-dependencies = [
- "futures-util",
- "pin-project-lite",
- "tokio",
- "tokio-stream",
 ]
 
 [[package]]
