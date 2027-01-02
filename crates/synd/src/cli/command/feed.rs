@@ -1,9 +1,13 @@
 use std::io::{self, Write as _};
 
+use anyhow::ensure;
 use clap::{Args, Subcommand};
 use client::{
     FeedUrl,
-    payload::{SubscribeInput, SubscribeOutcome, UnsubscribeDisposition},
+    payload::{
+        ListSubscriptionsInput, Pagination, Sort, SortDirection, SubscribeInput, SubscribeOutcome,
+        SubscriptionSortKey, SubscriptionsCondition,
+    },
 };
 use domain::labels::Labels;
 use domain::legacy::{self, LabelsExt, Requirement};
@@ -101,17 +105,38 @@ struct UnsubscribeCommand {
 impl UnsubscribeCommand {
     async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
         let url = FeedUrl::parse(&self.url)?;
-        let response = FeedRuntime::new(config)?
-            .with_session(async |client| client.unsubscribe_feed(url).await)
+        let request = ListSubscriptionsInput::builder()
+            .condition(
+                SubscriptionsCondition::builder()
+                    .feed_urls(vec![url.clone()])
+                    .build(),
+            )
+            .sort(Sort::new(
+                SubscriptionSortKey::SubscribedAt,
+                SortDirection::Asc,
+            ))
+            .pagination(Pagination::new(None, Some(1)))
+            .build();
+        let unsubscribed = FeedRuntime::new(config)?
+            .with_session(async |client| -> anyhow::Result<bool> {
+                let page = client.list_subscriptions(request).await?;
+                ensure!(
+                    !page.page_info.has_next_page,
+                    "multiple subscriptions match {url}"
+                );
+                let Some(payload) = page.nodes.first() else {
+                    return Ok(false);
+                };
+                client.unsubscribe(payload.subscription.id).await?;
+                Ok(true)
+            })
             .await?;
-        let url = response.url;
         let mut stdout = io::stdout().lock();
-        match response.disposition {
-            UnsubscribeDisposition::Unsubscribed => writeln!(stdout, "{url} subscription removed."),
-            UnsubscribeDisposition::Other(disposition) => {
-                writeln!(stdout, "{url} subscription removed ({disposition}).")
-            }
-        }?;
+        if unsubscribed {
+            writeln!(stdout, "{url} unsubscribed.")?;
+        } else {
+            writeln!(stdout, "{url} not subscribed.")?;
+        }
         Ok(())
     }
 }
