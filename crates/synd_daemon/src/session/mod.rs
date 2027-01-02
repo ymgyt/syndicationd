@@ -1,10 +1,5 @@
-use std::time::Duration;
-
 use crate::{CapabilitySet, Result};
-use protocol::{
-    capability,
-    session::{CloseSessionRequest, RenewSessionRequest, SessionId, SessionLease},
-};
+use protocol::session::{CloseSessionRequest, RenewSessionRequest, SessionId, SessionLease};
 #[cfg(test)]
 pub(crate) use renewal::SessionRenewalObserver;
 use renewal::{SessionLeaseRenewal, SessionLeaseRenewalHandle, SessionRenewalSchedule};
@@ -163,74 +158,5 @@ impl DaemonSessionHandle {
             .await?;
 
         Ok(())
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct Config {
-    acquire_timeout: Duration,
-    #[cfg(test)]
-    renewal_observer: Option<SessionRenewalObserver>,
-}
-
-impl Config {
-    pub fn new(acquire_timeout: Duration) -> Self {
-        Self {
-            acquire_timeout,
-            #[cfg(test)]
-            renewal_observer: None,
-        }
-    }
-
-    pub fn acquire_timeout(&self) -> Duration {
-        self.acquire_timeout
-    }
-
-    #[cfg(test)]
-    pub(crate) fn with_renewal_observer(mut self, observer: SessionRenewalObserver) -> Self {
-        self.renewal_observer = Some(observer);
-        self
-    }
-
-    #[cfg(test)]
-    pub(crate) fn renewal_observer(&self) -> Option<SessionRenewalObserver> {
-        self.renewal_observer.clone()
-    }
-}
-
-impl PartialEq for Config {
-    fn eq(&self, other: &Self) -> bool {
-        self.acquire_timeout == other.acquire_timeout
-    }
-}
-
-impl Eq for Config {}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self::new(Duration::from_secs(5))
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Requirements {
-    required_capabilities: CapabilitySet,
-}
-
-impl Requirements {
-    pub fn new(required_capabilities: CapabilitySet) -> Self {
-        Self {
-            required_capabilities,
-        }
-    }
-
-    pub fn required_capabilities(&self) -> &CapabilitySet {
-        &self.required_capabilities
-    }
-}
-
-impl Default for Requirements {
-    fn default() -> Self {
-        Self::new(capability::local_api_capabilities())
     }
 }

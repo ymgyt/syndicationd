@@ -2,7 +2,7 @@ use std::{io, path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
 use daemon::{
-    DaemonIdleShutdownStatus, DaemonSessionStatus, RuntimeDatabase, Server, State, Status, server,
+    DaemonIdleShutdownStatus, DaemonSessionStatus, Database, Server, State, Status, server,
 };
 use serde::Serialize;
 use stdx::time::humantime::{HumanDuration, parse_duration};
@@ -13,7 +13,7 @@ use crate::{
     runtime::FeedRuntime,
 };
 
-/// Manage the runtime daemon
+/// Manage the daemon
 #[derive(Args, Debug)]
 pub struct DaemonCommand {
     #[command(subcommand)]
@@ -37,7 +37,7 @@ impl DaemonCommand {
     }
 }
 
-/// Serve one runtime instance as a daemon
+/// Serve one instance as a daemon
 #[derive(Args, Debug)]
 struct DaemonServeCommand {
     /// `SQLite` database path served by this daemon
@@ -60,18 +60,19 @@ impl DaemonServeCommand {
         let grace = self
             .session_idle_shutdown_grace
             .unwrap_or_else(|| config.daemon_session_idle_shutdown_grace());
-        let daemon_config = server::Config::new(
-            RuntimeDatabase::sqlite(sqlite_db),
-            config.daemon_runtime_root(),
-        )
-        .with_session_lease_duration(lease)
-        .with_session_idle_shutdown_grace(grace);
+        let daemon_config = server::Config::builder()
+            .database(Database::sqlite(sqlite_db))
+            .runtime_root(config.daemon_runtime_root())
+            .log_file(config.log_file())
+            .lease_duration(lease)
+            .idle_shutdown_grace(grace)
+            .build();
         Server::new(daemon_config).serve().await?;
         Ok(())
     }
 }
 
-/// Show daemon status for the configured runtime instance
+/// Show daemon status for the configured instance
 #[derive(Args, Debug)]
 struct DaemonStatusCommand {
     /// Output format
@@ -86,7 +87,7 @@ impl DaemonStatusCommand {
     }
 }
 
-/// Request daemon shutdown for the configured runtime instance
+/// Request daemon shutdown for the configured instance
 #[derive(Args, Debug)]
 struct DaemonShutdownCommand {
     /// Output format

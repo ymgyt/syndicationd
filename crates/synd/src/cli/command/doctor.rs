@@ -438,7 +438,7 @@ fn missing_check(
 
 #[cfg(test)]
 mod tests {
-    use daemon::{LaunchConfig, RuntimeDatabase};
+    use daemon::{Database, server};
     use tempfile::TempDir;
 
     use super::*;
@@ -504,12 +504,11 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let runtime_root = tmp.path().join("runtime");
         let database = tmp.path().join("synd.db");
-        let daemon = daemon::Client::builder()
-            .database(&RuntimeDatabase::sqlite(database))
-            .runtime_root(&runtime_root)
-            .launch(LaunchConfig::current(runtime_root.join("daemon.log")))
-            .build()
-            .unwrap();
+        let server = server::Config::builder()
+            .database(Database::sqlite(database))
+            .runtime_root(runtime_root)
+            .build();
+        let daemon = daemon::Client::builder().server(server).build().unwrap();
         let placement = daemon.placement_summary();
         let endpoint = placement.endpoint().to_path_buf();
         let report = RuntimeDoctorReport {

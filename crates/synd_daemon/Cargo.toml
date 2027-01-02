@@ -7,7 +7,7 @@ keywords.workspace   = true
 license.workspace    = true
 repository.workspace = true
 
-description = "Runtime session and singleton daemon lifecycle for syndicationd"
+description = "Local daemon client and server for syndicationd"
 name        = "synd-daemon"
 readme      = "README.md"
 version.workspace = true

@@ -10,14 +10,14 @@ use std::{
 };
 
 use bon::bon;
+use protocol::capability;
 #[cfg(unix)]
 use rustix::process::Signal;
 use tokio::time::sleep;
 
 use crate::{
-    Error, Result, RuntimeDatabase, SessionConfig, SessionRequirements,
-    connection::RuntimeEndpointConnector,
-    placement::{PlacementRoot, PlacementSpec},
+    CapabilitySet, DaemonSessionConfig, Error, Result, connection::EndpointConnector,
+    placement::PlacementSpec, server,
 };
 #[cfg(unix)]
 use crate::{
@@ -25,26 +25,30 @@ use crate::{
         DaemonClaim, DaemonClaimLockAcquirer, SignalTarget, remove_stale_claim,
         wait_until_claim_released,
     },
-    connection::RuntimeEndpointConnectionStatus,
+    connection::EndpointConnectionStatus,
     startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
 };
 
-use acquisition::Acquisition;
+use acquisition::{Acquisition, DaemonAction};
 
 pub use crate::session::Session;
-pub use launch::{Executable, LaunchConfig, LaunchInfo, LaunchLog};
+pub use launch::LaunchInfo;
 pub use status::{PlacementSummary, ShutdownResult, State, Status};
 
+const USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
 const SHUTDOWN_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Controls the daemon for one database, even before it starts.
 #[derive(Debug, Clone)]
 pub struct Client {
     placement: PlacementSpec,
-    api: ApiClientConfig,
-    session: SessionConfig,
-    launch: LaunchConfig,
-    requirements: SessionRequirements,
+    request_timeout: Duration,
+    acquire_timeout: Duration,
+    log_file: PathBuf,
+    session: DaemonSessionConfig,
+    #[cfg(test)]
+    pub(crate) renewal_observer: Option<crate::session::SessionRenewalObserver>,
+    required_capabilities: CapabilitySet,
 }
 
 #[bon]
@@ -52,20 +56,22 @@ impl Client {
     /// Resolves the daemon paths without starting the daemon.
     #[builder]
     pub fn new(
-        database: &RuntimeDatabase,
-        #[builder(into)] runtime_root: PathBuf,
-        launch: LaunchConfig,
-        #[builder(default)] api: ApiClientConfig,
-        #[builder(default)] session: SessionConfig,
-        #[builder(default)] requirements: SessionRequirements,
+        server: server::Config,
+        #[builder(default = Duration::from_secs(30))] request_timeout: Duration,
+        #[builder(default = Duration::from_secs(5))] acquire_timeout: Duration,
+        #[builder(default = capability::local_api_capabilities())]
+        required_capabilities: CapabilitySet,
     ) -> Result<Self> {
-        let placement = PlacementRoot::from(runtime_root).resolve(database)?;
+        let placement = server.root.resolve(server.database())?;
         Ok(Self {
             placement,
-            api,
-            session,
-            launch,
-            requirements,
+            request_timeout,
+            acquire_timeout,
+            log_file: server.log_file,
+            session: server.session,
+            #[cfg(test)]
+            renewal_observer: None,
+            required_capabilities,
         })
     }
 
@@ -77,7 +83,7 @@ impl Client {
     fn api_client(&self) -> Result<client::Client> {
         Ok(client::Client::new_unix(
             self.placement.endpoint().path(),
-            client::ClientOptions::new(self.api.request_timeout(), self.api.user_agent()),
+            client::ClientOptions::new(self.request_timeout, USER_AGENT),
         )?)
     }
 
@@ -86,6 +92,12 @@ impl Client {
         Err(Error::UnsupportedTransport {
             context: "daemon API transport",
         })
+    }
+
+    /// Opens a session on the existing daemon without starting or replacing it.
+    /// Returns the connection or session error if the daemon is unavailable or incompatible.
+    pub async fn open_session(&self) -> Result<Session> {
+        Acquisition::new(self).open(DaemonAction::Existing).await
     }
 
     /// Opens a session, starting or replacing the daemon if needed.
@@ -116,7 +128,8 @@ impl Client {
     pub async fn shutdown(&self) -> Result<ShutdownResult> {
         if self.probe_state().await? == State::Running {
             self.api_client()?.shutdown_daemon().await?;
-            self.wait_for_shutdown().await?;
+            self.wait_for_shutdown(Instant::now() + self.acquire_timeout)
+                .await?;
         }
 
         Ok(ShutdownResult::new(Status::new(
@@ -127,12 +140,11 @@ impl Client {
 
     async fn probe_state(&self) -> Result<State> {
         let endpoint = self.placement.endpoint();
-        let connection = RuntimeEndpointConnector::new(endpoint).try_connect().await;
+        let connection = EndpointConnector::new(endpoint).try_connect().await;
         State::from_connection(connection, endpoint.path())
     }
 
-    async fn wait_for_shutdown(&self) -> Result<()> {
-        let deadline = Instant::now() + self.session.acquire_timeout();
+    async fn wait_for_shutdown(&self, deadline: Instant) -> Result<()> {
         while self.probe_state().await? == State::Running {
             let now = Instant::now();
             if now >= deadline {
@@ -183,7 +195,7 @@ impl Client {
             return Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)));
         }
 
-        let timeout = self.session.acquire_timeout();
+        let timeout = self.acquire_timeout;
         if !wait_until_claim_released(placement.daemon_claim_lock_path(), timeout).await? {
             let target = SignalTarget::validate(&placement, &claim)?;
             let _ = target.send(Signal::KILL)?;
@@ -203,26 +215,25 @@ impl Client {
         placement: PlacementSpec,
         summary: PlacementSummary,
     ) -> Result<ShutdownResult> {
-        match RuntimeEndpointConnector::new(placement.endpoint())
+        match EndpointConnector::new(placement.endpoint())
             .try_connect()
             .await
         {
-            RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
+            EndpointConnectionStatus::Missing | EndpointConnectionStatus::Stale => {
                 Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
             }
-            RuntimeEndpointConnectionStatus::Connected
-            | RuntimeEndpointConnectionStatus::Unavailable => Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim is missing at {}; cannot prove endpoint owner",
-                    placement.daemon_claim_path().path().display()
-                ),
-            }),
-            #[cfg(not(unix))]
-            RuntimeEndpointConnectionStatus::UnsupportedTransport => {
-                Err(Error::UnsupportedTransport {
-                    context: "daemon control transport",
+            EndpointConnectionStatus::Connected | EndpointConnectionStatus::Unavailable => {
+                Err(Error::ForceShutdownRefused {
+                    reason: format!(
+                        "daemon claim is missing at {}; cannot prove endpoint owner",
+                        placement.daemon_claim_path().path().display()
+                    ),
                 })
             }
+            #[cfg(not(unix))]
+            EndpointConnectionStatus::UnsupportedTransport => Err(Error::UnsupportedTransport {
+                context: "daemon control transport",
+            }),
         }
     }
 
@@ -233,27 +244,26 @@ impl Client {
         summary: PlacementSummary,
         reason: &'static str,
     ) -> Result<ShutdownResult> {
-        match RuntimeEndpointConnector::new(placement.endpoint())
+        match EndpointConnector::new(placement.endpoint())
             .try_connect()
             .await
         {
-            RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
+            EndpointConnectionStatus::Missing | EndpointConnectionStatus::Stale => {
                 remove_stale_claim(placement.daemon_claim_path())?;
                 Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
             }
-            RuntimeEndpointConnectionStatus::Connected
-            | RuntimeEndpointConnectionStatus::Unavailable => Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "{reason}; refusing to use stale daemon claim while endpoint {} is not stopped",
-                    placement.endpoint().path().display()
-                ),
-            }),
-            #[cfg(not(unix))]
-            RuntimeEndpointConnectionStatus::UnsupportedTransport => {
-                Err(Error::UnsupportedTransport {
-                    context: "daemon control transport",
+            EndpointConnectionStatus::Connected | EndpointConnectionStatus::Unavailable => {
+                Err(Error::ForceShutdownRefused {
+                    reason: format!(
+                        "{reason}; refusing to use stale daemon claim while endpoint {} is not stopped",
+                        placement.endpoint().path().display()
+                    ),
                 })
             }
+            #[cfg(not(unix))]
+            EndpointConnectionStatus::UnsupportedTransport => Err(Error::UnsupportedTransport {
+                context: "daemon control transport",
+            }),
         }
     }
 }
@@ -282,38 +292,5 @@ fn acquire_startup_lock(placement: &PlacementSpec) -> Result<StartupLock> {
         StartupLockAcquisition::UnsupportedTransport => Err(Error::UnsupportedTransport {
             context: "daemon startup lock",
         }),
-    }
-}
-
-/// Configuration for `synd_api` client
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ApiClientConfig {
-    request_timeout: Duration,
-    user_agent: String,
-}
-
-impl ApiClientConfig {
-    pub fn new(request_timeout: Duration, user_agent: impl Into<String>) -> Self {
-        Self {
-            request_timeout,
-            user_agent: user_agent.into(),
-        }
-    }
-
-    pub fn request_timeout(&self) -> Duration {
-        self.request_timeout
-    }
-
-    pub fn user_agent(&self) -> &str {
-        &self.user_agent
-    }
-}
-
-impl Default for ApiClientConfig {
-    fn default() -> Self {
-        Self::new(
-            Duration::from_secs(30),
-            concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")),
-        )
     }
 }

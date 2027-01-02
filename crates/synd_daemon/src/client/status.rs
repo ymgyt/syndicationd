@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use protocol::daemon::DaemonSessionStatus;
 
-use crate::{Error, Result, connection::RuntimeEndpointConnectionStatus, placement::PlacementSpec};
+use crate::{Error, Result, connection::EndpointConnectionStatus, placement::PlacementSpec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -12,24 +12,22 @@ pub enum State {
 
 impl State {
     pub(super) fn from_connection(
-        connection: RuntimeEndpointConnectionStatus,
+        connection: EndpointConnectionStatus,
         endpoint: &Path,
     ) -> Result<Self> {
         match connection {
-            RuntimeEndpointConnectionStatus::Connected => Ok(Self::Running),
-            RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
+            EndpointConnectionStatus::Connected => Ok(Self::Running),
+            EndpointConnectionStatus::Missing | EndpointConnectionStatus::Stale => {
                 Ok(Self::NotRunning)
             }
-            RuntimeEndpointConnectionStatus::Unavailable => Err(Error::EndpointUnavailable {
+            EndpointConnectionStatus::Unavailable => Err(Error::EndpointUnavailable {
                 context: "daemon endpoint",
                 endpoint: endpoint.to_path_buf(),
             }),
             #[cfg(not(unix))]
-            RuntimeEndpointConnectionStatus::UnsupportedTransport => {
-                Err(Error::UnsupportedTransport {
-                    context: "daemon control transport",
-                })
-            }
+            EndpointConnectionStatus::UnsupportedTransport => Err(Error::UnsupportedTransport {
+                context: "daemon control transport",
+            }),
         }
     }
 }
@@ -142,7 +140,7 @@ impl ShutdownResult {
 #[cfg(test)]
 mod tests {
     use super::State;
-    use crate::{Error, connection::RuntimeEndpointConnectionStatus};
+    use crate::{Error, connection::EndpointConnectionStatus};
     use core::assert_matches;
     use std::path::Path;
 
@@ -150,9 +148,9 @@ mod tests {
     fn state_from_endpoint_connection() {
         let endpoint = Path::new("daemon.sock");
         for (connection, expected) in [
-            (RuntimeEndpointConnectionStatus::Connected, State::Running),
-            (RuntimeEndpointConnectionStatus::Missing, State::NotRunning),
-            (RuntimeEndpointConnectionStatus::Stale, State::NotRunning),
+            (EndpointConnectionStatus::Connected, State::Running),
+            (EndpointConnectionStatus::Missing, State::NotRunning),
+            (EndpointConnectionStatus::Stale, State::NotRunning),
         ] {
             assert_eq!(
                 State::from_connection(connection, endpoint).unwrap(),
@@ -160,15 +158,12 @@ mod tests {
             );
         }
         assert_matches!(
-            State::from_connection(RuntimeEndpointConnectionStatus::Unavailable, endpoint),
+            State::from_connection(EndpointConnectionStatus::Unavailable, endpoint),
             Err(Error::EndpointUnavailable { .. })
         );
         #[cfg(not(unix))]
         assert_matches!(
-            State::from_connection(
-                RuntimeEndpointConnectionStatus::UnsupportedTransport,
-                endpoint
-            ),
+            State::from_connection(EndpointConnectionStatus::UnsupportedTransport, endpoint),
             Err(Error::UnsupportedTransport { .. })
         );
     }

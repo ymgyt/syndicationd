@@ -5,23 +5,19 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
-use crate::{RuntimeDatabase, error::Result};
+use crate::{Database, error::Result};
 
-/// A logical runtime selected by user configuration.
-///
-/// For the current SQLite-backed runtime, the instance is identified by the
-/// canonical `SQLite` database path. The daemon, socket, and startup lock are
-/// local implementation details derived from this logical instance.
+/// Identifies a daemon instance by its canonical SQLite database path.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct RuntimeInstance {
+pub(crate) struct Instance {
     canonical_database_path: PathBuf,
-    id: RuntimeInstanceId,
+    id: InstanceId,
 }
 
-impl RuntimeInstance {
-    pub(crate) fn from_database(database: &RuntimeDatabase) -> Result<Self> {
+impl Instance {
+    pub(crate) fn from_database(database: &Database) -> Result<Self> {
         let canonical_database_path = canonical_database_path(database.sqlite_path())?;
-        let id = RuntimeInstanceId::from_path(&canonical_database_path);
+        let id = InstanceId::from_path(&canonical_database_path);
 
         Ok(Self {
             canonical_database_path,
@@ -33,16 +29,16 @@ impl RuntimeInstance {
         &self.canonical_database_path
     }
 
-    pub(crate) fn id(&self) -> &RuntimeInstanceId {
+    pub(crate) fn id(&self) -> &InstanceId {
         &self.id
     }
 }
 
-/// A stable, file-name-safe identifier derived from a `RuntimeInstance`.
+/// A stable, file-name-safe identifier derived from a `Instance`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct RuntimeInstanceId(String);
+pub(crate) struct InstanceId(String);
 
-impl RuntimeInstanceId {
+impl InstanceId {
     fn from_path(path: &Path) -> Self {
         let digest = Sha256::digest(path.as_os_str().as_encoded_bytes());
         Self(hex_prefix(&digest, 32))
@@ -53,7 +49,7 @@ impl RuntimeInstanceId {
     }
 }
 
-impl fmt::Display for RuntimeInstanceId {
+impl fmt::Display for InstanceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -111,7 +107,7 @@ mod tests {
             let db = tmp.path().join("synd.db");
             std::fs::write(&db, "").unwrap();
 
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(&db)).unwrap();
+            let instance = Instance::from_database(&Database::sqlite(&db)).unwrap();
 
             assert_eq!(
                 instance.canonical_database_path(),
@@ -129,7 +125,7 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let db = tmp.path().join("data/syndicationd/synd.db");
 
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(&db)).unwrap();
+            let instance = Instance::from_database(&Database::sqlite(&db)).unwrap();
 
             assert_eq!(
                 instance.canonical_database_path(),
@@ -140,7 +136,7 @@ mod tests {
             );
             std::fs::create_dir_all(db.parent().unwrap()).unwrap();
             std::fs::write(&db, "").unwrap();
-            let existing = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(&db)).unwrap();
+            let existing = Instance::from_database(&Database::sqlite(&db)).unwrap();
             assert_eq!(instance, existing);
         }
     }

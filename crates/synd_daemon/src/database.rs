@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 
+/// Database served by a local daemon.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RuntimeDatabase {
+pub enum Database {
     Sqlite { path: PathBuf },
 }
 
-impl RuntimeDatabase {
+impl Database {
     pub fn sqlite(path: impl Into<PathBuf>) -> Self {
         Self::Sqlite { path: path.into() }
     }

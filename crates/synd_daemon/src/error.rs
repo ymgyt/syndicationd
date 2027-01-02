@@ -20,7 +20,7 @@ pub enum Error {
     Api(Box<client::SyndApiError>),
 
     #[error(transparent)]
-    RuntimeApi(Box<api::Error>),
+    ServerApi(Box<api::Error>),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
@@ -35,7 +35,7 @@ pub enum Error {
     UnsupportedTransport { context: &'static str },
 
     #[error(
-        "runtime daemon at {} is missing required session capabilities: {missing_capabilities}",
+        "daemon at {} is missing required session capabilities: {missing_capabilities}",
         endpoint.display()
     )]
     MissingSessionCapabilities {
@@ -43,7 +43,7 @@ pub enum Error {
         missing_capabilities: CapabilitySet,
     },
 
-    #[error("refusing to remove non-socket runtime endpoint {}", path.display())]
+    #[error("refusing to remove non-socket daemon endpoint {}", path.display())]
     NonSocketEndpoint { path: PathBuf },
 
     #[error(
@@ -80,22 +80,22 @@ pub enum Error {
     #[error("timed out force stopping daemon process {pid}")]
     ForceShutdownTimeout { pid: u32 },
 
-    #[error("runtime daemon is incompatible at {}; {suggestion}", endpoint.display())]
-    IncompatibleRuntimeDaemon {
+    #[error("daemon is incompatible at {}; {suggestion}", endpoint.display())]
+    IncompatibleDaemon {
         endpoint: PathBuf,
         suggestion: String,
     },
 
-    #[error("failed to stop incompatible runtime daemon at {}; {suggestion}", endpoint.display())]
-    IncompatibleRuntimeDaemonShutdown {
+    #[error("failed to stop incompatible daemon at {}; {suggestion}", endpoint.display())]
+    IncompatibleDaemonShutdown {
         endpoint: PathBuf,
         suggestion: String,
         #[source]
         source: Box<client::SyndApiError>,
     },
 
-    #[error("timed out stopping incompatible runtime daemon at {}; {suggestion}", endpoint.display())]
-    IncompatibleRuntimeDaemonStopTimeout {
+    #[error("timed out stopping incompatible daemon at {}; {suggestion}", endpoint.display())]
+    IncompatibleDaemonStopTimeout {
         endpoint: PathBuf,
         suggestion: String,
     },
@@ -109,6 +109,6 @@ impl From<client::SyndApiError> for Error {
 
 impl From<api::Error> for Error {
     fn from(source: api::Error) -> Self {
-        Self::RuntimeApi(Box::new(source))
+        Self::ServerApi(Box::new(source))
     }
 }

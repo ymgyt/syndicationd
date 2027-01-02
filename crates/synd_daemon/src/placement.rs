@@ -1,23 +1,23 @@
 use std::path::{Path, PathBuf};
 
 use crate::{
-    Result, RuntimeDatabase,
-    instance::{RuntimeInstance, RuntimeInstanceId},
+    Database, Result,
+    instance::{Instance, InstanceId},
     startup::StartupLockPath,
     uds::UdsEndpoint,
 };
 
 pub(crate) const RUNTIME_ROOT_ENV: &str = "SYND_RUNTIME_ROOT";
 
-/// Filesystem root used to place runtime implementation artifacts.
+/// Directory for daemon sockets, locks and claim files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PlacementRoot {
     path: PathBuf,
 }
 
 impl PlacementRoot {
-    pub(crate) fn resolve(&self, database: &RuntimeDatabase) -> Result<PlacementSpec> {
-        let instance = RuntimeInstance::from_database(database)?;
+    pub(crate) fn resolve(&self, database: &Database) -> Result<PlacementSpec> {
+        let instance = Instance::from_database(database)?;
         Ok(PlacementSpec::from_instance(self.clone(), instance))
     }
 
@@ -40,11 +40,11 @@ impl From<&Path> for PlacementRoot {
     }
 }
 
-/// Filesystem and transport placement for a resolved `RuntimeInstance`.
+/// Filesystem and transport placement for a resolved `Instance`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PlacementSpec {
     root: PlacementRoot,
-    instance: RuntimeInstance,
+    instance: Instance,
     endpoint: UdsEndpoint,
     startup_lock_path: StartupLockPath,
     daemon_claim_path: DaemonClaimPath,
@@ -52,7 +52,7 @@ pub(crate) struct PlacementSpec {
 }
 
 impl PlacementSpec {
-    pub(crate) fn from_instance(root: PlacementRoot, instance: RuntimeInstance) -> Self {
+    pub(crate) fn from_instance(root: PlacementRoot, instance: Instance) -> Self {
         let endpoint = UdsEndpoint::from_instance_id(root.path(), instance.id());
         let startup_lock_path = StartupLockPath::from_instance_id(root.path(), instance.id());
         let daemon_claim_path = DaemonClaimPath::from_instance_id(root.path(), instance.id());
@@ -73,7 +73,7 @@ impl PlacementSpec {
         &self.root
     }
 
-    pub(crate) fn instance(&self) -> &RuntimeInstance {
+    pub(crate) fn instance(&self) -> &Instance {
         &self.instance
     }
 
@@ -101,7 +101,7 @@ pub(crate) struct DaemonClaimPath {
 }
 
 impl DaemonClaimPath {
-    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &RuntimeInstanceId) -> Self {
+    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &InstanceId) -> Self {
         Self {
             path: root_dir.join(format!("api-{instance_id}.claim.json")),
         }
@@ -119,7 +119,7 @@ pub(crate) struct DaemonClaimLockPath {
 }
 
 impl DaemonClaimLockPath {
-    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &RuntimeInstanceId) -> Self {
+    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &InstanceId) -> Self {
         Self {
             path: root_dir.join(format!("api-{instance_id}.claim.lock")),
         }
@@ -132,7 +132,7 @@ impl DaemonClaimLockPath {
 
 #[cfg(test)]
 mod tests {
-    use crate::{RuntimeDatabase, placement::PlacementRoot};
+    use crate::{Database, placement::PlacementRoot};
 
     mod resolver {
         use super::*;
@@ -142,7 +142,7 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let db = tmp.path().join("synd.db");
             let root = PlacementRoot::from(tmp.path().join("runtime"));
-            let placement = root.resolve(&RuntimeDatabase::sqlite(&db)).unwrap();
+            let placement = root.resolve(&Database::sqlite(&db)).unwrap();
 
             assert_eq!(placement.root(), &root);
             assert_eq!(

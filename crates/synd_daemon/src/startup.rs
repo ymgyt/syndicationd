@@ -7,16 +7,16 @@ use std::{
 use rustix::fs::{FlockOperation, flock};
 use tracing::warn;
 
-use crate::{Result, instance::RuntimeInstanceId};
+use crate::{Result, instance::InstanceId};
 
-/// Filesystem path used to serialize daemon startup for one runtime instance.
+/// Filesystem path used to serialize daemon startup for one instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StartupLockPath {
     path: PathBuf,
 }
 
 impl StartupLockPath {
-    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &RuntimeInstanceId) -> Self {
+    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &InstanceId) -> Self {
         Self {
             path: root_dir.join(format!("api-{instance_id}.lock")),
         }

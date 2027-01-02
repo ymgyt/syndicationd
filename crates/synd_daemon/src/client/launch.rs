@@ -3,137 +3,13 @@ use std::{
     fs::{File, OpenOptions},
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
-    time::Duration,
 };
 
 use api::session::DaemonSessionConfig;
 use stdx::time::humantime::HumanDuration;
 use tracing::{debug, warn};
 
-use crate::{
-    Result,
-    placement::{PlacementSpec, RUNTIME_ROOT_ENV},
-};
-
-/// Configuration for starting a daemon process for a runtime instance.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LaunchConfig {
-    executable: Executable,
-    log: LaunchLog,
-    session: DaemonSessionConfig,
-}
-
-impl LaunchConfig {
-    pub fn current(log: impl Into<PathBuf>) -> Self {
-        Self::new(Executable::current(), LaunchLog::file(log))
-    }
-
-    pub fn new(executable: Executable, log: LaunchLog) -> Self {
-        Self {
-            executable,
-            log,
-            session: DaemonSessionConfig::default(),
-        }
-    }
-
-    pub fn executable(&self) -> &Executable {
-        &self.executable
-    }
-
-    pub fn log(&self) -> &LaunchLog {
-        &self.log
-    }
-
-    pub fn session(&self) -> DaemonSessionConfig {
-        self.session
-    }
-
-    #[must_use]
-    pub fn with_session(mut self, session: DaemonSessionConfig) -> Self {
-        self.session = session;
-        self
-    }
-
-    #[must_use]
-    pub fn with_session_lease_duration(mut self, lease_duration: Duration) -> Self {
-        self.session = self.session.with_lease_duration(lease_duration);
-        self
-    }
-
-    #[must_use]
-    pub fn with_session_idle_shutdown_grace(mut self, idle_shutdown_grace: Duration) -> Self {
-        self.session = self.session.with_idle_shutdown_grace(idle_shutdown_grace);
-        self
-    }
-}
-
-/// Executable used to start a daemon process.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Executable {
-    kind: DaemonExecutableKind,
-}
-
-impl Executable {
-    pub fn current() -> Self {
-        Self {
-            kind: DaemonExecutableKind::Current,
-        }
-    }
-
-    pub fn path(path: impl Into<PathBuf>) -> Self {
-        Self {
-            kind: DaemonExecutableKind::Path(path.into()),
-        }
-    }
-
-    fn resolve(&self) -> Result<PathBuf> {
-        Ok(match &self.kind {
-            DaemonExecutableKind::Current => std::env::current_exe()?,
-            DaemonExecutableKind::Path(path) => path.clone(),
-        })
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum DaemonExecutableKind {
-    Current,
-    Path(PathBuf),
-}
-
-/// File target for daemon stdout and stderr.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LaunchLog {
-    path: PathBuf,
-}
-
-impl LaunchLog {
-    pub fn file(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
-    fn open(&self) -> Result<OpenedDaemonLaunchLog> {
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-
-        let stdout = OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(&self.path)?;
-        let stderr = stdout.try_clone()?;
-
-        Ok(OpenedDaemonLaunchLog { stdout, stderr })
-    }
-}
-
-struct OpenedDaemonLaunchLog {
-    stdout: File,
-    stderr: File,
-}
+use crate::{Client, Result, placement::RUNTIME_ROOT_ENV};
 
 /// Information about a daemon process launch attempt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,16 +21,28 @@ pub struct LaunchInfo {
 }
 
 impl LaunchInfo {
-    fn new(
+    fn daemon_serve(
         executable: PathBuf,
-        arguments: Vec<OsString>,
-        environment: Vec<(OsString, OsString)>,
+        database: &Path,
+        root: &Path,
         log: PathBuf,
+        session: DaemonSessionConfig,
     ) -> Self {
+        let lease = HumanDuration::from(session.lease_policy().lease_duration());
+        let grace = HumanDuration::from(session.idle_shutdown_grace());
         Self {
             executable,
-            arguments,
-            environment,
+            arguments: vec![
+                "daemon".into(),
+                "serve".into(),
+                "--sqlite-db".into(),
+                database.into(),
+                "--session-lease-duration".into(),
+                String::from(lease).into(),
+                "--session-idle-shutdown-grace".into(),
+                String::from(grace).into(),
+            ],
+            environment: vec![(RUNTIME_ROOT_ENV.into(), root.into())],
             log,
         }
     }
@@ -176,178 +64,81 @@ impl LaunchInfo {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ResolvedDaemonLaunchCommand {
-    executable: PathBuf,
-    arguments: DaemonServeArguments,
-}
-
-impl ResolvedDaemonLaunchCommand {
-    fn daemon_serve(
-        executable: PathBuf,
-        database_path: &Path,
-        session: DaemonSessionConfig,
-    ) -> Self {
-        Self {
-            executable,
-            arguments: DaemonServeArguments::new(database_path, session),
-        }
-    }
-}
-
-/// Environment variables passed to a spawned daemon process.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct DaemonLaunchEnvironment {
-    values: Vec<(OsString, OsString)>,
-}
-
-impl DaemonLaunchEnvironment {
-    fn from_placement(placement: &PlacementSpec) -> Self {
-        Self::runtime_root(placement.root().path())
-    }
-
-    fn runtime_root(root: &Path) -> Self {
-        Self {
-            values: vec![(
-                OsString::from(RUNTIME_ROOT_ENV),
-                root.as_os_str().to_os_string(),
-            )],
-        }
-    }
-
-    fn apply_to(&self, command: &mut Command) {
-        for (key, value) in &self.values {
-            command.env(key, value);
-        }
-    }
-
-    fn as_slice(&self) -> &[(OsString, OsString)] {
-        &self.values
-    }
-}
-
-/// Argument vector for invoking `synd daemon serve`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct DaemonServeArguments {
-    values: Vec<OsString>,
-}
-
-impl DaemonServeArguments {
-    fn new(database_path: &Path, session: DaemonSessionConfig) -> Self {
-        let mut values = vec![
-            OsString::from("daemon"),
-            OsString::from("serve"),
-            OsString::from("--sqlite-db"),
-            database_path.as_os_str().to_os_string(),
-        ];
-        values.extend(DaemonSessionServeArguments::from(session));
-
-        Self { values }
-    }
-
-    fn as_slice(&self) -> &[OsString] {
-        &self.values
-    }
-}
-
-/// Session-related argument vector fragment for `synd daemon serve`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct DaemonSessionServeArguments {
-    lease_duration: Duration,
-    idle_shutdown_grace: Duration,
-}
-
-impl From<DaemonSessionConfig> for DaemonSessionServeArguments {
-    fn from(config: DaemonSessionConfig) -> Self {
-        Self {
-            lease_duration: config.lease_policy().lease_duration(),
-            idle_shutdown_grace: config.idle_shutdown_grace(),
-        }
-    }
-}
-
-impl IntoIterator for DaemonSessionServeArguments {
-    type Item = OsString;
-    type IntoIter = std::vec::IntoIter<Self::Item>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        vec![
-            OsString::from("--session-lease-duration"),
-            OsString::from(String::from(HumanDuration::from(self.lease_duration))),
-            OsString::from("--session-idle-shutdown-grace"),
-            OsString::from(String::from(HumanDuration::from(self.idle_shutdown_grace))),
-        ]
-        .into_iter()
-    }
-}
-
-/// Starts a daemon process for a resolved runtime placement.
-pub(crate) struct DaemonLauncher<'a> {
-    config: &'a LaunchConfig,
-    placement: PlacementSpec,
-}
-
-impl<'a> DaemonLauncher<'a> {
-    pub(crate) fn new(config: &'a LaunchConfig, placement: PlacementSpec) -> Self {
-        Self { config, placement }
-    }
-
-    pub(crate) fn launch(self) -> Result<DaemonHandle> {
-        let command = ResolvedDaemonLaunchCommand::daemon_serve(
-            self.config.executable().resolve()?,
-            self.placement.instance().canonical_database_path(),
-            self.config.session(),
-        );
-        let environment = DaemonLaunchEnvironment::from_placement(&self.placement);
-        let log = self.config.log().open()?;
-        let launch = LaunchInfo::new(
-            command.executable.clone(),
-            command.arguments.as_slice().to_vec(),
-            environment.as_slice().to_vec(),
-            self.config.log().path().to_path_buf(),
-        );
-        debug!(
-            daemon_launch = ?launch,
-            "Launching daemon"
-        );
-
-        let mut child_command = Command::new(&command.executable);
-        child_command.args(command.arguments.as_slice());
-        environment.apply_to(&mut child_command);
-        let child = child_command
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(log.stdout))
-            .stderr(Stdio::from(log.stderr))
-            .spawn()?;
-
-        Ok(DaemonHandle { child, launch })
-    }
-}
-
 /// Handle for a daemon process spawned by session acquisition.
 pub(crate) struct DaemonHandle {
-    child: Child,
+    child: Option<Child>,
     launch: LaunchInfo,
 }
 
 impl DaemonHandle {
+    pub(super) fn spawn(client: &Client) -> Result<Self> {
+        let placement = client.placement();
+        let launch = LaunchInfo::daemon_serve(
+            std::env::current_exe()?,
+            placement.instance().canonical_database_path(),
+            placement.root().path(),
+            client.log_file.clone(),
+            client.session,
+        );
+        let log = Self::open_log(launch.log())?;
+        debug!(daemon_launch = ?launch, "Launching daemon");
+        let child = Command::new(launch.executable())
+            .args(launch.arguments())
+            .envs(
+                launch
+                    .environment()
+                    .iter()
+                    .map(|(name, value)| (name, value)),
+            )
+            .stdin(Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log)
+            .spawn()?;
+        Ok(Self {
+            child: Some(child),
+            launch,
+        })
+    }
+
+    fn open_log(path: &Path) -> Result<File> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        Ok(OpenOptions::new().append(true).create(true).open(path)?)
+    }
+
     pub(crate) fn launch(&self) -> &LaunchInfo {
         &self.launch
     }
 
     pub(crate) fn try_wait(&mut self) -> Result<Option<ExitStatus>> {
-        Ok(self.child.try_wait()?)
+        self.child
+            .as_mut()
+            .expect("child is owned until drop")
+            .try_wait()
+            .map_err(Into::into)
     }
+}
 
-    pub(crate) fn reap_in_background(mut self) {
-        std::thread::spawn(move || match self.child.wait() {
+impl Drop for DaemonHandle {
+    fn drop(&mut self) {
+        let Some(mut child) = self.child.take() else {
+            return;
+        };
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        // Session acquisition can time out or be cancelled while the daemon is starting.
+        if let Err(error) = std::thread::Builder::new().spawn(move || match child.wait() {
             Ok(status) => {
                 debug!(%status, "Daemon process exited");
             }
             Err(error) => {
                 warn!(%error, "Failed to wait for daemon process");
             }
-        });
+        }) {
+            warn!(%error, "Failed to spawn daemon waiter");
+        }
     }
 }
 
@@ -357,16 +148,18 @@ mod tests {
 
     use api::session::{DaemonSessionConfig, DaemonSessionLeasePolicy};
 
-    use super::{DaemonLaunchEnvironment, Executable, LaunchLog, ResolvedDaemonLaunchCommand};
+    use super::{DaemonHandle, LaunchInfo};
 
     mod daemon_serve_command {
         use super::*;
 
         #[test]
         fn uses_database_path() {
-            let command = ResolvedDaemonLaunchCommand::daemon_serve(
-                Executable::path("/usr/bin/synd").resolve().unwrap(),
+            let command = LaunchInfo::daemon_serve(
+                "/usr/bin/synd".into(),
                 Path::new("/tmp/synd.db"),
+                Path::new("/tmp/synd-daemon"),
+                "/tmp/daemon.log".into(),
                 DaemonSessionConfig::default(),
             );
 
@@ -388,9 +181,11 @@ mod tests {
 
         #[test]
         fn includes_session_config() {
-            let command = ResolvedDaemonLaunchCommand::daemon_serve(
-                Executable::path("/usr/bin/synd").resolve().unwrap(),
+            let command = LaunchInfo::daemon_serve(
+                "/usr/bin/synd".into(),
                 Path::new("/tmp/synd.db"),
+                Path::new("/tmp/synd-daemon"),
+                "/tmp/daemon.log".into(),
                 DaemonSessionConfig::new(
                     DaemonSessionLeasePolicy::new(Duration::from_mins(1), Duration::from_secs(5)),
                     Duration::from_mins(2),
@@ -419,11 +214,11 @@ mod tests {
         #[test]
         fn creates_parent_dir() {
             let tmp = tempfile::tempdir().unwrap();
-            let log = LaunchLog::file(tmp.path().join("nested").join("daemon.log"));
+            let log = tmp.path().join("nested").join("daemon.log");
 
-            let _opened = log.open().unwrap();
+            let _opened = DaemonHandle::open_log(&log).unwrap();
 
-            assert!(log.path().exists());
+            assert!(log.exists());
         }
     }
 
@@ -432,10 +227,16 @@ mod tests {
 
         #[test]
         fn includes_runtime_root() {
-            let environment = DaemonLaunchEnvironment::runtime_root(Path::new("/tmp/synd-daemon"));
+            let command = LaunchInfo::daemon_serve(
+                "/usr/bin/synd".into(),
+                Path::new("/tmp/synd.db"),
+                Path::new("/tmp/synd-daemon"),
+                "/tmp/daemon.log".into(),
+                DaemonSessionConfig::default(),
+            );
 
             assert_eq!(
-                environment.as_slice(),
+                command.environment(),
                 [(
                     OsString::from(crate::placement::RUNTIME_ROOT_ENV),
                     OsString::from("/tmp/synd-daemon"),

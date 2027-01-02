@@ -3,9 +3,9 @@ use std::path::Path;
 use api::{dependency::Dependency, serve::ServeOptions, shutdown::Shutdown};
 use registry::{FeedRegistry, FeedRegistryConfig, db::Db, journal::WorkerSet};
 
-use crate::{Result, RuntimeDatabase};
+use crate::{Database, Result};
 
-/// Prepared synd-api dependency graph for one runtime database.
+/// Prepared synd-api dependency graph for one database.
 pub(crate) struct ApiService {
     dependency: Dependency,
     event_workers: WorkerSet,
@@ -13,7 +13,7 @@ pub(crate) struct ApiService {
 
 impl ApiService {
     pub(crate) async fn from_database(
-        database: &RuntimeDatabase,
+        database: &Database,
         serve_options: ServeOptions,
         shutdown: &Shutdown,
     ) -> Result<Self> {

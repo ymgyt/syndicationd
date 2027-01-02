@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::instance::RuntimeInstanceId;
+use crate::instance::InstanceId;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UdsEndpoint {
@@ -8,7 +8,7 @@ pub(crate) struct UdsEndpoint {
 }
 
 impl UdsEndpoint {
-    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &RuntimeInstanceId) -> Self {
+    pub(crate) fn from_instance_id(root_dir: &Path, instance_id: &InstanceId) -> Self {
         Self {
             path: root_dir.join(format!("api-{instance_id}.sock")),
         }

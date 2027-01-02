@@ -19,15 +19,10 @@ mod startup;
 mod uds;
 
 pub use ::api::session::{DaemonSessionConfig, DaemonSessionLeasePolicy};
-pub use client::{
-    ApiClientConfig, Client, Executable, LaunchConfig, LaunchInfo, LaunchLog, PlacementSummary,
-    ShutdownResult, State, Status,
-};
-pub use database::RuntimeDatabase;
+pub use client::{Client, LaunchInfo, PlacementSummary, ShutdownResult, State, Status};
+pub use database::Database;
 pub use error::{Error, Result};
 pub use protocol::CapabilitySet;
 pub use protocol::daemon::{DaemonIdleShutdownStatus, DaemonSessionStatus};
 pub use server::Server;
-pub use session::{
-    Config as SessionConfig, Handle as SessionHandle, Requirements as SessionRequirements, Session,
-};
+pub use session::{Handle as SessionHandle, Session};

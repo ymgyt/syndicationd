@@ -6,9 +6,7 @@ use std::{
 
 use axum::{Router, routing::get};
 use client::{Client, FeedUrl};
-use daemon::{
-    Executable, LaunchConfig, LaunchLog, RuntimeDatabase, Server, Session, State, server,
-};
+use daemon::{Database, Server, Session, State, server};
 use futures_util::FutureExt as _;
 use tokio::{
     net::TcpListener,
@@ -42,21 +40,18 @@ impl TestCase {
     pub async fn run(self, scenario: impl AsyncFnOnce(&RunningTestCase)) {
         let dir = tempfile::tempdir().expect("create test directory");
         let root = dir.path();
-        let db = RuntimeDatabase::sqlite(root.join("synd.db"));
+        let db = Database::sqlite(root.join("synd.db"));
         let run = root.join("run");
-        // A failed connection must never launch a second daemon or the test binary.
-        let launch = LaunchConfig::new(
-            Executable::path(root.join("unused")),
-            LaunchLog::file(root.join("daemon.log")),
-        );
+        let config = server::Config::builder()
+            .database(db)
+            .runtime_root(run)
+            .build();
         let daemon = daemon::Client::builder()
-            .database(&db)
-            .runtime_root(&run)
-            .launch(launch)
+            .server(config.clone())
             .build()
             .expect("configure daemon client");
         let (listener, router, urls) = self.bind_feeds().await;
-        let server = Server::new(server::Config::new(db, run));
+        let server = Server::new(config);
         let mut task = tokio::spawn(server.serve());
 
         let session = tokio::select! {
@@ -88,11 +83,10 @@ impl TestCase {
     }
 
     async fn connect(daemon: &daemon::Client) -> Session {
-        // acquire_session starts a process if the endpoint isn't ready yet.
         loop {
             let status = daemon.inspect().await.expect("inspect test daemon");
             if status.state() == State::Running {
-                return daemon.acquire_session().await.expect("open test session");
+                return daemon.open_session().await.expect("open test session");
             }
             sleep(Duration::from_millis(10)).await;
         }

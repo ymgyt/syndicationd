@@ -5,42 +5,42 @@ use tokio::net::UnixStream;
 
 use crate::uds::UdsEndpoint;
 
-/// Transport-level connection check for a runtime endpoint.
+/// Transport-level connection check for a daemon endpoint.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct RuntimeEndpointConnector<'a> {
+pub(crate) struct EndpointConnector<'a> {
     endpoint: &'a UdsEndpoint,
 }
 
-impl<'a> RuntimeEndpointConnector<'a> {
+impl<'a> EndpointConnector<'a> {
     pub(crate) fn new(endpoint: &'a UdsEndpoint) -> Self {
         Self { endpoint }
     }
 
     #[cfg(unix)]
-    pub(crate) async fn try_connect(&self) -> RuntimeEndpointConnectionStatus {
-        match RuntimeEndpointPathState::inspect(self.endpoint.path()) {
-            RuntimeEndpointPathState::Missing => return RuntimeEndpointConnectionStatus::Missing,
-            RuntimeEndpointPathState::Present => {}
-            RuntimeEndpointPathState::Unavailable => {
-                return RuntimeEndpointConnectionStatus::Unavailable;
+    pub(crate) async fn try_connect(&self) -> EndpointConnectionStatus {
+        match EndpointPathState::inspect(self.endpoint.path()) {
+            EndpointPathState::Missing => return EndpointConnectionStatus::Missing,
+            EndpointPathState::Present => {}
+            EndpointPathState::Unavailable => {
+                return EndpointConnectionStatus::Unavailable;
             }
         }
 
         match UnixStream::connect(self.endpoint.path()).await {
-            Ok(_) => RuntimeEndpointConnectionStatus::Connected,
-            Err(error) => RuntimeEndpointConnectionStatus::from_io_error(&error),
+            Ok(_) => EndpointConnectionStatus::Connected,
+            Err(error) => EndpointConnectionStatus::from_io_error(&error),
         }
     }
 
     #[cfg(not(unix))]
-    pub(crate) async fn try_connect(&self) -> RuntimeEndpointConnectionStatus {
-        RuntimeEndpointConnectionStatus::UnsupportedTransport
+    pub(crate) async fn try_connect(&self) -> EndpointConnectionStatus {
+        EndpointConnectionStatus::UnsupportedTransport
     }
 }
 
-/// Result of attempting to connect to a runtime endpoint.
+/// Result of attempting to connect to a daemon endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RuntimeEndpointConnectionStatus {
+pub(crate) enum EndpointConnectionStatus {
     Connected,
     Missing,
     Stale,
@@ -49,7 +49,7 @@ pub(crate) enum RuntimeEndpointConnectionStatus {
     UnsupportedTransport,
 }
 
-impl RuntimeEndpointConnectionStatus {
+impl EndpointConnectionStatus {
     #[cfg(unix)]
     fn from_io_error(error: &std::io::Error) -> Self {
         match error.kind() {
@@ -60,17 +60,17 @@ impl RuntimeEndpointConnectionStatus {
     }
 }
 
-/// Filesystem state observed before connecting to a runtime endpoint.
+/// Filesystem state observed before connecting to a daemon endpoint.
 #[cfg(unix)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RuntimeEndpointPathState {
+enum EndpointPathState {
     Present,
     Missing,
     Unavailable,
 }
 
 #[cfg(unix)]
-impl RuntimeEndpointPathState {
+impl EndpointPathState {
     fn inspect(path: &Path) -> Self {
         match path.try_exists() {
             Ok(true) => Self::Present,
@@ -85,9 +85,9 @@ mod tests {
     use tokio::net::UnixListener;
 
     use crate::{
-        RuntimeDatabase,
-        connection::{RuntimeEndpointConnectionStatus, RuntimeEndpointConnector},
-        instance::RuntimeInstance,
+        Database,
+        connection::{EndpointConnectionStatus, EndpointConnector},
+        instance::Instance,
         uds::UdsEndpoint,
     };
 
@@ -99,9 +99,9 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let endpoint = endpoint_at(tmp.path());
 
-            let status = RuntimeEndpointConnector::new(&endpoint).try_connect().await;
+            let status = EndpointConnector::new(&endpoint).try_connect().await;
 
-            assert_eq!(status, RuntimeEndpointConnectionStatus::Missing);
+            assert_eq!(status, EndpointConnectionStatus::Missing);
         }
     }
 
@@ -112,13 +112,13 @@ mod tests {
         async fn reports_missing() {
             let tmp = tempfile::tempdir().unwrap();
             let db = tmp.path().join("synd.db");
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
+            let instance = Instance::from_database(&Database::sqlite(db)).unwrap();
             let endpoint =
                 UdsEndpoint::from_instance_id(&tmp.path().join("runtime"), instance.id());
 
-            let status = RuntimeEndpointConnector::new(&endpoint).try_connect().await;
+            let status = EndpointConnector::new(&endpoint).try_connect().await;
 
-            assert_eq!(status, RuntimeEndpointConnectionStatus::Missing);
+            assert_eq!(status, EndpointConnectionStatus::Missing);
         }
     }
 
@@ -131,9 +131,9 @@ mod tests {
             let endpoint = endpoint_at(tmp.path());
             let _listener = UnixListener::bind(endpoint.path()).unwrap();
 
-            let status = RuntimeEndpointConnector::new(&endpoint).try_connect().await;
+            let status = EndpointConnector::new(&endpoint).try_connect().await;
 
-            assert_eq!(status, RuntimeEndpointConnectionStatus::Connected);
+            assert_eq!(status, EndpointConnectionStatus::Connected);
         }
     }
 
@@ -147,15 +147,15 @@ mod tests {
             let listener = UnixListener::bind(endpoint.path()).unwrap();
             drop(listener);
 
-            let status = RuntimeEndpointConnector::new(&endpoint).try_connect().await;
+            let status = EndpointConnector::new(&endpoint).try_connect().await;
 
-            assert_eq!(status, RuntimeEndpointConnectionStatus::Stale);
+            assert_eq!(status, EndpointConnectionStatus::Stale);
         }
     }
 
     fn endpoint_at(root: &std::path::Path) -> UdsEndpoint {
         let db = root.join("synd.db");
-        let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
+        let instance = Instance::from_database(&Database::sqlite(db)).unwrap();
 
         UdsEndpoint::from_instance_id(root, instance.id())
     }

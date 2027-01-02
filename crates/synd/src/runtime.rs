@@ -2,15 +2,12 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use client::Client;
-use daemon::{
-    ApiClientConfig, LaunchConfig, RuntimeDatabase, Session, SessionConfig, ShutdownResult, Status,
-};
+use daemon::{Database, Session, ShutdownResult, Status, server};
 use tracing::warn;
 
 use crate::config::ConfigResolver;
 
 const SESSION_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
-const API_USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
 
 pub(crate) struct FeedRuntime {
     daemon: daemon::Client,
@@ -18,15 +15,17 @@ pub(crate) struct FeedRuntime {
 
 impl FeedRuntime {
     pub(crate) fn new(config: &ConfigResolver) -> anyhow::Result<Self> {
-        let launch = LaunchConfig::current(config.log_file())
-            .with_session_lease_duration(config.daemon_session_lease_duration())
-            .with_session_idle_shutdown_grace(config.daemon_session_idle_shutdown_grace());
-        let daemon = daemon::Client::builder()
-            .database(&RuntimeDatabase::sqlite(config.sqlite_db()))
+        let server = server::Config::builder()
+            .database(Database::sqlite(config.sqlite_db()))
             .runtime_root(config.daemon_runtime_root())
-            .launch(launch)
-            .api(ApiClientConfig::new(config.api_timeout(), API_USER_AGENT))
-            .session(SessionConfig::new(SESSION_ACQUIRE_TIMEOUT))
+            .log_file(config.log_file())
+            .lease_duration(config.daemon_session_lease_duration())
+            .idle_shutdown_grace(config.daemon_session_idle_shutdown_grace())
+            .build();
+        let daemon = daemon::Client::builder()
+            .server(server)
+            .request_timeout(config.api_timeout())
+            .acquire_timeout(SESSION_ACQUIRE_TIMEOUT)
             .build()
             .context("Failed to resolve runtime placement")?;
 
@@ -64,7 +63,7 @@ impl FeedRuntime {
         self.daemon
             .inspect()
             .await
-            .context("Failed to inspect runtime daemon")
+            .context("Failed to inspect daemon")
     }
 
     pub(crate) async fn shutdown_daemon(&self, force: bool) -> anyhow::Result<ShutdownResult> {
@@ -74,6 +73,6 @@ impl FeedRuntime {
             self.daemon.shutdown().await
         };
 
-        result.context("Failed to shutdown runtime daemon")
+        result.context("Failed to shutdown daemon")
     }
 }

@@ -95,7 +95,7 @@ impl DaemonClaim {
         if self.runtime_instance_id != expected_instance_id {
             return Err(Error::ForceShutdownRefused {
                 reason: format!(
-                    "daemon claim runtime instance id {} does not match expected {expected_instance_id}",
+                    "daemon claim instance id {} does not match expected {expected_instance_id}",
                     self.runtime_instance_id
                 ),
             });
@@ -477,8 +477,8 @@ mod tests {
     use std::path::Path;
 
     use crate::{
-        RuntimeDatabase,
-        instance::RuntimeInstance,
+        Database,
+        instance::Instance,
         placement::{PlacementRoot, PlacementSpec},
     };
 
@@ -603,7 +603,7 @@ mod tests {
 
     fn placement(root: &Path) -> PlacementSpec {
         let db = root.join("synd.db");
-        let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(db)).unwrap();
+        let instance = Instance::from_database(&Database::sqlite(db)).unwrap();
 
         PlacementSpec::from_instance(PlacementRoot::from(root.join("runtime")), instance)
     }

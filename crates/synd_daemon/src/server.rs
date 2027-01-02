@@ -19,6 +19,7 @@ use api::{
     session::DaemonSessionConfig,
     shutdown::Shutdown,
 };
+use bon::bon;
 #[cfg(unix)]
 use protocol::capability;
 
@@ -29,7 +30,7 @@ use tracing::{debug, info, warn};
 #[cfg(unix)]
 use crate::claim::DaemonClaimOwner;
 use crate::{
-    Error, Result, RuntimeDatabase,
+    Database, Error, Result,
     api::ApiService,
     placement::{PlacementRoot, PlacementSpec},
 };
@@ -77,18 +78,7 @@ impl Server {
         let started_at = Instant::now();
         let _claim = DaemonClaimOwner::create(&placement)?;
         let bound_endpoint = DaemonEndpointBinder::new(placement.endpoint()).bind()?;
-        let (listener, endpoint_cleanup) = bound_endpoint.into_parts();
-        let shutdown_endpoint_cleanup = endpoint_cleanup.clone();
-        let shutdown = Shutdown::manual(move || {
-            if let Err(error) = shutdown_endpoint_cleanup.unlink_socket() {
-                warn!(
-                    error = %error,
-                    "Failed to cleanup daemon endpoint during shutdown"
-                );
-            }
-            debug!("Running daemon shutdown callback");
-        });
-        let shutdown_status = shutdown.clone();
+        let shutdown = Shutdown::manual(|| {});
         let api_service = ApiService::from_database(
             self.config.database(),
             serve::ServeOptions::default(),
@@ -114,10 +104,23 @@ impl Server {
             "Daemon ready"
         );
 
-        // Keep event workers alive for the entire serve future.
-        serve::serve_unix(listener, dependency, sessions, shutdown).await?;
+        // Unlink before requests finish draining. Keep cleanup in this task so it
+        // cannot race with Drop or run after the daemon releases its claim.
+        let (listener, endpoint_cleanup) = bound_endpoint.into_parts();
+        let requested = shutdown.cancellation_token();
+        let serving = serve::serve_unix(listener, dependency, sessions, shutdown.clone());
+        tokio::pin!(serving);
+        tokio::select! {
+            () = requested.cancelled() => {
+                if let Err(error) = endpoint_cleanup.unlink_socket() {
+                    warn!(%error, "Failed to cleanup daemon endpoint during shutdown");
+                }
+                serving.await?;
+            }
+            result = &mut serving => result?,
+        }
         info!(
-            reason = shutdown_status
+            reason = shutdown
                 .reason()
                 .map_or("unknown", api::shutdown::ShutdownReason::as_str),
             uptime_ms = started_at.elapsed().as_millis(),
@@ -128,37 +131,44 @@ impl Server {
     }
 }
 
-/// Database, socket location and session policy for the server.
+/// Settings shared by an explicitly served daemon and one started by a client.
 #[derive(Debug, Clone)]
 pub struct Config {
-    database: RuntimeDatabase,
-    session: DaemonSessionConfig,
-    root: PlacementRoot,
+    pub(crate) database: Database,
+    pub(crate) root: PlacementRoot,
+    pub(crate) log_file: PathBuf,
+    pub(crate) session: DaemonSessionConfig,
 }
 
+#[bon]
 impl Config {
-    pub fn new(database: RuntimeDatabase, runtime_root: impl Into<PathBuf>) -> Self {
+    /// The client redirects the child process's output to `log_file`.
+    /// Foreground servers keep the caller's stdout and stderr.
+    #[builder]
+    pub fn new(
+        database: Database,
+        #[builder(into)] runtime_root: PathBuf,
+        #[builder(into)] log_file: Option<PathBuf>,
+        lease_duration: Option<Duration>,
+        idle_shutdown_grace: Option<Duration>,
+    ) -> Self {
+        let mut session = DaemonSessionConfig::default();
+        if let Some(duration) = lease_duration {
+            session = session.with_lease_duration(duration);
+        }
+        if let Some(grace) = idle_shutdown_grace {
+            session = session.with_idle_shutdown_grace(grace);
+        }
         Self {
             database,
-            session: DaemonSessionConfig::default(),
-            root: PlacementRoot::from(runtime_root.into()),
+            log_file: log_file.unwrap_or_else(|| runtime_root.join("daemon.log")),
+            root: PlacementRoot::from(runtime_root),
+            session,
         }
     }
 
-    pub fn database(&self) -> &RuntimeDatabase {
+    pub fn database(&self) -> &Database {
         &self.database
-    }
-
-    #[must_use]
-    pub fn with_session_lease_duration(mut self, lease_duration: Duration) -> Self {
-        self.session = self.session.with_lease_duration(lease_duration);
-        self
-    }
-
-    #[must_use]
-    pub fn with_session_idle_shutdown_grace(mut self, idle_shutdown_grace: Duration) -> Self {
-        self.session = self.session.with_idle_shutdown_grace(idle_shutdown_grace);
-        self
     }
 
     #[cfg(test)]
@@ -185,6 +195,7 @@ impl<'a> DaemonEndpointBinder<'a> {
             std::fs::create_dir_all(parent)?;
         }
 
+        DaemonEndpointCleanup::cleanup_stale_socket(self.endpoint.path())?;
         Ok(BoundDaemonEndpoint {
             listener: UnixListener::bind(self.endpoint.path())?,
             cleanup: DaemonEndpointCleanup::new(self.endpoint.path().to_path_buf()),
@@ -205,9 +216,8 @@ impl BoundDaemonEndpoint {
     }
 }
 
-/// Best-effort cleanup for a daemon endpoint path owned by this runtime.
+/// Owns cleanup of the daemon socket until the server exits.
 #[cfg(unix)]
-#[derive(Clone)]
 struct DaemonEndpointCleanup {
     path: PathBuf,
 }
@@ -238,19 +248,19 @@ impl DaemonEndpointCleanup {
         Ok(())
     }
 
-    fn cleanup_stale_socket(&self) -> Result<()> {
-        match DaemonEndpointFileState::inspect(&self.path)? {
+    fn cleanup_stale_socket(path: &Path) -> Result<()> {
+        match DaemonEndpointFileState::inspect(path)? {
             DaemonEndpointFileState::StaleSocket => {
-                std::fs::remove_file(&self.path)?;
+                std::fs::remove_file(path)?;
                 debug!(
-                    daemon_endpoint = %self.path.display(),
+                    daemon_endpoint = %path.display(),
                     "Removed stale daemon endpoint"
                 );
             }
             DaemonEndpointFileState::Missing | DaemonEndpointFileState::ConnectedSocket => {}
             DaemonEndpointFileState::NonSocket => {
                 return Err(Error::NonSocketEndpoint {
-                    path: self.path.clone(),
+                    path: path.to_path_buf(),
                 });
             }
         }
@@ -262,7 +272,7 @@ impl DaemonEndpointCleanup {
 #[cfg(unix)]
 impl Drop for DaemonEndpointCleanup {
     fn drop(&mut self) {
-        if let Err(error) = self.cleanup_stale_socket() {
+        if let Err(error) = Self::cleanup_stale_socket(&self.path) {
             warn!(
                 daemon_endpoint = %self.path.display(),
                 error = %error,
@@ -324,12 +334,11 @@ mod tests {
     use tokio::sync::mpsc;
 
     use crate::{
-        ApiClientConfig, Client, Executable, LaunchConfig, LaunchLog, RuntimeDatabase,
-        SessionConfig, SessionRequirements, State, instance::RuntimeInstance,
+        CapabilitySet, Client, Database, State, instance::Instance,
         session::SessionRenewalObserver, uds::UdsEndpoint,
     };
 
-    use super::{Config, DaemonEndpointBinder, Server};
+    use super::{Config, DaemonEndpointBinder, DaemonEndpointCleanup, Server};
 
     #[cfg(unix)]
     const DAEMON_READY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -341,7 +350,7 @@ mod tests {
     struct StartedConfig {
         session_lease_policy: Option<DaemonSessionLeasePolicy>,
         renewal_observer: Option<SessionRenewalObserver>,
-        session_requirements: Option<SessionRequirements>,
+        required_capabilities: Option<CapabilitySet>,
     }
 
     #[cfg(unix)]
@@ -356,8 +365,8 @@ mod tests {
             self
         }
 
-        fn with_session_requirements(mut self, requirements: SessionRequirements) -> Self {
-            self.session_requirements = Some(requirements);
+        fn with_required_capabilities(mut self, capabilities: CapabilitySet) -> Self {
+            self.required_capabilities = Some(capabilities);
             self
         }
     }
@@ -415,34 +424,23 @@ mod tests {
         }
 
         fn spawn_with_config(root: &Path, config: StartedConfig) -> crate::Result<Self> {
-            let database = RuntimeDatabase::sqlite(root.join("synd.db"));
+            let database = Database::sqlite(root.join("synd.db"));
             let runtime_root = root.join("runtime");
-            let session_config = {
-                let session_config = SessionConfig::new(Duration::from_secs(2));
-                match config.renewal_observer {
-                    Some(observer) => session_config.with_renewal_observer(observer),
-                    None => session_config,
-                }
-            };
-            let client = Client::builder()
-                .database(&database)
-                .runtime_root(&runtime_root)
-                .launch(LaunchConfig::new(
-                    Executable::path("unused"),
-                    LaunchLog::file(root.join("daemon.log")),
-                ))
-                .api(ApiClientConfig::new(
-                    Duration::from_secs(2),
-                    "synd-daemon-test",
-                ))
-                .session(session_config)
-                .maybe_requirements(config.session_requirements)
-                .build()?;
-            let mut daemon_config = Config::new(database, runtime_root);
+            let mut server = Config::builder()
+                .database(database)
+                .runtime_root(runtime_root)
+                .build();
             if let Some(lease_policy) = config.session_lease_policy {
-                daemon_config = daemon_config.with_session_lease_policy(lease_policy);
+                server = server.with_session_lease_policy(lease_policy);
             }
-            let daemon = Server::new(daemon_config);
+            let mut client = Client::builder()
+                .server(server.clone())
+                .request_timeout(Duration::from_secs(2))
+                .acquire_timeout(Duration::from_secs(2))
+                .maybe_required_capabilities(config.required_capabilities)
+                .build()?;
+            client.renewal_observer = config.renewal_observer;
+            let daemon = Server::new(server);
             let endpoint = client.placement().endpoint().path().to_path_buf();
             let probe = DaemonLifecycleProbe::new(client, endpoint);
             let daemon_task = tokio::spawn(daemon.serve());
@@ -542,7 +540,7 @@ mod tests {
                 let mut daemon = StartedDaemon::spawn(tmp.path())?;
 
                 daemon.wait_until_running().await;
-                let session = daemon.probe.client.acquire_session().await?;
+                let session = daemon.probe.client.open_session().await?;
                 assert_eq!(
                     session.available_capabilities(),
                     &protocol::capability::local_api_capabilities()
@@ -560,16 +558,15 @@ mod tests {
             #[tokio::test]
             async fn rejects_missing() -> crate::Result<()> {
                 let tmp = tempfile::tempdir()?;
-                let missing_capabilities = protocol::CapabilitySet::new(["test.missing"]);
+                let missing_capabilities = CapabilitySet::new(["test.missing"]);
                 let mut daemon = StartedDaemon::spawn_with_config(
                     tmp.path(),
-                    StartedConfig::default().with_session_requirements(SessionRequirements::new(
-                        missing_capabilities.clone(),
-                    )),
+                    StartedConfig::default()
+                        .with_required_capabilities(missing_capabilities.clone()),
                 )?;
 
                 daemon.wait_until_running().await;
-                let unexpected = match daemon.probe.client.acquire_session().await {
+                let unexpected = match daemon.probe.client.open_session().await {
                     Err(crate::Error::MissingSessionCapabilities {
                         missing_capabilities: actual,
                         ..
@@ -577,7 +574,7 @@ mod tests {
                         assert_eq!(actual, missing_capabilities);
                         None
                     }
-                    Err(error) => Some(format!("unexpected acquire_session error: {error:?}")),
+                    Err(error) => Some(format!("unexpected open_session error: {error:?}")),
                     Ok(session) => {
                         session.close().await?;
                         Some("session unexpectedly opened".to_owned())
@@ -612,7 +609,7 @@ mod tests {
                 )?;
 
                 daemon.wait_until_running().await;
-                let session = daemon.probe.client.acquire_session().await?;
+                let session = daemon.probe.client.open_session().await?;
                 let renewed_session_ids = renewal_probe
                     .wait_for_renewals(4, Duration::from_secs(8))
                     .await;
@@ -636,12 +633,37 @@ mod tests {
         use super::*;
 
         #[tokio::test]
+        async fn replaces_stale_socket() {
+            let tmp = tempfile::tempdir().unwrap();
+            let instance =
+                Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
+            let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
+            drop(std::os::unix::net::UnixListener::bind(endpoint.path()).unwrap());
+
+            let _bound = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
+            assert!(std::os::unix::net::UnixStream::connect(endpoint.path()).is_ok());
+        }
+
+        #[tokio::test]
+        async fn refuses_non_socket_file() {
+            let tmp = tempfile::tempdir().unwrap();
+            let instance =
+                Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
+            let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
+            std::fs::write(endpoint.path(), "").unwrap();
+
+            assert!(matches!(
+                DaemonEndpointBinder::new(&endpoint).bind(),
+                Err(crate::Error::NonSocketEndpoint { .. })
+            ));
+            assert!(endpoint.path().exists());
+        }
+
+        #[tokio::test]
         async fn creates_parent_dir() {
             let tmp = tempfile::tempdir().unwrap();
-            let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(
-                tmp.path().join("synd.db"),
-            ))
-            .unwrap();
+            let instance =
+                Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
             let endpoint =
                 UdsEndpoint::from_instance_id(&tmp.path().join("runtime"), instance.id());
 
@@ -661,16 +683,14 @@ mod tests {
             #[tokio::test]
             async fn removes_socket() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(
-                    tmp.path().join("synd.db"),
-                ))
-                .unwrap();
+                let instance =
+                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
                 let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
                 let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
                 let (listener, cleanup) = bound_endpoint.into_parts();
 
                 drop(listener);
-                cleanup.cleanup_stale_socket().unwrap();
+                DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path).unwrap();
 
                 assert!(!endpoint.path().exists());
             }
@@ -678,10 +698,8 @@ mod tests {
             #[tokio::test]
             async fn keeps_connected_socket() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(
-                    tmp.path().join("synd.db"),
-                ))
-                .unwrap();
+                let instance =
+                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
                 let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
                 let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
                 let (listener, cleanup) = bound_endpoint.into_parts();
@@ -689,7 +707,7 @@ mod tests {
                 drop(listener);
                 std::fs::remove_file(endpoint.path()).unwrap();
                 let _replacement = std::os::unix::net::UnixListener::bind(endpoint.path()).unwrap();
-                cleanup.cleanup_stale_socket().unwrap();
+                DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path).unwrap();
 
                 assert!(endpoint.path().exists());
             }
@@ -697,10 +715,8 @@ mod tests {
             #[tokio::test]
             async fn refuses_non_socket_file() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(
-                    tmp.path().join("synd.db"),
-                ))
-                .unwrap();
+                let instance =
+                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
                 let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
                 let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
                 let (listener, cleanup) = bound_endpoint.into_parts();
@@ -708,9 +724,9 @@ mod tests {
                 drop(listener);
                 std::fs::remove_file(endpoint.path()).unwrap();
                 std::fs::write(endpoint.path(), "").unwrap();
-                let error = cleanup.cleanup_stale_socket().unwrap_err();
+                let error = DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path).unwrap_err();
 
-                assert!(error.to_string().contains("non-socket runtime endpoint"));
+                assert!(error.to_string().contains("non-socket daemon endpoint"));
                 assert!(endpoint.path().exists());
             }
         }
@@ -721,10 +737,8 @@ mod tests {
             #[tokio::test]
             async fn removes_socket() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance = RuntimeInstance::from_database(&RuntimeDatabase::sqlite(
-                    tmp.path().join("synd.db"),
-                ))
-                .unwrap();
+                let instance =
+                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
                 let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
                 let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
                 let (_listener, cleanup) = bound_endpoint.into_parts();
