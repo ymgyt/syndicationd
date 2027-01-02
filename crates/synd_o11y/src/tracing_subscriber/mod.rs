@@ -6,7 +6,6 @@ use tracing_subscriber::{Layer, registry::LookupSpan};
 
 use crate::OpenTelemetryGuard;
 
-pub mod audit;
 pub mod initializer;
 pub mod otel_log;
 pub mod otel_trace;

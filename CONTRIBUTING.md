@@ -52,7 +52,7 @@ use an absolute path such as `::feed::feed::service` for the dependency.
 | ---                 | ---                                                               |
 | `synd`             | Binary composition root for CLI, configuration, and runtime setup |
 | `synd_stdx`        | Shared filesystem and time helpers                               |
-| `synd_o11y`        | Tracing, audit events, and OpenTelemetry propagation              |
+| `synd_o11y`        | Tracing and OpenTelemetry context propagation                     |
 | `synd_feed`        | Feed model, retrieval, and parsing                                |
 | `synd_html`        | Feed excerpts, article retrieval, and HTML extraction             |
 | `synd_protocol`    | Shared wire contracts for client/server session negotiation       |

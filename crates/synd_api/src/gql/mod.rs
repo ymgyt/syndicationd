@@ -25,10 +25,9 @@ pub(crate) mod handler {
     use async_graphql::http::GraphiQLSource;
     use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
     use axum::{Extension, extract::WebSocketUpgrade, response::IntoResponse};
-    use o11y::audit_span;
     use registry::RegistryDbError;
     use tokio_util::task::TaskTracker;
-    use tracing::{Instrument, warn};
+    use tracing::warn;
 
     use super::SyndSchema;
     use crate::shutdown::Shutdown;
@@ -52,7 +51,7 @@ pub(crate) mod handler {
             .as_deref()
             .unwrap_or("anonymous")
             .to_owned();
-        let response = schema.execute(req).instrument(audit_span!()).await;
+        let response = schema.execute(req).await;
         for error in &response.errors {
             let code = error.extensions.as_ref().and_then(|ext| ext.get("code"));
             let db_failure = error
@@ -85,8 +84,7 @@ pub(crate) mod handler {
                 tokio::select! {
                     biased;
                     () = requested.cancelled() => {}
-                    () = GraphQLWebSocket::new(stream, schema, protocol)
-                        .serve().instrument(audit_span!()) => {}
+                    () = GraphQLWebSocket::new(stream, schema, protocol).serve() => {}
                 }
             })
     }

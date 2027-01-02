@@ -1,10 +1,7 @@
 use jiff::ZonedDateTime;
 use tracing_subscriber::fmt::{format::Writer, time::FormatTime};
 
-use crate::{
-    OpenTelemetryGuard, opentelemetry::init_propagation, opentelemetry_layer,
-    tracing_subscriber::audit,
-};
+use crate::{OpenTelemetryGuard, opentelemetry::init_propagation, opentelemetry_layer};
 
 const LOG_DIRECTIVE_ENV: &str = "SYND_LOG";
 const DEFAULT_LOG_DIRECTIVE: &str = "info";
@@ -92,11 +89,9 @@ impl TracingInitializer {
                     .with_filter(
                         EnvFilter::try_from_env(log_directive_env.unwrap_or(LOG_DIRECTIVE_ENV))
                             .or_else(|_| EnvFilter::try_new(DEFAULT_LOG_DIRECTIVE))
-                            .unwrap()
-                            .add_directive(audit::Audit::directive()),
+                            .unwrap(),
                     ),
             )
-            .with(audit::layer())
             .init();
 
         // Set text map propagator globally
