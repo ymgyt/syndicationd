@@ -8,7 +8,12 @@ use domain::{
 
 use crate::{crawl::request::CrawlRequestId, subscription::SubscribeOutcome, timeline::TimelineId};
 
-pub use crate::timeline::CreateParams as CreateTimelineCommand;
+/// Name and membership rule for a new timeline.
+#[derive(Debug, Clone)]
+pub struct CreateTimelineCommand {
+    pub name: TimelineName,
+    pub filter_expression: CelSrc,
+}
 
 /// Identity of the timeline saved by the create command.
 #[derive(Debug, Clone, PartialEq, Eq)]
