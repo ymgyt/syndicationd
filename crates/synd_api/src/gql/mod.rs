@@ -14,7 +14,7 @@ pub(crate) use mutation::MutationRoot;
 mod subscription;
 pub(crate) use subscription::SubscriptionRoot;
 
-use crate::dependency::LiveFeedRegistry;
+use registry::FeedRegistry;
 
 pub(crate) mod object;
 mod scalar;
@@ -100,6 +100,6 @@ pub(crate) fn schema_builder() -> SchemaBuilder<QueryRoot, MutationRoot, Subscri
     }
 }
 
-pub(crate) fn registry<'a>(cx: &'a async_graphql::Context<'_>) -> &'a LiveFeedRegistry {
-    cx.data_unchecked::<LiveFeedRegistry>()
+pub(crate) fn registry<'a>(cx: &'a async_graphql::Context<'_>) -> &'a FeedRegistry {
+    cx.data_unchecked::<FeedRegistry>()
 }

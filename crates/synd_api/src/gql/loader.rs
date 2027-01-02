@@ -6,15 +6,16 @@ use domain::{
     subscription::{Subscription, SubscriptionId},
     timeline::{Timeline, TimelineId},
 };
+use registry::FeedRegistry;
 use registry::query::{
     FeedEntries, FeedEntriesQuery, Subscriptions, SubscriptionsQuery, TimelineEntries,
     TimelineEntriesQuery, Timelines, TimelinesQuery,
 };
 
-use crate::{dependency::LiveFeedRegistry, gql::error::registry_error};
+use crate::gql::error::registry_error;
 
 /// Batches registry lookups shared by the GraphQL schema.
-pub(crate) struct RegistryLoader(pub(crate) LiveFeedRegistry);
+pub(crate) struct RegistryLoader(pub(crate) FeedRegistry);
 
 impl Loader<SubscriptionId> for RegistryLoader {
     type Value = Subscription;
