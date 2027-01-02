@@ -23,9 +23,8 @@ pub(crate) enum FeedsEvent {
         request_id: RequestId,
         event: FeedRequestEvent,
     },
-    Push {
-        event: client::Event,
-    },
+    RegistryWatchReady,
+    Registry(domain::event::Event),
 }
 
 /// Successful feed fact produced by a registered request.
@@ -179,7 +178,8 @@ impl Display for Event {
             Self::Feeds(FeedsEvent::Request { request_id, event }) => {
                 write!(f, "Feeds::Request({request_id:?}, {})", event.name())
             }
-            Self::Feeds(FeedsEvent::Push { .. }) => f.write_str("Feeds::Push"),
+            Self::Feeds(FeedsEvent::RegistryWatchReady) => f.write_str("Feeds::RegistryWatchReady"),
+            Self::Feeds(FeedsEvent::Registry(_)) => f.write_str("Feeds::Registry"),
             Self::ArticleFetched { request_id, .. } => write!(f, "ArticleFetched({request_id:?})"),
             Self::Gh {
                 request_id, event, ..

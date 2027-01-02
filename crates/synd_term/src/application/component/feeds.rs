@@ -1,4 +1,5 @@
 use client::{FeedUrl, payload};
+use domain::event;
 use tuiframework::Component;
 
 use super::{RenderContext, Ui, parse_website_url};
@@ -151,7 +152,7 @@ impl Component<Ui> for FeedsComponent {
                 }
             }
             Event::ApiAccessReady => {
-                effects.operation(Operation::WatchFeedEvents);
+                effects.operation(Operation::WatchRegistryEvents);
                 effects.operation(self.reload_subscription());
             }
             Event::TabChanged(Tab::Feeds) if !self.subscription.has_subscription() => {
@@ -164,20 +165,21 @@ impl Component<Ui> for FeedsComponent {
                 self.subscription
                     .update_filterer(criteria.feed_filterer(*requirement, &mut self.matcher));
             }
-            Event::Feeds(FeedsEvent::Push {
-                event: client::Event::CrawlJobQueued(event),
-            }) => self.subscription.mark_crawl_queued(&event.feed_url),
-            Event::Feeds(FeedsEvent::Push {
-                event: client::Event::Subscribed(event),
-            }) => {
-                effects.operation(Operation::GetSubscription {
-                    request_id: event.request_id,
-                    subscription_id: event.subscription_id,
-                });
-            }
-            Event::Feeds(FeedsEvent::Push {
-                event: client::Event::Unsubscribed(event),
-            }) => self.subscription.remove_subscription(event.subscription_id),
+            Event::Feeds(FeedsEvent::Registry(event)) => match &event.kind {
+                event::EventKind::CrawlJobQueued(job) => {
+                    self.subscription.mark_crawl_queued(&job.feed_url);
+                }
+                event::EventKind::Subscribed(sub) => {
+                    effects.operation(Operation::GetSubscription {
+                        request_id: sub.request_id,
+                        subscription_id: sub.subscription_id,
+                    });
+                }
+                event::EventKind::Unsubscribed(sub) => {
+                    self.subscription.remove_subscription(sub.subscription_id);
+                }
+                event::EventKind::TimelineEntryChanged(_) => {}
+            },
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);
             }

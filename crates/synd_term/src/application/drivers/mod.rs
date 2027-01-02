@@ -10,16 +10,16 @@ use tuiframework::{Driver, DriverContext, driver::DriverMessage};
 
 use crate::{
     application::{Cache, FeedApiRef, RequestKind, outbound::gh::GhClient},
-    event::{Event, FeedsEvent},
+    event::Event,
     external_tools::ExternalTools,
     operation::Operation,
 };
 
 mod feed;
-mod feed_event_watcher;
 mod gh;
 mod interaction;
 mod reader;
+mod registry_event_watcher;
 mod request;
 
 use feed::FeedDriver;
@@ -77,9 +77,7 @@ impl Driver for Drivers {
     }
     fn poll(&mut self, cx: &mut Context<'_>) -> Poll<DriverMessage<Event, Operation>> {
         if let Poll::Ready(Some(event)) = Pin::new(&mut self.feed.watcher).poll_next(cx) {
-            return Poll::Ready(DriverMessage::Event(Event::Feeds(FeedsEvent::Push {
-                event,
-            })));
+            return Poll::Ready(DriverMessage::Event(Event::Feeds(event)));
         }
         Poll::Pending
     }
@@ -128,7 +126,7 @@ impl Driver for Drivers {
                     self.feed.catch_up_timeline(cx, timeline_id, since)
                 });
             }
-            Operation::WatchFeedEvents => self.feed.watch_events(),
+            Operation::WatchRegistryEvents => self.feed.watch_registry_events(),
             Operation::FetchGhNotifications {
                 generation,
                 populate,

@@ -59,8 +59,8 @@ pub enum SyndApiError {
     SetWebSocketScheme,
     #[error("GraphQL subscription protocol error: {message}")]
     SubscriptionProtocol { message: String },
-    #[error("feed-event watch closed (code {code:?}): {reason}")]
-    FeedEventWatchClosed { code: Option<u16>, reason: String },
+    #[error("event watch closed (code {code:?}): {reason}")]
+    EventWatchClosed { code: Option<u16>, reason: String },
 }
 
 impl SyndApiError {
@@ -74,7 +74,7 @@ impl SyndApiError {
             Self::DecodeResponse(error) if Self::response_error_is_retryable(error) => {
                 Retryability::Retryable
             }
-            Self::FeedEventWatchClosed { code, .. } if Self::close_code_is_retryable(*code) => {
+            Self::EventWatchClosed { code, .. } if Self::close_code_is_retryable(*code) => {
                 Retryability::Retryable
             }
             Self::HttpStatus { status, .. }
@@ -109,7 +109,7 @@ impl SyndApiError {
             | Self::UnsupportedWebSocketScheme { .. }
             | Self::SetWebSocketScheme
             | Self::SubscriptionProtocol { .. }
-            | Self::FeedEventWatchClosed { .. } => Retryability::Permanent,
+            | Self::EventWatchClosed { .. } => Retryability::Permanent,
         }
     }
 

@@ -5,7 +5,7 @@ mod error;
 pub mod payload;
 mod scalar;
 
-pub use client::{Client, ClientOptions, FeedEventWatch};
+pub use client::{Client, ClientOptions, EventWatch};
 pub use domain::{Entry, feed::entry::Excerpt};
 pub use error::{Retryability, SyndApiError};
 pub use scalar::{FeedUrl, FeedUrlError};

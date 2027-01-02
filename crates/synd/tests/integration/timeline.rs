@@ -1,8 +1,7 @@
-use client::{
-    Event,
-    payload::{CreateTimelineInput, ListTimelineEntriesInput, SubscribeInput, TimelineEntryChange},
+use client::payload::{
+    CreateTimelineInput, ListTimelineEntriesInput, SubscribeInput, TimelineEntryChange,
 };
-use domain::labels::Labels;
+use domain::{event::EventKind, labels::Labels};
 
 use super::support::{RunningTestCase, TestCase};
 
@@ -19,11 +18,7 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
             .unwrap()
             .timeline_id;
 
-        let mut events = client.watch_feed_events().await.unwrap();
-        assert!(matches!(
-            events.next_event().await.unwrap(),
-            Event::EventsReady
-        ));
+        let mut events = client.watch_events().await.unwrap();
         client
             .subscribe(SubscribeInput {
                 url: case.feed_url("rust"),
@@ -34,7 +29,8 @@ async fn subscribed_article_appears_in_timeline_and_changes() {
             .unwrap();
 
         loop {
-            if let Event::TimelineEntryChanged(change) = events.next_event().await.unwrap() {
+            if let EventKind::TimelineEntryChanged(change) = events.next_event().await.unwrap().kind
+            {
                 assert_eq!(change.affected_timeline_ids, [timeline]);
                 break;
             }

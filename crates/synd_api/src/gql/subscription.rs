@@ -119,7 +119,7 @@ impl Gql<TimelineEntryChanged> {
 impl SubscriptionRoot {
     // async-graphql requires subscription stream resolvers to be async.
     #[allow(clippy::unused_async)]
-    async fn feed_events(
+    async fn events(
         &self,
         cx: &Context<'_>,
         #[graphql(default)] include_ready: bool,
@@ -136,12 +136,12 @@ impl SubscriptionRoot {
                 Ok(event) => Some((Ok(event::Message::Event(Gql(event))), subscriber)),
                 Err(ApiEventRecvError::Lagged(skipped)) if include_ready => {
                     // Completing the watch lets the client reconnect and catch up from its last seq.
-                    tracing::warn!(skipped, "closing lagged feed event stream");
+                    tracing::warn!(skipped, "closing lagged event stream");
                     None
                 }
                 Err(ApiEventRecvError::Lagged(skipped)) => Some((
                     Err(async_graphql::Error::new(format!(
-                        "feed event stream lagged by {skipped} messages"
+                        "event stream lagged by {skipped} messages"
                     ))),
                     subscriber,
                 )),

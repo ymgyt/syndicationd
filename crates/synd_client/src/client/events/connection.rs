@@ -11,68 +11,68 @@ use tokio_tungstenite::{
 };
 use url::Url;
 
-use super::protocol::FeedEventConnection;
+use super::protocol::EventConnection;
 use crate::SyndApiError;
-use crate::client::{Client, FeedEventTransport};
+use crate::client::{Client, EventTransport};
 
-const FEED_EVENTS_PATH: &str = "/graphql/ws";
+const EVENTS_PATH: &str = "/graphql/ws";
 
-/// Active feed-event watch over the client's configured transport.
-pub struct FeedEventWatch {
-    connection: FeedEventWatchConnection,
+/// Active event watch over the client's configured transport.
+pub struct EventWatch {
+    connection: EventWatchConnection,
 }
 
-enum FeedEventWatchConnection {
-    Tcp(Box<FeedEventConnection<MaybeTlsStream<TcpStream>>>),
+enum EventWatchConnection {
+    Tcp(Box<EventConnection<MaybeTlsStream<TcpStream>>>),
     #[cfg(unix)]
-    Unix(Box<FeedEventConnection<UnixStream>>),
+    Unix(Box<EventConnection<UnixStream>>),
 }
 
-impl FeedEventWatch {
+impl EventWatch {
     /// Receives the next domain event on this watch.
     pub async fn next_event(&mut self) -> Result<Event, SyndApiError> {
         match &mut self.connection {
-            FeedEventWatchConnection::Tcp(connection) => connection.next_event().await,
+            EventWatchConnection::Tcp(connection) => connection.next_event().await,
             #[cfg(unix)]
-            FeedEventWatchConnection::Unix(connection) => connection.next_event().await,
+            EventWatchConnection::Unix(connection) => connection.next_event().await,
         }
     }
 }
 
 impl Client {
     /// Returns once the registry has registered the receiver, so callers can fetch missed changes.
-    pub async fn watch_feed_events(&self) -> Result<FeedEventWatch, SyndApiError> {
-        let request = self.feed_event_request()?;
-        match &self.feed_event_transport {
-            FeedEventTransport::Tcp { connector } => {
+    pub async fn watch_events(&self) -> Result<EventWatch, SyndApiError> {
+        let request = self.event_request()?;
+        match &self.event_transport {
+            EventTransport::Tcp { connector } => {
                 let (socket, _) =
                     connect_async_tls_with_config(request, None, false, connector.clone())
                         .await
                         .map_err(SyndApiError::WebSocket)?;
-                Ok(FeedEventWatch {
-                    connection: FeedEventWatchConnection::Tcp(Box::new(
-                        FeedEventConnection::establish(socket).await?,
+                Ok(EventWatch {
+                    connection: EventWatchConnection::Tcp(Box::new(
+                        EventConnection::establish(socket).await?,
                     )),
                 })
             }
             #[cfg(unix)]
-            FeedEventTransport::Unix { socket_path } => {
+            EventTransport::Unix { socket_path } => {
                 let stream = UnixStream::connect(socket_path).await.map_err(|error| {
                     SyndApiError::WebSocket(tokio_tungstenite::tungstenite::Error::Io(error))
                 })?;
                 let (socket, _) = client_async(request, stream)
                     .await
                     .map_err(SyndApiError::WebSocket)?;
-                Ok(FeedEventWatch {
-                    connection: FeedEventWatchConnection::Unix(Box::new(
-                        FeedEventConnection::establish(socket).await?,
+                Ok(EventWatch {
+                    connection: EventWatchConnection::Unix(Box::new(
+                        EventConnection::establish(socket).await?,
                     )),
                 })
             }
         }
     }
 
-    fn feed_event_request(&self) -> Result<Request, SyndApiError> {
+    fn event_request(&self) -> Result<Request, SyndApiError> {
         let mut request = self
             .graphql_ws_endpoint()?
             .as_str()
@@ -86,7 +86,7 @@ impl Client {
     }
 
     fn graphql_ws_endpoint(&self) -> Result<Url, SyndApiError> {
-        let mut url = self.endpoint.join(FEED_EVENTS_PATH)?;
+        let mut url = self.endpoint.join(EVENTS_PATH)?;
         let scheme = match url.scheme() {
             "http" => "ws",
             "https" => "wss",

@@ -7,12 +7,12 @@ use url::Url;
 use crate::SyndApiError;
 
 mod daemon;
-mod feed_events;
+mod events;
 mod graphql;
 mod session;
 mod tls;
 
-pub use feed_events::FeedEventWatch;
+pub use events::EventWatch;
 use tls::ClientTls;
 
 #[derive(Debug, Clone)]
@@ -49,11 +49,11 @@ pub struct Client {
     #[expect(clippy::struct_field_names)]
     client: reqwest::Client,
     endpoint: Url,
-    feed_event_transport: FeedEventTransport,
+    event_transport: EventTransport,
 }
 
 #[derive(Clone)]
-enum FeedEventTransport {
+enum EventTransport {
     Tcp {
         connector: Option<tokio_tungstenite::Connector>,
     },
@@ -72,7 +72,7 @@ impl Client {
         Ok(Self {
             client,
             endpoint,
-            feed_event_transport: FeedEventTransport::Tcp { connector },
+            event_transport: EventTransport::Tcp { connector },
         })
     }
 
@@ -90,7 +90,7 @@ impl Client {
         Ok(Self {
             client,
             endpoint: Url::parse("http://localhost")?,
-            feed_event_transport: FeedEventTransport::Unix { socket_path },
+            event_transport: EventTransport::Unix { socket_path },
         })
     }
 

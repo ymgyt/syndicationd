@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use client::{FeedUrl, SyndApiError, payload};
+use domain::event::Event;
 use futures_util::future::BoxFuture;
 
 pub type FeedApiRef = Arc<dyn FeedApi>;
 
-/// Active feed-event watch returned by a `FeedApi`.
-pub trait FeedEventWatch: Send {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<client::Event, SyndApiError>>;
+/// Active registry event watch returned by a `FeedApi`.
+pub trait RegistryEventWatch: Send {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<Event, SyndApiError>>;
 }
 
 /// Outbound feed capability required by the terminal application workflow.
@@ -48,7 +49,7 @@ pub trait FeedApi: Send + Sync + 'static {
         first: i64,
     ) -> BoxFuture<'static, Result<payload::ListTimelineEntryChangesOutput, SyndApiError>>;
 
-    fn watch_feed_events(
+    fn watch_registry_events(
         &self,
-    ) -> BoxFuture<'static, Result<Box<dyn FeedEventWatch>, SyndApiError>>;
+    ) -> BoxFuture<'static, Result<Box<dyn RegistryEventWatch>, SyndApiError>>;
 }

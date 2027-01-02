@@ -1,4 +1,5 @@
 use client::{Excerpt, payload};
+use domain::event;
 use itertools::Itertools;
 use tracing::debug;
 use tuiframework::Component;
@@ -252,9 +253,9 @@ impl Component<Ui> for EntriesComponent {
     fn apply_event(&mut self, event: &Event, effects: &mut Effects) {
         match event {
             Event::ApiAccessReady => effects.operation(self.open_initial_timeline()),
-            Event::Feeds(FeedsEvent::Push {
-                event: client::Event::EventsReady,
-            }) => effects.operations(self.refresh_timeline()),
+            Event::Feeds(FeedsEvent::RegistryWatchReady) => {
+                effects.operations(self.refresh_timeline());
+            }
             Event::FeedFilterChanged {
                 requirement,
                 criteria,
@@ -265,10 +266,11 @@ impl Component<Ui> for EntriesComponent {
             Event::Feeds(FeedsEvent::Request { event, .. }) => {
                 self.apply_feed_request(event, effects);
             }
-            Event::Feeds(FeedsEvent::Push {
-                event: client::Event::TimelineEntryChanged(event),
-            }) => {
-                debug!(changed_at = %event.changed_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline entries changed");
+            Event::Feeds(FeedsEvent::Registry(event::Event {
+                occurred_at,
+                kind: event::EventKind::TimelineEntryChanged(event),
+            })) => {
+                debug!(%occurred_at, affected_timeline_ids = ?event.affected_timeline_ids, "timeline entries changed");
                 let ids = &event.affected_timeline_ids;
                 let active = self.timeline.timeline_id();
                 if ids.is_empty() || active.is_some_and(|id| !ids.contains(&id)) {

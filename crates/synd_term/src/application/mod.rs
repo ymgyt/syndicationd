@@ -27,7 +27,7 @@ mod builder;
 pub use builder::ApplicationBuilder;
 
 pub mod outbound;
-pub use outbound::feed::{FeedApi, FeedApiRef, FeedClient, FeedEventWatch};
+pub use outbound::feed::{FeedApi, FeedApiRef, FeedClient, RegistryEventWatch};
 
 mod app_config;
 pub use app_config::{Config, Features};

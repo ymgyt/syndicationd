@@ -1,9 +1,10 @@
 use std::{collections::VecDeque, future, sync::Mutex};
 
 use client::{FeedUrl, SyndApiError, payload};
+use domain::event::Event;
 use futures_util::{FutureExt as _, future::BoxFuture};
 
-use super::{FeedApi, FeedEventWatch};
+use super::{FeedApi, RegistryEventWatch};
 
 pub enum MockFeedApiResponse {
     GetSubscription(
@@ -26,7 +27,7 @@ pub enum MockFeedApiResponse {
         payload::TimelineId,
         Result<payload::ListTimelineEntryChangesOutput, SyndApiError>,
     ),
-    FeedEvents(Result<Vec<client::Event>, SyndApiError>),
+    RegistryEvents(Result<Vec<Event>, SyndApiError>),
 }
 
 /// In-memory `FeedApi` implementation for terminal workflow tests.
@@ -34,12 +35,12 @@ pub struct MockFeedApi {
     responses: Mutex<VecDeque<MockFeedApiResponse>>,
 }
 
-struct MockFeedEventWatch {
-    events: VecDeque<client::Event>,
+struct MockRegistryEventWatch {
+    events: VecDeque<Event>,
 }
 
-impl FeedEventWatch for MockFeedEventWatch {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<client::Event, SyndApiError>> {
+impl RegistryEventWatch for MockRegistryEventWatch {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<Event, SyndApiError>> {
         match self.events.pop_front() {
             Some(event) => future::ready(Ok(event)).boxed(),
             None => future::pending().boxed(),
@@ -196,17 +197,18 @@ impl FeedApi for MockFeedApi {
         future::ready(result).boxed()
     }
 
-    fn watch_feed_events(
+    fn watch_registry_events(
         &self,
-    ) -> BoxFuture<'static, Result<Box<dyn FeedEventWatch>, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<Box<dyn RegistryEventWatch>, SyndApiError>> {
         let result = match self
-            .pop_response(|response| matches!(response, MockFeedApiResponse::FeedEvents(_)))
+            .pop_response(|response| matches!(response, MockFeedApiResponse::RegistryEvents(_)))
         {
-            Ok(MockFeedApiResponse::FeedEvents(Ok(events))) => Ok(Box::new(MockFeedEventWatch {
-                events: events.into(),
-            })
-                as Box<dyn FeedEventWatch>),
-            Ok(MockFeedApiResponse::FeedEvents(Err(err))) | Err(err) => Err(err),
+            Ok(MockFeedApiResponse::RegistryEvents(Ok(events))) => {
+                Ok(Box::new(MockRegistryEventWatch {
+                    events: events.into(),
+                }) as Box<dyn RegistryEventWatch>)
+            }
+            Ok(MockFeedApiResponse::RegistryEvents(Err(err))) | Err(err) => Err(err),
             Ok(_) => Err(Self::mismatch()),
         };
         future::ready(result).boxed()

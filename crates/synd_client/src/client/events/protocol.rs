@@ -6,8 +6,8 @@ use tokio_tungstenite::{WebSocketStream, tungstenite::Message};
 
 use crate::{SyndApiError, payload::event};
 
-const FEED_EVENTS_OPERATION_ID: &str = "feed_events";
-const FEED_EVENTS_SUBSCRIPTION: &str = include_str!("feed_events.gql");
+const EVENTS_OPERATION_ID: &str = "events";
+const EVENTS_SUBSCRIPTION: &str = include_str!("events.gql");
 
 /// Converts WebSocket frames to and from GraphQL transport messages.
 struct GraphqlWsSocket<S> {
@@ -36,7 +36,7 @@ where
                 .inner
                 .next()
                 .await
-                .ok_or_else(|| SyndApiError::FeedEventWatchClosed {
+                .ok_or_else(|| SyndApiError::EventWatchClosed {
                     code: None,
                     reason: "WebSocket stream ended".to_owned(),
                 })?
@@ -52,7 +52,7 @@ where
                     let (code, reason) = frame.map_or((None, String::new()), |frame| {
                         (Some(frame.code.into()), frame.reason.to_string())
                     });
-                    return Err(SyndApiError::FeedEventWatchClosed { code, reason });
+                    return Err(SyndApiError::EventWatchClosed { code, reason });
                 }
                 Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
             }
@@ -60,13 +60,13 @@ where
     }
 }
 
-/// WebSocket connection with an acknowledged, active feed-event operation.
-pub(super) struct FeedEventConnection<S> {
+/// WebSocket connection with an acknowledged, active event operation.
+pub(super) struct EventConnection<S> {
     socket: GraphqlWsSocket<S>,
     operation_id: &'static str,
 }
 
-impl<S> FeedEventConnection<S>
+impl<S> EventConnection<S>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -99,16 +99,16 @@ where
 
         socket
             .send(GraphqlWsCommand::Subscribe {
-                id: FEED_EVENTS_OPERATION_ID,
+                id: EVENTS_OPERATION_ID,
                 payload: SubscribePayload {
-                    query: FEED_EVENTS_SUBSCRIPTION,
+                    query: EVENTS_SUBSCRIPTION,
                 },
             })
             .await?;
 
         let mut connection = Self {
             socket,
-            operation_id: FEED_EVENTS_OPERATION_ID,
+            operation_id: EVENTS_OPERATION_ID,
         };
         match connection.next_message().await? {
             event::Message::EventsReady => Ok(connection),
@@ -119,11 +119,10 @@ where
     }
 
     pub(super) async fn next_event(&mut self) -> Result<Event, SyndApiError> {
-        match self.next_message().await? {
-            event::Message::Event(event) => Ok(event),
-            event::Message::EventsReady => Err(SyndApiError::SubscriptionProtocol {
-                message: "received EventsReady twice".to_owned(),
-            }),
+        loop {
+            if let event::Message::Event(event) = self.next_message().await? {
+                return Ok(event);
+            }
         }
     }
 
@@ -156,9 +155,9 @@ where
                 }
                 GraphqlWsMessage::Complete { id } => {
                     self.require_operation_id(id.as_deref())?;
-                    return Err(SyndApiError::FeedEventWatchClosed {
+                    return Err(SyndApiError::EventWatchClosed {
                         code: None,
-                        reason: "server completed the feed-event operation".to_owned(),
+                        reason: "server completed the event operation".to_owned(),
                     });
                 }
                 GraphqlWsMessage::Ping { payload } => {
@@ -167,7 +166,7 @@ where
                 GraphqlWsMessage::Pong => {}
                 GraphqlWsMessage::ConnectionAck | GraphqlWsMessage::Unknown => {
                     return Err(SyndApiError::SubscriptionProtocol {
-                        message: "unexpected message on active feed-event operation".to_owned(),
+                        message: "unexpected message on active event operation".to_owned(),
                     });
                 }
             }
@@ -217,7 +216,7 @@ enum GraphqlWsMessage {
     },
     Next {
         id: Option<String>,
-        payload: Option<FeedEventPayload>,
+        payload: Option<EventPayload>,
     },
     Error {
         id: Option<String>,
@@ -237,31 +236,30 @@ enum GraphqlWsMessage {
 }
 
 #[derive(Deserialize)]
-struct FeedEventPayload {
+struct EventPayload {
     #[serde(default)]
     errors: Vec<graphql_client::Error>,
-    data: Option<FeedEventData>,
+    data: Option<EventData>,
 }
 
-impl TryFrom<FeedEventPayload> for event::Message {
+impl TryFrom<EventPayload> for event::Message {
     type Error = SyndApiError;
 
-    fn try_from(payload: FeedEventPayload) -> Result<Self, Self::Error> {
+    fn try_from(payload: EventPayload) -> Result<Self, Self::Error> {
         if !payload.errors.is_empty() {
             return Err(SyndApiError::Graphql {
                 errors: payload.errors,
             });
         }
-        payload
-            .data
-            .and_then(|data| data.feed_events)
-            .ok_or_else(|| SyndApiError::SubscriptionProtocol {
-                message: "missing feed_events payload".to_owned(),
-            })
+        payload.data.and_then(|data| data.events).ok_or_else(|| {
+            SyndApiError::SubscriptionProtocol {
+                message: "missing events payload".to_owned(),
+            }
+        })
     }
 }
 
 #[derive(Deserialize)]
-struct FeedEventData {
-    feed_events: Option<event::Message>,
+struct EventData {
+    events: Option<event::Message>,
 }

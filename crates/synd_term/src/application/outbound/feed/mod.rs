@@ -4,7 +4,7 @@ mod client;
 #[cfg(feature = "integration")]
 mod mock;
 
-pub use api::{FeedApi, FeedApiRef, FeedEventWatch};
+pub use api::{FeedApi, FeedApiRef, RegistryEventWatch};
 pub use client::FeedClient;
 
 #[cfg(feature = "integration")]

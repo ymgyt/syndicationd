@@ -64,7 +64,7 @@ fn rotating_the_palette_preserves_the_transparent_background() {
 
 #[test]
 fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position() {
-    use domain::{TimelineId, event::TimelineEntryChanged};
+    use domain::{TimelineId, event};
 
     let config = Config::default();
     let limit = config.entries_limit;
@@ -84,12 +84,10 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     let active = TimelineId::generate();
     let other = TimelineId::generate();
     let notify = |ids| {
-        Event::Feeds(FeedsEvent::Push {
-            event: client::Event::TimelineEntryChanged(TimelineEntryChanged {
-                changed_at: Timestamp::UNIX_EPOCH,
-                affected_timeline_ids: ids,
-            }),
-        })
+        Event::Feeds(FeedsEvent::Registry(event::Event {
+            occurred_at: Timestamp::UNIX_EPOCH,
+            kind: event::EventKind::TimelineEntryChanged(event::TimelineEntryChanged::new(ids)),
+        }))
     };
     let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
         request_id: RequestId::new(1),
@@ -144,9 +142,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
         RequestKind::CatchUpTimeline { since: 16 },
     );
     // A reconnect while catching up must check once more for changes missed in the gap.
-    let ready = Event::Feeds(FeedsEvent::Push {
-        event: client::Event::EventsReady,
-    });
+    let ready = Event::Feeds(FeedsEvent::RegistryWatchReady);
     assert!(compositor.apply_event(&ready).operations.is_empty());
     let catch_up = compositor.apply_event(&catch_up_done);
     assert!(matches!(

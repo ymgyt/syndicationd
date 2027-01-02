@@ -36,7 +36,7 @@ pub(crate) enum Operation {
         timeline_id: payload::TimelineId,
         since: i64,
     },
-    WatchFeedEvents,
+    WatchRegistryEvents,
 
     FetchGhNotifications {
         generation: Generation,

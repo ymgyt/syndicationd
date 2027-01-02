@@ -12,28 +12,28 @@ use crate::{
 };
 
 use super::{
-    feed_event_watcher::FeedEventWatcher,
+    registry_event_watcher::RegistryEventWatcher,
     request::{RequestContext, RequestFuture},
 };
 
 const TIMELINE_WINDOW_PAGE_SIZE: usize = 250;
 const TIMELINE_ENTRY_CHANGES_PAGE_SIZE: i64 = 200;
 
-/// Executes feed API requests and owns the long-lived feed event source.
+/// Executes feed API requests and owns the long-lived registry event source.
 pub(super) struct FeedDriver {
     api: FeedApiRef,
-    pub(super) watcher: FeedEventWatcher,
+    pub(super) watcher: RegistryEventWatcher,
 }
 
 impl FeedDriver {
     pub(super) fn new(api: FeedApiRef) -> Self {
         Self {
             api,
-            watcher: FeedEventWatcher::new(),
+            watcher: RegistryEventWatcher::new(),
         }
     }
 
-    pub(super) fn watch_events(&mut self) {
+    pub(super) fn watch_registry_events(&mut self) {
         self.watcher.start(self.api.clone());
     }
 

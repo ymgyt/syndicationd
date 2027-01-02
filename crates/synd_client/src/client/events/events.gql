@@ -1,5 +1,5 @@
-subscription FeedEvents {
-  feed_events(include_ready: true) {
+subscription Events {
+  events(include_ready: true) {
     __typename
     ... on Event {
       occurred_at

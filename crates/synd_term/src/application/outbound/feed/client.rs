@@ -1,7 +1,8 @@
-use client::{Client, FeedEventWatch as ClientFeedEventWatch, FeedUrl, SyndApiError, payload};
+use client::{Client, EventWatch, FeedUrl, SyndApiError, payload};
+use domain::event::Event;
 use futures_util::{FutureExt as _, future::BoxFuture};
 
-use super::{FeedApi, FeedEventWatch};
+use super::{FeedApi, RegistryEventWatch};
 
 /// Production `FeedApi` adapter backed by `client::Client`.
 pub struct FeedClient {
@@ -14,9 +15,9 @@ impl FeedClient {
     }
 }
 
-impl FeedEventWatch for ClientFeedEventWatch {
-    fn next_event(&mut self) -> BoxFuture<'_, Result<client::Event, SyndApiError>> {
-        async move { ClientFeedEventWatch::next_event(self).await }.boxed()
+impl RegistryEventWatch for EventWatch {
+    fn next_event(&mut self) -> BoxFuture<'_, Result<Event, SyndApiError>> {
+        async move { EventWatch::next_event(self).await }.boxed()
     }
 }
 
@@ -86,15 +87,15 @@ impl FeedApi for FeedClient {
         .boxed()
     }
 
-    fn watch_feed_events(
+    fn watch_registry_events(
         &self,
-    ) -> BoxFuture<'static, Result<Box<dyn FeedEventWatch>, SyndApiError>> {
+    ) -> BoxFuture<'static, Result<Box<dyn RegistryEventWatch>, SyndApiError>> {
         let client = self.client.clone();
         async move {
             client
-                .watch_feed_events()
+                .watch_events()
                 .await
-                .map(|watch| Box::new(watch) as Box<dyn FeedEventWatch>)
+                .map(|watch| Box::new(watch) as Box<dyn RegistryEventWatch>)
         }
         .boxed()
     }
