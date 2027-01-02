@@ -1,29 +1,35 @@
-use domain::event::{CrawlJobQueued, Event, Subscribed, TimelineEntryChanged, Unsubscribed};
+use domain::event::{
+    CrawlJobQueued, Event, EventKind, Subscribed, TimelineEntryChanged, Unsubscribed,
+};
 
 use crate::journal::{
     CrawlJobQueuedEvent, EventInput, EventType, InternalEvent, InternalEventKind, ProcessorError,
-    ProcessorResult, RegistryEvent, TimelineEntryChangedEvent,
+    ProcessorResult, RegistryEvent,
 };
 
 impl EventInput for Event {
     const INTERESTS: &'static [EventType] = &[
-        TimelineEntryChangedEvent::TYPE,
+        TimelineEntryChanged::TYPE,
         Subscribed::TYPE,
         Unsubscribed::TYPE,
         CrawlJobQueuedEvent::TYPE,
     ];
 
     fn from_event(event: InternalEvent) -> ProcessorResult<Self> {
-        match event.kind {
-            InternalEventKind::TimelineEntryChanged(change) => Ok(Self::TimelineEntryChanged(
-                TimelineEntryChanged::new(event.occurred_at, change.affected_timeline_ids),
-            )),
-            InternalEventKind::Subscribed(event) => Ok(Self::Subscribed(event)),
-            InternalEventKind::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
-            InternalEventKind::CrawlJobQueued(event) => Ok(Self::CrawlJobQueued(CrawlJobQueued {
+        let kind = match event.kind {
+            InternalEventKind::TimelineEntryChanged(change) => {
+                EventKind::TimelineEntryChanged(change)
+            }
+            InternalEventKind::Subscribed(event) => EventKind::Subscribed(event),
+            InternalEventKind::Unsubscribed(event) => EventKind::Unsubscribed(event),
+            InternalEventKind::CrawlJobQueued(event) => EventKind::CrawlJobQueued(CrawlJobQueued {
                 feed_url: event.feed_url,
-            })),
-            event => Err(ProcessorError::unexpected_input("api event", &event)),
-        }
+            }),
+            other => return Err(ProcessorError::unexpected_input("api event", &other)),
+        };
+        Ok(Self {
+            occurred_at: event.occurred_at,
+            kind,
+        })
     }
 }

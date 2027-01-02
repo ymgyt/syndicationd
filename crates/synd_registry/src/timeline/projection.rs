@@ -2,7 +2,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use domain::{
     FeedId,
-    event::{Subscribed, Unsubscribed},
+    event::{Subscribed, TimelineEntryChanged, Unsubscribed},
 };
 use stdx::time::Clock;
 use tracing::warn;
@@ -16,8 +16,7 @@ use crate::{
     journal::{
         EntryChangedEvent, EntryDiscoveredEvent, EventInput, EventType, InputBatch, InternalEvent,
         InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
-        RegistryEvent, TimelineCreatedEvent, TimelineDeletedEvent, TimelineEntryChangedEvent,
-        TimelineUpdatedEvent,
+        RegistryEvent, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
     },
     sqlite::Transaction,
 };
@@ -364,11 +363,11 @@ impl TimelineInvalidations {
         }
     }
 
-    fn into_event(self) -> Option<TimelineEntryChangedEvent> {
+    fn into_event(self) -> Option<TimelineEntryChanged> {
         if self.affected_timeline_ids.is_empty() {
             return None;
         }
-        Some(TimelineEntryChangedEvent::new(self.affected_timeline_ids))
+        Some(TimelineEntryChanged::new(self.affected_timeline_ids))
     }
 }
 

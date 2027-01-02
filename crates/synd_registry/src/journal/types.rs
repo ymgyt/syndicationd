@@ -1,7 +1,7 @@
 use derive_more::From;
 use domain::{
     EntryId, Subscription, SubscriptionId, Timeline,
-    event::{Subscribed, Unsubscribed},
+    event::{Subscribed, TimelineEntryChanged, Unsubscribed},
     feed::FeedUrl,
     subscription::{CrawlPolicy, SubscriptionRequestId},
     timeline::{Filter, TimelineId, TimelineName},
@@ -97,7 +97,7 @@ pub enum InternalEventKind {
     TimelineDeleted(TimelineDeletedEvent),
     #[serde(rename = "timeline.changed")]
     #[strum_discriminants(strum(serialize = "timeline.changed"))]
-    TimelineEntryChanged(TimelineEntryChangedEvent),
+    TimelineEntryChanged(TimelineEntryChanged),
 }
 
 impl InternalEventKind {
@@ -334,20 +334,6 @@ pub struct TimelineDeletedEvent {
     pub timeline_id: TimelineId,
 }
 
-/// Entries were added, updated, or removed on one or more timelines.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TimelineEntryChangedEvent {
-    pub affected_timeline_ids: Vec<TimelineId>,
-}
-
-impl TimelineEntryChangedEvent {
-    pub fn new(affected_timeline_ids: Vec<TimelineId>) -> Self {
-        Self {
-            affected_timeline_ids,
-        }
-    }
-}
-
 impl RegistryEvent for SubscriptionRequestedEvent {
     const TYPE: EventType = EventType::SubscriptionRequested;
 }
@@ -408,7 +394,7 @@ impl RegistryEvent for EntryChangedEvent {
     const TYPE: EventType = EventType::EntryChanged;
 }
 
-impl RegistryEvent for TimelineEntryChangedEvent {
+impl RegistryEvent for TimelineEntryChanged {
     const TYPE: EventType = EventType::TimelineEntryChanged;
 }
 

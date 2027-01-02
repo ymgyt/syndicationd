@@ -58,7 +58,6 @@ impl EventEncoding for InternalEventKind {
 mod tests {
     use super::*;
     use domain::{SubscriptionId, event::Subscribed, subscription::SubscriptionRequestId};
-    use jiff::Timestamp;
 
     #[test]
     fn decodes_timelines_created_before_filters() {
@@ -80,7 +79,6 @@ mod tests {
             request_id,
             subscription_id,
             feed_id,
-            subscribed_at: Timestamp::UNIX_EPOCH,
         });
 
         let encoded = event.encode().unwrap();
@@ -91,7 +89,6 @@ mod tests {
                 "type": "sub.feed.subscribed",
                 "request_id": request_id,
                 "feed_id": feed_id,
-                "subscribed_at": "1970-01-01T00:00:00Z",
                 "subscription_id": subscription_id,
             })
         );

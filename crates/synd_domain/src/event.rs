@@ -7,7 +7,15 @@ use crate::{
 
 /// Feed changes and crawl progress published to subscribers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Event {
+pub struct Event {
+    pub occurred_at: Timestamp,
+    pub kind: EventKind,
+}
+
+/// The fact reported by an event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum EventKind {
     TimelineEntryChanged(TimelineEntryChanged),
     Subscribed(Subscribed),
     Unsubscribed(Unsubscribed),
@@ -23,15 +31,13 @@ pub struct CrawlJobQueued {
 /// The visible contents of a timeline changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimelineEntryChanged {
-    pub changed_at: Timestamp,
     /// Ignore notifications with an empty list of IDs.
     pub affected_timeline_ids: Vec<TimelineId>,
 }
 
 impl TimelineEntryChanged {
-    pub fn new(changed_at: Timestamp, affected_timeline_ids: Vec<TimelineId>) -> Self {
+    pub fn new(affected_timeline_ids: Vec<TimelineId>) -> Self {
         Self {
-            changed_at,
             affected_timeline_ids,
         }
     }
@@ -43,7 +49,6 @@ pub struct Subscribed {
     pub subscription_id: SubscriptionId,
     pub feed_id: FeedId,
     pub request_id: SubscriptionRequestId,
-    pub subscribed_at: Timestamp,
 }
 
 /// An established subscription ended.

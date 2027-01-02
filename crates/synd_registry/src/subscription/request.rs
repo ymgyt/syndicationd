@@ -48,7 +48,6 @@ impl SubscriptionRequest {
             request_id: self.id,
             subscription_id: subscription.id,
             feed_id,
-            subscribed_at,
         };
         (subscription, InternalEvent::new(subscribed_at, event))
     }
