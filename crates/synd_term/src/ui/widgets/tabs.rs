@@ -1,7 +1,7 @@
 use ratatui::{
     prelude::{Buffer, Constraint, Layout, Rect},
     text::Span,
-    widgets::{Paragraph, Tabs as TuiTabs, Widget},
+    widgets::{Paragraph, Tabs, Widget},
 };
 
 use crate::{
@@ -72,7 +72,7 @@ impl TabsWidget {
 
         Paragraph::new(Span::styled("Syndicationd", cx.theme.application_title)).render(title, buf);
 
-        TuiTabs::new(self.tabs.iter().map(|tab| match tab {
+        Tabs::new(self.tabs.iter().map(|tab| match tab {
             Tab::Entries => concat!(icon!(entries), " Entries"),
             Tab::Feeds => concat!(icon!(feeds), " Feeds"),
             Tab::Gh => concat!(icon!(gh), " GitHub"),
