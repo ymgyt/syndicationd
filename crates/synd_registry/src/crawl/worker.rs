@@ -12,11 +12,11 @@ use crate::{
         queue::{DispatchEntry, DispatchQueueReader},
         result::{CrawlOutcome, CrawlResult},
     },
+    db::Db,
     journal::{
         CrawlJobFinishedEvent, EventWakePublisher, InternalEvent, WorkerHandle, WorkerId,
         WorkerResult,
     },
-    sqlite::Db,
 };
 
 /// Runtime configuration for the crawl job worker pool.

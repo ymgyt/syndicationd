@@ -10,7 +10,7 @@ use std::os::unix::fs::FileTypeExt as _;
 
 use clap::Args;
 use daemon::{DaemonState, PlacementSummary, Runtime};
-use registry::sqlite::Db;
+use registry::db::Db;
 use serde::Serialize;
 
 use crate::{cli::OutputFormat, config::ConfigResolver, runtime::FeedRuntime};

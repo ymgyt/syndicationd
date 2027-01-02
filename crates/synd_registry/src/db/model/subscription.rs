@@ -21,8 +21,8 @@ use uuid::Uuid;
 use super::{AsDb, Feed, FeedId};
 use crate::{
     RegistryDbError,
+    db::pagination::page_by,
     query::{SubscriptionSortKey, SubscriptionsQuery},
-    sqlite::pagination::page_by,
 };
 
 /// An established subscription to a registered feed.

@@ -5,7 +5,7 @@ use super::{Transaction, model::Blob};
 use crate::{
     RegistryDbError, RegistryDbResult,
     crawl::blob::BlobRef,
-    sqlite::compression::{
+    db::compression::{
         CompressionAlgo, CompressionCodec, DefaultCompressionCodec, StoredCompressedBytes,
     },
 };

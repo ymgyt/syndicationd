@@ -4,11 +4,11 @@ use tracing::debug;
 
 use super::{EventWorker, ReadInputBatch, Trigger, WorkerId, WorkerResult};
 use crate::{
+    db::{Db, Transaction},
     journal::{
         EventInterests, EventJournal, InputBatch, InternalEvent, Processor, ProcessorResult,
         Reaction, RecordedEvents,
     },
-    sqlite::{Db, Transaction},
 };
 
 /// Projects journal inputs in the worker's Toasty transaction.

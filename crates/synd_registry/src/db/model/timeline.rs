@@ -13,11 +13,11 @@ use uuid::Uuid;
 use super::{AsDb, Entry};
 use crate::{
     RegistryDbError, RegistryDbResult,
+    db::pagination::{PageSizeExt, page_by},
     query::{
         EntrySortKey, TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangesQuery,
         TimelineSortKey, TimelinesQuery,
     },
-    sqlite::pagination::{PageSizeExt, page_by},
     timeline,
 };
 

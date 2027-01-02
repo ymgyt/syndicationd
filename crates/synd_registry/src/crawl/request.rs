@@ -11,10 +11,10 @@ use uuid::Uuid;
 use crate::{
     command::{RequestCrawlCommand, RequestCrawlOutput},
     crawl::target_list::CrawlTarget,
+    db::{Db, Transaction},
     error::{FeedRegistryError, RegistryDbError},
     handler::{CommandHandler, HandledCommand},
     journal::{CrawlRequestedEvent, InternalEvent},
-    sqlite::{Db, Transaction},
 };
 
 /// Identifies one request across scheduling and completion.

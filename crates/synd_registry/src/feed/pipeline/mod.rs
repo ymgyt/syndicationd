@@ -2,9 +2,9 @@
 mod stages;
 
 use crate::{
+    db::Transaction,
     feed::{Feed, FeedSource},
     journal::{InternalEvent, ProcessorResult},
-    sqlite::Transaction,
 };
 use domain::feed::entry::{EntryId, EntryInner};
 use stages::{

@@ -11,12 +11,12 @@ use crate::{
     CreateTimelineCommand, CreateTimelineOutput, FeedRegistryError, UpdateTimelineCommand,
     cel::{CelCompiler, FilterCompileError},
     command::DeleteTimelineCommand,
+    db::Db,
     handler::{CommandHandler, HandledCommand},
     journal::{
         InternalEvent, RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent,
         TimelineUpdatedEvent,
     },
-    sqlite::Db,
 };
 
 #[derive(Clone)]

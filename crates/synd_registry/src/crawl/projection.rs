@@ -1,12 +1,12 @@
 use super::{completion::CrawlCompletion, inflight::InflightCrawls, result::CrawlOutcome};
 use crate::{
     RegistryDbError,
+    db::Transaction,
     journal::{
         ClassifyError, CrawlJobFinishedEvent, EventInput, EventType, InternalEvent,
         InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
         RegistryEvent,
     },
-    sqlite::Transaction,
 };
 
 impl EventInput for CrawlJobFinishedEvent {

@@ -8,12 +8,12 @@ use crate::{
         inflight::InflightCrawls,
         job::CrawlJob,
     },
+    db::Db,
     error::RegistryDbResult,
     journal::{
         CrawlRequestedEvent, CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent,
         CrawlTargetPolicyChangedEvent, EventInterests, FeedFetchedEvent, RegistryEvent,
     },
-    sqlite::Db,
 };
 
 /// Selects jobs from durable crawl facts on each scheduling pass.

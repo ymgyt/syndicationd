@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use api::{dependency::Dependency, serve::ServeOptions, shutdown::Shutdown};
-use registry::{FeedRegistry, FeedRegistryConfig, journal::WorkerSet, sqlite::Db};
+use registry::{FeedRegistry, FeedRegistryConfig, db::Db, journal::WorkerSet};
 
 use crate::{Result, RuntimeDatabase};
 

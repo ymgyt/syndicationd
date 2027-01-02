@@ -5,6 +5,7 @@ pub mod cel;
 pub mod command;
 pub mod config;
 pub mod crawl;
+pub mod db;
 pub mod entry;
 pub mod error;
 pub mod feed;
@@ -12,7 +13,6 @@ mod handler;
 pub mod journal;
 pub mod query;
 pub mod registry;
-pub mod sqlite;
 pub mod subscription;
 pub mod timeline;
 

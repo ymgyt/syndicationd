@@ -27,6 +27,7 @@ use crate::{
         target_list::CrawlTargetProj,
         worker::{CrawlWorker, CrawlWorkerPool},
     },
+    db::Db,
     error::FeedRegistryError,
     feed::{FeedId, FeedProj, FeedResolver},
     handler::CommandHandler,
@@ -40,7 +41,6 @@ use crate::{
         TimelineEntriesQuery, TimelineEntryChangesPage, TimelineEntryChangesQuery, Timelines,
         TimelinesQuery,
     },
-    sqlite::Db,
     subscription::{SubscriptionHandler, SubscriptionProj},
     timeline::{TimelineHandler, TimelineProj},
 };

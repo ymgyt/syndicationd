@@ -10,12 +10,12 @@ use stdx::time::{Clock, SystemClock};
 use tracing::{debug, info};
 
 use crate::{
+    db::Transaction,
     journal::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
         EventInput, EventType, InternalEvent, InternalEventKind, Processor, ProcessorError,
         ProcessorId, ProcessorResult, Projector, RegistryEvent, SubscriptionChangedEvent,
     },
-    sqlite::Transaction,
 };
 
 /// A feed's subscription-derived crawl policy.

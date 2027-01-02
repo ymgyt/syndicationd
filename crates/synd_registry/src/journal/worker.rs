@@ -9,12 +9,12 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, warn};
 
 use crate::{
+    db::Db,
     error::RegistryDbError,
     journal::{
         EventCursor, EventInput, EventInterests, EventJournal, InputBatch, ProcessorError,
         ProcessorId, Reaction, RecordedEvents, Sink, WakeRequest,
     },
-    sqlite::Db,
 };
 
 /// Result type returned by registry event workers.

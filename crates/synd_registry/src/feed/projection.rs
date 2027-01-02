@@ -2,12 +2,12 @@ use domain::entity::Update;
 use feed::feed::service::FeedService;
 
 use crate::{
+    db::Transaction,
     journal::{
         EventInput, EventType, FeedChangedEvent, FeedDiscoveredEvent, FeedFetchedEvent,
         InternalEvent, InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult,
         Projector, RegistryEvent,
     },
-    sqlite::Transaction,
 };
 
 use super::{

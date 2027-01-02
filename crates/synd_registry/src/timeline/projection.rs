@@ -13,12 +13,12 @@ use super::{
 };
 use crate::{
     cel::CelCompiler,
+    db::Transaction,
     journal::{
         EntryChangedEvent, EntryDiscoveredEvent, EventInput, EventType, InputBatch, InternalEvent,
         InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
         RegistryEvent, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent,
     },
-    sqlite::Transaction,
 };
 
 /// Event input used to project timeline state.

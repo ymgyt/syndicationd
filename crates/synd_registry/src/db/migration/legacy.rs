@@ -64,13 +64,13 @@ pub(super) mod import {
     use super::MigrationError;
 
     /// Imports v0.4.0 rows into a separate database at schema 0001.
-    pub(in crate::sqlite::migration) struct Import<'a> {
+    pub(in crate::db::migration) struct Import<'a> {
         source: rusqlite::Transaction<'a>,
         target: rusqlite::Transaction<'a>,
     }
 
     impl<'a> Import<'a> {
-        pub(in crate::sqlite::migration) fn run(
+        pub(in crate::db::migration) fn run(
             source: &'a mut Connection,
             target: &'a mut Connection,
         ) -> Result<(), MigrationError> {
@@ -545,7 +545,7 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{LEGACY_MIGRATIONS, MigrationError, MigrationState, import::Import};
-    use crate::{RegistryDbError, sqlite::Db};
+    use crate::{RegistryDbError, db::Db};
 
     #[tokio::test]
     async fn imports_legacy_data_without_replaying_events() -> anyhow::Result<()> {
@@ -880,7 +880,7 @@ mod tests {
 
     #[tokio::test]
     async fn refuses_to_install_if_the_source_changed() -> anyhow::Result<()> {
-        use crate::sqlite::migration::StagedImport;
+        use crate::db::migration::StagedImport;
 
         let dir = tempdir()?;
         let path = dir.path().join("synd.db");

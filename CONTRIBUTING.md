@@ -35,7 +35,7 @@ they should not start local API services or manage runtime sessions directly.
 
 `synd_api` owns the daemon's API surface. It implements session endpoints and the
 GraphQL/local API used by `synd_client`. Registry behavior stays in
-`synd_registry`, with SQLite storage implemented in `registry::sqlite`.
+`synd_registry`, with SQLite storage implemented in `registry::db`.
 
 `synd_protocol` owns the small wire contracts shared by the client, API server,
 and runtime daemon. Put session-open/session-close payloads, capability

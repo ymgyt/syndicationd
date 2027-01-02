@@ -8,13 +8,13 @@ use crate::{
     crawl::request::{
         CrawlRequestAcceptor, CrawlRequestError, CrawlRequestInput, CrawlRequestKind,
     },
+    db::Transaction,
     feed::FeedResolver,
     journal::{
         EventInput, EventType, FeedDiscoveredEvent, InternalEvent, InternalEventKind, Processor,
         ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
         SubscriptionRequestedEvent,
     },
-    sqlite::Transaction,
 };
 
 pub(crate) enum SubscriptionProjInput {

@@ -10,9 +10,9 @@ use super::{SubscribeOutcome, SubscriptionReject, SubscriptionRequest};
 use crate::{
     FeedRegistryError,
     command::{SubscribeCommand, SubscribeOutput, UnsubscribeCommand, UnsubscribeOutput},
+    db::Db,
     handler::{CommandHandler, HandledCommand},
     journal::{InternalEvent, RecordedEvents},
-    sqlite::Db,
 };
 
 /// Handles subscription commands and journals committed changes.

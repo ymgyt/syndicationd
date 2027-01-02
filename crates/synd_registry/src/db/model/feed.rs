@@ -8,9 +8,9 @@ use uuid::Uuid;
 
 use super::{AsDb, CrawlTarget, Entry, FeedEntry, Subscription};
 use crate::{
+    db::pagination::page_by,
     feed,
     query::{EntrySortKey, FeedEntriesQuery},
-    sqlite::pagination::page_by,
 };
 
 /// Toasty panics on range comparisons of embedded UUIDs in SQLite.

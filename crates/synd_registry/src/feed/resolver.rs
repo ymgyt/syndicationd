@@ -1,7 +1,7 @@
 use domain::feed::FeedUrl;
 
 use super::{Feed, FeedId};
-use crate::{RegistryDbResult, sqlite::Transaction};
+use crate::{RegistryDbResult, db::Transaction};
 
 /// Resolves a URL to a registered feed or its ID in the current transaction.
 /// An earlier input in the same batch may have inserted a feed that can still roll back.

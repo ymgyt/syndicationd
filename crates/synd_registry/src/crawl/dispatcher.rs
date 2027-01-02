@@ -13,11 +13,11 @@ use crate::{
         queue::{DispatchEntry, DispatchQueueWriter},
         scheduler::{CrawlScheduler, ScheduleContext, ScheduleStatus},
     },
+    db::Db,
     journal::{
         CrawlJobQueuedEvent, EventInterests, InternalEvent, Reaction, Reconciler, RecordedEvents,
         WakeRequest, WorkerId, WorkerResult,
     },
-    sqlite::Db,
 };
 
 /// Drives scheduling from the event loop and submits jobs to the worker queue.

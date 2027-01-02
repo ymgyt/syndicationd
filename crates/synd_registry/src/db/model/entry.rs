@@ -29,7 +29,7 @@ impl Entry {
         ))
     }
 
-    pub(in crate::sqlite) fn restore(
+    pub(in crate::db) fn restore(
         id: &str,
         feed_id: FeedId,
         order_time: Timestamp,
