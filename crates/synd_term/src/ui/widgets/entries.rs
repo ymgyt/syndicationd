@@ -2,8 +2,9 @@ use std::borrow::Cow;
 
 use client::{
     Excerpt, FeedUrl,
-    payload::{self, EntryCategory, EntryPayload},
+    payload::{self, EntryPayload},
 };
+use domain::feed::entry::Category;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Flex, Layout, Rect},
@@ -303,7 +304,7 @@ fn summary_paragraph(entry: &client::Entry<Excerpt>) -> Paragraph<'_> {
 }
 
 fn render_categories<'a>(
-    categories: impl IntoIterator<Item = &'a EntryCategory>,
+    categories: impl IntoIterator<Item = &'a Category>,
     area: Rect,
     buf: &mut Buffer,
 ) {
@@ -361,7 +362,7 @@ fn render_categories<'a>(
     }
 }
 
-fn display_category_term(category: &EntryCategory) -> Cow<'_, str> {
+fn display_category_term(category: &Category) -> Cow<'_, str> {
     let term = category.term();
     if term.contains(char::is_whitespace) {
         Cow::Owned(serde_json::to_string(term).expect("a string always serializes to JSON"))
@@ -378,7 +379,7 @@ mod tests {
     #[test]
     fn multiword_category_quotes_count_toward_the_preview_width() {
         let categories = ["This Week in Rust", "Releases"]
-            .map(|term| EntryCategory::new(term.to_owned(), None, None).unwrap());
+            .map(|term| Category::new(term.to_owned(), None, None).unwrap());
         let preview = |width, height| {
             let area = Rect::new(0, 0, width, height);
             let mut buffer = Buffer::empty(area);
@@ -406,8 +407,8 @@ mod tests {
 
     #[test]
     fn an_overlong_category_keeps_its_prefix_and_omission_count() {
-        let categories = ["東京都市圏", "地域"]
-            .map(|term| EntryCategory::new(term.to_owned(), None, None).unwrap());
+        let categories =
+            ["東京都市圏", "地域"].map(|term| Category::new(term.to_owned(), None, None).unwrap());
         let area = Rect::new(0, 0, 8, 1);
         let mut buffer = Buffer::empty(area);
         render_categories(&categories, area, &mut buffer);

@@ -4,10 +4,7 @@ mod subscription;
 mod timeline;
 
 pub use domain::{
-    feed::{
-        Link, LinkTarget,
-        entry::{Category as EntryCategory, EntryId},
-    },
+    feed::{Link, LinkTarget, entry::EntryId},
     subscription::{
         CrawlPolicy, PollingPolicy, SubscribeOutcome, SubscriptionId, SubscriptionRequestId,
     },
