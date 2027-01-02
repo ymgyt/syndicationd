@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use feed::feed::service::{FeedBodyFetchOutcome, FetchFeedBody};
 use stdx::time::Clock;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    task::JoinSet,
+};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info};
 
@@ -111,8 +114,15 @@ where
             "crawl worker pool started"
         );
 
+        let mut jobs = JoinSet::new();
         loop {
             let entry = tokio::select! {
+                result = jobs.join_next(), if !jobs.is_empty() => {
+                    if let Some(Err(error)) = result {
+                        error!(%error, "Crawl task failed");
+                    }
+                    continue;
+                }
                 () = self.ct.cancelled() => break,
                 entry = self.dispatch_queue.recv() => match entry {
                     Some(entry) => entry,
@@ -124,7 +134,15 @@ where
                 () = self.ct.cancelled() => break,
                 slot = self.capacity.reserve(lane) => slot,
             };
-            self.start_worker(entry, slot);
+            self.start_worker(&mut jobs, entry, slot);
+        }
+
+        // Cancellation interrupts fetches. Let any in-progress database writes
+        // finish before the pool reports that it has stopped.
+        while let Some(result) = jobs.join_next().await {
+            if let Err(error) = result {
+                error!(%error, "Crawl task failed");
+            }
         }
 
         debug!(
@@ -133,10 +151,10 @@ where
         );
     }
 
-    fn start_worker(&self, entry: DispatchEntry, slot: CrawlWorkerSlot) {
+    fn start_worker(&self, jobs: &mut JoinSet<()>, entry: DispatchEntry, slot: CrawlWorkerSlot) {
         let worker = self.worker.clone();
         let worker_ct = self.ct.child_token();
-        tokio::spawn(async move {
+        jobs.spawn(async move {
             let job = &entry.job;
             info!(
                 worker = WorkerId::CrawlWorkerPool.as_str(),
