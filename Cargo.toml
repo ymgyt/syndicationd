@@ -98,6 +98,7 @@ debug = true
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
+disallowed_methods = "deny"
 
 # cargo
 cargo_common_metadata   = "warn"

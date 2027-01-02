@@ -6,7 +6,7 @@ use domain::{
     feed::FeedUrl,
     subscription::CrawlPolicy,
 };
-use stdx::time::{Clock, SystemClock};
+use stdx::time::Clock;
 use tracing::{debug, info};
 
 use crate::{
@@ -151,18 +151,8 @@ impl std::fmt::Debug for CrawlTargetProj {
 }
 
 impl CrawlTargetProj {
-    pub fn new() -> Self {
-        Self::with_clock(Arc::new(SystemClock))
-    }
-
-    pub(crate) fn with_clock(clock: Arc<dyn Clock>) -> Self {
+    pub fn new(clock: Arc<dyn Clock>) -> Self {
         Self { clock }
-    }
-}
-
-impl Default for CrawlTargetProj {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

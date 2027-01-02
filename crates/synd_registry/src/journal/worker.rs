@@ -1,8 +1,8 @@
 pub(super) mod projection;
 
-use std::{fmt, future::Future, time::Duration};
+use std::{fmt, future::Future, sync::Arc, time::Duration};
 
-use stdx::time::Time;
+use stdx::time::Clock;
 use thiserror::Error;
 use tokio::{sync::broadcast, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
@@ -230,16 +230,14 @@ pub(crate) trait EventWorker: Send + 'static {
 impl WakeRequest {
     /// Resolves at the requested instant; pends forever when no wake was
     /// requested.
-    pub(crate) async fn wait(self) {
+    async fn wait(self, clock: &dyn Clock) {
         match self {
             Self::None => std::future::pending().await,
-            Self::At(wake_at) => tokio::time::sleep_until(Self::instant(wake_at)).await,
+            Self::At(wake_at) => {
+                let delay = Duration::try_from(wake_at - clock.now()).unwrap_or(Duration::ZERO);
+                tokio::time::sleep(delay).await;
+            }
         }
-    }
-
-    fn instant(wake_at: Time) -> tokio::time::Instant {
-        let delay = Duration::try_from(wake_at - Time::now()).unwrap_or(Duration::ZERO);
-        tokio::time::Instant::now() + delay
     }
 }
 
@@ -248,6 +246,7 @@ impl WakeRequest {
 /// fallback.
 pub(crate) struct EventLoop<W> {
     worker: W,
+    clock: Arc<dyn Clock>,
     wake: EventWake,
     poll_interval: Duration,
     ct: CancellationToken,
@@ -259,12 +258,14 @@ where
 {
     pub(crate) fn new(
         worker: W,
+        clock: Arc<dyn Clock>,
         wake_publisher: EventWakePublisher,
         poll_interval: Duration,
         ct: CancellationToken,
     ) -> Self {
         Self {
             worker,
+            clock,
             wake: EventWake::new(wake_publisher),
             poll_interval,
             ct,
@@ -280,12 +281,13 @@ where
         debug!(worker = id.as_str(), "registry event worker started");
         let mut requested_wake = self.react(Trigger::Startup).await;
 
+        let clock = Arc::clone(&self.clock);
         let mut poll = tokio::time::interval(self.poll_interval);
         poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         poll.tick().await;
 
         loop {
-            let scheduled_wake = requested_wake.wait();
+            let scheduled_wake = requested_wake.wait(clock.as_ref());
             tokio::pin!(scheduled_wake);
             tokio::select! {
                 () = self.ct.cancelled() => break,

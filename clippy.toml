@@ -1,3 +1,7 @@
+disallowed-methods = [
+  { path = "jiff::Timestamp::now", reason = "Read the current time from an injected Clock" },
+]
+
 # https://rust-lang.github.io/rust-clippy/master/index.html#/module_inception
 allow-private-module-inception = true
 allowed-duplicate-crates = [

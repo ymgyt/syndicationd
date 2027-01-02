@@ -362,7 +362,7 @@ impl WorkerSpawnCtx {
     fn spawn_crawl_target_projection(&self) -> WorkerHandle {
         self.spawn_journal_worker(
             self.config.workers.crawl_target_projection_poll_interval,
-            CrawlTargetProj::with_clock(Arc::clone(&self.clock)),
+            CrawlTargetProj::new(Arc::clone(&self.clock)),
         )
     }
 
@@ -402,6 +402,7 @@ impl WorkerSpawnCtx {
         );
         EventLoop::new(
             ReconcilerWorker::new(dispatcher, Arc::clone(&self.clock)),
+            Arc::clone(&self.clock),
             self.wake_publisher.clone(),
             self.config.workers.crawl_dispatcher_poll_interval,
             self.ct.clone(),
@@ -436,6 +437,7 @@ impl WorkerSpawnCtx {
     ) -> WorkerHandle {
         EventLoop::new(
             JournalWorker::new(self.db.clone(), projector),
+            Arc::clone(&self.clock),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),
@@ -449,6 +451,7 @@ impl WorkerSpawnCtx {
     {
         EventLoop::new(
             PostCommitWorker::new(self.db.clone(), processor),
+            Arc::clone(&self.clock),
             self.wake_publisher.clone(),
             poll_interval,
             self.ct.clone(),

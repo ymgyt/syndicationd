@@ -10,6 +10,10 @@ pub trait Clock: Send + Sync + 'static {
 pub struct SystemClock;
 
 impl Clock for SystemClock {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "SystemClock reads the system clock"
+    )]
     fn now(&self) -> Time {
         Time::now()
     }
