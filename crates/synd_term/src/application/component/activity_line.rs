@@ -11,8 +11,7 @@ mod in_flight;
 use self::in_flight::{InFlightRequests, InFlightStatus, RequestProgress};
 use super::{RenderContext, Ui};
 use crate::{
-    application::effects::Effects,
-    crossterm::event::Event as TerminalEvent,
+    application::{TerminalEvent, effects::Effects},
     event::{Event, FeedRequestEvent, FeedsEvent, OperationError},
     ui::{
         Context,

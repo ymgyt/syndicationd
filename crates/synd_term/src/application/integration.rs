@@ -1,16 +1,15 @@
-use super::{Application, Drivers, Ui};
+use super::{Application, Drivers, TerminalEvent, Ui};
 use crate::integration::{UnboundedSenderWrapper, event_stream};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 use std::io;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 use tuiframework::EventLoop;
-use tuiframework::crossterm::event::Event as CrosstermEvent;
 use tuiframework::event_loop::Started;
 
 type TestEventLoop = EventLoop<
     Started<'static, Ui, Drivers>,
     Terminal<TestBackend>,
-    UnboundedReceiverStream<io::Result<CrosstermEvent>>,
+    UnboundedReceiverStream<io::Result<TerminalEvent>>,
 >;
 
 /// Runs the synd components against a terminal buffer with controlled input.

@@ -1,7 +1,7 @@
 use futures_util::Stream;
 use std::{io, sync::Arc};
 use tracing::{info, warn};
-use tuiframework::crossterm::event::{Event as CrosstermEvent, EventStream};
+use tuiframework::crossterm::event::EventStream;
 use tuiframework::event_loop::Ready;
 use tuiframework::{
     AnimationTimer, ApplicationEffects, EventLoop, Hooks, RenderTarget, Terminal, TerminalOptions,
@@ -45,6 +45,8 @@ use drivers::{DriverParts, Drivers};
 
 #[cfg(feature = "integration")]
 pub use integration::TestApplication;
+
+type TerminalEvent = tuiframework::crossterm::event::Event;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Populate {
@@ -108,7 +110,7 @@ impl Application {
     fn event_loop<T, I>(self, terminal: T, input: I) -> EventLoop<Ready<'static, Ui, Drivers>, T, I>
     where
         T: RenderTarget,
-        I: Stream<Item = io::Result<CrosstermEvent>> + Unpin,
+        I: Stream<Item = io::Result<TerminalEvent>> + Unpin,
     {
         let hooks = Hooks::default()
             .on_start(Box::new(Self::start))
