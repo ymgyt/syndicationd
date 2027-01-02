@@ -17,7 +17,7 @@ struct CreateTimelineInput {
     filter_expression: String,
 }
 
-#[Object(name = "CreateTimelinePayload", rename_fields = "snake_case")]
+#[Object(name = "CreateTimelineOutput", rename_fields = "snake_case")]
 impl Gql<CreateTimelineOutput> {
     async fn timeline_id(&self) -> ID {
         ID(self.0.timeline_id.to_string())
