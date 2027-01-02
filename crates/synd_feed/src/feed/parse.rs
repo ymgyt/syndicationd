@@ -5,16 +5,15 @@ use domain::feed::{
     FeedInner, FeedType, FeedUrl, Generator, Link, LinkTarget, Person, Title,
     entry::{Body, Category, Content, EntryInner},
 };
-use feed_rs::model as feedrs;
 
 /// Separates feed fields from articles while the feed format is still available.
-pub(super) fn split_feed(url: FeedUrl, feed: feedrs::Feed) -> (FeedInner, Vec<EntryInner>) {
+pub(super) fn split_feed(url: FeedUrl, feed: feed_rs::model::Feed) -> (FeedInner, Vec<EntryInner>) {
     let feed_type = match feed.feed_type {
-        feedrs::FeedType::Atom => FeedType::Atom,
-        feedrs::FeedType::JSON => FeedType::Json,
-        feedrs::FeedType::RSS0 => FeedType::Rss0,
-        feedrs::FeedType::RSS1 => FeedType::Rss1,
-        feedrs::FeedType::RSS2 => FeedType::Rss2,
+        feed_rs::model::FeedType::Atom => FeedType::Atom,
+        feed_rs::model::FeedType::JSON => FeedType::Json,
+        feed_rs::model::FeedType::RSS0 => FeedType::Rss0,
+        feed_rs::model::FeedType::RSS1 => FeedType::Rss1,
+        feed_rs::model::FeedType::RSS2 => FeedType::Rss2,
     };
     let inner = FeedInner {
         url,
@@ -39,7 +38,7 @@ pub(super) fn split_feed(url: FeedUrl, feed: feedrs::Feed) -> (FeedInner, Vec<En
     (inner, entries)
 }
 
-fn entry_inner(feed_type: FeedType, entry: feedrs::Entry) -> EntryInner {
+fn entry_inner(feed_type: FeedType, entry: feed_rs::model::Entry) -> EntryInner {
     let categories = if feed_type == FeedType::Json {
         BTreeSet::new()
     } else {
@@ -66,7 +65,7 @@ fn entry_inner(feed_type: FeedType, entry: feedrs::Entry) -> EntryInner {
     }
 }
 
-fn summary(value: feedrs::Text) -> Content {
+fn summary(value: feed_rs::model::Text) -> Content {
     Content {
         content_type: value.content_type.to_string(),
         body: Some(value.content),
@@ -82,7 +81,7 @@ fn summary(value: feedrs::Text) -> Content {
     }
 }
 
-fn content(value: feedrs::Content) -> Content {
+fn content(value: feed_rs::model::Content) -> Content {
     Content {
         content_type: value.content_type.to_string(),
         body: value.body,
@@ -90,7 +89,7 @@ fn content(value: feedrs::Content) -> Content {
     }
 }
 
-fn person(value: feedrs::Person) -> Person {
+fn person(value: feed_rs::model::Person) -> Person {
     Person {
         name: value.name.filter(|name| !name.trim().is_empty()),
         uri: value.uri,
@@ -98,12 +97,12 @@ fn person(value: feedrs::Person) -> Person {
     }
 }
 
-fn link(value: feedrs::Link) -> Link {
+fn link(value: feed_rs::model::Link) -> Link {
     Link {
         href: value.href,
         target: value.target.map(|target| match target {
-            feedrs::LinkTarget::Comments => LinkTarget::Comments,
-            feedrs::LinkTarget::CommentsFeed => LinkTarget::CommentsFeed,
+            feed_rs::model::LinkTarget::Comments => LinkTarget::Comments,
+            feed_rs::model::LinkTarget::CommentsFeed => LinkTarget::CommentsFeed,
         }),
         rel: value.rel,
         media_type: value.media_type,
@@ -113,11 +112,11 @@ fn link(value: feedrs::Link) -> Link {
     }
 }
 
-fn title(value: feedrs::Text) -> Option<Title> {
+fn title(value: feed_rs::model::Text) -> Option<Title> {
     text(value)?.parse().ok()
 }
 
-fn text(value: feedrs::Text) -> Option<String> {
+fn text(value: feed_rs::model::Text) -> Option<String> {
     plain_text(value.content, value.content_type.as_str())
 }
 
