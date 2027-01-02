@@ -16,8 +16,8 @@ mod event {
     use domain::event::{
         self, CrawlJobQueued, Event, Subscribed, TimelineEntryChanged, Unsubscribed,
     };
-    use jiff::Timestamp;
     use protocol::event::EventsReady;
+    use stdx::time::Time;
 
     use crate::gql::adaptor::Gql;
 
@@ -30,7 +30,7 @@ mod event {
 
     #[Object(name = "Event", rename_fields = "snake_case")]
     impl Gql<Event> {
-        async fn occurred_at(&self) -> Gql<Timestamp> {
+        async fn occurred_at(&self) -> Gql<Time> {
             Gql(self.0.occurred_at)
         }
 

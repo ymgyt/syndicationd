@@ -1,6 +1,6 @@
 use async_graphql::{ID, Scalar, ScalarType, Value};
 use domain::{feed::FeedUrl, subscription::SubscriptionId, timeline::TimelineName};
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use super::{
     adaptor::Gql,
@@ -30,7 +30,7 @@ impl ScalarType for Gql<FeedUrl> {
 }
 
 #[Scalar(name = "Time")]
-impl ScalarType for Gql<Timestamp> {
+impl ScalarType for Gql<Time> {
     fn parse(value: async_graphql::Value) -> async_graphql::InputValueResult<Self> {
         let Value::String(value) = value else {
             return Err(invalid_scalar("Expected a string"));
@@ -75,10 +75,9 @@ mod tests {
 
     #[test]
     fn parse_rfc3339_time() {
-        assert!(Gql::<Timestamp>::parse(async_graphql::Value::Null).is_err());
+        assert!(Gql::<Time>::parse(async_graphql::Value::Null).is_err());
         assert!(
-            Gql::<Timestamp>::parse(async_graphql::Value::String("2024-06-09T01:02:03Z".into()))
-                .is_ok()
+            Gql::<Time>::parse(async_graphql::Value::String("2024-06-09T01:02:03Z".into())).is_ok()
         );
     }
 }

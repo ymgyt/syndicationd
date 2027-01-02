@@ -9,13 +9,13 @@ use domain::labels::Labels;
 use domain::legacy::{Category, LabelsExt, Requirement};
 use indexmap::IndexMap;
 use itertools::Itertools;
-use jiff::Timestamp;
 use ratatui::{
     prelude::{Buffer, Constraint, Layout, Rect},
     style::{Modifier, Style, Stylize},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Cell, Padding, Row, Table as RatatuiTable, Widget},
 };
+use stdx::time::Time;
 
 use crate::{
     application::Populate,
@@ -48,7 +48,7 @@ pub(super) enum Subscription {
 pub(super) struct PendingSubscription {
     request_id: payload::SubscriptionRequestId,
     pub(super) url: FeedUrl,
-    requested_at: Timestamp,
+    requested_at: Time,
     labels: Labels,
     initial_crawl: InitialCrawlState,
 }
@@ -122,7 +122,7 @@ impl SubscriptionWidget {
         &mut self,
         input: &payload::SubscribeInput,
         request_id: payload::SubscriptionRequestId,
-        requested_at: Timestamp,
+        requested_at: Time,
     ) {
         if self.is_already_subscribed(&input.url) {
             return;

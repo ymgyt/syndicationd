@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 
 use crate::{feed::FeedId, labels::Labels, macros::define_uuid_id};
 
@@ -11,7 +11,7 @@ use crate::{feed::FeedId, labels::Labels, macros::define_uuid_id};
 pub struct Subscription {
     pub id: SubscriptionId,
     #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
-    pub subscribed_at: Timestamp,
+    pub subscribed_at: Time,
     #[serde(flatten)]
     pub attrs: SubscriptionAttrs,
     pub feed_id: FeedId,
@@ -38,7 +38,7 @@ pub enum SubscribeOutcome {
         #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "uuid")))]
         request_id: SubscriptionRequestId,
         #[cfg_attr(feature = "jsonschema", schemars(with = "String", extend("format" = "date-time")))]
-        requested_at: Timestamp,
+        requested_at: Time,
     },
     Unchanged,
 }

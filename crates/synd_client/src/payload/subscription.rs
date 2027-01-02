@@ -7,10 +7,10 @@ use domain::{
         SubscriptionRequestId,
     },
 };
-use jiff::Timestamp;
 use registry::query::{Sort, SubscriptionSortKey};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::Value;
+use stdx::time::Time;
 
 use super::{Connection, Pagination};
 
@@ -37,7 +37,7 @@ impl<'de> Deserialize<'de> for SubscriptionPayload {
         #[derive(Deserialize)]
         struct Fields {
             id: SubscriptionId,
-            subscribed_at: Timestamp,
+            subscribed_at: Time,
             labels: Labels,
             crawl_policy: CrawlPolicy,
             feed: FeedFields,
@@ -119,7 +119,7 @@ impl SubscribeOutput {
             Requested {
                 url: FeedUrl,
                 request_id: SubscriptionRequestId,
-                requested_at: Timestamp,
+                requested_at: Time,
             },
             Unchanged {
                 url: FeedUrl,

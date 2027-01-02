@@ -46,7 +46,6 @@ integration = ["term/integration"]
 axum         = { workspace = true, features = ["http1", "tokio"] }
 futures-util = { workspace = true, features = ["std"] }
 insta        = { workspace = true }
-jiff         = { workspace = true, features = ["std"] }
 mockall      = { workspace = true }
 tempfile     = { workspace = true }
 tokio        = { workspace = true, features = ["io-util", "net", "process"] }

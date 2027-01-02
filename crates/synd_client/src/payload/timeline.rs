@@ -4,8 +4,8 @@ use domain::{
     subscription::{Subscription, SubscriptionAttrs, SubscriptionId},
     timeline::{CelSrc, TimelineName},
 };
-use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
+use stdx::time::Time;
 
 use super::{Connection, EntryId, Pagination, TimelineId};
 
@@ -29,10 +29,10 @@ pub struct ListTimelineEntriesInput {
     pagination: Pagination,
     /// Include entries whose order time is at or after this instant.
     #[serde(skip_serializing_if = "Option::is_none")]
-    since: Option<Timestamp>,
+    since: Option<Time>,
     /// Include entries whose order time is before this instant.
     #[serde(skip_serializing_if = "Option::is_none")]
-    until: Option<Timestamp>,
+    until: Option<Time>,
 }
 
 impl ListTimelineEntriesInput {
@@ -109,7 +109,7 @@ impl<'de, B: Deserialize<'de>> Deserialize<'de> for EntryPayload<B> {
         #[derive(Deserialize)]
         struct SubscriptionFields {
             id: SubscriptionId,
-            subscribed_at: Timestamp,
+            subscribed_at: Time,
             #[serde(flatten)]
             attrs: SubscriptionAttrs,
         }

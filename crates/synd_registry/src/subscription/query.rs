@@ -1,6 +1,6 @@
 use domain::subscription::{Subscription, SubscriptionId};
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 
 use crate::query::{Connection, Query};
 
@@ -15,7 +15,7 @@ pub enum SubscriptionSortKey {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscriptionCursor {
-    pub subscribed_at: Timestamp,
+    pub subscribed_at: Time,
     pub subscription_id: SubscriptionId,
 }
 

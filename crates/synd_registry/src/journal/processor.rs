@@ -1,7 +1,7 @@
 use std::future::Future;
 
 use feed::feed::service::FeedParseError;
-use jiff::Timestamp;
+use stdx::time::Time;
 use thiserror::Error;
 use tracing::warn;
 
@@ -43,11 +43,11 @@ impl Reaction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WakeRequest {
     None,
-    At(Timestamp),
+    At(Time),
 }
 
 impl WakeRequest {
-    pub fn at(wake_at: Timestamp) -> Self {
+    pub fn at(wake_at: Time) -> Self {
         Self::At(wake_at)
     }
 }

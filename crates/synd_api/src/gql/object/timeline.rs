@@ -7,11 +7,11 @@ use async_graphql::{
 };
 use domain::feed::entry::Entry;
 use domain::timeline::{Filter, Timeline, TimelineName};
-use jiff::Timestamp;
 use registry::query::{
     self, EntryCursor, Pagination, TimelineCursor, TimelineEntries, TimelineEntriesCondition,
     TimelineEntriesQuery, TimelineEntryChangesQuery, Timelines,
 };
+use stdx::time::Time;
 
 use crate::gql::{
     RegistryLoader,
@@ -53,10 +53,8 @@ impl Gql<Timeline> {
         sort: EntrySortInput,
         after: Option<String>,
         #[graphql(default_with = "Some(DEFAULT_FIRST)")] first: Option<NonZeroUsize>,
-        #[graphql(desc = "Include entries at or after this order_time.")] since: Option<
-            Gql<Timestamp>,
-        >,
-        #[graphql(desc = "Include entries before this order_time.")] until: Option<Gql<Timestamp>>,
+        #[graphql(desc = "Include entries at or after this order_time.")] since: Option<Gql<Time>>,
+        #[graphql(desc = "Include entries before this order_time.")] until: Option<Gql<Time>>,
     ) -> Result<Connection<OpaqueCursor<EntryCursor>, Gql<Entry>>> {
         let query = TimelineEntriesQuery {
             sort: sort.into(),

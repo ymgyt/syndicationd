@@ -1,4 +1,4 @@
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::Model;
 
 /// Compressed feed body identified by the SHA-256 digest of its original bytes.
@@ -13,5 +13,5 @@ pub(crate) struct Blob {
     compression_algo: String,
     uncompressed_len: i64,
     bytes: Vec<u8>,
-    created_at: Timestamp,
+    created_at: Time,
 }

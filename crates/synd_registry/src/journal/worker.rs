@@ -2,7 +2,7 @@ pub(super) mod projection;
 
 use std::{fmt, future::Future, time::Duration};
 
-use jiff::Timestamp;
+use stdx::time::Time;
 use thiserror::Error;
 use tokio::{sync::broadcast, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
@@ -237,8 +237,8 @@ impl WakeRequest {
         }
     }
 
-    fn instant(wake_at: Timestamp) -> tokio::time::Instant {
-        let delay = Duration::try_from(wake_at - Timestamp::now()).unwrap_or(Duration::ZERO);
+    fn instant(wake_at: Time) -> tokio::time::Instant {
+        let delay = Duration::try_from(wake_at - Time::now()).unwrap_or(Duration::ZERO);
         tokio::time::Instant::now() + delay
     }
 }

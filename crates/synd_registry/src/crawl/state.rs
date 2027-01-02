@@ -4,7 +4,7 @@ use domain::feed::FeedUrl;
 use feed::feed::service::{
     FeedConditionalFetch, FeedFetchFailureKind, FeedHttpStatus, FeedParseErrorKind,
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 
 /// Observation: what crawling has learned about one URL — the summary of
 /// the last crawl plus the conditional-fetch context for the next one.
@@ -19,19 +19,19 @@ pub struct CrawlState {
 /// Last crawl-result facts projected into current state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LastCrawlResult {
-    pub started_at: Timestamp,
-    pub finished_at: Timestamp,
+    pub started_at: Time,
+    pub finished_at: Time,
     pub http_status: Option<FeedHttpStatus>,
     pub error: Option<CrawlStateError>,
-    pub retry_after: Option<Timestamp>,
+    pub retry_after: Option<Time>,
 }
 
 impl LastCrawlResult {
     pub fn normal(
-        started_at: Timestamp,
-        finished_at: Timestamp,
+        started_at: Time,
+        finished_at: Time,
         http_status: Option<FeedHttpStatus>,
-        retry_after: Option<Timestamp>,
+        retry_after: Option<Time>,
     ) -> Self {
         Self {
             started_at,
@@ -43,11 +43,11 @@ impl LastCrawlResult {
     }
 
     pub fn abnormal(
-        started_at: Timestamp,
-        finished_at: Timestamp,
+        started_at: Time,
+        finished_at: Time,
         http_status: Option<FeedHttpStatus>,
         error: CrawlStateError,
-        retry_after: Option<Timestamp>,
+        retry_after: Option<Time>,
     ) -> Self {
         Self {
             started_at,

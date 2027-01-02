@@ -3,7 +3,7 @@ use domain::feed::{
     self, Feed,
     entry::{Category, Content, Entry},
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
@@ -56,15 +56,15 @@ impl Gql<Entry> {
     }
 
     /// Stable timestamp used to order entries on a timeline.
-    async fn order_time(&self) -> Gql<Timestamp> {
+    async fn order_time(&self) -> Gql<Time> {
         Gql(self.0.order_time())
     }
 
-    async fn updated_at(&self) -> Option<Gql<Timestamp>> {
+    async fn updated_at(&self) -> Option<Gql<Time>> {
         self.0.updated_at().map(Gql)
     }
 
-    async fn published_at(&self) -> Option<Gql<Timestamp>> {
+    async fn published_at(&self) -> Option<Gql<Time>> {
         self.0.published_at().map(Gql)
     }
 

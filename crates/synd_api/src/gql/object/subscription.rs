@@ -8,8 +8,8 @@ use domain::{
     labels::Labels,
     subscription::{CrawlPolicy, Subscription},
 };
-use jiff::Timestamp;
 use registry::query::{SubscriptionCursor, Subscriptions};
+use stdx::time::Time;
 
 use crate::gql::{RegistryLoader, adaptor::Gql};
 
@@ -19,7 +19,7 @@ impl Gql<Subscription> {
         ID(self.0.id.to_string())
     }
 
-    async fn subscribed_at(&self) -> Gql<Timestamp> {
+    async fn subscribed_at(&self) -> Gql<Time> {
         Gql(self.0.subscribed_at)
     }
 

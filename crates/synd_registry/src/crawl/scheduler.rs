@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use crate::{
     crawl::{
@@ -23,7 +23,7 @@ pub(crate) struct CrawlScheduler {
 
 /// Runtime observations supplied by the dispatcher for one pass.
 pub(super) struct ScheduleContext<'a> {
-    pub now: Timestamp,
+    pub now: Time,
     pub capacity: usize,
     pub inflight: &'a InflightCrawls,
 }
@@ -33,7 +33,7 @@ pub(super) struct ScheduleContext<'a> {
 pub(super) enum ScheduleStatus {
     /// More jobs are due than the queue can accept.
     Pending,
-    WaitUntil(Timestamp),
+    WaitUntil(Time),
     Idle,
 }
 
@@ -106,7 +106,7 @@ impl CrawlScheduler {
         capacity: usize,
     ) -> (Vec<CrawlJob>, ScheduleStatus) {
         let mut dues = Vec::new();
-        let mut next_due_at: Option<Timestamp> = None;
+        let mut next_due_at: Option<Time> = None;
         for decision in decisions {
             match decision {
                 CrawlDueDecision::Due(due) => dues.push(due),
@@ -139,11 +139,11 @@ mod tests {
     use super::*;
     use crate::CrawlRequestId;
 
-    fn now() -> Timestamp {
+    fn now() -> Time {
         "2026-07-04T12:00:00Z".parse().unwrap()
     }
 
-    fn due(name: &str, reason: DueReason, due_at: Timestamp) -> CrawlDueDecision {
+    fn due(name: &str, reason: DueReason, due_at: Time) -> CrawlDueDecision {
         CrawlDueDecision::Due(CrawlDue {
             feed_url: FeedUrl::parse(&format!("https://example.com/{name}.xml")).unwrap(),
             due_at,

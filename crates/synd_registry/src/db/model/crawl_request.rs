@@ -1,4 +1,4 @@
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{Embed, Model};
 use uuid::Uuid;
 
@@ -29,7 +29,7 @@ pub(crate) struct CrawlRequest {
     #[key]
     id: CrawlRequestId,
     url: String,
-    requested_at: Timestamp,
+    requested_at: Time,
 }
 
 impl TryFrom<CrawlRequest> for request::CrawlRequest {

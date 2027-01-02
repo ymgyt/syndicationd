@@ -6,8 +6,8 @@ use domain::{
     subscription::{CrawlPolicy, SubscriptionRequestId},
     timeline::{Filter, TimelineId, TimelineName},
 };
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use stdx::time::Time;
 use strum::{Display, EnumDiscriminants, EnumString, IntoStaticStr};
 
 use crate::{
@@ -22,12 +22,12 @@ use crate::{
 /// A registry fact and the time it occurred, supplied by its producer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InternalEvent {
-    pub occurred_at: Timestamp,
+    pub occurred_at: Time,
     pub kind: InternalEventKind,
 }
 
 impl InternalEvent {
-    pub fn new(occurred_at: Timestamp, kind: impl Into<InternalEventKind>) -> Self {
+    pub fn new(occurred_at: Time, kind: impl Into<InternalEventKind>) -> Self {
         Self {
             occurred_at,
             kind: kind.into(),
@@ -237,7 +237,7 @@ pub struct CrawlJobFinishedEvent {
 pub struct FeedFetchedEvent {
     pub job_id: CrawlJobId,
     pub feed_url: FeedUrl,
-    pub fetched_at: Timestamp,
+    pub fetched_at: Time,
     pub body_blob: BlobRef,
 }
 

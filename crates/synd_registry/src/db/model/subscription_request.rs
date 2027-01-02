@@ -2,7 +2,7 @@ use domain::{
     labels::Labels,
     subscription::{CrawlPolicy, SubscriptionAttrs},
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{Embed, Json, Model};
 use uuid::Uuid;
 
@@ -44,7 +44,7 @@ pub(crate) struct SubscriptionRequest {
     #[column(type = text)]
     labels: Json<Labels>,
     polling: PollingPolicy,
-    requested_at: Timestamp,
+    requested_at: Time,
     state: RequestState,
     feed_id: Option<FeedId>,
 }

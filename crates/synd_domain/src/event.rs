@@ -1,5 +1,5 @@
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 
 use crate::{
     FeedId, SubscriptionId, TimelineId, feed::FeedUrl, subscription::SubscriptionRequestId,
@@ -8,7 +8,7 @@ use crate::{
 /// Feed changes and crawl progress published to subscribers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Event {
-    pub occurred_at: Timestamp,
+    pub occurred_at: Time,
     pub kind: EventKind,
 }
 

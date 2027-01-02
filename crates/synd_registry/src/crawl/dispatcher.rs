@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
-use jiff::Timestamp;
-use stdx::time::Clock;
+use stdx::time::{Clock, Time};
 use tracing::{debug, warn};
 
 use crate::{
@@ -90,11 +89,7 @@ impl CrawlDispatcher {
         queued
     }
 
-    fn wake_after(
-        config: CrawlDispatchConfig,
-        status: ScheduleStatus,
-        now: Timestamp,
-    ) -> WakeRequest {
+    fn wake_after(config: CrawlDispatchConfig, status: ScheduleStatus, now: Time) -> WakeRequest {
         match status {
             ScheduleStatus::Pending => now
                 .checked_add(config.saturated_retry_delay)
@@ -114,7 +109,7 @@ impl Reconciler for CrawlDispatcher {
         CrawlScheduler::interests()
     }
 
-    async fn reconcile(&mut self, now: Timestamp) -> WorkerResult<Reaction> {
+    async fn reconcile(&mut self, now: Time) -> WorkerResult<Reaction> {
         let context = ScheduleContext {
             now,
             capacity: self.queue.remaining_capacity(),
@@ -139,7 +134,7 @@ mod tests {
         let config = CrawlDispatchConfig {
             saturated_retry_delay: Duration::from_secs(3),
         };
-        let now = Timestamp::UNIX_EPOCH;
+        let now = Time::UNIX_EPOCH;
         assert_eq!(
             CrawlDispatcher::wake_after(config, ScheduleStatus::Pending, now),
             WakeRequest::at(now + Duration::from_secs(3))

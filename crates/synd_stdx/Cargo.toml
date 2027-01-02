@@ -14,7 +14,7 @@ version.workspace = true
 
 [dependencies]
 humantime = { version = "2.4.0", optional = true }
-jiff      = { workspace = true, features = ["std"] }
+jiff      = { workspace = true, features = ["std", "serde"] }
 mockall   = { workspace = true, optional = true }
 serde     = { workspace = true, features = ["derive"] }
 

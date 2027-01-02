@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use ::url::Url;
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 
 use crate::{entity::Update, macros::define_uuid_id};
 
@@ -42,9 +42,9 @@ pub struct FeedInner {
     pub feed_type: FeedType,
     pub title: Option<Title>,
     #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
-    pub updated_at: Option<Timestamp>,
+    pub updated_at: Option<Time>,
     #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
-    pub published_at: Option<Timestamp>,
+    pub published_at: Option<Time>,
     pub authors: Vec<Person>,
     /// Plain text with line breaks preserved.
     pub description: Option<String>,
@@ -86,11 +86,11 @@ impl Feed {
         self.inner.title.as_ref()
     }
 
-    pub fn updated_at(&self) -> Option<Timestamp> {
+    pub fn updated_at(&self) -> Option<Time> {
         self.inner.updated_at
     }
 
-    pub fn published_at(&self) -> Option<Timestamp> {
+    pub fn published_at(&self) -> Option<Time> {
         self.inner.published_at
     }
 
@@ -111,7 +111,7 @@ impl Feed {
     }
 
     /// Falls back to publication time when the feed omits its update time.
-    pub fn last_modified_at(&self) -> Option<Timestamp> {
+    pub fn last_modified_at(&self) -> Option<Time> {
         self.updated_at().or(self.published_at())
     }
 

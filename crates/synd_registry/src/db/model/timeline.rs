@@ -2,7 +2,7 @@ use domain::{
     feed::entry,
     timeline::{Filter, TimelineAttrs},
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{
     Deferred, Embed, Executor, Model,
     schema::QueryMany,
@@ -55,7 +55,7 @@ pub(crate) struct Timeline {
     last_seq: i64,
     #[default("true".to_owned())]
     filter_expression: String,
-    deleted_at: Option<Timestamp>,
+    deleted_at: Option<Time>,
 }
 
 impl Timeline {
@@ -125,7 +125,7 @@ pub(crate) struct TimelineEntry {
     entry_id: String,
     #[belongs_to(key = entry_id, references = id)]
     entry: Deferred<Entry>,
-    order_time: Timestamp,
+    order_time: Time,
     pub(crate) seq: i64,
     deleted: bool,
 }
@@ -160,7 +160,7 @@ impl TimelineEntry {
             .include(fields.entry())
     }
 
-    fn in_time_range(since: Option<Timestamp>, until: Option<Timestamp>) -> Expr<bool> {
+    fn in_time_range(since: Option<Time>, until: Option<Time>) -> Expr<bool> {
         let lower = since.map(|time| Self::fields().order_time().ge(time));
         let upper = until.map(|time| Self::fields().order_time().lt(time));
         Expr::and_all(lower.into_iter().chain(upper))

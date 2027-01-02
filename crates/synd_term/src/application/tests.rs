@@ -6,15 +6,15 @@ use crate::{
 };
 use client::payload::SubscriptionId;
 use domain::labels::Labels;
-use jiff::Timestamp;
 use std::sync::Arc;
+use stdx::time::Time;
 
 type Compositor = tuiframework::testing::TestScreen<Ui>;
 fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
     struct Epoch;
     impl Clock for Epoch {
-        fn now(&self) -> Timestamp {
-            Timestamp::UNIX_EPOCH
+        fn now(&self) -> Time {
+            Time::UNIX_EPOCH
         }
     }
     let ui = Ui::new(&config, theme, categories, Arc::new(Epoch));
@@ -85,7 +85,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     let other = TimelineId::generate();
     let notify = |ids| {
         Event::Feeds(FeedsEvent::Registry(event::Event {
-            occurred_at: Timestamp::UNIX_EPOCH,
+            occurred_at: Time::UNIX_EPOCH,
             kind: event::EventKind::TimelineEntryChanged(event::TimelineEntryChanged::new(ids)),
         }))
     };

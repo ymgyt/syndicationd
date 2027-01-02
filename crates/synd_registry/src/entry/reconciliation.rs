@@ -5,7 +5,7 @@ use domain::{
     entity::Update,
     feed::entry::{EntryContext, EntryInner, OrderTime},
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use crate::feed::FeedUpdateError;
 
@@ -58,7 +58,7 @@ impl EntryChange {
         }
     }
 
-    pub(crate) fn into_write(self, feed_id: FeedId, seen_at: Timestamp) -> Option<Change> {
+    pub(crate) fn into_write(self, feed_id: FeedId, seen_at: Time) -> Option<Change> {
         match self {
             Self::Unchanged(_) => None,
             Self::Discovered { id, inner } => {
@@ -192,7 +192,7 @@ mod tests {
         );
     }
 
-    fn time(value: &str) -> Timestamp {
+    fn time(value: &str) -> Time {
         value.parse().unwrap()
     }
 }

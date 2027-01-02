@@ -1,5 +1,5 @@
 use feed::feed::service::FeedConditionalFetch;
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{Model, schema::QueryMany, stmt::in_list};
 
 use self::decode::{decode_error, decode_health, decode_http_status};
@@ -16,12 +16,12 @@ mod decode;
 pub(crate) struct CrawlState {
     #[key]
     pub(crate) url: String,
-    pub(crate) last_started_at: Timestamp,
-    pub(crate) last_finished_at: Timestamp,
+    pub(crate) last_started_at: Time,
+    pub(crate) last_finished_at: Time,
     pub(crate) last_http_status: Option<i64>,
     pub(crate) last_error_kind: Option<String>,
     pub(crate) failure_streak: i64,
-    pub(crate) retry_after: Option<Timestamp>,
+    pub(crate) retry_after: Option<Time>,
     pub(crate) etag: Option<String>,
     pub(crate) last_modified: Option<String>,
 }

@@ -3,8 +3,8 @@ use domain::{
     feed::entry::{Entry, EntryId},
     timeline::TimelineName,
 };
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 
 use crate::{
     query::{Connection, Query},
@@ -53,9 +53,9 @@ pub type TimelineEntriesQuery = Query<EntrySortKey, EntryCursor, TimelineEntries
 pub struct TimelineEntriesCondition {
     pub timeline_id: TimelineId,
     /// Inclusive lower bound on the entry's timeline order time.
-    pub since: Option<Timestamp>,
+    pub since: Option<Time>,
     /// Exclusive upper bound on the entry's timeline order time.
-    pub until: Option<Timestamp>,
+    pub until: Option<Time>,
 }
 
 /// Position in feed or timeline entry order.
@@ -65,7 +65,7 @@ pub struct TimelineEntriesCondition {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EntryCursor {
-    pub order_time: Timestamp,
+    pub order_time: Time,
     pub entry_id: EntryId,
 }
 

@@ -2,7 +2,7 @@ use domain::feed::FeedUrl;
 use feed::feed::service::{
     FeedConditionalFetch, FeedFetchFailure, FeedHttpResponse, FeedHttpStatus,
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use super::{blob::BlobRef, job::CrawlJobId};
 
@@ -11,8 +11,8 @@ use super::{blob::BlobRef, job::CrawlJobId};
 pub(crate) struct CrawlResult {
     pub job_id: CrawlJobId,
     pub feed_url: FeedUrl,
-    pub started_at: Timestamp,
-    pub finished_at: Timestamp,
+    pub started_at: Time,
+    pub finished_at: Time,
     pub conditional: FeedConditionalFetch,
     pub outcome: CrawlOutcome,
 }

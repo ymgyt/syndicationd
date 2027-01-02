@@ -1,4 +1,4 @@
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::Json;
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::error;
@@ -16,7 +16,7 @@ use crate::{
 struct StoredEvent {
     position: i64,
     event_type: String,
-    occurred_at: Timestamp,
+    occurred_at: Time,
     payload_json: String,
 }
 

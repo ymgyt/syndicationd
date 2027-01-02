@@ -9,10 +9,10 @@ use domain::{
     feed::{self, Feed, FeedUrl, entry::Entry},
     subscription::Subscription,
 };
-use jiff::Timestamp;
 use registry::query::{
     EntryCursor, FeedEntries, FeedEntriesCondition, FeedEntriesQuery, Pagination,
 };
+use stdx::time::Time;
 
 use crate::gql::{
     RegistryLoader,
@@ -64,15 +64,15 @@ impl Gql<Feed> {
         Gql(self.0.url().clone())
     }
 
-    async fn updated_at(&self) -> Option<Gql<Timestamp>> {
+    async fn updated_at(&self) -> Option<Gql<Time>> {
         self.0.updated_at().map(Gql)
     }
 
-    async fn published_at(&self) -> Option<Gql<Timestamp>> {
+    async fn published_at(&self) -> Option<Gql<Time>> {
         self.0.published_at().map(Gql)
     }
 
-    async fn last_modified_at(&self) -> Option<Gql<Timestamp>> {
+    async fn last_modified_at(&self) -> Option<Gql<Time>> {
         self.0.last_modified_at().map(Gql)
     }
 

@@ -2,8 +2,8 @@ use std::{str::FromStr, sync::OnceLock};
 use tuiframework::TerminalFocus;
 
 use domain::legacy::{Category, Requirement};
-use jiff::Timestamp;
 use ratatui::style::{Color, Modifier, Style};
+use stdx::time::Time;
 
 use crate::{
     config::{Categories, Icon, IconColor},
@@ -38,7 +38,7 @@ pub fn default_icon() -> &'static Icon {
 pub struct Context<'a> {
     pub theme: &'a Theme,
     pub categories: &'a Categories,
-    pub(crate) now: Timestamp,
+    pub(crate) now: Time,
     pub(crate) focus: TerminalFocus,
 }
 

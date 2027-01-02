@@ -2,9 +2,8 @@ use std::{fmt, sync::Arc};
 
 use bon::Builder;
 use domain::feed::FeedUrl;
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use stdx::time::Clock;
+use stdx::time::{Clock, Time};
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -42,7 +41,7 @@ impl fmt::Display for CrawlRequestId {
 pub(crate) struct CrawlRequestInput {
     url: FeedUrl,
     kind: CrawlRequestKind,
-    requested_at: Timestamp,
+    requested_at: Time,
 }
 
 #[derive(Debug)]
@@ -56,7 +55,7 @@ pub(crate) enum CrawlRequestKind {
 pub(crate) struct CrawlRequest {
     pub id: CrawlRequestId,
     pub url: FeedUrl,
-    pub requested_at: Timestamp,
+    pub requested_at: Time,
 }
 
 /// Accepts one-off requests inside the caller's write transaction.

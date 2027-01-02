@@ -1,5 +1,5 @@
 use feed::feed::service::{FeedConditionalFetch, FeedFetchFailure, FeedHttpStatus};
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{Deferred, Embed, Model};
 
 use super::{crawl_request::CrawlRequestId, decode_fetch_failure_kind};
@@ -19,8 +19,8 @@ pub(crate) struct CrawlResult {
     #[key]
     job_id: String,
     url: String,
-    started_at: Timestamp,
-    finished_at: Timestamp,
+    started_at: Time,
+    finished_at: Time,
     if_none_match: Option<String>,
     if_modified_since: Option<String>,
     response: Option<CrawlHttpResponse>,

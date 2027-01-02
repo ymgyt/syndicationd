@@ -1,13 +1,13 @@
 use std::{fmt::Display, ops::Deref, str::FromStr};
 
 use domain::legacy::Category;
-use jiff::Timestamp;
 use octocrab::models::{self, activity::Subject};
 use ratatui::{
     style::{Color, Stylize},
     text::Span,
 };
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 use tracing::warn;
 use url::Url;
 
@@ -138,8 +138,8 @@ pub(crate) struct Notification {
     pub(crate) id: NotificationId,
     pub(crate) thread_id: Option<ThreadId>,
     pub(crate) reason: Reason,
-    pub(crate) updated_at: Timestamp,
-    pub(crate) last_read_at: Option<Timestamp>,
+    pub(crate) updated_at: Time,
+    pub(crate) last_read_at: Option<Time>,
     pub(crate) repository: Repository,
     pub(crate) subject_context: Option<SubjectContext>,
     categories: Vec<Category<'static>>,

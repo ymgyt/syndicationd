@@ -52,6 +52,8 @@ pub(super) enum EvaluationError {
 
 #[cfg(test)]
 mod tests {
+    use stdx::time::Time;
+
     use super::*;
     use crate::cel::CelCompiler;
     use domain::{
@@ -86,7 +88,7 @@ mod tests {
         let ctx = EntryContext {
             feed_id,
             id: EntryId::generate(feed_id, &inner).unwrap(),
-            order_time: OrderTime::resolve(&inner, jiff::Timestamp::UNIX_EPOCH),
+            order_time: OrderTime::resolve(&inner, Time::UNIX_EPOCH),
         };
         assert!(
             !selection

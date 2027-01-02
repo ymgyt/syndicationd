@@ -52,11 +52,11 @@ pub(super) mod import {
     use std::{collections::HashMap, fmt::Write as _};
 
     use feed_rs::parser::Builder;
-    use jiff::Timestamp;
     use rusqlite::{Connection, OptionalExtension as _, params};
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
     use sha2::{Digest, Sha256};
+    use stdx::time::Time;
     use tracing::warn;
     use uuid::Uuid;
     use zstd::stream::read::Decoder;
@@ -482,7 +482,7 @@ pub(super) mod import {
     }
 
     fn timestamp(value: &str) -> Result<String, jiff::Error> {
-        let at: Timestamp = value.parse()?;
+        let at: Time = value.parse()?;
         Ok(format!("{at:.9}"))
     }
 

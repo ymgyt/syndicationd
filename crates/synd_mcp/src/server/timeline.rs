@@ -3,10 +3,10 @@ use client::{
     payload::{self, Connection, EntryPayload, Pagination, TimelineId},
 };
 use html::DefaultExcerptGenerator;
-use jiff::Timestamp;
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use stdx::time::Time;
 
 use super::McpServer;
 use crate::error::ToolError;
@@ -53,10 +53,10 @@ struct ListTimelineEntriesInput {
     timeline_id: TimelineId,
     /// Include entries with `entry.order_time` at or after this RFC 3339 timestamp.
     #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    since: Option<Timestamp>,
+    since: Option<Time>,
     /// Include entries with `entry.order_time` before this RFC 3339 timestamp.
     #[schemars(with = "Option<String>", extend("format" = "date-time"))]
-    until: Option<Timestamp>,
+    until: Option<Time>,
     /// Maximum Unicode display width per excerpt. Defaults to 200.
     #[serde(rename = "maxUnicodeWidth")]
     max_unicode_width: Option<usize>,

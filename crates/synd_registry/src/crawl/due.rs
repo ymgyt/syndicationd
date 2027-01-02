@@ -1,7 +1,7 @@
 use std::{fmt, time::Duration};
 
 use domain::{feed::FeedUrl, subscription::PollingPolicy};
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use crate::crawl::{
     request::CrawlRequestId,
@@ -64,7 +64,7 @@ pub struct CrawlDueInput {
 pub enum CrawlDueDecision {
     Due(CrawlDue),
     /// Not due yet; the instant it becomes due.
-    Wait(Timestamp),
+    Wait(Time),
     /// Nothing schedules this feed (manual-only policy, no pending request).
     Dormant,
 }
@@ -73,7 +73,7 @@ pub enum CrawlDueDecision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrawlDue {
     pub feed_url: FeedUrl,
-    pub due_at: Timestamp,
+    pub due_at: Time,
     pub reason: DueReason,
 }
 
@@ -91,7 +91,7 @@ impl CrawlDueInput {
 
     /// The next periodic fetch follows the last crawl, with failures retried
     /// on a capped exponential backoff that honors `Retry-After`.
-    pub fn evaluate(&self, now: Timestamp) -> CrawlDueDecision {
+    pub fn evaluate(&self, now: Time) -> CrawlDueDecision {
         let PollingPolicy::Every(interval) = self.polling else {
             return CrawlDueDecision::Dormant;
         };
@@ -106,12 +106,12 @@ impl CrawlDueInput {
 
         let finished_at = state.last.finished_at;
         let (next, reason) = if state.last.is_normal() {
-            let next = finished_at.checked_add(interval).unwrap_or(Timestamp::MAX);
+            let next = finished_at.checked_add(interval).unwrap_or(Time::MAX);
             (next, DueReason::Periodic)
         } else {
             // Retry never waits longer than the regular cadence.
             let delay = retry_backoff(state.health.failure_streak.value()).min(interval);
-            let mut next = finished_at.checked_add(delay).unwrap_or(Timestamp::MAX);
+            let mut next = finished_at.checked_add(delay).unwrap_or(Time::MAX);
             if let Some(retry_after) = state.last.retry_after {
                 next = next.max(retry_after);
             }
@@ -147,7 +147,7 @@ mod tests {
     use super::*;
     use crate::crawl::state::{CrawlHealth, CrawlStateError, FailureStreak, LastCrawlResult};
 
-    fn now() -> Timestamp {
+    fn now() -> Time {
         "2026-07-04T12:00:00Z".parse().unwrap()
     }
 
@@ -167,7 +167,7 @@ mod tests {
         }
     }
 
-    fn normal_state(finished_at: Timestamp) -> CrawlState {
+    fn normal_state(finished_at: Time) -> CrawlState {
         CrawlState {
             feed_url: feed_url(),
             last: LastCrawlResult::normal(finished_at, finished_at, None, None),
@@ -176,7 +176,7 @@ mod tests {
         }
     }
 
-    fn failed_state(failure_streak: u64, retry_after: Option<Timestamp>) -> CrawlState {
+    fn failed_state(failure_streak: u64, retry_after: Option<Time>) -> CrawlState {
         CrawlState {
             feed_url: feed_url(),
             last: LastCrawlResult::abnormal(
@@ -229,18 +229,18 @@ mod tests {
         let interval = Duration::from_secs(i64::MAX.cast_unsigned());
         let decision = input(interval_policy(interval), Some(normal_state(now()))).evaluate(now());
 
-        assert_eq!(decision, CrawlDueDecision::Wait(Timestamp::MAX));
+        assert_eq!(decision, CrawlDueDecision::Wait(Time::MAX));
     }
 
     #[test]
     fn retry_waits_at_the_timestamp_limit_on_overflow() {
-        let finished_at = Timestamp::MAX - Duration::from_secs(1);
+        let finished_at = Time::MAX - Duration::from_secs(1);
         let mut state = failed_state(1, None);
         state.last.finished_at = finished_at;
         let decision =
             input(interval_policy(Duration::from_hours(1)), Some(state)).evaluate(finished_at);
 
-        assert_eq!(decision, CrawlDueDecision::Wait(Timestamp::MAX));
+        assert_eq!(decision, CrawlDueDecision::Wait(Time::MAX));
     }
 
     #[test]

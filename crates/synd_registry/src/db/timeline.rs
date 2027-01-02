@@ -1,7 +1,7 @@
 use std::ops::RangeInclusive;
 
 use domain::{EntryId, FeedId, feed::FeedUrl};
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::stmt::{IntoExpr, in_list};
 use tracing::warn;
 
@@ -292,7 +292,7 @@ impl Transaction<'_> {
     pub(crate) async fn soft_delete_timeline(
         &mut self,
         timeline_id: TimelineId,
-        deleted_at: Timestamp,
+        deleted_at: Time,
     ) -> Result<(), FeedRegistryError> {
         // Toasty updates return no row count. The write transaction keeps this check valid.
         let id = Timeline::by_id(timeline_id.as_db())

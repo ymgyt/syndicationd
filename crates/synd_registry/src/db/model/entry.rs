@@ -1,5 +1,5 @@
 use domain::feed::entry::{EntryContext, EntryInner, OrderTime};
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{Deferred, Json, Model, schema::QueryMany, stmt::in_list};
 
 use super::{Feed, FeedId};
@@ -18,7 +18,7 @@ pub(crate) struct Entry {
     feed: Deferred<Feed>,
     #[column("entry_json", type = text)]
     document: Json<EntryInner>,
-    order_time: Timestamp,
+    order_time: Time,
 }
 
 impl Entry {
@@ -32,7 +32,7 @@ impl Entry {
     pub(in crate::db) fn restore(
         id: &str,
         feed_id: FeedId,
-        order_time: Timestamp,
+        order_time: Time,
         inner: EntryInner,
     ) -> Result<domain::Entry, RegistryDbError> {
         let ctx = EntryContext {

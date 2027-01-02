@@ -1,5 +1,5 @@
-use jiff::Timestamp;
 use sha2::{Digest, Sha256};
+use stdx::time::Time;
 
 use super::{Transaction, model::Blob};
 use crate::{
@@ -35,7 +35,7 @@ impl Transaction<'_> {
     pub(crate) async fn put_blob(
         &mut self,
         bytes: &[u8],
-        created_at: Timestamp,
+        created_at: Time,
     ) -> RegistryDbResult<BlobRef> {
         let digest = Sha256::digest(bytes).to_vec();
         if let Some(pk) = Blob::filter_by_digest(&digest)

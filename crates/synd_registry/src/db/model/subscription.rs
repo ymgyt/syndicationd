@@ -10,7 +10,7 @@ use domain::{
     labels::Labels,
     subscription::{self, CrawlPolicy, SubscriptionAttrs},
 };
-use jiff::Timestamp;
+use stdx::time::Time;
 use toasty::{
     Deferred, Embed, Json, Model,
     schema::QueryMany,
@@ -39,7 +39,7 @@ pub(crate) struct Subscription {
     #[column(type = text)]
     pub(crate) labels: Json<Labels>,
     pub(crate) polling: PollingPolicy,
-    pub(crate) subscribed_at: Timestamp,
+    pub(crate) subscribed_at: Time,
 }
 
 impl Subscription {

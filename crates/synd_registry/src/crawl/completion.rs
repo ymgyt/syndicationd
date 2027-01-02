@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use feed::feed::service::{FeedConditionalFetch, FeedService};
-use jiff::{Timestamp, fmt::rfc2822};
+use jiff::fmt::rfc2822;
+use stdx::time::Time;
 
 use super::{
     result::{CrawlOutcome, CrawlResponse, CrawlResult},
@@ -114,14 +115,14 @@ impl CrawlResponse {
         CrawlStateError::http(CrawlHttpErrorKind::from_status(self.status))
     }
 
-    fn retry_after_at(&self, finished_at: Timestamp) -> Option<Timestamp> {
+    fn retry_after_at(&self, finished_at: Time) -> Option<Time> {
         self.retry_after
             .as_deref()
             .and_then(|value| parse_retry_after(value, finished_at))
     }
 }
 
-fn parse_retry_after(value: &str, base: Timestamp) -> Option<Timestamp> {
+fn parse_retry_after(value: &str, base: Time) -> Option<Time> {
     let value = value.trim();
     if let Ok(seconds) = value.parse::<u64>() {
         return base.checked_add(Duration::from_secs(seconds)).ok();

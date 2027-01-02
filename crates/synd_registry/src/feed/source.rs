@@ -1,5 +1,5 @@
 use domain::feed::FeedUrl;
-use jiff::Timestamp;
+use stdx::time::Time;
 
 use crate::{
     crawl::{blob::BlobRef, job::CrawlJobId},
@@ -12,7 +12,7 @@ pub(crate) struct FeedSource {
     pub(crate) feed_url: FeedUrl,
     pub(crate) crawl_job_id: CrawlJobId,
     pub(crate) body_blob: BlobRef,
-    pub(crate) seen_at: Timestamp,
+    pub(crate) seen_at: Time,
 }
 
 impl From<FeedFetchedEvent> for FeedSource {

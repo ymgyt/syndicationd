@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
+use stdx::time::Time;
 use thiserror::Error;
 
 use super::{FeedId, Link, LinkTarget, Person, Title};
@@ -34,11 +34,11 @@ pub struct EntryContext {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "jsonschema", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "jsonschema", schemars(extend("format" = "date-time")))]
-pub struct OrderTime(#[cfg_attr(feature = "jsonschema", schemars(with = "String"))] Timestamp);
+pub struct OrderTime(#[cfg_attr(feature = "jsonschema", schemars(with = "String"))] Time);
 
 impl OrderTime {
     /// Prefer publication time, then update time, then the first observation.
-    pub fn resolve(inner: &EntryInner, observed_at: Timestamp) -> Self {
+    pub fn resolve(inner: &EntryInner, observed_at: Time) -> Self {
         Self(
             inner
                 .published_at
@@ -48,7 +48,7 @@ impl OrderTime {
     }
 
     /// The caller must supply the ordering time originally assigned to this article.
-    pub fn new_unchecked(timestamp: Timestamp) -> Self {
+    pub fn new_unchecked(timestamp: Time) -> Self {
         Self(timestamp)
     }
 }
@@ -60,9 +60,9 @@ pub struct EntryInner<B = Body> {
     pub original_id: Option<OriginalEntryId>,
     pub title: Option<Title>,
     #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
-    pub published_at: Option<Timestamp>,
+    pub published_at: Option<Time>,
     #[cfg_attr(feature = "jsonschema", schemars(with = "Option<String>", extend("format" = "date-time")))]
-    pub updated_at: Option<Timestamp>,
+    pub updated_at: Option<Time>,
     pub authors: Vec<Person>,
     pub links: Vec<Link>,
     // Keep summary and content at the top level of stored documents and GraphQL responses.
@@ -223,7 +223,7 @@ impl<B> Entry<B> {
         self.inner.original_id.as_ref()
     }
 
-    pub fn order_time(&self) -> Timestamp {
+    pub fn order_time(&self) -> Time {
         self.ctx.order_time.0
     }
 
@@ -231,11 +231,11 @@ impl<B> Entry<B> {
         self.inner.title.as_ref()
     }
 
-    pub fn published_at(&self) -> Option<Timestamp> {
+    pub fn published_at(&self) -> Option<Time> {
         self.inner.published_at
     }
 
-    pub fn updated_at(&self) -> Option<Timestamp> {
+    pub fn updated_at(&self) -> Option<Time> {
         self.inner.updated_at
     }
 
