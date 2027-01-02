@@ -112,7 +112,7 @@ where
         };
         match connection.next_message().await? {
             event::Message::Protocol {
-                protocol_kind: protocol::event::Message::EventsReady,
+                protocol_kind: protocol::event::ProtocolKind::EventsReady,
             } => Ok(connection),
             event::Message::Event(_) => Err(SyndApiError::SubscriptionProtocol {
                 message: "received an event before EventsReady".to_owned(),

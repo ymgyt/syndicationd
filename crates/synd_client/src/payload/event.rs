@@ -6,7 +6,7 @@ use serde::Deserialize;
 #[serde(tag = "__typename")]
 pub(crate) enum Message {
     Protocol {
-        protocol_kind: protocol::event::Message,
+        protocol_kind: protocol::event::ProtocolKind,
     },
     Event(Event),
 }

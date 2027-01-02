@@ -11,7 +11,7 @@ use crate::gql::{adaptor::Gql, registry};
 pub(crate) struct SubscriptionRoot;
 
 mod event {
-    use async_graphql::{Enum, Object, Union};
+    use async_graphql::{Enum, Object, SimpleObject, Union};
     use domain::event::{
         self, CrawlJobQueued, Event, Subscribed, TimelineEntryChanged, Unsubscribed,
     };
@@ -22,20 +22,18 @@ mod event {
     /// A stream control message or a change published by the registry.
     #[derive(Union)]
     pub(super) enum Message {
-        Protocol(Gql<protocol::event::Message>),
+        Protocol(Protocol),
         Event(Gql<Event>),
     }
 
-    #[Object(name = "Protocol")]
-    impl Gql<protocol::event::Message> {
-        async fn kind(&self) -> ProtocolKind {
-            self.0.into()
-        }
+    #[derive(SimpleObject)]
+    pub(super) struct Protocol {
+        pub(super) kind: ProtocolKind,
     }
 
     #[derive(Enum, Clone, Copy, PartialEq, Eq)]
-    #[graphql(remote = "protocol::event::Message")]
-    enum ProtocolKind {
+    #[graphql(remote = "protocol::event::ProtocolKind")]
+    pub(super) enum ProtocolKind {
         /// The event receiver is registered and missed changes can now be read.
         EventsReady,
     }
@@ -129,9 +127,9 @@ impl SubscriptionRoot {
         #[graphql(default)] include_ready: bool,
     ) -> Result<impl Stream<Item = Result<event::Message>>> {
         let subscriber = registry(cx).subscribe_events();
-        let ready = include_ready.then_some(event::Message::Protocol(Gql(
-            protocol::event::Message::EventsReady,
-        )));
+        let ready = include_ready.then_some(event::Message::Protocol(event::Protocol {
+            kind: event::ProtocolKind::EventsReady,
+        }));
 
         let events = stream::unfold(subscriber, move |mut subscriber| async move {
             match subscriber.recv().await {
