@@ -1,19 +1,22 @@
 //! Connect to a daemon and manage its lifecycle.
 
 mod acquisition;
-mod control;
 mod launch;
 mod status;
 
-use std::{path::PathBuf, time::Duration};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use bon::bon;
 #[cfg(unix)]
 use rustix::process::Signal;
+use tokio::time::sleep;
 
 use crate::{
     Error, Result, RuntimeDatabase, SessionConfig, SessionRequirements,
-    connection::{RuntimeEndpointConnectionStatus, RuntimeEndpointConnector},
+    connection::RuntimeEndpointConnector,
     placement::{PlacementRoot, PlacementSpec},
 };
 #[cfg(unix)]
@@ -22,18 +25,17 @@ use crate::{
         DaemonClaim, DaemonClaimLockAcquirer, SignalTarget, remove_stale_claim,
         wait_until_claim_released,
     },
+    connection::RuntimeEndpointConnectionStatus,
     startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
 };
 
 use acquisition::Acquisition;
-use control::{
-    DaemonControlContext, DaemonShutdownDecision, DaemonShutdownWaiter, DaemonStatusDecision,
-    daemon_status_endpoint_missing,
-};
 
 pub use crate::session::Session;
 pub use launch::{Executable, LaunchConfig, LaunchInfo, LaunchLog};
 pub use status::{PlacementSummary, ShutdownResult, State, Status};
+
+const SHUTDOWN_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Controls the daemon for one database, even before it starts.
 #[derive(Debug, Clone)]
@@ -97,73 +99,50 @@ impl Client {
 
     /// Reports daemon status without starting it.
     pub async fn inspect(&self) -> Result<Status> {
-        let context = self.resolve_context().await?;
-        let decision = DaemonStatusDecision::from(context);
+        let state = self.probe_state().await?;
+        let summary = self.placement_summary();
+        if state == State::NotRunning {
+            return Ok(Status::new(state, summary));
+        }
 
-        match decision {
-            DaemonStatusDecision::RequestStatus { placement } => {
-                let summary = PlacementSummary::from_placement(&placement);
-                match self.api_client()?.daemon_status().await {
-                    Ok(status) => Ok(Status::running(summary, status.sessions().clone())),
-                    Err(error) if daemon_status_endpoint_missing(&error) => {
-                        Ok(Status::new(State::Running, summary))
-                    }
-                    Err(error) => Err(error.into()),
-                }
-            }
-            DaemonStatusDecision::AlreadyStopped { placement } => Ok(Status::new(
-                State::NotRunning,
-                PlacementSummary::from_placement(&placement),
-            )),
-            DaemonStatusDecision::FailUnavailableEndpoint { placement } => {
-                Err(Error::EndpointUnavailable {
-                    context: "daemon endpoint",
-                    endpoint: placement.endpoint().path().to_path_buf(),
-                })
-            }
-            #[cfg(not(unix))]
-            DaemonStatusDecision::FailUnsupportedTransport { .. } => {
-                Err(Error::UnsupportedTransport {
-                    context: "daemon control transport",
-                })
-            }
+        match self.api_client()?.daemon_status().await {
+            Ok(status) => Ok(Status::running(summary, status.sessions().clone())),
+            Err(error) if daemon_status_endpoint_missing(&error) => Ok(Status::new(state, summary)),
+            Err(error) => Err(error.into()),
         }
     }
 
     /// Requests shutdown and waits for the endpoint to stop accepting connections.
     pub async fn shutdown(&self) -> Result<ShutdownResult> {
-        let context = self.resolve_context().await?;
-        let decision = DaemonShutdownDecision::from(context);
-
-        match decision {
-            DaemonShutdownDecision::RequestShutdown { placement } => {
-                let summary = PlacementSummary::from_placement(&placement);
-                self.api_client()?.shutdown_daemon().await?;
-                DaemonShutdownWaiter::new(placement, self.session.acquire_timeout())
-                    .wait()
-                    .await?;
-
-                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
-            }
-            DaemonShutdownDecision::AlreadyStopped { placement } => {
-                Ok(ShutdownResult::new(Status::new(
-                    State::NotRunning,
-                    PlacementSummary::from_placement(&placement),
-                )))
-            }
-            DaemonShutdownDecision::FailUnavailableEndpoint { placement } => {
-                Err(Error::EndpointUnavailable {
-                    context: "daemon endpoint",
-                    endpoint: placement.endpoint().path().to_path_buf(),
-                })
-            }
-            #[cfg(not(unix))]
-            DaemonShutdownDecision::FailUnsupportedTransport { .. } => {
-                Err(Error::UnsupportedTransport {
-                    context: "daemon control transport",
-                })
-            }
+        if self.probe_state().await? == State::Running {
+            self.api_client()?.shutdown_daemon().await?;
+            self.wait_for_shutdown().await?;
         }
+
+        Ok(ShutdownResult::new(Status::new(
+            State::NotRunning,
+            self.placement_summary(),
+        )))
+    }
+
+    async fn probe_state(&self) -> Result<State> {
+        let endpoint = self.placement.endpoint();
+        let connection = RuntimeEndpointConnector::new(endpoint).try_connect().await;
+        State::from_connection(connection, endpoint.path())
+    }
+
+    async fn wait_for_shutdown(&self) -> Result<()> {
+        let deadline = Instant::now() + self.session.acquire_timeout();
+        while self.probe_state().await? == State::Running {
+            let now = Instant::now();
+            if now >= deadline {
+                return Err(Error::EndpointStopTimeout {
+                    endpoint: self.placement.endpoint().path().to_path_buf(),
+                });
+            }
+            sleep(SHUTDOWN_WAIT_INTERVAL.min(deadline - now)).await;
+        }
+        Ok(())
     }
 
     /// Stops the daemon by signal after verifying the process owns this instance.
@@ -277,18 +256,16 @@ impl Client {
             }
         }
     }
+}
 
-    async fn resolve_context(&self) -> Result<DaemonControlContext> {
-        let placement = self.placement().clone();
-        let endpoint_connection = RuntimeEndpointConnector::new(placement.endpoint())
-            .try_connect()
-            .await;
-
-        Ok(DaemonControlContext {
-            placement,
-            endpoint_connection,
-        })
-    }
+fn daemon_status_endpoint_missing(error: &client::SyndApiError) -> bool {
+    matches!(
+        error,
+        client::SyndApiError::HttpStatus {
+            status,
+            url: Some(url),
+        } if status.as_u16() == 404 && url.path() == protocol::daemon::STATUS_PATH
+    )
 }
 
 #[cfg(unix)]

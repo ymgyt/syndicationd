@@ -2,12 +2,36 @@ use std::path::{Path, PathBuf};
 
 use protocol::daemon::DaemonSessionStatus;
 
-use crate::placement::PlacementSpec;
+use crate::{Error, Result, connection::RuntimeEndpointConnectionStatus, placement::PlacementSpec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
     Running,
     NotRunning,
+}
+
+impl State {
+    pub(super) fn from_connection(
+        connection: RuntimeEndpointConnectionStatus,
+        endpoint: &Path,
+    ) -> Result<Self> {
+        match connection {
+            RuntimeEndpointConnectionStatus::Connected => Ok(Self::Running),
+            RuntimeEndpointConnectionStatus::Missing | RuntimeEndpointConnectionStatus::Stale => {
+                Ok(Self::NotRunning)
+            }
+            RuntimeEndpointConnectionStatus::Unavailable => Err(Error::EndpointUnavailable {
+                context: "daemon endpoint",
+                endpoint: endpoint.to_path_buf(),
+            }),
+            #[cfg(not(unix))]
+            RuntimeEndpointConnectionStatus::UnsupportedTransport => {
+                Err(Error::UnsupportedTransport {
+                    context: "daemon control transport",
+                })
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,5 +136,40 @@ impl ShutdownResult {
 
     pub fn status(&self) -> &Status {
         &self.status
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::State;
+    use crate::{Error, connection::RuntimeEndpointConnectionStatus};
+    use core::assert_matches;
+    use std::path::Path;
+
+    #[test]
+    fn state_from_endpoint_connection() {
+        let endpoint = Path::new("daemon.sock");
+        for (connection, expected) in [
+            (RuntimeEndpointConnectionStatus::Connected, State::Running),
+            (RuntimeEndpointConnectionStatus::Missing, State::NotRunning),
+            (RuntimeEndpointConnectionStatus::Stale, State::NotRunning),
+        ] {
+            assert_eq!(
+                State::from_connection(connection, endpoint).unwrap(),
+                expected
+            );
+        }
+        assert_matches!(
+            State::from_connection(RuntimeEndpointConnectionStatus::Unavailable, endpoint),
+            Err(Error::EndpointUnavailable { .. })
+        );
+        #[cfg(not(unix))]
+        assert_matches!(
+            State::from_connection(
+                RuntimeEndpointConnectionStatus::UnsupportedTransport,
+                endpoint
+            ),
+            Err(Error::UnsupportedTransport { .. })
+        );
     }
 }
