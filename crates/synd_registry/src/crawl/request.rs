@@ -13,7 +13,7 @@ use crate::{
     crawl::target_list::CrawlTarget,
     error::{FeedRegistryError, RegistryDbError},
     handler::{CommandHandler, HandledCommand},
-    journal::CrawlRequestedEvent,
+    journal::{CrawlRequestedEvent, InternalEvent},
     sqlite::{Db, Transaction},
 };
 
@@ -68,7 +68,7 @@ impl CrawlRequestAcceptor {
         &self,
         tx: &mut Transaction<'_>,
         input: CrawlRequestInput,
-    ) -> Result<(CrawlRequestId, CrawlRequestedEvent), CrawlRequestError> {
+    ) -> Result<(CrawlRequestId, InternalEvent), CrawlRequestError> {
         match input.kind {
             CrawlRequestKind::Manual => {
                 let target = tx.find_crawl_target(&input.url).await?;
@@ -85,14 +85,14 @@ impl CrawlRequestAcceptor {
 }
 
 impl CrawlRequest {
-    fn create(input: CrawlRequestInput) -> (Self, CrawlRequestedEvent) {
+    fn create(input: CrawlRequestInput) -> (Self, InternalEvent) {
         let event = CrawlRequestedEvent::new(input.url.clone());
         let request = Self {
             id: CrawlRequestId::generate(),
             url: input.url,
             requested_at: input.requested_at,
         };
-        (request, event)
+        (request, InternalEvent::new(input.requested_at, event))
     }
 }
 
@@ -147,7 +147,7 @@ impl CommandHandler<RequestCrawlCommand> for CrawlRequestHandler {
                     .requested_at(now)
                     .build();
                 let (request_id, event) = self.acceptor.accept(tx, request).await?;
-                let recorded_events = tx.record_event(event, now).await?;
+                let recorded_events = tx.record_event(event).await?;
                 Ok(HandledCommand {
                     output: RequestCrawlOutput { request_id },
                     recorded_events,

@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use jiff::Timestamp;
 use stdx::time::Clock;
 
 use super::SubscriptionRequest;
@@ -11,8 +10,9 @@ use crate::{
     },
     feed::FeedResolver,
     journal::{
-        EventInput, EventType, FeedDiscoveredEvent, InternalEvent, Processor, ProcessorError,
-        ProcessorId, ProcessorResult, Projector, RegistryEvent, SubscriptionRequestedEvent,
+        EventInput, EventType, FeedDiscoveredEvent, InternalEvent, InternalEventKind, Processor,
+        ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
+        SubscriptionRequestedEvent,
     },
     sqlite::Transaction,
 };
@@ -26,10 +26,12 @@ impl EventInput for SubscriptionProjInput {
     const INTERESTS: &'static [EventType] =
         &[SubscriptionRequestedEvent::TYPE, FeedDiscoveredEvent::TYPE];
 
-    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
-        match event {
-            InternalEvent::SubscriptionRequested(event) => Ok(Self::SubscriptionRequested(event)),
-            InternalEvent::FeedDiscovered(event) => Ok(Self::FeedDiscovered(event)),
+    fn from_event(event: InternalEvent) -> ProcessorResult<Self> {
+        match event.kind {
+            InternalEventKind::SubscriptionRequested(event) => {
+                Ok(Self::SubscriptionRequested(event))
+            }
+            InternalEventKind::FeedDiscovered(event) => Ok(Self::FeedDiscovered(event)),
             other => Err(ProcessorError::unexpected_input(
                 "subscription projection event",
                 &other,
@@ -97,7 +99,7 @@ impl SubscriptionProj {
         tx.insert_subscription(&subscription).await?;
         tx.fulfill_subscription_request(id, subscription.feed_id)
             .await?;
-        Ok(event.into())
+        Ok(event)
     }
 
     async fn request_initial_crawl(
@@ -121,7 +123,7 @@ impl SubscriptionProj {
                     }
                 })?;
         tx.record_subscription_crawl(request.id, crawl_id).await?;
-        Ok(event.into())
+        Ok(event)
     }
 }
 

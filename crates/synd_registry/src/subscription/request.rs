@@ -5,7 +5,7 @@ use domain::{
 use jiff::Timestamp;
 
 use super::SubscriptionRequestId;
-use crate::journal::SubscriptionRequestedEvent;
+use crate::journal::{InternalEvent, SubscriptionRequestedEvent};
 
 /// A pending request to follow a feed.
 #[derive(Debug)]
@@ -21,7 +21,7 @@ impl SubscriptionRequest {
         feed_url: FeedUrl,
         attrs: SubscriptionAttrs,
         requested_at: Timestamp,
-    ) -> (Self, SubscriptionRequestedEvent) {
+    ) -> (Self, InternalEvent) {
         let id = SubscriptionRequestId::generate();
         let request = Self {
             id,
@@ -30,14 +30,14 @@ impl SubscriptionRequest {
             requested_at,
         };
         let event = SubscriptionRequestedEvent { request_id: id };
-        (request, event)
+        (request, InternalEvent::new(requested_at, event))
     }
 
     pub(super) fn fulfill(
         self,
         feed_id: FeedId,
         subscribed_at: Timestamp,
-    ) -> (Subscription, Subscribed) {
+    ) -> (Subscription, InternalEvent) {
         let subscription = Subscription {
             id: SubscriptionId::generate(),
             feed_id,
@@ -50,6 +50,6 @@ impl SubscriptionRequest {
             feed_id,
             subscribed_at,
         };
-        (subscription, event)
+        (subscription, InternalEvent::new(subscribed_at, event))
     }
 }

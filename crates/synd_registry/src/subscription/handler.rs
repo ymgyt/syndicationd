@@ -11,7 +11,7 @@ use crate::{
     FeedRegistryError,
     command::{SubscribeCommand, SubscribeOutput, UnsubscribeCommand, UnsubscribeOutput},
     handler::{CommandHandler, HandledCommand},
-    journal::RecordedEvents,
+    journal::{InternalEvent, RecordedEvents},
     sqlite::Db,
 };
 
@@ -67,7 +67,7 @@ impl CommandHandler<SubscribeCommand> for SubscriptionHandler {
                 let (request, event) =
                     SubscriptionRequest::create(feed_url.clone(), attrs, requested_at);
                 tx.insert_subscription_request(&request).await?;
-                let recorded = tx.record_event(event, requested_at).await?;
+                let recorded = tx.record_event(event).await?;
                 Ok((SubscribeOutcome::from(&request), recorded))
             })
             .await?;
@@ -95,7 +95,9 @@ impl CommandHandler<UnsubscribeCommand> for SubscriptionHandler {
                     subscription_id,
                     feed_id,
                 };
-                Ok(tx.record_event(event, self.clock.now()).await?)
+                Ok(tx
+                    .record_event(InternalEvent::new(self.clock.now(), event))
+                    .await?)
             })
             .await?;
         Ok(HandledCommand {
