@@ -58,7 +58,6 @@ pub(crate) struct InvalidCrawlOutcome;
 pub(crate) struct CrawlResponse {
     pub response_url: FeedUrl,
     pub status: FeedHttpStatus,
-    pub fetched_at: Timestamp,
     pub etag: Option<String>,
     pub last_modified: Option<String>,
     pub retry_after: Option<String>,
@@ -69,7 +68,6 @@ impl From<FeedHttpResponse> for CrawlResponse {
         Self {
             response_url: response.response_url,
             status: response.status,
-            fetched_at: response.fetched_at,
             etag: response.headers.etag,
             last_modified: response.headers.last_modified,
             retry_after: response.headers.retry_after,

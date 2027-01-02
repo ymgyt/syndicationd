@@ -32,7 +32,6 @@ pub(crate) struct CrawlResult {
 pub(crate) struct CrawlHttpResponse {
     url: String,
     status: u16,
-    fetched_at: Timestamp,
     etag: Option<String>,
     last_modified: Option<String>,
     retry_after: Option<String>,
@@ -43,7 +42,6 @@ impl From<CrawlResponse> for CrawlHttpResponse {
         Self {
             url: response.response_url.as_str().to_owned(),
             status: response.status.as_u16(),
-            fetched_at: response.fetched_at,
             etag: response.etag,
             last_modified: response.last_modified,
             retry_after: response.retry_after,
@@ -58,7 +56,6 @@ impl TryFrom<CrawlHttpResponse> for CrawlResponse {
         Ok(Self {
             response_url: response.url.parse().map_err(RegistryDbError::permanent)?,
             status: FeedHttpStatus::new(response.status),
-            fetched_at: response.fetched_at,
             etag: response.etag,
             last_modified: response.last_modified,
             retry_after: response.retry_after,

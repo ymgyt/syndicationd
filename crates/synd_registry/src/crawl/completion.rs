@@ -42,7 +42,7 @@ impl CrawlCompletion {
                             fetched = Some(FeedFetchedEvent {
                                 job_id,
                                 feed_url: feed_url.clone(),
-                                fetched_at: response.fetched_at,
+                                fetched_at: finished_at,
                                 body_blob,
                             });
                             None
@@ -83,7 +83,9 @@ impl CrawlCompletion {
             started_at,
             finished_at,
             http_status: response.as_ref().map(|response| response.status),
-            retry_after: response.as_ref().and_then(CrawlResponse::retry_after_at),
+            retry_after: response
+                .as_ref()
+                .and_then(|response| response.retry_after_at(finished_at)),
             error,
         };
         let health = CrawlHealth::for_last_result(&last, previous);
@@ -111,10 +113,10 @@ impl CrawlResponse {
         CrawlStateError::http(CrawlHttpErrorKind::from_status(self.status))
     }
 
-    fn retry_after_at(&self) -> Option<Timestamp> {
+    fn retry_after_at(&self, finished_at: Timestamp) -> Option<Timestamp> {
         self.retry_after
             .as_deref()
-            .and_then(|value| parse_retry_after(value, self.fetched_at))
+            .and_then(|value| parse_retry_after(value, finished_at))
     }
 }
 

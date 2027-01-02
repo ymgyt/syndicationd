@@ -18,7 +18,6 @@ domain = { workspace = true }
 dom_query     = { workspace = true }
 feed-rs       = { workspace = true }
 futures-util  = { workspace = true }
-jiff          = { workspace = true, features = ["serde", "std"] }
 reqwest       = { workspace = true, features = ["stream"] }
 serde         = { workspace = true }
 serde_json    = { workspace = true }

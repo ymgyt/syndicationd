@@ -113,7 +113,6 @@ CREATE TABLE "crawl_result" (
     "response" BOOLEAN,
     "response_url" TEXT,
     "response_status" INTEGER,
-    "response_fetched_at" TEXT,
     "response_etag" TEXT,
     "response_last_modified" TEXT,
     "response_retry_after" TEXT,
@@ -123,10 +122,10 @@ CREATE TABLE "crawl_result" (
     "failure_message" TEXT,
     PRIMARY KEY ("job_id"),
     CHECK (
-        (response IS 1 AND response_url IS NOT NULL AND response_fetched_at IS NOT NULL
+        (response IS 1 AND response_url IS NOT NULL
             AND typeof(response_status) = 'integer' AND response_status BETWEEN 0 AND 65535)
         OR (response IS NULL AND response_url IS NULL AND response_status IS NULL
-            AND response_fetched_at IS NULL AND response_etag IS NULL
+            AND response_etag IS NULL
             AND response_last_modified IS NULL AND response_retry_after IS NULL)
     ),
     CHECK (

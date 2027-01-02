@@ -5,7 +5,6 @@ use feed_rs::{
     model::Feed,
     parser::{Builder, ParseFeedError},
 };
-use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::parse::split_feed;
@@ -65,7 +64,6 @@ pub struct FeedHttpResponse {
     pub response_url: FeedUrl,
     pub status: FeedHttpStatus,
     pub headers: FeedResponseHeaders,
-    pub fetched_at: Timestamp,
 }
 
 impl FeedHttpResponse {
@@ -74,14 +72,12 @@ impl FeedHttpResponse {
         response_url: FeedUrl,
         status: FeedHttpStatus,
         headers: FeedResponseHeaders,
-        fetched_at: Timestamp,
     ) -> Self {
         Self {
             requested_url,
             response_url,
             status,
             headers,
-            fetched_at,
         }
     }
 
@@ -394,7 +390,6 @@ impl FeedService {
             response_url,
             FeedHttpStatus::new(response.status().as_u16()),
             FeedResponseHeaders::from_header_map(response.headers()),
-            Timestamp::now(),
         );
 
         if response_meta.is_not_modified() {

@@ -150,55 +150,48 @@ nullable = true
 
 [[schema.tables.columns]]
 id = { table = 2, index = 9 }
-name = "response_fetched_at"
-ty = "String"
-storage_ty = "Text"
-nullable = true
-
-[[schema.tables.columns]]
-id = { table = 2, index = 10 }
 name = "response_etag"
 ty = "String"
 storage_ty = "Text"
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 2, index = 11 }
+id = { table = 2, index = 10 }
 name = "response_last_modified"
 ty = "String"
 storage_ty = "Text"
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 2, index = 12 }
+id = { table = 2, index = 11 }
 name = "response_retry_after"
 ty = "String"
 storage_ty = "Text"
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 2, index = 13 }
+id = { table = 2, index = 12 }
 name = "body_blob_pk"
 ty = "I64"
 storage_ty = { Integer = 8 }
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 2, index = 14 }
+id = { table = 2, index = 13 }
 name = "failure"
 ty = "Bool"
 storage_ty = "Boolean"
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 2, index = 15 }
+id = { table = 2, index = 14 }
 name = "failure_kind"
 ty = "String"
 storage_ty = "Text"
 nullable = true
 
 [[schema.tables.columns]]
-id = { table = 2, index = 16 }
+id = { table = 2, index = 15 }
 name = "failure_message"
 ty = "String"
 storage_ty = "Text"
