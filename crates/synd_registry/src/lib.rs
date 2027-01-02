@@ -27,5 +27,5 @@ pub use crawl::worker::{CrawlWorkerFetchConfig, CrawlWorkerPoolConfig, CrawlWork
 pub use error::{FeedRegistryError, RegistryDbError, RegistryDbResult};
 pub use feed::FeedId;
 pub use registry::FeedRegistry;
-pub use subscription::{SubscribeOutcome, SubscriberId, SubscriptionKey, UnsubscribeOutcome};
+pub use subscription::{SubscribeOutcome, SubscriberId};
 pub use timeline::TimelineId;

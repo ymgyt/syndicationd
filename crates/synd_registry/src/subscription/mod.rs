@@ -2,7 +2,6 @@
 
 use std::fmt;
 
-use domain::feed::FeedUrl;
 use serde::{Deserialize, Serialize};
 
 pub mod decider;
@@ -40,22 +39,6 @@ impl fmt::Display for SubscriberId {
     }
 }
 
-/// Stable identity of one subscriber/feed relation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SubscriptionKey {
-    pub subscriber_id: SubscriberId,
-    pub feed_url: FeedUrl,
-}
-
-impl SubscriptionKey {
-    pub fn new(subscriber_id: SubscriberId, feed_url: FeedUrl) -> Self {
-        Self {
-            subscriber_id,
-            feed_url,
-        }
-    }
-}
-
 impl From<&SubscriptionRequest> for SubscribeOutcome {
     fn from(request: &SubscriptionRequest) -> Self {
         Self::Requested {
@@ -63,10 +46,4 @@ impl From<&SubscriptionRequest> for SubscribeOutcome {
             requested_at: request.requested_at,
         }
     }
-}
-
-/// Result of applying an unsubscribe operation to current subscription state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UnsubscribeOutcome {
-    Unsubscribed(SubscriptionKey),
 }
