@@ -10,40 +10,41 @@ use std::{
 };
 
 use bon::bon;
-use protocol::capability;
-#[cfg(unix)]
-use rustix::process::Signal;
-use tokio::time::sleep;
-
-use crate::{
-    CapabilitySet, DaemonSessionConfig, Error, Result, connection::EndpointConnector,
-    placement::PlacementSpec, server,
+use protocol::{
+    capability,
+    session::{OpenSessionErrorCode, OpenSessionRequest},
 };
-#[cfg(unix)]
-use crate::{
-    claim::{
-        DaemonClaim, DaemonClaimLockAcquirer, SignalTarget, remove_stale_claim,
-        wait_until_claim_released,
-    },
-    connection::EndpointConnectionStatus,
-    startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
-};
+use tokio::time::{sleep, timeout, timeout_at};
+use tracing::{info, warn};
 
-use acquisition::{Acquisition, DaemonAction};
+#[cfg(unix)]
+use crate::claim::{DaemonClaimLock, PidRecord};
+use crate::startup::StartupLock;
+use crate::{
+    CapabilitySet, DaemonSessionConfig, Error, Instance, Result, connection::EndpointConnector,
+    server,
+};
+#[cfg(not(unix))]
+use std::convert::Infallible as PidRecord;
+
+use acquisition::Acquisition;
 
 pub use crate::session::Session;
 pub use launch::LaunchInfo;
-pub use status::{PlacementSummary, ShutdownResult, State, Status};
+pub use status::{ShutdownResult, State, Status};
 
 const USER_AGENT: &str = concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION"));
+// Keep local process information available when the API stops responding.
+const STATUS_TIMEOUT: Duration = Duration::from_secs(1);
 const SHUTDOWN_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Controls the daemon for one database, even before it starts.
 #[derive(Debug, Clone)]
 pub struct Client {
-    placement: PlacementSpec,
+    instance: Instance,
     request_timeout: Duration,
     acquire_timeout: Duration,
+    executable: Option<PathBuf>,
     log_file: PathBuf,
     session: DaemonSessionConfig,
     #[cfg(test)]
@@ -57,16 +58,18 @@ impl Client {
     #[builder]
     pub fn new(
         server: server::Config,
+        #[builder(into)] executable: Option<PathBuf>,
         #[builder(default = Duration::from_secs(30))] request_timeout: Duration,
         #[builder(default = Duration::from_secs(5))] acquire_timeout: Duration,
         #[builder(default = capability::local_api_capabilities())]
         required_capabilities: CapabilitySet,
     ) -> Result<Self> {
-        let placement = server.root.resolve(server.database())?;
+        let instance = Instance::resolve(&server.database, server.runtime_root)?;
         Ok(Self {
-            placement,
+            instance,
             request_timeout,
             acquire_timeout,
+            executable,
             log_file: server.log_file,
             session: server.session,
             #[cfg(test)]
@@ -75,14 +78,15 @@ impl Client {
         })
     }
 
-    pub(crate) fn placement(&self) -> &PlacementSpec {
-        &self.placement
+    /// Returns the resolved instance even when the daemon is stopped.
+    pub fn instance(&self) -> &Instance {
+        &self.instance
     }
 
     #[cfg(unix)]
     fn api_client(&self) -> Result<client::Client> {
         Ok(client::Client::new_unix(
-            self.placement.endpoint().path(),
+            self.instance.endpoint(),
             client::ClientOptions::new(self.request_timeout, USER_AGENT),
         )?)
     }
@@ -97,173 +101,188 @@ impl Client {
     /// Opens a session on the existing daemon without starting or replacing it.
     /// Returns the connection or session error if the daemon is unavailable or incompatible.
     pub async fn open_session(&self) -> Result<Session> {
-        Acquisition::new(self).open(DaemonAction::Existing).await
-    }
-
-    /// Opens a session, starting or replacing the daemon if needed.
-    pub async fn acquire_session(&self) -> Result<Session> {
-        Acquisition::new(self).acquire().await
-    }
-
-    pub fn placement_summary(&self) -> PlacementSummary {
-        PlacementSummary::from_placement(&self.placement)
-    }
-
-    /// Reports daemon status without starting it.
-    pub async fn inspect(&self) -> Result<Status> {
-        let state = self.probe_state().await?;
-        let summary = self.placement_summary();
-        if state == State::NotRunning {
-            return Ok(Status::new(state, summary));
-        }
-
-        match self.api_client()?.daemon_status().await {
-            Ok(status) => Ok(Status::running(summary, status.sessions().clone())),
-            Err(error) if daemon_status_endpoint_missing(&error) => Ok(Status::new(state, summary)),
+        let instance = self.instance();
+        let endpoint = instance.endpoint();
+        let client = self.api_client()?;
+        let request = OpenSessionRequest::new(self.required_capabilities.clone());
+        match client.open_session(request).await {
+            Ok(session) => {
+                info!(
+                    runtime_endpoint = %endpoint.display(),
+                    session_id = %session.session_id(),
+                    available_capabilities = %session.available_capabilities(),
+                    lease_duration_ms = session.lease().duration().as_millis(),
+                    "Daemon session acquired"
+                );
+                Ok(Session::from_response(
+                    client,
+                    &session,
+                    #[cfg(test)]
+                    self.renewal_observer.clone(),
+                ))
+            }
+            Err(error) if acquisition::session_endpoint_missing(&error) => {
+                Err(Error::IncompatibleDaemon {
+                    endpoint,
+                    suggestion: acquisition::daemon_stop_suggestion(instance),
+                })
+            }
+            Err(client::SyndApiError::OpenSession(response)) => match response.code() {
+                OpenSessionErrorCode::ShuttingDown => {
+                    Err(client::SyndApiError::OpenSession(response).into())
+                }
+                OpenSessionErrorCode::MissingCapabilities => {
+                    Err(Error::MissingSessionCapabilities {
+                        endpoint,
+                        missing_capabilities: response.missing_capabilities().clone(),
+                    })
+                }
+            },
             Err(error) => Err(error.into()),
         }
     }
 
-    /// Requests shutdown and waits for the endpoint to stop accepting connections.
-    pub async fn shutdown(&self) -> Result<ShutdownResult> {
-        if self.probe_state().await? == State::Running {
-            self.api_client()?.shutdown_daemon().await?;
-            self.wait_for_shutdown(Instant::now() + self.acquire_timeout)
-                .await?;
+    /// Opens a session, starting or replacing the daemon if needed.
+    /// Starting or replacing requires a configured executable supporting `daemon serve`.
+    pub async fn acquire_session(&self) -> Result<Session> {
+        Acquisition::new(self).acquire().await
+    }
+
+    /// Acquires a session and closes it after the operation returns, including on error.
+    /// Close failures are logged so the operation's result is preserved.
+    pub async fn with_session<T, E>(
+        &self,
+        operation: impl AsyncFnOnce(&client::Client) -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E>
+    where
+        E: From<Error>,
+    {
+        let session = self.acquire_session().await?;
+        let result = operation(session.client()).await;
+        if let Err(error) = session.close().await {
+            warn!(%error, "Failed to close daemon session");
+        }
+        result
+    }
+
+    /// Reports daemon status without starting it.
+    pub async fn inspect(&self) -> Result<Status> {
+        let deadline = Instant::now() + STATUS_TIMEOUT;
+        loop {
+            let before = self.pid_record()?;
+            let response =
+                timeout_at(deadline.into(), self.inspect_endpoint(before.is_some())).await;
+            let after = self.pid_record()?;
+            #[cfg(unix)]
+            let pid = after.as_ref().map(PidRecord::pid);
+            #[cfg(not(unix))]
+            let pid = None;
+
+            if before != after {
+                if Instant::now() < deadline {
+                    continue;
+                }
+                return Ok(Status::new(State::NotRunning, self.instance.clone()).with_pid(pid));
+            }
+            let status = match response {
+                Ok(Ok(status)) => status,
+                Ok(Err(error)) if pid.is_some() && error.is_daemon_unreachable() => {
+                    Status::new(State::Unresponsive, self.instance.clone())
+                }
+                Ok(Err(error)) => return Err(error),
+                Err(_) if pid.is_some() => Status::new(State::Unresponsive, self.instance.clone()),
+                Err(_) => {
+                    return Err(Error::EndpointReadyTimeout {
+                        endpoint: self.instance.endpoint(),
+                    });
+                }
+            };
+            return Ok(status.with_pid(pid));
+        }
+    }
+
+    fn pid_record(&self) -> Result<Option<PidRecord>> {
+        #[cfg(unix)]
+        {
+            PidRecord::open(&self.instance)
+        }
+        #[cfg(not(unix))]
+        {
+            Ok(None)
+        }
+    }
+
+    async fn inspect_endpoint(&self, has_record: bool) -> Result<Status> {
+        let state = self.probe_state().await?;
+        let instance = self.instance.clone();
+        if state == State::NotRunning {
+            return Ok(Status::new(state, instance));
         }
 
-        Ok(ShutdownResult::new(Status::new(
-            State::NotRunning,
-            self.placement_summary(),
-        )))
+        match self.api_client()?.daemon_status().await {
+            Ok(status) => Ok(Status::running(instance, status.sessions().clone())),
+            Err(error) if !has_record && daemon_status_endpoint_missing(&error) => {
+                Ok(Status::new(state, instance))
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Stops the observed daemon and returns a fresh status. A new PID record
+    /// published while waiting for the startup lock belongs to a different server.
+    pub async fn shutdown(&self) -> Result<ShutdownResult> {
+        let record = self.pid_record()?;
+        timeout(self.acquire_timeout, async {
+            // Serialize the final generation check and request with publication.
+            let startup = loop {
+                if let Some(lock) = StartupLock::try_acquire(&self.instance)? {
+                    break lock;
+                }
+                sleep(SHUTDOWN_WAIT_INTERVAL).await;
+            };
+            self.stop(&startup, record.as_ref()).await
+        })
+        .await
+        .map_err(|_| Error::EndpointStopTimeout {
+            endpoint: self.instance.endpoint(),
+        })??;
+
+        Ok(ShutdownResult::new(self.inspect().await?))
     }
 
     async fn probe_state(&self) -> Result<State> {
-        let endpoint = self.placement.endpoint();
-        let connection = EndpointConnector::new(endpoint).try_connect().await;
-        State::from_connection(connection, endpoint.path())
+        let endpoint = self.instance.endpoint();
+        let connection = EndpointConnector::new(&endpoint).try_connect().await;
+        State::from_connection(connection, &endpoint)
     }
 
-    async fn wait_for_shutdown(&self, deadline: Instant) -> Result<()> {
-        while self.probe_state().await? == State::Running {
-            let now = Instant::now();
-            if now >= deadline {
-                return Err(Error::EndpointStopTimeout {
-                    endpoint: self.placement.endpoint().path().to_path_buf(),
-                });
+    /// Caller holds the startup lock. Retry connection while this server is
+    /// starting, but never repeat a request that may have reached the server.
+    async fn stop(&self, _startup: &StartupLock, original: Option<&PidRecord>) -> Result<()> {
+        let mut sent = false;
+        loop {
+            let current = self.pid_record()?;
+            if current.is_some() && current.as_ref() != original {
+                return Ok(());
             }
-            sleep(SHUTDOWN_WAIT_INTERVAL.min(deadline - now)).await;
-        }
-        Ok(())
-    }
-
-    /// Stops the daemon by signal after verifying the process owns this instance.
-    pub async fn force_shutdown(&self) -> Result<ShutdownResult> {
-        #[cfg(unix)]
-        {
-            return self.force_shutdown_unix().await;
-        }
-
-        #[cfg(not(unix))]
-        {
-            Err(Error::UnsupportedTransport {
-                context: "daemon control transport",
-            })
-        }
-    }
-
-    #[cfg(unix)]
-    async fn force_shutdown_unix(&self) -> Result<ShutdownResult> {
-        let placement = self.placement().clone();
-        let summary = PlacementSummary::from_placement(&placement);
-        let _startup_lock = acquire_startup_lock(&placement)?;
-
-        let Some(claim) = DaemonClaim::read(placement.daemon_claim_path())? else {
-            return self.shutdown_without_claim(placement, summary).await;
-        };
-
-        let claim_lock = DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path());
-        if !claim_lock.is_held()? {
-            return self
-                .shutdown_with_stale_claim(placement, summary, "daemon claim lock is not held")
-                .await;
-        }
-
-        let target = SignalTarget::validate(&placement, &claim)?;
-        if !target.send(Signal::TERM)? {
-            remove_stale_claim(placement.daemon_claim_path())?;
-            return Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)));
-        }
-
-        let timeout = self.acquire_timeout;
-        if !wait_until_claim_released(placement.daemon_claim_lock_path(), timeout).await? {
-            let target = SignalTarget::validate(&placement, &claim)?;
-            let _ = target.send(Signal::KILL)?;
-            if !wait_until_claim_released(placement.daemon_claim_lock_path(), timeout).await? {
-                return Err(Error::ForceShutdownTimeout { pid: claim.pid() });
+            if !sent && current.as_ref() == original {
+                match self.api_client()?.shutdown_daemon().await {
+                    Err(client::SyndApiError::SendRequest(error)) if error.is_connect() => {}
+                    // Shutdown can close the connection before returning headers.
+                    // In that case only release of the record and socket proves success.
+                    Ok(()) | Err(client::SyndApiError::SendRequest(_)) => sent = true,
+                    Err(error) => return Err(error.into()),
+                }
             }
-        }
-
-        remove_stale_claim(placement.daemon_claim_path())?;
-
-        Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
-    }
-
-    #[cfg(unix)]
-    async fn shutdown_without_claim(
-        &self,
-        placement: PlacementSpec,
-        summary: PlacementSummary,
-    ) -> Result<ShutdownResult> {
-        match EndpointConnector::new(placement.endpoint())
-            .try_connect()
-            .await
-        {
-            EndpointConnectionStatus::Missing | EndpointConnectionStatus::Stale => {
-                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
+            if current.is_none() && self.probe_state().await? == State::NotRunning {
+                #[cfg(unix)]
+                if DaemonClaimLock::is_held(&self.instance)? {
+                    sleep(SHUTDOWN_WAIT_INTERVAL).await;
+                    continue;
+                }
+                return Ok(());
             }
-            EndpointConnectionStatus::Connected | EndpointConnectionStatus::Unavailable => {
-                Err(Error::ForceShutdownRefused {
-                    reason: format!(
-                        "daemon claim is missing at {}; cannot prove endpoint owner",
-                        placement.daemon_claim_path().path().display()
-                    ),
-                })
-            }
-            #[cfg(not(unix))]
-            EndpointConnectionStatus::UnsupportedTransport => Err(Error::UnsupportedTransport {
-                context: "daemon control transport",
-            }),
-        }
-    }
-
-    #[cfg(unix)]
-    async fn shutdown_with_stale_claim(
-        &self,
-        placement: PlacementSpec,
-        summary: PlacementSummary,
-        reason: &'static str,
-    ) -> Result<ShutdownResult> {
-        match EndpointConnector::new(placement.endpoint())
-            .try_connect()
-            .await
-        {
-            EndpointConnectionStatus::Missing | EndpointConnectionStatus::Stale => {
-                remove_stale_claim(placement.daemon_claim_path())?;
-                Ok(ShutdownResult::new(Status::new(State::NotRunning, summary)))
-            }
-            EndpointConnectionStatus::Connected | EndpointConnectionStatus::Unavailable => {
-                Err(Error::ForceShutdownRefused {
-                    reason: format!(
-                        "{reason}; refusing to use stale daemon claim while endpoint {} is not stopped",
-                        placement.endpoint().path().display()
-                    ),
-                })
-            }
-            #[cfg(not(unix))]
-            EndpointConnectionStatus::UnsupportedTransport => Err(Error::UnsupportedTransport {
-                context: "daemon control transport",
-            }),
+            sleep(SHUTDOWN_WAIT_INTERVAL).await;
         }
     }
 }
@@ -276,21 +295,4 @@ fn daemon_status_endpoint_missing(error: &client::SyndApiError) -> bool {
             url: Some(url),
         } if status.as_u16() == 404 && url.path() == protocol::daemon::STATUS_PATH
     )
-}
-
-#[cfg(unix)]
-fn acquire_startup_lock(placement: &PlacementSpec) -> Result<StartupLock> {
-    match StartupLockAcquirer::new(placement.startup_lock_path()).try_acquire()? {
-        StartupLockAcquisition::Acquired(lock) => Ok(lock),
-        StartupLockAcquisition::AlreadyHeld => Err(Error::ForceShutdownRefused {
-            reason: format!(
-                "startup lock is already held at {}",
-                placement.startup_lock_path().path().display()
-            ),
-        }),
-        #[cfg(not(unix))]
-        StartupLockAcquisition::UnsupportedTransport => Err(Error::UnsupportedTransport {
-            context: "daemon startup lock",
-        }),
-    }
 }

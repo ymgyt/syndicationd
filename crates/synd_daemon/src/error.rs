@@ -68,17 +68,20 @@ pub enum Error {
     #[error("timed out waiting for daemon endpoint {} to become ready", endpoint.display())]
     EndpointReadyTimeout { endpoint: PathBuf },
 
-    #[error("timed out waiting for daemon endpoint {} to stop", endpoint.display())]
+    #[error("timed out waiting for daemon at {} to stop", endpoint.display())]
     EndpointStopTimeout { endpoint: PathBuf },
+
+    #[error("automatic daemon startup requires a configured executable")]
+    DaemonExecutableRequired,
+
+    #[error("daemon startup already in progress at {}", path.display())]
+    StartupInProgress { path: PathBuf },
+
+    #[error("another daemon already serves {}; use its --runtime-root or stop it first", database.display())]
+    DatabaseAlreadyServed { database: PathBuf },
 
     #[error("daemon claim lock is already held at {}", path.display())]
     DaemonClaimLockAlreadyHeld { path: PathBuf },
-
-    #[error("refusing force shutdown: {reason}")]
-    ForceShutdownRefused { reason: String },
-
-    #[error("timed out force stopping daemon process {pid}")]
-    ForceShutdownTimeout { pid: u32 },
 
     #[error("daemon is incompatible at {}; {suggestion}", endpoint.display())]
     IncompatibleDaemon {
@@ -99,6 +102,33 @@ pub enum Error {
         endpoint: PathBuf,
         suggestion: String,
     },
+}
+
+impl Error {
+    /// Retry only if no session could have been registered.
+    pub(crate) fn can_retry_session_open(&self) -> bool {
+        let Self::Api(error) = self else { return false };
+        match error.as_ref() {
+            client::SyndApiError::SendRequest(source) => source.is_connect(),
+            client::SyndApiError::OpenSession(_) => {
+                error.retryability() == client::Retryability::Retryable
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn is_daemon_unreachable(&self) -> bool {
+        match self {
+            Self::EndpointUnavailable { .. } => true,
+            Self::Api(error) => match error.as_ref() {
+                // No response headers arrived, including reset and early EOF.
+                client::SyndApiError::SendRequest(_) => true,
+                client::SyndApiError::DecodeResponse(source) => source.is_timeout(),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
 }
 
 impl From<client::SyndApiError> for Error {

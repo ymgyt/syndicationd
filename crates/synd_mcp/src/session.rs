@@ -7,7 +7,7 @@ use tracing::warn;
 
 use crate::error::ToolError;
 
-/// Maintains the runtime session shared by MCP tool calls.
+/// Maintains the daemon session shared by MCP tool calls.
 pub(super) struct McpSession {
     daemon: daemon::Client,
     session: Mutex<Option<Session>>,
@@ -31,7 +31,7 @@ impl McpSession {
         if let Err(error) = session.renew_lease().await {
             warn!(
                 ?error,
-                "Reacquiring runtime session after lease renewal failed"
+                "Reacquiring daemon session after lease renewal failed"
             );
             let replacement = self
                 .daemon
@@ -39,7 +39,7 @@ impl McpSession {
                 .await
                 .map_err(ToolError::ReacquireSession)?;
             let previous = mem::replace(session, replacement);
-            Self::close_runtime_session(previous).await;
+            Self::close_session(previous).await;
         }
 
         Ok(session.client().clone())
@@ -48,15 +48,15 @@ impl McpSession {
     pub(super) async fn close(&self) {
         let session = self.session.lock().await.take();
         if let Some(session) = session {
-            Self::close_runtime_session(session).await;
+            Self::close_session(session).await;
         }
     }
 
-    async fn close_runtime_session(session: Session) {
+    async fn close_session(session: Session) {
         match session.close().await {
             Ok(()) => {}
             Err(daemon::Error::Api(error)) if matches!(*error, SyndApiError::CloseSession(_)) => {}
-            Err(error) => warn!(?error, "Failed to close runtime session"),
+            Err(error) => warn!(?error, "Failed to close daemon session"),
         }
     }
 }

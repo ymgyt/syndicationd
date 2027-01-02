@@ -13,7 +13,7 @@ pub async fn serve_stdio(daemon: daemon::Client) -> anyhow::Result<()> {
     let session = Arc::new(
         McpSession::acquire(daemon)
             .await
-            .context("Failed to acquire runtime session")?,
+            .context("Failed to acquire daemon session")?,
     );
     let server = McpServer::new(Arc::clone(&session));
 

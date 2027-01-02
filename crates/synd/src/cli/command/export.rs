@@ -2,14 +2,14 @@ use std::io;
 
 use clap::Args;
 use client::{
-    Client, SyndApiError,
+    Client,
     payload::{ListSubscriptionsInput, Pagination, SubscriptionSortKey},
 };
 use schemars::JsonSchema;
 use serde::Serialize;
 use term::types::ExportedFeed;
 
-use crate::{config::ConfigResolver, runtime::FeedRuntime};
+use crate::config::ConfigResolver;
 
 use super::print_json_schema;
 
@@ -36,16 +36,14 @@ impl ExportCommand {
         if self.print_schema {
             return print_json_schema::<Export>();
         }
-        let export = FeedRuntime::new(config)?
-            .with_session(Export::fetch)
-            .await?;
+        let export = config.daemon_client()?.with_session(Export::fetch).await?;
         serde_json::to_writer_pretty(io::stdout().lock(), &export)?;
         Ok(())
     }
 }
 
 impl Export {
-    async fn fetch(client: &Client) -> Result<Self, SyndApiError> {
+    async fn fetch(client: &Client) -> anyhow::Result<Self> {
         let mut feeds = Vec::new();
         let mut after = None;
         loop {

@@ -17,15 +17,22 @@ impl SessionIdleShutdown {
         Self { grace, shutdown }
     }
 
+    pub(super) fn is_shutdown_requested(&self) -> bool {
+        self.shutdown.is_shutdown_requested()
+    }
+
     pub(super) fn grace(&self) -> Duration {
         self.grace
     }
 
-    pub(super) fn schedule_check(&self, sessions: &DaemonSessions) -> DropGuard {
+    pub(super) fn schedule_check(
+        &self,
+        sessions: &DaemonSessions,
+        grace: Duration,
+    ) -> (DropGuard, Duration) {
         let sessions = Arc::downgrade(&sessions.inner);
         let timer = CancellationToken::new();
         let guard = timer.clone().drop_guard();
-        let grace = self.grace;
         let wait = tokio::time::sleep(grace);
         let shutdown = self.shutdown.clone();
 
@@ -48,7 +55,7 @@ impl SessionIdleShutdown {
                 );
             }
         });
-        guard
+        (guard, grace)
     }
 }
 

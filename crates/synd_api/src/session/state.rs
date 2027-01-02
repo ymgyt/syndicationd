@@ -12,7 +12,7 @@ use crate::shutdown::{Shutdown, ShutdownReason};
 pub(super) struct DaemonSessionsState {
     sessions: HashMap<SessionId, SessionLeaseDeadline>,
     // Dropping the guard cancels the check for this idle period.
-    pub(super) idle_shutdown_timer: Option<DropGuard>,
+    pub(super) idle_shutdown_timer: Option<(DropGuard, Duration)>,
 }
 
 impl DaemonSessionsState {
@@ -69,7 +69,11 @@ impl DaemonSessionsState {
         shutdown: &Shutdown,
     ) -> bool {
         if !self.sessions.is_empty()
-            || self.idle_shutdown_timer.as_ref().map(DropGuard::token) != Some(timer)
+            || self
+                .idle_shutdown_timer
+                .as_ref()
+                .map(|(guard, _)| guard.token())
+                != Some(timer)
         {
             return false;
         }

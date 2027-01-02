@@ -8,7 +8,6 @@ use crate::config::ConfigResolver;
 mod cli;
 mod config;
 mod release;
-mod runtime;
 
 fn init_tracing(
     config: &ConfigResolver,
@@ -78,7 +77,12 @@ fn init_tracing(
 
 async fn run() -> anyhow::Result<ExitCode> {
     let (config_builder, command) = cli::parse();
-    let config = config_builder.try_build()?;
+    let config = match &command {
+        cli::Command::Daemon(daemon) if daemon.is_auto_started() => {
+            config_builder.try_build_for_spawned_daemon()?
+        }
+        _ => config_builder.try_build()?,
+    };
     let _tracing_guard = init_tracing(&config, &command)?;
 
     match command {

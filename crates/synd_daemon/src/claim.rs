@@ -1,127 +1,54 @@
 use std::{
-    fs::{File, OpenOptions},
-    io::ErrorKind,
-    path::{Path, PathBuf},
-    time::Duration,
+    fs::{self, File, TryLockError},
+    io::{self, ErrorKind},
+    os::unix::fs::MetadataExt,
+    path::PathBuf,
 };
 
-#[cfg(target_os = "linux")]
-use rustix::process::{PidfdFlags, pidfd_open, pidfd_send_signal};
-use rustix::{
-    fs::{FlockOperation, flock},
-    io::Errno,
-    process::{Pid, Signal, getpgid, getpid, kill_process, test_kill_process},
-};
+use rustix::fs::{Mode, OFlags, open};
 use serde::{Deserialize, Serialize};
-use tokio::time::sleep;
-use tracing::{debug, warn};
+use tracing::warn;
 
-use crate::{
-    Error, Result,
-    placement::{DaemonClaimLockPath, DaemonClaimPath, PlacementSpec},
-};
+use crate::{Error, Instance, Result, lock::FileLock};
 
-const CLAIM_FORMAT_VERSION: u32 = 1;
-const FORCE_WAIT_INTERVAL: Duration = Duration::from_millis(50);
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Local process information for status reporting, independent of the HTTP API.
+#[derive(Serialize, Deserialize)]
 pub(crate) struct DaemonClaim {
-    format_version: u32,
     pid: u32,
-    process_group_id: Option<u32>,
     runtime_instance_id: String,
-    canonical_database_path: PathBuf,
-    endpoint_path: PathBuf,
-    executable_path: PathBuf,
-    process_start_time: Option<u64>,
 }
 
 impl DaemonClaim {
-    pub(crate) fn for_current_process(placement: &PlacementSpec) -> Result<Self> {
-        let pid = getpid();
-        let process_group_id = getpgid(None).ok().map(pid_to_u32);
-
-        Ok(Self {
-            format_version: CLAIM_FORMAT_VERSION,
-            pid: pid_to_u32(pid),
-            process_group_id,
-            runtime_instance_id: placement.instance().id().to_string(),
-            canonical_database_path: placement.instance().canonical_database_path().to_path_buf(),
-            endpoint_path: placement.endpoint().path().to_path_buf(),
-            executable_path: std::env::current_exe()?,
-            process_start_time: process_start_time_for_current_process(),
-        })
+    fn matches(&self, instance: &Instance) -> bool {
+        self.runtime_instance_id == instance.id().as_str()
     }
+}
 
-    pub(crate) fn read(path: &DaemonClaimPath) -> Result<Option<Self>> {
-        match std::fs::read(path.path()) {
-            Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error.into()),
+/// A validated PID and the open record that identifies this server generation.
+/// Keeping the descriptor open prevents inode reuse even if a PID is recycled.
+pub(crate) struct PidRecord {
+    pid: u32,
+    _file: File,
+    device: u64,
+    inode: u64,
+}
+
+impl PidRecord {
+    pub(crate) fn open(instance: &Instance) -> Result<Option<Self>> {
+        let Some(file) = DaemonClaimLock::locked_file(&instance.claim())? else {
+            return Ok(None);
+        };
+        let claim: DaemonClaim = serde_json::from_reader(&file)?;
+        if !claim.matches(instance) || claim.pid == 0 {
+            return Err(io::Error::new(ErrorKind::InvalidData, "invalid daemon PID record").into());
         }
-    }
-
-    fn write(&self, path: &DaemonClaimPath) -> Result<()> {
-        if let Some(parent) = path.path().parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-
-        let tmp_path = path.path().with_extension("claim.json.tmp");
-        std::fs::write(&tmp_path, serde_json::to_vec_pretty(self)?)?;
-        std::fs::rename(tmp_path, path.path())?;
-
-        Ok(())
-    }
-
-    fn remove(path: &DaemonClaimPath) -> Result<()> {
-        match std::fs::remove_file(path.path()) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error.into()),
-        }
-    }
-
-    fn validate_placement(&self, placement: &PlacementSpec) -> Result<()> {
-        if self.format_version != CLAIM_FORMAT_VERSION {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim format version {} is unsupported",
-                    self.format_version
-                ),
-            });
-        }
-
-        let expected_instance_id = placement.instance().id().to_string();
-        if self.runtime_instance_id != expected_instance_id {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim instance id {} does not match expected {expected_instance_id}",
-                    self.runtime_instance_id
-                ),
-            });
-        }
-
-        if self.canonical_database_path != placement.instance().canonical_database_path() {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim database {} does not match expected {}",
-                    self.canonical_database_path.display(),
-                    placement.instance().canonical_database_path().display()
-                ),
-            });
-        }
-
-        if self.endpoint_path != placement.endpoint().path() {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim endpoint {} does not match expected {}",
-                    self.endpoint_path.display(),
-                    placement.endpoint().path().display()
-                ),
-            });
-        }
-
-        Ok(())
+        let metadata = file.metadata()?;
+        Ok(Some(Self {
+            pid: claim.pid,
+            _file: file,
+            device: metadata.dev(),
+            inode: metadata.ino(),
+        }))
     }
 
     pub(crate) fn pid(&self) -> u32 {
@@ -129,40 +56,54 @@ impl DaemonClaim {
     }
 }
 
+impl PartialEq for PidRecord {
+    fn eq(&self, other: &Self) -> bool {
+        self.device == other.device && self.inode == other.inode
+    }
+}
+
+/// Owns the database across runtime roots and publishes the PID in this root.
 #[derive(Debug)]
 pub(crate) struct DaemonClaimOwner {
-    path: DaemonClaimPath,
+    path: PathBuf,
+    _record: File,
+    _database_lock: FileLock,
     _lock: DaemonClaimLock,
 }
 
 impl DaemonClaimOwner {
-    pub(crate) fn create(placement: &PlacementSpec) -> Result<Self> {
-        let lock =
-            match DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path()).try_acquire()? {
-                DaemonClaimLockAcquisition::Acquired(lock) => lock,
-                DaemonClaimLockAcquisition::AlreadyHeld => {
-                    return Err(Error::DaemonClaimLockAlreadyHeld {
-                        path: placement.daemon_claim_lock_path().path().to_path_buf(),
-                    });
-                }
-                #[cfg(not(unix))]
-                DaemonClaimLockAcquisition::UnsupportedTransport => {
-                    return Err(Error::UnsupportedTransport {
-                        context: "daemon claim lock",
-                    });
-                }
-            };
-
-        let claim = DaemonClaim::for_current_process(placement)?;
-        claim.write(placement.daemon_claim_path())?;
-        debug!(
-            daemon_claim = %placement.daemon_claim_path().path().display(),
-            pid = claim.pid,
-            "Wrote daemon claim"
-        );
-
+    pub(crate) fn create(instance: &Instance) -> Result<Self> {
+        let lock = DaemonClaimLock::try_acquire(instance)?.ok_or_else(|| {
+            Error::DaemonClaimLockAlreadyHeld {
+                path: instance.claim_lock(),
+            }
+        })?;
+        // Claim the database before publishing a PID or starting migrations.
+        let database_lock = FileLock::try_acquire(&instance.database_lock())?.ok_or_else(|| {
+            Error::DatabaseAlreadyServed {
+                database: instance.database().to_owned(),
+            }
+        })?;
+        let path = instance.claim();
+        let tmp = path.with_extension("json.tmp");
+        // The singleton lock excludes concurrent publishers.
+        match fs::remove_file(&tmp) {
+            Ok(()) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        let record = File::create_new(&tmp)?;
+        record.lock()?;
+        let claim = DaemonClaim {
+            pid: std::process::id(),
+            runtime_instance_id: instance.id().to_string(),
+        };
+        serde_json::to_writer(&record, &claim)?;
+        fs::rename(tmp, &path)?;
         Ok(Self {
-            path: placement.daemon_claim_path().clone(),
+            path,
+            _record: record,
+            _database_lock: database_lock,
             _lock: lock,
         })
     }
@@ -170,336 +111,59 @@ impl DaemonClaimOwner {
 
 impl Drop for DaemonClaimOwner {
     fn drop(&mut self) {
-        if let Err(error) = DaemonClaim::remove(&self.path) {
-            warn!(
-                daemon_claim = %self.path.path().display(),
-                error = %error,
-                "Failed to remove daemon claim"
-            );
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct DaemonClaimLockAcquirer {
-    path: DaemonClaimLockPath,
-}
-
-impl DaemonClaimLockAcquirer {
-    pub(crate) fn new(path: &DaemonClaimLockPath) -> Self {
-        Self { path: path.clone() }
-    }
-
-    pub(crate) fn try_acquire(&self) -> Result<DaemonClaimLockAcquisition> {
-        #[cfg(unix)]
+        if let Err(error) = fs::remove_file(&self.path)
+            && error.kind() != ErrorKind::NotFound
         {
-            self.create_parent_dir()?;
-
-            let file = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(self.path.path())?;
-
-            match flock(&file, FlockOperation::NonBlockingLockExclusive) {
-                Ok(()) => Ok(DaemonClaimLockAcquisition::Acquired(DaemonClaimLock::new(
-                    self.path.clone(),
-                    file,
-                ))),
-                Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                    Ok(DaemonClaimLockAcquisition::AlreadyHeld)
-                }
-                Err(error) => Err(std::io::Error::from(error).into()),
-            }
+            warn!(daemon_claim = %self.path.display(), %error, "Failed to remove daemon claim");
         }
-
-        #[cfg(not(unix))]
-        {
-            Ok(DaemonClaimLockAcquisition::UnsupportedTransport)
-        }
-    }
-
-    pub(crate) fn is_held(&self) -> Result<bool> {
-        match self.try_acquire()? {
-            DaemonClaimLockAcquisition::Acquired(lock) => {
-                drop(lock);
-                Ok(false)
-            }
-            DaemonClaimLockAcquisition::AlreadyHeld => Ok(true),
-            #[cfg(not(unix))]
-            DaemonClaimLockAcquisition::UnsupportedTransport => Err(Error::UnsupportedTransport {
-                context: "daemon claim lock",
-            }),
-        }
-    }
-
-    fn create_parent_dir(&self) -> Result<()> {
-        if let Some(parent) = self.path.path().parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-
-        Ok(())
     }
 }
 
-#[derive(Debug)]
-pub(crate) enum DaemonClaimLockAcquisition {
-    Acquired(DaemonClaimLock),
-    AlreadyHeld,
-    #[cfg(not(unix))]
-    UnsupportedTransport,
-}
-
+/// Exclusive ownership of one instance's claim file.
 #[derive(Debug)]
 pub(crate) struct DaemonClaimLock {
-    path: DaemonClaimLockPath,
-    file: File,
+    _lock: FileLock,
 }
 
 impl DaemonClaimLock {
-    fn new(path: DaemonClaimLockPath, file: File) -> Self {
-        Self { path, file }
-    }
-}
-
-impl Drop for DaemonClaimLock {
-    fn drop(&mut self) {
-        #[cfg(unix)]
-        if let Err(error) = flock(&self.file, FlockOperation::Unlock) {
-            warn!(
-                daemon_claim_lock = %self.path.path().display(),
-                error = %error,
-                "Failed to unlock daemon claim lock"
-            );
-        }
-    }
-}
-
-#[derive(Debug)]
-pub(crate) struct SignalTarget {
-    pid: Pid,
-    #[cfg(target_os = "linux")]
-    pidfd: Option<rustix::fd::OwnedFd>,
-}
-
-impl SignalTarget {
-    pub(crate) fn validate(placement: &PlacementSpec, claim: &DaemonClaim) -> Result<Self> {
-        claim.validate_placement(placement)?;
-
-        let Some(pid) =
-            Pid::from_raw(
-                i32::try_from(claim.pid).map_err(|_| Error::ForceShutdownRefused {
-                    reason: format!("daemon claim pid {} is out of range", claim.pid),
-                })?,
+    // Readers must not create directories, follow links or wait on a FIFO.
+    fn locked_file(path: &std::path::Path) -> Result<Option<File>> {
+        let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let file = match open(path, flags, Mode::empty()).map_err(io::Error::from) {
+            Ok(fd) => File::from(fd),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::new(
+                ErrorKind::InvalidData,
+                format!("daemon file is not a regular file: {}", path.display()),
             )
-        else {
-            return Err(Error::ForceShutdownRefused {
-                reason: "daemon claim pid must be positive".to_owned(),
-            });
-        };
-
-        let Some(observation) = ProcessObservation::observe(pid)? else {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!("daemon claim pid {} is not running", claim.pid),
-            });
-        };
-
-        if let (Some(expected), Some(actual)) =
-            (claim.process_group_id, observation.process_group_id)
-            && expected != actual
-        {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim process group id {expected} does not match observed {actual}"
-                ),
-            });
+            .into());
         }
-
-        if let Some(actual) = &observation.executable_path
-            && &claim.executable_path != actual
-        {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim executable {} does not match observed {}",
-                    claim.executable_path.display(),
-                    actual.display()
-                ),
-            });
-        }
-
-        if let (Some(expected), Some(actual)) =
-            (claim.process_start_time, observation.process_start_time)
-            && expected != actual
-        {
-            return Err(Error::ForceShutdownRefused {
-                reason: format!(
-                    "daemon claim process start time {expected} does not match observed {actual}"
-                ),
-            });
-        }
-
-        Ok(Self {
-            pid,
-            #[cfg(target_os = "linux")]
-            pidfd: pidfd_for(pid)?,
-        })
-    }
-
-    pub(crate) fn send(&self, signal: Signal) -> Result<bool> {
-        #[cfg(target_os = "linux")]
-        if let Some(pidfd) = &self.pidfd {
-            return match pidfd_send_signal(pidfd, signal) {
-                Ok(()) => Ok(true),
-                Err(error) if error == Errno::SRCH => Ok(false),
-                Err(error) => Err(std::io::Error::from(error).into()),
-            };
-        }
-
-        match kill_process(self.pid, signal) {
-            Ok(()) => Ok(true),
-            Err(error) if error == Errno::SRCH => Ok(false),
-            Err(error) => Err(std::io::Error::from(error).into()),
+        match file.try_lock_shared() {
+            Ok(()) => Ok(None),
+            Err(TryLockError::WouldBlock) => Ok(Some(file)),
+            Err(TryLockError::Error(error)) => Err(error.into()),
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ProcessObservation {
-    process_group_id: Option<u32>,
-    executable_path: Option<PathBuf>,
-    process_start_time: Option<u64>,
-}
-
-impl ProcessObservation {
-    fn observe(pid: Pid) -> Result<Option<Self>> {
-        match test_kill_process(pid) {
-            Ok(()) => {}
-            Err(error) if error == Errno::SRCH => return Ok(None),
-            Err(error) => return Err(std::io::Error::from(error).into()),
-        }
-
-        Ok(Some(Self {
-            process_group_id: getpgid(Some(pid)).ok().map(pid_to_u32),
-            executable_path: executable_path_for(pid),
-            process_start_time: process_start_time_for(pid),
-        }))
+    fn try_acquire(instance: &Instance) -> Result<Option<Self>> {
+        Ok(FileLock::try_acquire(&instance.claim_lock())?.map(|lock| Self { _lock: lock }))
     }
-}
 
-pub(crate) async fn wait_until_claim_released(
-    path: &DaemonClaimLockPath,
-    timeout: Duration,
-) -> Result<bool> {
-    let deadline = std::time::Instant::now() + timeout;
-    let lock = DaemonClaimLockAcquirer::new(path);
-
-    loop {
-        if !lock.is_held()? {
-            return Ok(true);
-        }
-
-        let now = std::time::Instant::now();
-        if now >= deadline {
-            return Ok(false);
-        }
-
-        sleep(FORCE_WAIT_INTERVAL.min(deadline - now)).await;
+    pub(crate) fn is_held(instance: &Instance) -> Result<bool> {
+        Ok(Self::locked_file(&instance.claim_lock())?.is_some())
     }
-}
-
-pub(crate) fn remove_stale_claim(path: &DaemonClaimPath) -> Result<()> {
-    DaemonClaim::remove(path)
-}
-
-fn pid_to_u32(pid: Pid) -> u32 {
-    pid.as_raw_pid().cast_unsigned()
-}
-
-#[cfg(target_os = "linux")]
-fn pidfd_for(pid: Pid) -> Result<Option<rustix::fd::OwnedFd>> {
-    match pidfd_open(pid, PidfdFlags::empty()) {
-        Ok(pidfd) => Ok(Some(pidfd)),
-        Err(error) if error == Errno::SRCH => Err(Error::ForceShutdownRefused {
-            reason: format!("daemon claim pid {} is not running", pid.as_raw_pid()),
-        }),
-        Err(error) => {
-            debug!(
-                pid = pid.as_raw_pid(),
-                error = %error,
-                "Failed to open pidfd for daemon process; falling back to pid signal"
-            );
-            Ok(None)
-        }
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn executable_path_for(pid: Pid) -> Option<PathBuf> {
-    std::fs::read_link(format!("/proc/{}/exe", pid.as_raw_pid())).ok()
-}
-
-#[cfg(not(target_os = "linux"))]
-fn executable_path_for(_pid: Pid) -> Option<PathBuf> {
-    None
-}
-
-#[cfg(target_os = "linux")]
-fn process_start_time_for_current_process() -> Option<u64> {
-    process_start_time_from_stat("/proc/self/stat")
-}
-
-#[cfg(not(target_os = "linux"))]
-fn process_start_time_for_current_process() -> Option<u64> {
-    None
-}
-
-#[cfg(target_os = "linux")]
-fn process_start_time_for(pid: Pid) -> Option<u64> {
-    process_start_time_from_stat(format!("/proc/{}/stat", pid.as_raw_pid()))
-}
-
-#[cfg(not(target_os = "linux"))]
-fn process_start_time_for(_pid: Pid) -> Option<u64> {
-    None
-}
-
-#[cfg(target_os = "linux")]
-fn process_start_time_from_stat(path: impl AsRef<Path>) -> Option<u64> {
-    let stat = std::fs::read_to_string(path).ok()?;
-    let fields = stat.rsplit_once(") ")?.1;
-
-    fields.split_whitespace().nth(19)?.parse().ok()
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use crate::{
-        Database,
-        instance::Instance,
-        placement::{PlacementRoot, PlacementSpec},
-    };
+    use crate::{Database, instance::Instance};
 
-    use super::{
-        DaemonClaim, DaemonClaimLockAcquirer, DaemonClaimLockAcquisition, DaemonClaimOwner,
-    };
-
-    #[cfg(target_os = "linux")]
-    mod linux_stat {
-        use super::super::process_start_time_from_stat;
-
-        #[test]
-        fn parses_process_start_time() {
-            let stat =
-                "1234 (synd daemon) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 123456 22";
-            let tmp = tempfile::NamedTempFile::new().unwrap();
-            std::fs::write(tmp.path(), stat).unwrap();
-
-            assert_eq!(process_start_time_from_stat(tmp.path()), Some(123_456));
-        }
-    }
+    use super::{DaemonClaim, DaemonClaimLock, DaemonClaimOwner, PidRecord};
 
     mod claim_lock {
         use super::*;
@@ -508,16 +172,12 @@ mod tests {
         #[test]
         fn reports_contention() {
             let tmp = tempfile::tempdir().unwrap();
-            let placement = placement(tmp.path());
-            let first = DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path())
-                .try_acquire()
-                .unwrap();
-            let second = DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path())
-                .try_acquire()
-                .unwrap();
+            let instance = instance(tmp.path());
+            let first = DaemonClaimLock::try_acquire(&instance).unwrap();
+            let second = DaemonClaimLock::try_acquire(&instance).unwrap();
 
-            assert_matches!(first, DaemonClaimLockAcquisition::Acquired(_));
-            assert_matches!(second, DaemonClaimLockAcquisition::AlreadyHeld);
+            assert_matches!(first, Some(_));
+            assert_matches!(second, None);
         }
     }
 
@@ -526,32 +186,42 @@ mod tests {
         use core::assert_matches;
 
         #[test]
+        fn excludes_other_runtime_roots_until_the_database_is_released() {
+            let tmp = tempfile::tempdir().unwrap();
+            let database = Database::sqlite(tmp.path().join("synd.db"));
+            let first = Instance::resolve(&database, tmp.path().join("first")).unwrap();
+            let second = Instance::resolve(&database, tmp.path().join("second")).unwrap();
+
+            let owner = DaemonClaimOwner::create(&first).unwrap();
+            assert_matches!(
+                DaemonClaimOwner::create(&second),
+                Err(crate::Error::DatabaseAlreadyServed { .. })
+            );
+            assert!(!second.claim().exists());
+
+            drop(owner);
+            let _successor = DaemonClaimOwner::create(&second).unwrap();
+        }
+
+        #[test]
         fn writes_claim_and_holds_lock_until_drop() {
             let tmp = tempfile::tempdir().unwrap();
-            let placement = placement(tmp.path());
+            let instance = instance(tmp.path());
 
             {
-                let _owner = DaemonClaimOwner::create(&placement).unwrap();
-                let claim = DaemonClaim::read(placement.daemon_claim_path())
+                let _owner = DaemonClaimOwner::create(&instance).unwrap();
+                let claim = PidRecord::open(&instance)
                     .unwrap()
                     .expect("daemon claim should exist while owner is live");
-                claim.validate_placement(&placement).unwrap();
+                assert_eq!(claim.pid(), std::process::id());
 
-                let lock = DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path())
-                    .try_acquire()
-                    .unwrap();
-                assert_matches!(lock, DaemonClaimLockAcquisition::AlreadyHeld);
+                let lock = DaemonClaimLock::try_acquire(&instance).unwrap();
+                assert_matches!(lock, None);
             }
 
-            assert!(
-                DaemonClaim::read(placement.daemon_claim_path())
-                    .unwrap()
-                    .is_none()
-            );
-            let lock = DaemonClaimLockAcquirer::new(placement.daemon_claim_lock_path())
-                .try_acquire()
-                .unwrap();
-            assert_matches!(lock, DaemonClaimLockAcquisition::Acquired(_));
+            assert!(PidRecord::open(&instance).unwrap().is_none());
+            let lock = DaemonClaimLock::try_acquire(&instance).unwrap();
+            assert_matches!(lock, Some(_));
         }
     }
 
@@ -559,52 +229,32 @@ mod tests {
         use super::*;
 
         #[test]
-        fn validates_matching_placement() {
+        fn validates_matching_instance() {
             let tmp = tempfile::tempdir().unwrap();
-            let placement = placement(tmp.path());
+            let instance = instance(tmp.path());
             let claim = DaemonClaim {
-                format_version: super::super::CLAIM_FORMAT_VERSION,
                 pid: 1,
-                process_group_id: Some(1),
-                runtime_instance_id: placement.instance().id().to_string(),
-                canonical_database_path: placement
-                    .instance()
-                    .canonical_database_path()
-                    .to_path_buf(),
-                endpoint_path: placement.endpoint().path().to_path_buf(),
-                executable_path: Path::new("/bin/synd").to_path_buf(),
-                process_start_time: Some(42),
+                runtime_instance_id: instance.id().to_string(),
             };
 
-            claim.validate_placement(&placement).unwrap();
+            assert!(claim.matches(&instance));
         }
 
         #[test]
         fn rejects_mismatched_instance() {
             let tmp = tempfile::tempdir().unwrap();
-            let placement = placement(tmp.path());
+            let instance = instance(tmp.path());
             let claim = DaemonClaim {
-                format_version: super::super::CLAIM_FORMAT_VERSION,
                 pid: 1,
-                process_group_id: Some(1),
                 runtime_instance_id: "other".to_owned(),
-                canonical_database_path: placement
-                    .instance()
-                    .canonical_database_path()
-                    .to_path_buf(),
-                endpoint_path: placement.endpoint().path().to_path_buf(),
-                executable_path: Path::new("/bin/synd").to_path_buf(),
-                process_start_time: Some(42),
             };
 
-            assert!(claim.validate_placement(&placement).is_err());
+            assert!(!claim.matches(&instance));
         }
     }
 
-    fn placement(root: &Path) -> PlacementSpec {
+    fn instance(root: &Path) -> Instance {
         let db = root.join("synd.db");
-        let instance = Instance::from_database(&Database::sqlite(db)).unwrap();
-
-        PlacementSpec::from_instance(PlacementRoot::from(root.join("runtime")), instance)
+        Instance::resolve(&Database::sqlite(db), root.join("runtime")).unwrap()
     }
 }

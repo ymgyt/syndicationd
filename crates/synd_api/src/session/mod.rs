@@ -36,6 +36,7 @@ pub const DEFAULT_DAEMON_SESSION_SWEEP_INTERVAL: Duration = Duration::from_secs(
 pub struct DaemonSessionConfig {
     lease_policy: DaemonSessionLeasePolicy,
     idle_shutdown_grace: Duration,
+    initial_idle_shutdown_grace: Option<Duration>,
 }
 
 impl DaemonSessionConfig {
@@ -44,6 +45,7 @@ impl DaemonSessionConfig {
         Self {
             lease_policy,
             idle_shutdown_grace,
+            initial_idle_shutdown_grace: None,
         }
     }
 
@@ -69,6 +71,19 @@ impl DaemonSessionConfig {
             idle_shutdown_grace,
             ..self
         }
+    }
+
+    /// Limit how long the daemon may wait for its first session.
+    #[must_use]
+    pub fn with_initial_idle_shutdown_grace(self, grace: Duration) -> Self {
+        Self {
+            initial_idle_shutdown_grace: Some(grace),
+            ..self
+        }
+    }
+
+    pub fn initial_idle_shutdown_grace(self) -> Option<Duration> {
+        self.initial_idle_shutdown_grace
     }
 
     #[must_use]
@@ -105,7 +120,7 @@ impl DaemonSessions {
         id_issuer: SessionIdIssuer,
         shutdown: Option<Shutdown>,
     ) -> Self {
-        Self {
+        let sessions = Self {
             inner: Arc::new(DaemonSessionsInner {
                 supported_capabilities,
                 lease_policy: config.lease_policy(),
@@ -115,7 +130,15 @@ impl DaemonSessions {
                 }),
                 state: Mutex::new(DaemonSessionsState::default()),
             }),
+        };
+        if let (Some(idle), Some(grace)) = (
+            &sessions.inner.idle_shutdown,
+            config.initial_idle_shutdown_grace(),
+        ) {
+            let mut state = sessions.lock_state();
+            state.idle_shutdown_timer = Some(idle.schedule_check(&sessions, grace));
         }
+        sessions
     }
 
     pub fn open(
@@ -143,9 +166,19 @@ impl DaemonSessions {
         let lease = self.inner.lease_policy.lease();
         let lease_deadline = self.inner.lease_policy.deadline_from(now);
         let active_sessions = self.update_sessions(|state| {
+            // Idle shutdown commits under this same lock. A rejected request
+            // has not registered a session and can be retried on the next daemon.
+            if self
+                .inner
+                .idle_shutdown
+                .as_ref()
+                .is_some_and(SessionIdleShutdown::is_shutdown_requested)
+            {
+                return Err(OpenSessionErrorResponse::shutting_down());
+            }
             state.insert(session_id.clone(), lease_deadline);
-            state.active_session_count()
-        });
+            Ok(state.active_session_count())
+        })?;
         debug!(
             %session_id,
             active_sessions,
@@ -239,7 +272,10 @@ impl DaemonSessions {
         let state = self.lock_state();
         let idle_shutdown = match &self.inner.idle_shutdown {
             Some(idle_shutdown) => DaemonIdleShutdownStatus::enabled(
-                idle_shutdown.grace(),
+                state
+                    .idle_shutdown_timer
+                    .as_ref()
+                    .map_or(idle_shutdown.grace(), |(_, grace)| *grace),
                 state.idle_shutdown_pending(),
             ),
             None => DaemonIdleShutdownStatus::disabled(),
@@ -263,7 +299,7 @@ impl DaemonSessions {
                 self.inner
                     .idle_shutdown
                     .as_ref()
-                    .map(|idle| idle.schedule_check(self))
+                    .map(|idle| idle.schedule_check(self, idle.grace()))
             } else {
                 None
             };

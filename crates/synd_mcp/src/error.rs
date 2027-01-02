@@ -12,7 +12,7 @@ pub(crate) enum ToolError {
     Api(#[from] SyndApiError),
     #[error("MCP session is closed")]
     SessionClosed,
-    #[error("Failed to reacquire runtime session")]
+    #[error("Failed to reacquire daemon session")]
     ReacquireSession(#[source] daemon::Error),
 }
 

@@ -21,7 +21,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use term::{types::ExportedFeed, ui};
 
-use crate::{config::ConfigResolver, runtime::FeedRuntime};
+use crate::config::ConfigResolver;
 
 use super::print_json_schema;
 
@@ -53,7 +53,8 @@ impl ImportCommand {
         }
         let path = self.input.as_deref().context("input file path required")?;
         let input = Self::read_input(path)?;
-        FeedRuntime::new(config)?
+        config
+            .daemon_client()?
             .with_session(async |client| {
                 Import {
                     client,

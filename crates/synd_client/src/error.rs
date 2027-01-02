@@ -1,6 +1,9 @@
 use protocol::{
     graphql::{ErrorCode, ErrorExtensions},
-    session::{CloseSessionErrorResponse, OpenSessionErrorResponse, RenewSessionErrorResponse},
+    session::{
+        CloseSessionErrorResponse, OpenSessionErrorCode, OpenSessionErrorResponse,
+        RenewSessionErrorResponse,
+    },
 };
 use reqwest::StatusCode;
 use serde::{Deserialize, de::value::MapDeserializer};
@@ -68,6 +71,11 @@ impl SyndApiError {
     /// decide whether the operation is safe to repeat.
     pub fn retryability(&self) -> Retryability {
         match self {
+            Self::OpenSession(response)
+                if response.code() == OpenSessionErrorCode::ShuttingDown =>
+            {
+                Retryability::Retryable
+            }
             Self::SendRequest(error) if Self::request_error_is_retryable(error) => {
                 Retryability::Retryable
             }

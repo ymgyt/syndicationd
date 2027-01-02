@@ -1,5 +1,6 @@
 use std::{io, path::PathBuf, time::Duration};
 
+use anyhow::Context as _;
 use clap::{Args, Subcommand};
 use daemon::{
     DaemonIdleShutdownStatus, DaemonSessionStatus, Database, Server, State, Status, server,
@@ -10,7 +11,6 @@ use stdx::time::humantime::{HumanDuration, parse_duration};
 use crate::{
     cli::OutputFormat,
     config::{self, ConfigResolver},
-    runtime::FeedRuntime,
 };
 
 /// Manage the daemon
@@ -28,6 +28,10 @@ enum DaemonSubcommand {
 }
 
 impl DaemonCommand {
+    pub(crate) fn is_auto_started(&self) -> bool {
+        matches!(&self.command, DaemonSubcommand::Serve(serve) if serve.auto_started)
+    }
+
     pub async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
         match self.command {
             DaemonSubcommand::Serve(serve) => serve.run(config).await,
@@ -40,6 +44,11 @@ impl DaemonCommand {
 /// Serve one instance as a daemon
 #[derive(Args, Debug)]
 struct DaemonServeCommand {
+    /// The launching client passed the startup lock on stdin.
+    #[arg(long, hide = true)]
+    auto_started: bool,
+    #[arg(long, hide = true, value_parser = parse_duration)]
+    initial_idle_shutdown_grace: Option<Duration>,
     /// `SQLite` database path served by this daemon
     #[arg(long = "sqlite-db")]
     sqlite_db: Option<PathBuf>,
@@ -66,8 +75,14 @@ impl DaemonServeCommand {
             .log_file(config.log_file())
             .lease_duration(lease)
             .idle_shutdown_grace(grace)
+            .maybe_initial_idle_shutdown_grace(self.initial_idle_shutdown_grace)
             .build();
-        Server::new(daemon_config).serve().await?;
+        let server = Server::new(daemon_config);
+        if self.auto_started {
+            server.serve_spawned().await?;
+        } else {
+            server.serve().await?;
+        }
         Ok(())
     }
 }
@@ -82,7 +97,11 @@ struct DaemonStatusCommand {
 
 impl DaemonStatusCommand {
     async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
-        let status = FeedRuntime::new(config)?.inspect_daemon().await?;
+        let status = config
+            .daemon_client()?
+            .inspect()
+            .await
+            .context("Failed to inspect daemon")?;
         DaemonStatusOutput::from(&status).write_as(self.output, &mut io::stdout().lock())
     }
 }
@@ -93,16 +112,15 @@ struct DaemonShutdownCommand {
     /// Output format
     #[arg(short = 'o', long = "output", value_enum, default_value_t = OutputFormat::Human)]
     output: OutputFormat,
-    /// Force stop the daemon process after validating its daemon claim
-    #[arg(long)]
-    force: bool,
 }
 
 impl DaemonShutdownCommand {
     async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
-        let result = FeedRuntime::new(config)?
-            .shutdown_daemon(self.force)
-            .await?;
+        let result = config
+            .daemon_client()?
+            .shutdown()
+            .await
+            .context("Failed to shut down daemon")?;
         DaemonStatusOutput::from(result.status()).write_as(self.output, &mut io::stdout().lock())
     }
 }
@@ -111,13 +129,16 @@ fn daemon_state_label(state: State) -> &'static str {
     match state {
         State::Running => "running",
         State::NotRunning => "not-running",
+        State::Unresponsive => "unresponsive",
     }
 }
 
 #[derive(Debug, Serialize)]
 struct DaemonStatusOutput {
     state: &'static str,
-    placement: DaemonPlacementOutput,
+    pid: Option<u32>,
+    #[serde(rename = "placement")]
+    instance: DaemonInstanceOutput,
     sessions: Option<DaemonSessionsOutput>,
 }
 
@@ -136,28 +157,31 @@ impl DaemonStatusOutput {
 
     fn write_human(&self, writer: &mut impl io::Write) -> io::Result<()> {
         writeln!(writer, "state: {}", self.state)?;
-        writeln!(writer, "instance: {}", self.placement.runtime_instance_id)?;
+        if let Some(pid) = self.pid {
+            writeln!(writer, "pid: {pid}")?;
+        }
+        writeln!(writer, "instance: {}", self.instance.runtime_instance_id)?;
         writeln!(
             writer,
             "runtime root: {}",
-            self.placement.runtime_root.display()
+            self.instance.runtime_root.display()
         )?;
-        writeln!(writer, "database: {}", self.placement.database.display())?;
-        writeln!(writer, "endpoint: {}", self.placement.endpoint.display())?;
+        writeln!(writer, "database: {}", self.instance.database.display())?;
+        writeln!(writer, "endpoint: {}", self.instance.endpoint.display())?;
         writeln!(
             writer,
             "startup lock: {}",
-            self.placement.startup_lock.display()
+            self.instance.startup_lock.display()
         )?;
         writeln!(
             writer,
             "daemon claim: {}",
-            self.placement.daemon_claim.display()
+            self.instance.daemon_claim.display()
         )?;
         writeln!(
             writer,
             "daemon claim lock: {}",
-            self.placement.daemon_claim_lock.display()
+            self.instance.daemon_claim_lock.display()
         )?;
 
         if let Some(sessions) = &self.sessions {
@@ -170,18 +194,19 @@ impl DaemonStatusOutput {
 
 impl From<&Status> for DaemonStatusOutput {
     fn from(status: &Status) -> Self {
-        let placement = status.placement();
+        let instance = status.instance();
 
         Self {
             state: daemon_state_label(status.state()),
-            placement: DaemonPlacementOutput {
-                runtime_root: placement.runtime_root().to_path_buf(),
-                runtime_instance_id: placement.runtime_instance_id().to_owned(),
-                database: placement.database().to_path_buf(),
-                endpoint: placement.endpoint().to_path_buf(),
-                startup_lock: placement.startup_lock().to_path_buf(),
-                daemon_claim: placement.daemon_claim().to_path_buf(),
-                daemon_claim_lock: placement.daemon_claim_lock().to_path_buf(),
+            pid: status.pid(),
+            instance: DaemonInstanceOutput {
+                runtime_root: instance.root().to_path_buf(),
+                runtime_instance_id: instance.id().to_string(),
+                database: instance.database().to_path_buf(),
+                endpoint: instance.endpoint(),
+                startup_lock: instance.startup_lock(),
+                daemon_claim: instance.claim(),
+                daemon_claim_lock: instance.claim_lock(),
             },
             sessions: status.sessions().map(DaemonSessionsOutput::from),
         }
@@ -189,7 +214,7 @@ impl From<&Status> for DaemonStatusOutput {
 }
 
 #[derive(Debug, Serialize)]
-struct DaemonPlacementOutput {
+struct DaemonInstanceOutput {
     runtime_root: PathBuf,
     runtime_instance_id: String,
     database: PathBuf,
@@ -274,10 +299,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn writes_runtime_placement_in_human_status() {
+    fn writes_instance_in_human_status() {
         let output = DaemonStatusOutput {
             state: "not-running",
-            placement: DaemonPlacementOutput {
+            pid: None,
+            instance: DaemonInstanceOutput {
                 runtime_root: PathBuf::from("/runtime"),
                 runtime_instance_id: "runtime-1".to_owned(),
                 database: PathBuf::from("/data/synd.db"),

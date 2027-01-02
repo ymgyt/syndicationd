@@ -2,14 +2,16 @@ use std::{
     ffi::OsString,
     fs::{File, OpenOptions},
     path::{Path, PathBuf},
-    process::{Child, Command, ExitStatus, Stdio},
+    process::{Child, Command, ExitStatus},
 };
 
 use api::session::DaemonSessionConfig;
 use stdx::time::humantime::HumanDuration;
 use tracing::{debug, warn};
 
-use crate::{Client, Result, placement::RUNTIME_ROOT_ENV};
+use crate::{Client, Result, startup::StartupLock};
+
+const RUNTIME_ROOT_ENV: &str = "SYND_RUNTIME_ROOT";
 
 /// Information about a daemon process launch attempt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,8 +22,10 @@ pub struct LaunchInfo {
     log: PathBuf,
 }
 
+#[bon::bon]
 impl LaunchInfo {
-    fn daemon_serve(
+    #[builder(start_fn = daemon_serve, finish_fn = build)]
+    fn new(
         executable: PathBuf,
         database: &Path,
         root: &Path,
@@ -30,18 +34,24 @@ impl LaunchInfo {
     ) -> Self {
         let lease = HumanDuration::from(session.lease_policy().lease_duration());
         let grace = HumanDuration::from(session.idle_shutdown_grace());
+        let mut arguments = vec![
+            "daemon".into(),
+            "serve".into(),
+            "--auto-started".into(),
+            "--sqlite-db".into(),
+            database.into(),
+            "--session-lease-duration".into(),
+            String::from(lease).into(),
+            "--session-idle-shutdown-grace".into(),
+            String::from(grace).into(),
+        ];
+        if let Some(grace) = session.initial_idle_shutdown_grace() {
+            arguments.push("--initial-idle-shutdown-grace".into());
+            arguments.push(String::from(HumanDuration::from(grace)).into());
+        }
         Self {
             executable,
-            arguments: vec![
-                "daemon".into(),
-                "serve".into(),
-                "--sqlite-db".into(),
-                database.into(),
-                "--session-lease-duration".into(),
-                String::from(lease).into(),
-                "--session-idle-shutdown-grace".into(),
-                String::from(grace).into(),
-            ],
+            arguments,
             environment: vec![(RUNTIME_ROOT_ENV.into(), root.into())],
             log,
         }
@@ -71,15 +81,20 @@ pub(crate) struct DaemonHandle {
 }
 
 impl DaemonHandle {
-    pub(super) fn spawn(client: &Client) -> Result<Self> {
-        let placement = client.placement();
-        let launch = LaunchInfo::daemon_serve(
-            std::env::current_exe()?,
-            placement.instance().canonical_database_path(),
-            placement.root().path(),
-            client.log_file.clone(),
-            client.session,
-        );
+    pub(super) fn spawn(client: &Client, startup: StartupLock) -> Result<Self> {
+        let instance = client.instance();
+        let launch = LaunchInfo::daemon_serve()
+            .executable(
+                client
+                    .executable
+                    .clone()
+                    .ok_or(crate::Error::DaemonExecutableRequired)?,
+            )
+            .database(instance.database())
+            .root(instance.root())
+            .log(client.log_file.clone())
+            .session(client.session)
+            .build();
         let log = Self::open_log(launch.log())?;
         debug!(daemon_launch = ?launch, "Launching daemon");
         let child = Command::new(launch.executable())
@@ -90,7 +105,7 @@ impl DaemonHandle {
                     .iter()
                     .map(|(name, value)| (name, value)),
             )
-            .stdin(Stdio::null())
+            .stdin(startup.into_stdio())
             .stdout(log.try_clone()?)
             .stderr(log)
             .spawn()?;
@@ -155,13 +170,13 @@ mod tests {
 
         #[test]
         fn uses_database_path() {
-            let command = LaunchInfo::daemon_serve(
-                "/usr/bin/synd".into(),
-                Path::new("/tmp/synd.db"),
-                Path::new("/tmp/synd-daemon"),
-                "/tmp/daemon.log".into(),
-                DaemonSessionConfig::default(),
-            );
+            let command = LaunchInfo::daemon_serve()
+                .executable("/usr/bin/synd".into())
+                .database(Path::new("/tmp/synd.db"))
+                .root(Path::new("/tmp/synd-daemon"))
+                .log("/tmp/daemon.log".into())
+                .session(DaemonSessionConfig::default())
+                .build();
 
             assert_eq!(command.executable, Path::new("/usr/bin/synd"));
             assert_eq!(
@@ -169,6 +184,7 @@ mod tests {
                 [
                     OsString::from("daemon"),
                     OsString::from("serve"),
+                    OsString::from("--auto-started"),
                     OsString::from("--sqlite-db"),
                     OsString::from("/tmp/synd.db"),
                     OsString::from("--session-lease-duration"),
@@ -181,22 +197,23 @@ mod tests {
 
         #[test]
         fn includes_session_config() {
-            let command = LaunchInfo::daemon_serve(
-                "/usr/bin/synd".into(),
-                Path::new("/tmp/synd.db"),
-                Path::new("/tmp/synd-daemon"),
-                "/tmp/daemon.log".into(),
-                DaemonSessionConfig::new(
+            let command = LaunchInfo::daemon_serve()
+                .executable("/usr/bin/synd".into())
+                .database(Path::new("/tmp/synd.db"))
+                .root(Path::new("/tmp/synd-daemon"))
+                .log("/tmp/daemon.log".into())
+                .session(DaemonSessionConfig::new(
                     DaemonSessionLeasePolicy::new(Duration::from_mins(1), Duration::from_secs(5)),
                     Duration::from_mins(2),
-                ),
-            );
+                ))
+                .build();
 
             assert_eq!(
                 command.arguments.as_slice(),
                 [
                     OsString::from("daemon"),
                     OsString::from("serve"),
+                    OsString::from("--auto-started"),
                     OsString::from("--sqlite-db"),
                     OsString::from("/tmp/synd.db"),
                     OsString::from("--session-lease-duration"),
@@ -227,18 +244,18 @@ mod tests {
 
         #[test]
         fn includes_runtime_root() {
-            let command = LaunchInfo::daemon_serve(
-                "/usr/bin/synd".into(),
-                Path::new("/tmp/synd.db"),
-                Path::new("/tmp/synd-daemon"),
-                "/tmp/daemon.log".into(),
-                DaemonSessionConfig::default(),
-            );
+            let command = LaunchInfo::daemon_serve()
+                .executable("/usr/bin/synd".into())
+                .database(Path::new("/tmp/synd.db"))
+                .root(Path::new("/tmp/synd-daemon"))
+                .log("/tmp/daemon.log".into())
+                .session(DaemonSessionConfig::default())
+                .build();
 
             assert_eq!(
                 command.environment(),
                 [(
-                    OsString::from(crate::placement::RUNTIME_ROOT_ENV),
+                    OsString::from(super::super::RUNTIME_ROOT_ENV),
                     OsString::from("/tmp/synd-daemon"),
                 )]
             );

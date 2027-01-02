@@ -12,7 +12,7 @@ use client::{
 use domain::labels::Labels;
 use domain::legacy::{self, LabelsExt, Requirement};
 
-use crate::{config::ConfigResolver, runtime::FeedRuntime};
+use crate::config::ConfigResolver;
 
 use super::{export::ExportCommand, import::ImportCommand};
 
@@ -60,8 +60,9 @@ impl SubscribeCommand {
     async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
         let input = self.input()?;
         let url = input.url().clone();
-        let response = FeedRuntime::new(config)?
-            .with_session(async |client| client.subscribe(input).await)
+        let response = config
+            .daemon_client()?
+            .with_session(async |client| client.subscribe(input).await.map_err(anyhow::Error::from))
             .await?;
         let mut stdout = io::stdout().lock();
         match response.outcome {
@@ -114,7 +115,8 @@ impl UnsubscribeCommand {
             .sort(SubscriptionSortKey::SubscribedAt.asc())
             .pagination(Pagination::first(1))
             .build();
-        let message = FeedRuntime::new(config)?
+        let message = config
+            .daemon_client()?
             .with_session(async |client| -> anyhow::Result<&'static str> {
                 let page = client.list_subscriptions(request).await?;
                 ensure!(

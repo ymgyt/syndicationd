@@ -9,11 +9,11 @@ use std::{
 use std::os::unix::fs::FileTypeExt as _;
 
 use clap::Args;
-use daemon::{PlacementSummary, State};
+use daemon::{Instance, State};
 use registry::db::Db;
 use serde::Serialize;
 
-use crate::{cli::OutputFormat, config::ConfigResolver, runtime::FeedRuntime};
+use crate::{cli::OutputFormat, config::ConfigResolver};
 
 /// Diagnose local environment
 #[derive(Args, Debug)]
@@ -65,11 +65,9 @@ impl DoctorOutput {
             existing_parent("sqlite_parent", &sqlite_db, MissingSeverity::Fail),
             sqlite_database(&sqlite_db).await,
         ];
-        match FeedRuntime::new(config) {
+        match config.daemon_client() {
             Ok(daemon) => {
-                let report =
-                    RuntimeDoctorReport::inspect(daemon.into_daemon_client(), config.log_file())
-                        .await;
+                let report = DaemonReport::inspect(daemon, config.log_file()).await;
                 checks.extend(report.into_checks());
             }
             Err(err) => checks.push(DoctorCheck::fail(
@@ -208,19 +206,19 @@ fn existing_parent(
     existing_directory(name, parent.to_owned(), missing_severity)
 }
 
-struct RuntimeDoctorReport {
-    placement: PlacementSummary,
+struct DaemonReport {
+    instance: Instance,
     daemon_status: daemon::Result<daemon::Status>,
     log_file: PathBuf,
 }
 
-impl RuntimeDoctorReport {
+impl DaemonReport {
     async fn inspect(daemon: daemon::Client, log_file: PathBuf) -> Self {
-        let placement = daemon.placement_summary();
+        let instance = daemon.instance().clone();
         let daemon_status = daemon.inspect().await;
 
         Self {
-            placement,
+            instance,
             daemon_status,
             log_file,
         }
@@ -229,9 +227,9 @@ impl RuntimeDoctorReport {
     fn into_checks(self) -> Vec<DoctorCheck> {
         let daemon_state = self.daemon_status.as_ref().ok().map(daemon::Status::state);
         let mut checks = vec![
-            self.runtime_instance_check(),
+            self.instance_check(),
             self.runtime_root_check(),
-            self.runtime_endpoint_check(daemon_state),
+            self.endpoint_check(daemon_state),
             self.startup_lock_check(),
             self.daemon_claim_check(),
             self.daemon_claim_lock_check(),
@@ -242,38 +240,45 @@ impl RuntimeDoctorReport {
         checks
     }
 
-    fn runtime_instance_check(&self) -> DoctorCheck {
+    fn instance_check(&self) -> DoctorCheck {
         DoctorCheck::pass(
             "runtime_instance",
-            self.placement.database().to_path_buf(),
-            format!("instance {}", self.placement.runtime_instance_id()),
+            self.instance.database().to_path_buf(),
+            format!("instance {}", self.instance.id()),
         )
     }
 
     fn runtime_root_check(&self) -> DoctorCheck {
         existing_directory(
             "runtime_root",
-            self.placement.runtime_root().to_path_buf(),
+            self.instance.root().to_path_buf(),
             MissingSeverity::Warn,
         )
     }
 
-    fn runtime_endpoint_check(&self, daemon_state: Option<State>) -> DoctorCheck {
+    fn endpoint_check(&self, daemon_state: Option<State>) -> DoctorCheck {
+        if matches!(daemon_state, None | Some(State::Unresponsive)) {
+            return DoctorCheck::warn(
+                "runtime_endpoint",
+                self.instance.endpoint(),
+                "endpoint availability unknown",
+            );
+        }
         if daemon_state == Some(State::Running) {
             return DoctorCheck::pass(
                 "runtime_endpoint",
-                self.placement.endpoint().to_path_buf(),
+                self.instance.endpoint(),
                 "endpoint accepts connections",
             );
         }
 
-        self.runtime_endpoint_file_check()
+        self.endpoint_file_check()
     }
 
     #[cfg(unix)]
-    fn runtime_endpoint_file_check(&self) -> DoctorCheck {
-        let path = self.placement.endpoint();
-        match fs::symlink_metadata(path) {
+    fn endpoint_file_check(&self) -> DoctorCheck {
+        let path = self.instance.endpoint();
+        match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.file_type().is_socket() => {
                 DoctorCheck::warn("runtime_endpoint", path, "stale daemon socket exists")
             }
@@ -290,17 +295,17 @@ impl RuntimeDoctorReport {
     }
 
     #[cfg(not(unix))]
-    fn runtime_endpoint_file_check(&self) -> DoctorCheck {
+    fn endpoint_file_check(&self) -> DoctorCheck {
         DoctorCheck::warn(
             "runtime_endpoint",
-            self.placement.endpoint(),
-            "runtime endpoint diagnostics are not implemented for this platform",
+            self.instance.endpoint(),
+            "daemon endpoint diagnostics are not implemented for this platform",
         )
     }
 
     fn startup_lock_check(&self) -> DoctorCheck {
-        let path = self.placement.startup_lock();
-        match fs::metadata(path) {
+        let path = self.instance.startup_lock();
+        match fs::metadata(&path) {
             Ok(metadata) if metadata.is_file() => {
                 DoctorCheck::pass("startup_lock", path, "startup lock file exists")
             }
@@ -317,8 +322,8 @@ impl RuntimeDoctorReport {
     }
 
     fn daemon_claim_check(&self) -> DoctorCheck {
-        let path = self.placement.daemon_claim();
-        match fs::metadata(path) {
+        let path = self.instance.claim();
+        match fs::metadata(&path) {
             Ok(metadata) if metadata.is_file() => {
                 DoctorCheck::pass("daemon_claim", path, "daemon claim file exists")
             }
@@ -335,8 +340,8 @@ impl RuntimeDoctorReport {
     }
 
     fn daemon_claim_lock_check(&self) -> DoctorCheck {
-        let path = self.placement.daemon_claim_lock();
-        match fs::metadata(path) {
+        let path = self.instance.claim_lock();
+        match fs::metadata(&path) {
             Ok(metadata) if metadata.is_file() => {
                 DoctorCheck::pass("daemon_claim_lock", path, "daemon claim lock file exists")
             }
@@ -391,17 +396,20 @@ impl RuntimeDoctorReport {
                         None => "daemon running".to_owned(),
                     },
                     State::NotRunning => "daemon not running".to_owned(),
+                    State::Unresponsive => {
+                        return DoctorCheck::warn(
+                            "daemon_status",
+                            status.instance().endpoint(),
+                            "daemon process present but API unavailable",
+                        );
+                    }
                 };
 
-                DoctorCheck::pass(
-                    "daemon_status",
-                    status.placement().endpoint().to_path_buf(),
-                    message,
-                )
+                DoctorCheck::pass("daemon_status", status.instance().endpoint(), message)
             }
             Err(error) => DoctorCheck::fail(
                 "daemon_status",
-                self.placement.endpoint().to_path_buf(),
+                self.instance.endpoint(),
                 format!("failed to inspect daemon: {error}"),
             ),
         }
@@ -443,7 +451,7 @@ mod tests {
 
     use super::*;
 
-    mod runtime_endpoint {
+    mod endpoint {
         use super::*;
 
         #[cfg(unix)]
@@ -451,7 +459,7 @@ mod tests {
         fn reports_missing() {
             let (_tmp, report) = report();
 
-            let check = report.runtime_endpoint_file_check();
+            let check = report.endpoint_file_check();
 
             assert_eq!(check.status, DoctorStatus::Pass);
             assert_eq!(check.message, "daemon endpoint does not exist");
@@ -461,11 +469,11 @@ mod tests {
         #[test]
         fn refuses_non_socket() {
             let (_tmp, report) = report();
-            let endpoint = report.placement.endpoint();
+            let endpoint = report.instance.endpoint();
             std::fs::create_dir_all(endpoint.parent().unwrap()).unwrap();
             std::fs::write(endpoint, "").unwrap();
 
-            let check = report.runtime_endpoint_file_check();
+            let check = report.endpoint_file_check();
 
             assert_eq!(check.status, DoctorStatus::Fail);
             assert_eq!(check.message, "path exists but is not a socket");
@@ -500,7 +508,7 @@ mod tests {
         }
     }
 
-    fn report() -> (TempDir, RuntimeDoctorReport) {
+    fn report() -> (TempDir, DaemonReport) {
         let tmp = tempfile::tempdir().unwrap();
         let runtime_root = tmp.path().join("runtime");
         let database = tmp.path().join("synd.db");
@@ -509,10 +517,10 @@ mod tests {
             .runtime_root(runtime_root)
             .build();
         let daemon = daemon::Client::builder().server(server).build().unwrap();
-        let placement = daemon.placement_summary();
-        let endpoint = placement.endpoint().to_path_buf();
-        let report = RuntimeDoctorReport {
-            placement,
+        let instance = daemon.instance().clone();
+        let endpoint = instance.endpoint();
+        let report = DaemonReport {
+            instance,
             daemon_status: Err(daemon::Error::EndpointUnavailable {
                 context: "test",
                 endpoint,

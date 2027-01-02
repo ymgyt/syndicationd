@@ -1,57 +1,65 @@
 use std::{
-    fmt, io,
+    fmt::{self, Write as _},
+    io,
     path::{Path, PathBuf},
 };
 
 use sha2::{Digest, Sha256};
 
-use crate::{Database, error::Result};
+use crate::{Database, Result};
 
-/// Identifies a daemon instance by its canonical SQLite database path.
+/// A database and the files used to coordinate its daemon under one runtime root.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Instance {
-    canonical_database_path: PathBuf,
+pub struct Instance {
     id: InstanceId,
+    database: PathBuf,
+    root: PathBuf,
 }
 
 impl Instance {
-    pub(crate) fn from_database(database: &Database) -> Result<Self> {
-        let canonical_database_path = canonical_database_path(database.sqlite_path())?;
-        let id = InstanceId::from_path(&canonical_database_path);
-
+    pub(crate) fn resolve(database: &Database, root: PathBuf) -> Result<Self> {
+        let database = canonical_database_path(database.sqlite_path())?;
         Ok(Self {
-            canonical_database_path,
-            id,
+            id: InstanceId::from_canonical_path(&database),
+            database,
+            root,
         })
     }
 
-    pub(crate) fn canonical_database_path(&self) -> &Path {
-        &self.canonical_database_path
-    }
-
-    pub(crate) fn id(&self) -> &InstanceId {
+    /// Stable across runtime roots for the same canonical database path.
+    pub fn id(&self) -> &InstanceId {
         &self.id
     }
-}
 
-/// A stable, file-name-safe identifier derived from a `Instance`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct InstanceId(String);
-
-impl InstanceId {
-    fn from_path(path: &Path) -> Self {
-        let digest = Sha256::digest(path.as_os_str().as_encoded_bytes());
-        Self(hex_prefix(&digest, 32))
+    pub fn database(&self) -> &Path {
+        &self.database
     }
 
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
+    pub fn root(&self) -> &Path {
+        &self.root
     }
-}
 
-impl fmt::Display for InstanceId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
+    pub fn endpoint(&self) -> PathBuf {
+        self.root.join(format!("api-{}.sock", self.id))
+    }
+
+    /// The registry has one event cursor per database, regardless of socket location.
+    #[cfg(unix)]
+    pub(crate) fn database_lock(&self) -> PathBuf {
+        self.database
+            .with_file_name(format!(".synd-{}.lock", self.id))
+    }
+
+    pub fn startup_lock(&self) -> PathBuf {
+        self.root.join(format!("api-{}.lock", self.id))
+    }
+
+    pub fn claim(&self) -> PathBuf {
+        self.root.join(format!("api-{}.claim.json", self.id))
+    }
+
+    pub fn claim_lock(&self) -> PathBuf {
+        self.root.join(format!("api-{}.claim.lock", self.id))
     }
 }
 
@@ -77,21 +85,30 @@ fn canonical_database_path(path: &Path) -> Result<PathBuf> {
     }
 }
 
-fn hex_prefix(bytes: &[u8], chars: usize) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
+/// File-name-safe identifier derived from the canonical database path.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct InstanceId(String);
 
-    let mut out = String::with_capacity(chars);
-    for byte in bytes {
-        if out.len() == chars {
-            break;
+impl InstanceId {
+    fn from_canonical_path(database: &Path) -> Self {
+        let digest = Sha256::digest(database.as_os_str().as_encoded_bytes());
+        let mut id = String::with_capacity(32);
+        // Existing sockets, locks and claims use the first 128 bits.
+        for byte in &digest[..16] {
+            write!(id, "{byte:02x}").expect("writing to a String cannot fail");
         }
-        out.push(HEX[(byte >> 4) as usize] as char);
-        if out.len() == chars {
-            break;
-        }
-        out.push(HEX[(byte & 0x0f) as usize] as char);
+        Self(id)
     }
-    out
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for InstanceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 #[cfg(test)]
@@ -107,12 +124,10 @@ mod tests {
             let db = tmp.path().join("synd.db");
             std::fs::write(&db, "").unwrap();
 
-            let instance = Instance::from_database(&Database::sqlite(&db)).unwrap();
+            let instance =
+                Instance::resolve(&Database::sqlite(&db), tmp.path().to_owned()).unwrap();
 
-            assert_eq!(
-                instance.canonical_database_path(),
-                db.canonicalize().unwrap()
-            );
+            assert_eq!(instance.database(), db.canonicalize().unwrap());
             assert_eq!(instance.id().as_str().len(), 32);
         }
     }
@@ -125,10 +140,11 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let db = tmp.path().join("data/syndicationd/synd.db");
 
-            let instance = Instance::from_database(&Database::sqlite(&db)).unwrap();
+            let instance =
+                Instance::resolve(&Database::sqlite(&db), tmp.path().to_owned()).unwrap();
 
             assert_eq!(
-                instance.canonical_database_path(),
+                instance.database(),
                 tmp.path()
                     .canonicalize()
                     .unwrap()
@@ -136,8 +152,43 @@ mod tests {
             );
             std::fs::create_dir_all(db.parent().unwrap()).unwrap();
             std::fs::write(&db, "").unwrap();
-            let existing = Instance::from_database(&Database::sqlite(&db)).unwrap();
+            let existing =
+                Instance::resolve(&Database::sqlite(&db), tmp.path().to_owned()).unwrap();
             assert_eq!(instance, existing);
+        }
+    }
+
+    mod resolver {
+        use super::*;
+
+        #[test]
+        fn uses_explicit_root() {
+            let tmp = tempfile::tempdir().unwrap();
+            let db = tmp.path().join("synd.db");
+            let root = tmp.path().join("runtime");
+            let instance = Instance::resolve(&Database::sqlite(&db), root.clone()).unwrap();
+
+            assert_eq!(instance.root(), &root);
+            assert_eq!(
+                instance.database(),
+                tmp.path().canonicalize().unwrap().join("synd.db")
+            );
+            assert_eq!(
+                instance.endpoint(),
+                root.join(format!("api-{}.sock", instance.id()))
+            );
+            assert_eq!(
+                instance.startup_lock(),
+                root.join(format!("api-{}.lock", instance.id()))
+            );
+            assert_eq!(
+                instance.claim(),
+                root.join(format!("api-{}.claim.json", instance.id()))
+            );
+            assert_eq!(
+                instance.claim_lock(),
+                root.join(format!("api-{}.claim.lock", instance.id()))
+            );
         }
     }
 }

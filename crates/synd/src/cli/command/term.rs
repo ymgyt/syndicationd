@@ -10,7 +10,7 @@ use term::{
 };
 use tracing::error;
 
-use crate::{config::ConfigResolver, release, runtime::FeedRuntime};
+use crate::{config::ConfigResolver, release};
 
 type ConfiguredApplicationBuilder =
     ApplicationBuilder<(), Categories, Cache, Config, Theme, Box<dyn ExternalTools>>;
@@ -25,10 +25,10 @@ impl TermCommand {
     pub async fn run(self, config: &ConfigResolver) -> anyhow::Result<()> {
         ensure!(io::stdout().is_terminal(), "stdout is not a terminal");
         let builder = Self::application_builder(config)?;
-        let runtime = FeedRuntime::new(config)?;
-        let run_ui = runtime.with_session(async |client| {
+        let daemon = config.daemon_client()?;
+        let run_ui = daemon.with_session(async |client| {
             let app = builder.feed_api(FeedClient::new(client.clone())).build();
-            app.run().await
+            app.run().await.map_err(anyhow::Error::from)
         });
         release::with_update_notice(run_ui)
             .await

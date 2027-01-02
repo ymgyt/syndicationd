@@ -2,7 +2,7 @@
 #[cfg(unix)]
 use std::{
     io::ErrorKind,
-    os::unix::{fs::FileTypeExt, net::UnixStream},
+    os::unix::fs::{FileTypeExt, MetadataExt},
     path::Path,
 };
 use std::{
@@ -13,30 +13,28 @@ use std::{
 #[cfg(test)]
 use api::session::DaemonSessionLeasePolicy;
 #[cfg(unix)]
-use api::session::{DaemonSessions, SessionIdIssuer};
 use api::{
-    serve::{self},
-    session::DaemonSessionConfig,
-    shutdown::Shutdown,
+    dependency::Dependency,
+    session::{DaemonSessions, SessionIdIssuer},
 };
+use api::{serve, session::DaemonSessionConfig, shutdown::Shutdown};
 use bon::bon;
 #[cfg(unix)]
 use protocol::capability;
+#[cfg(unix)]
+use registry::{FeedRegistry, FeedRegistryConfig, db::Db};
 
 #[cfg(unix)]
-use tokio::net::UnixListener;
+use tokio::net::{UnixListener, UnixSocket};
 use tracing::{debug, info, warn};
 
+use crate::{Database, Error, Instance, Result};
 #[cfg(unix)]
-use crate::claim::DaemonClaimOwner;
 use crate::{
-    Database, Error, Result,
-    api::ApiService,
-    placement::{PlacementRoot, PlacementSpec},
+    claim::DaemonClaimOwner,
+    connection::{EndpointConnectionStatus, EndpointConnector},
+    startup::StartupLock,
 };
-
-#[cfg(unix)]
-use crate::uds::UdsEndpoint;
 
 /// Runs the local API and manages daemon sessions.
 #[derive(Debug, Clone)]
@@ -54,15 +52,32 @@ impl Server {
     }
 
     pub async fn serve(self) -> Result<()> {
-        let placement = self.config.root.resolve(self.config.database())?;
-
-        self.serve_placement(placement).await
+        self.serve_inner(false).await
     }
 
-    async fn serve_placement(self, placement: PlacementSpec) -> Result<()> {
+    /// Serve a child launched by the daemon client with a locked file on stdin.
+    pub async fn serve_spawned(mut self) -> Result<()> {
+        if self.config.session.initial_idle_shutdown_grace().is_none() {
+            self.config.session = self
+                .config
+                .session
+                .with_initial_idle_shutdown_grace(api::session::DEFAULT_DAEMON_IDLE_SHUTDOWN_GRACE);
+        }
+        self.serve_inner(true).await
+    }
+
+    async fn serve_inner(self, inherit_startup_lock: bool) -> Result<()> {
+        let instance = Instance::resolve(self.config.database(), self.config.runtime_root.clone())?;
         #[cfg(unix)]
         {
-            self.serve_unix(placement).await
+            let startup = StartupLock::for_server(&instance, inherit_startup_lock)?;
+            let shutdown = Shutdown::manual(|| {});
+            // Cancelling the caller requests shutdown. The server task retains
+            // the database lock until all of its workers have finished.
+            let _cancel_on_drop = shutdown.cancellation_token().drop_guard();
+            tokio::spawn(self.serve_unix(instance, startup, shutdown))
+                .await
+                .map_err(std::io::Error::other)?
         }
 
         #[cfg(not(unix))]
@@ -74,18 +89,31 @@ impl Server {
     }
 
     #[cfg(unix)]
-    async fn serve_unix(self, placement: PlacementSpec) -> Result<()> {
+    async fn serve_unix(
+        self,
+        instance: Instance,
+        startup: StartupLock,
+        shutdown: Shutdown,
+    ) -> Result<()> {
         let started_at = Instant::now();
-        let _claim = DaemonClaimOwner::create(&placement)?;
-        let bound_endpoint = DaemonEndpointBinder::new(placement.endpoint()).bind()?;
-        let shutdown = Shutdown::manual(|| {});
-        let api_service = ApiService::from_database(
-            self.config.database(),
-            serve::ServeOptions::default(),
-            &shutdown,
-        )
-        .await?;
-        let (dependency, _event_workers) = api_service.into_parts();
+        let _claim = DaemonClaimOwner::create(&instance)?;
+        startup.release()?;
+        // Reserve the path before touching SQLite. Connections are accepted
+        // only once migrations have completed.
+        let bound_endpoint = DaemonEndpointBinder::new(&instance.endpoint())
+            .bind()
+            .await?;
+        let db = Db::migrate_and_open(instance.database()).await?;
+        if shutdown.is_shutdown_requested() {
+            return Ok(());
+        }
+        let (listener, endpoint_cleanup) = bound_endpoint.listen()?;
+        let (registry, workers) = FeedRegistry::start(
+            db,
+            FeedRegistryConfig::default(),
+            shutdown.cancellation_token(),
+        );
+        let dependency = Dependency::new(registry, serve::ServeOptions::default());
         let session_config = self.config.session;
         let sessions = DaemonSessions::new(
             capability::local_api_capabilities(),
@@ -95,10 +123,10 @@ impl Server {
         );
         info!(
             pid = std::process::id(),
-            runtime_root = %placement.root().path().display(),
-            runtime_instance_id = %placement.instance().id(),
-            database = %placement.instance().canonical_database_path().display(),
-            endpoint = %placement.endpoint().path().display(),
+            runtime_root = %instance.root().display(),
+            runtime_instance_id = %instance.id(),
+            database = %instance.database().display(),
+            endpoint = %instance.endpoint().display(),
             session_lease_ms = session_config.lease_policy().lease_duration().as_millis(),
             idle_shutdown_grace_ms = session_config.idle_shutdown_grace().as_millis(),
             "Daemon ready"
@@ -106,19 +134,23 @@ impl Server {
 
         // Unlink before requests finish draining. Keep cleanup in this task so it
         // cannot race with Drop or run after the daemon releases its claim.
-        let (listener, endpoint_cleanup) = bound_endpoint.into_parts();
         let requested = shutdown.cancellation_token();
         let serving = serve::serve_unix(listener, dependency, sessions, shutdown.clone());
         tokio::pin!(serving);
-        tokio::select! {
+        let result = tokio::select! {
             () = requested.cancelled() => {
-                if let Err(error) = endpoint_cleanup.unlink_socket() {
-                    warn!(%error, "Failed to cleanup daemon endpoint during shutdown");
-                }
-                serving.await?;
+                drop(endpoint_cleanup);
+                serving.await
             }
-            result = &mut serving => result?,
+            result = &mut serving => result,
+        };
+        shutdown.shutdown();
+        for (id, result) in workers.join().await {
+            if let Err(error) = result {
+                warn!(worker = id.as_str(), %error, "Registry worker failed");
+            }
         }
+        result?;
         info!(
             reason = shutdown
                 .reason()
@@ -135,7 +167,7 @@ impl Server {
 #[derive(Debug, Clone)]
 pub struct Config {
     pub(crate) database: Database,
-    pub(crate) root: PlacementRoot,
+    pub(crate) runtime_root: PathBuf,
     pub(crate) log_file: PathBuf,
     pub(crate) session: DaemonSessionConfig,
 }
@@ -151,6 +183,7 @@ impl Config {
         #[builder(into)] log_file: Option<PathBuf>,
         lease_duration: Option<Duration>,
         idle_shutdown_grace: Option<Duration>,
+        initial_idle_shutdown_grace: Option<Duration>,
     ) -> Self {
         let mut session = DaemonSessionConfig::default();
         if let Some(duration) = lease_duration {
@@ -159,10 +192,13 @@ impl Config {
         if let Some(grace) = idle_shutdown_grace {
             session = session.with_idle_shutdown_grace(grace);
         }
+        if let Some(grace) = initial_idle_shutdown_grace {
+            session = session.with_initial_idle_shutdown_grace(grace);
+        }
         Self {
             database,
             log_file: log_file.unwrap_or_else(|| runtime_root.join("daemon.log")),
-            root: PlacementRoot::from(runtime_root),
+            runtime_root,
             session,
         }
     }
@@ -181,38 +217,40 @@ impl Config {
 /// Binds the Unix domain socket endpoint for a daemon.
 #[cfg(unix)]
 struct DaemonEndpointBinder<'a> {
-    endpoint: &'a UdsEndpoint,
+    endpoint: &'a Path,
 }
 
 #[cfg(unix)]
 impl<'a> DaemonEndpointBinder<'a> {
-    fn new(endpoint: &'a UdsEndpoint) -> Self {
+    fn new(endpoint: &'a Path) -> Self {
         Self { endpoint }
     }
 
-    fn bind(&self) -> Result<BoundDaemonEndpoint> {
-        if let Some(parent) = self.endpoint.path().parent() {
+    async fn bind(&self) -> Result<BoundDaemonEndpoint> {
+        if let Some(parent) = self.endpoint.parent() {
             std::fs::create_dir_all(parent)?;
         }
 
-        DaemonEndpointCleanup::cleanup_stale_socket(self.endpoint.path())?;
+        DaemonEndpointCleanup::cleanup_stale_socket(self.endpoint).await?;
+        let socket = UnixSocket::new_stream()?;
+        socket.bind(self.endpoint)?;
         Ok(BoundDaemonEndpoint {
-            listener: UnixListener::bind(self.endpoint.path())?,
-            cleanup: DaemonEndpointCleanup::new(self.endpoint.path().to_path_buf()),
+            socket,
+            cleanup: DaemonEndpointCleanup::new(self.endpoint)?,
         })
     }
 }
 
 #[cfg(unix)]
 struct BoundDaemonEndpoint {
-    listener: UnixListener,
+    socket: UnixSocket,
     cleanup: DaemonEndpointCleanup,
 }
 
 #[cfg(unix)]
 impl BoundDaemonEndpoint {
-    fn into_parts(self) -> (UnixListener, DaemonEndpointCleanup) {
-        (self.listener, self.cleanup)
+    fn listen(self) -> Result<(UnixListener, DaemonEndpointCleanup)> {
+        Ok((self.socket.listen(1024)?, self.cleanup))
     }
 }
 
@@ -220,51 +258,52 @@ impl BoundDaemonEndpoint {
 #[cfg(unix)]
 struct DaemonEndpointCleanup {
     path: PathBuf,
+    metadata: std::fs::Metadata,
 }
 
 #[cfg(unix)]
 impl DaemonEndpointCleanup {
-    fn new(path: PathBuf) -> Self {
-        Self { path }
+    fn new(path: &Path) -> Result<Self> {
+        Ok(Self {
+            path: path.to_owned(),
+            metadata: std::fs::symlink_metadata(path)?,
+        })
     }
 
-    fn unlink_socket(&self) -> Result<()> {
-        match DaemonEndpointFileState::inspect_file(&self.path)? {
-            DaemonEndpointFileState::Missing => {}
-            DaemonEndpointFileState::ConnectedSocket | DaemonEndpointFileState::StaleSocket => {
-                std::fs::remove_file(&self.path)?;
-                debug!(
-                    daemon_endpoint = %self.path.display(),
-                    "Removed daemon endpoint"
-                );
-            }
-            DaemonEndpointFileState::NonSocket => {
-                return Err(Error::NonSocketEndpoint {
-                    path: self.path.clone(),
-                });
-            }
+    fn unlink_if_same(path: &Path, metadata: &std::fs::Metadata) -> Result<()> {
+        let Some(current) = Self::socket_metadata(path)? else {
+            return Ok(());
+        };
+        if current.dev() == metadata.dev() && current.ino() == metadata.ino() {
+            std::fs::remove_file(path)?;
+            debug!(daemon_endpoint = %path.display(), "Removed daemon endpoint");
         }
-
         Ok(())
     }
 
-    fn cleanup_stale_socket(path: &Path) -> Result<()> {
-        match DaemonEndpointFileState::inspect(path)? {
-            DaemonEndpointFileState::StaleSocket => {
-                std::fs::remove_file(path)?;
-                debug!(
-                    daemon_endpoint = %path.display(),
-                    "Removed stale daemon endpoint"
-                );
-            }
-            DaemonEndpointFileState::Missing | DaemonEndpointFileState::ConnectedSocket => {}
-            DaemonEndpointFileState::NonSocket => {
-                return Err(Error::NonSocketEndpoint {
-                    path: path.to_path_buf(),
-                });
-            }
+    fn socket_metadata(path: &Path) -> Result<Option<std::fs::Metadata>> {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.file_type().is_socket() => Ok(Some(metadata)),
+            Ok(_) => Err(Error::NonSocketEndpoint {
+                path: path.to_owned(),
+            }),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
         }
+    }
 
+    async fn cleanup_stale_socket(path: &Path) -> Result<()> {
+        let Some(metadata) = Self::socket_metadata(path)? else {
+            return Ok(());
+        };
+        // Only connection refusal proves the socket is stale. A full backlog
+        // can delay a live listener, so bound the probe and leave it alone.
+        let connector = EndpointConnector::new(path);
+        if let Ok(EndpointConnectionStatus::Stale) =
+            tokio::time::timeout(Duration::from_secs(1), connector.try_connect()).await
+        {
+            Self::unlink_if_same(path, &metadata)?;
+        }
         Ok(())
     }
 }
@@ -272,52 +311,8 @@ impl DaemonEndpointCleanup {
 #[cfg(unix)]
 impl Drop for DaemonEndpointCleanup {
     fn drop(&mut self) {
-        if let Err(error) = Self::cleanup_stale_socket(&self.path) {
-            warn!(
-                daemon_endpoint = %self.path.display(),
-                error = %error,
-                "Failed to cleanup daemon endpoint"
-            );
-        }
-    }
-}
-
-#[cfg(unix)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DaemonEndpointFileState {
-    Missing,
-    ConnectedSocket,
-    StaleSocket,
-    NonSocket,
-}
-
-#[cfg(unix)]
-impl DaemonEndpointFileState {
-    fn inspect_file(path: &Path) -> Result<Self> {
-        let metadata = match std::fs::symlink_metadata(path) {
-            Ok(metadata) => metadata,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::Missing),
-            Err(error) => return Err(error.into()),
-        };
-
-        if !metadata.file_type().is_socket() {
-            return Ok(Self::NonSocket);
-        }
-
-        Ok(Self::StaleSocket)
-    }
-
-    fn inspect(path: &Path) -> Result<Self> {
-        match Self::inspect_file(path)? {
-            Self::StaleSocket => {}
-            state => return Ok(state),
-        }
-
-        match UnixStream::connect(path) {
-            Ok(_) => Ok(Self::ConnectedSocket),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Self::Missing),
-            Err(error) if error.kind() == ErrorKind::ConnectionRefused => Ok(Self::StaleSocket),
-            Err(error) => Err(error.into()),
+        if let Err(error) = Self::unlink_if_same(&self.path, &self.metadata) {
+            warn!(daemon_endpoint = %self.path.display(), %error, "Failed to clean up daemon endpoint");
         }
     }
 }
@@ -334,8 +329,7 @@ mod tests {
     use tokio::sync::mpsc;
 
     use crate::{
-        CapabilitySet, Client, Database, State, instance::Instance,
-        session::SessionRenewalObserver, uds::UdsEndpoint,
+        CapabilitySet, Client, Database, Instance, State, session::SessionRenewalObserver,
     };
 
     use super::{Config, DaemonEndpointBinder, DaemonEndpointCleanup, Server};
@@ -441,7 +435,7 @@ mod tests {
                 .build()?;
             client.renewal_observer = config.renewal_observer;
             let daemon = Server::new(server);
-            let endpoint = client.placement().endpoint().path().to_path_buf();
+            let endpoint = client.instance().endpoint();
             let probe = DaemonLifecycleProbe::new(client, endpoint);
             let daemon_task = tokio::spawn(daemon.serve());
 
@@ -506,7 +500,7 @@ mod tests {
 
             assert_eq!(result.status().state(), State::NotRunning);
             assert_eq!(
-                result.status().placement().endpoint(),
+                result.status().instance().endpoint(),
                 self.endpoint.as_path()
             );
         }
@@ -635,41 +629,54 @@ mod tests {
         #[tokio::test]
         async fn replaces_stale_socket() {
             let tmp = tempfile::tempdir().unwrap();
-            let instance =
-                Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-            let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
-            drop(std::os::unix::net::UnixListener::bind(endpoint.path()).unwrap());
+            let endpoint = Instance::resolve(
+                &Database::sqlite(tmp.path().join("synd.db")),
+                tmp.path().to_owned(),
+            )
+            .unwrap()
+            .endpoint();
+            drop(std::os::unix::net::UnixListener::bind(&endpoint).unwrap());
 
-            let _bound = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
-            assert!(std::os::unix::net::UnixStream::connect(endpoint.path()).is_ok());
+            let _bound = DaemonEndpointBinder::new(&endpoint)
+                .bind()
+                .await
+                .unwrap()
+                .listen()
+                .unwrap();
+            assert!(std::os::unix::net::UnixStream::connect(&endpoint).is_ok());
         }
 
         #[tokio::test]
         async fn refuses_non_socket_file() {
             let tmp = tempfile::tempdir().unwrap();
-            let instance =
-                Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-            let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
-            std::fs::write(endpoint.path(), "").unwrap();
+            let endpoint = Instance::resolve(
+                &Database::sqlite(tmp.path().join("synd.db")),
+                tmp.path().to_owned(),
+            )
+            .unwrap()
+            .endpoint();
+            std::fs::write(&endpoint, "").unwrap();
 
             assert!(matches!(
-                DaemonEndpointBinder::new(&endpoint).bind(),
+                DaemonEndpointBinder::new(&endpoint).bind().await,
                 Err(crate::Error::NonSocketEndpoint { .. })
             ));
-            assert!(endpoint.path().exists());
+            assert!(endpoint.exists());
         }
 
         #[tokio::test]
         async fn creates_parent_dir() {
             let tmp = tempfile::tempdir().unwrap();
-            let instance =
-                Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-            let endpoint =
-                UdsEndpoint::from_instance_id(&tmp.path().join("runtime"), instance.id());
+            let endpoint = Instance::resolve(
+                &Database::sqlite(tmp.path().join("synd.db")),
+                tmp.path().join("runtime"),
+            )
+            .unwrap()
+            .endpoint();
 
-            let _bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
+            let _bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().await.unwrap();
 
-            assert!(endpoint.path().exists());
+            assert!(endpoint.exists());
         }
     }
 
@@ -683,51 +690,66 @@ mod tests {
             #[tokio::test]
             async fn removes_socket() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance =
-                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-                let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
-                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
-                let (listener, cleanup) = bound_endpoint.into_parts();
+                let endpoint = Instance::resolve(
+                    &Database::sqlite(tmp.path().join("synd.db")),
+                    tmp.path().to_owned(),
+                )
+                .unwrap()
+                .endpoint();
+                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().await.unwrap();
+                let (listener, cleanup) = bound_endpoint.listen().unwrap();
 
                 drop(listener);
-                DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path).unwrap();
+                DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path)
+                    .await
+                    .unwrap();
 
-                assert!(!endpoint.path().exists());
+                assert!(!endpoint.exists());
             }
 
             #[tokio::test]
             async fn keeps_connected_socket() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance =
-                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-                let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
-                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
-                let (listener, cleanup) = bound_endpoint.into_parts();
+                let endpoint = Instance::resolve(
+                    &Database::sqlite(tmp.path().join("synd.db")),
+                    tmp.path().to_owned(),
+                )
+                .unwrap()
+                .endpoint();
+                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().await.unwrap();
+                let (listener, cleanup) = bound_endpoint.listen().unwrap();
 
                 drop(listener);
-                std::fs::remove_file(endpoint.path()).unwrap();
-                let _replacement = std::os::unix::net::UnixListener::bind(endpoint.path()).unwrap();
-                DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path).unwrap();
+                std::fs::remove_file(&endpoint).unwrap();
+                let _replacement = std::os::unix::net::UnixListener::bind(&endpoint).unwrap();
+                DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path)
+                    .await
+                    .unwrap();
 
-                assert!(endpoint.path().exists());
+                assert!(endpoint.exists());
             }
 
             #[tokio::test]
             async fn refuses_non_socket_file() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance =
-                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-                let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
-                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
-                let (listener, cleanup) = bound_endpoint.into_parts();
+                let endpoint = Instance::resolve(
+                    &Database::sqlite(tmp.path().join("synd.db")),
+                    tmp.path().to_owned(),
+                )
+                .unwrap()
+                .endpoint();
+                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().await.unwrap();
+                let (listener, cleanup) = bound_endpoint.listen().unwrap();
 
                 drop(listener);
-                std::fs::remove_file(endpoint.path()).unwrap();
-                std::fs::write(endpoint.path(), "").unwrap();
-                let error = DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path).unwrap_err();
+                std::fs::remove_file(&endpoint).unwrap();
+                std::fs::write(&endpoint, "").unwrap();
+                let error = DaemonEndpointCleanup::cleanup_stale_socket(&cleanup.path)
+                    .await
+                    .unwrap_err();
 
                 assert!(error.to_string().contains("non-socket daemon endpoint"));
-                assert!(endpoint.path().exists());
+                assert!(endpoint.exists());
             }
         }
 
@@ -737,15 +759,18 @@ mod tests {
             #[tokio::test]
             async fn removes_socket() {
                 let tmp = tempfile::tempdir().unwrap();
-                let instance =
-                    Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-                let endpoint = UdsEndpoint::from_instance_id(tmp.path(), instance.id());
-                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().unwrap();
-                let (_listener, cleanup) = bound_endpoint.into_parts();
+                let endpoint = Instance::resolve(
+                    &Database::sqlite(tmp.path().join("synd.db")),
+                    tmp.path().to_owned(),
+                )
+                .unwrap()
+                .endpoint();
+                let bound_endpoint = DaemonEndpointBinder::new(&endpoint).bind().await.unwrap();
+                let (_listener, cleanup) = bound_endpoint.listen().unwrap();
 
-                cleanup.unlink_socket().unwrap();
+                drop(cleanup);
 
-                assert!(!endpoint.path().exists());
+                assert!(!endpoint.exists());
             }
         }
     }

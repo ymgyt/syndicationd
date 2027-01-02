@@ -3,20 +3,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use protocol::session::{OpenSessionErrorCode, OpenSessionRequest};
 use tokio::time::{sleep, timeout_at};
-use tracing::{debug, info};
+use tracing::debug;
 
 #[cfg(unix)]
-use crate::claim::DaemonClaimLockAcquirer;
+use crate::claim::DaemonClaimLock;
 use crate::{
-    Client, Error, Result, Session,
-    client::launch::DaemonHandle,
-    placement::PlacementSpec,
-    startup::{StartupLock, StartupLockAcquirer, StartupLockAcquisition},
+    Client, Error, Instance, Result, Session, client::launch::DaemonHandle, startup::StartupLock,
 };
 
-use super::State;
+use super::{PidRecord, State};
 
 const ENDPOINT_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 
@@ -24,7 +20,7 @@ const ENDPOINT_WAIT_INTERVAL: Duration = Duration::from_millis(50);
 pub(super) struct Acquisition<'a, State> {
     client: &'a Client,
     deadline: Instant,
-    _state: State,
+    state: State,
 }
 
 pub(super) struct Unlocked;
@@ -34,54 +30,60 @@ impl<'a> Acquisition<'a, Unlocked> {
         Self {
             client,
             deadline: Instant::now() + client.acquire_timeout,
-            _state: Unlocked,
+            state: Unlocked,
         }
     }
 
     pub(super) async fn acquire(self) -> Result<Session> {
-        let mut action = DaemonAction::Existing;
         loop {
             // Waiters can open sessions concurrently as soon as a compatible daemon responds.
             if self.probe().await? == State::Running {
-                match self.open(action).await {
-                    Err(Error::IncompatibleDaemon { .. }) => {}
+                match self.open().await {
+                    Err(Error::IncompatibleDaemon { .. }) if self.client.executable.is_some() => {}
+                    Err(error)
+                        if error.can_retry_session_open() && self.client.executable.is_some() => {}
                     result => return result,
                 }
             }
+            if self.client.executable.is_none() {
+                return Err(Error::DaemonExecutableRequired);
+            }
             if let Some(locked) = self.try_lock()? {
-                return locked.acquire(action).await;
+                match locked.acquire().await {
+                    Err(error) if error.can_retry_session_open() => {}
+                    result => return result,
+                }
             }
             self.retry().await;
-            action = DaemonAction::Waited;
         }
     }
 
     fn try_lock(&self) -> Result<Option<Acquisition<'a, StartupLock>>> {
-        let path = self.client.placement().startup_lock_path();
-        match StartupLockAcquirer::new(path).try_acquire()? {
-            StartupLockAcquisition::Acquired(lock) => Ok(Some(Acquisition {
+        Ok(
+            StartupLock::try_acquire(self.client.instance())?.map(|lock| Acquisition {
                 client: self.client,
                 deadline: self.deadline,
-                _state: lock,
-            })),
-            StartupLockAcquisition::AlreadyHeld => Ok(None),
-            #[cfg(not(unix))]
-            StartupLockAcquisition::UnsupportedTransport => Err(Error::UnsupportedTransport {
-                context: "daemon startup lock",
+                state: lock,
             }),
-        }
+        )
     }
 }
 
 impl Acquisition<'_, StartupLock> {
-    async fn acquire(self, mut action: DaemonAction) -> Result<Session> {
+    async fn acquire(self) -> Result<Session> {
         loop {
             // Revalidate under the lock before replacing a daemon.
             if self.probe().await? == State::Running {
-                match self.open(action).await {
+                let record = self.client.pid_record()?;
+                match self.open().await {
+                    Err(error) if error.can_retry_session_open() => {
+                        self.retry().await;
+                        continue;
+                    }
                     Err(Error::IncompatibleDaemon { .. }) => {
-                        self.stop().await?;
-                        action = DaemonAction::Replaced;
+                        debug!("Stopping incompatible daemon before replacement");
+                        self.stop(record.as_ref()).await?;
+                        continue;
                     }
                     result => return result,
                 }
@@ -89,63 +91,64 @@ impl Acquisition<'_, StartupLock> {
 
             // A server holding the claim may still be starting or draining requests.
             #[cfg(unix)]
-            if DaemonClaimLockAcquirer::new(self.client.placement().daemon_claim_lock_path())
-                .is_held()?
-            {
+            if DaemonClaimLock::is_held(self.client.instance())? {
                 self.retry().await;
                 continue;
             }
-            if !matches!(action, DaemonAction::Replaced) {
-                action = DaemonAction::Launched;
-            }
-            return self.launch(action).await;
+            return self.launch().await;
         }
     }
 
-    async fn stop(&self) -> Result<()> {
-        let placement = self.client.placement();
-        let suggestion = daemon_stop_suggestion(placement);
-        let client = self.client.api_client()?;
+    async fn stop(&self, record: Option<&PidRecord>) -> Result<()> {
+        let instance = self.client.instance();
+        let suggestion = daemon_stop_suggestion(instance);
         self.check_deadline()?;
-        let stopped = timeout_at(self.deadline.into(), async {
-            client
-                .shutdown_daemon()
-                .await
-                .map_err(|source| Error::IncompatibleDaemonShutdown {
-                    endpoint: placement.endpoint().path().to_path_buf(),
-                    suggestion: suggestion.clone(),
-                    source: Box::new(source),
-                })?;
-            self.client.wait_for_shutdown(self.deadline).await
-        })
-        .await;
-        match stopped {
-            Err(_) | Ok(Err(Error::EndpointStopTimeout { .. })) => {
-                Err(Error::IncompatibleDaemonStopTimeout {
-                    endpoint: placement.endpoint().path().to_path_buf(),
-                    suggestion,
-                })
-            }
+        match timeout_at(self.deadline.into(), self.client.stop(&self.state, record)).await {
+            Err(_) => Err(Error::IncompatibleDaemonStopTimeout {
+                endpoint: instance.endpoint(),
+                suggestion,
+            }),
+            Ok(Err(Error::Api(source))) => Err(Error::IncompatibleDaemonShutdown {
+                endpoint: instance.endpoint(),
+                suggestion,
+                source,
+            }),
             Ok(result) => result,
         }
     }
 
-    async fn launch(self, action: DaemonAction) -> Result<Session> {
-        let placement = self.client.placement();
+    async fn launch(self) -> Result<Session> {
+        let instance = self.client.instance();
         self.check_deadline()?;
-        let mut daemon = DaemonHandle::spawn(self.client)?;
-        timeout_at(self.deadline.into(), self.wait_connected(&mut daemon))
+        let mut daemon = DaemonHandle::spawn(self.client, self.state)?;
+        let waiting = Acquisition {
+            client: self.client,
+            deadline: self.deadline,
+            state: Unlocked,
+        };
+        timeout_at(self.deadline.into(), waiting.wait_connected(&mut daemon))
             .await
             .map_err(|_| Error::DaemonEndpointReadyTimeout {
-                endpoint: placement.endpoint().path().to_path_buf(),
+                endpoint: instance.endpoint(),
                 launch: daemon.launch().clone(),
             })??;
-        self.open(action).await
+        waiting.open().await
     }
+}
 
+impl Acquisition<'_, Unlocked> {
     async fn wait_connected(&self, daemon: &mut DaemonHandle) -> Result<()> {
         loop {
+            if self.client.probe_state().await? == State::Running {
+                return Ok(());
+            }
             if let Some(status) = daemon.try_wait()? {
+                // A competing server may have claimed the instance before this child.
+                #[cfg(unix)]
+                if DaemonClaimLock::is_held(self.client.instance())? {
+                    self.retry().await;
+                    continue;
+                }
                 debug!(
                     %status,
                     daemon_launch = ?daemon.launch(),
@@ -157,29 +160,7 @@ impl Acquisition<'_, StartupLock> {
                 });
             }
 
-            if self.client.probe_state().await? == State::Running {
-                return Ok(());
-            }
             sleep(ENDPOINT_WAIT_INTERVAL).await;
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub(super) enum DaemonAction {
-    Existing,
-    Launched,
-    Replaced,
-    Waited,
-}
-
-impl DaemonAction {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Existing => "existing",
-            Self::Launched => "launched",
-            Self::Replaced => "replaced",
-            Self::Waited => "waited",
         }
     }
 }
@@ -187,7 +168,7 @@ impl DaemonAction {
 impl<S> Acquisition<'_, S> {
     fn timeout(&self) -> Error {
         Error::EndpointReadyTimeout {
-            endpoint: self.client.placement().endpoint().path().to_path_buf(),
+            endpoint: self.client.instance().endpoint(),
         }
     }
 
@@ -210,56 +191,15 @@ impl<S> Acquisition<'_, S> {
             .map_err(|_| self.timeout())?
     }
 
-    pub(super) async fn open(&self, daemon_action: DaemonAction) -> Result<Session> {
-        let daemon = self.client;
-        let placement = daemon.placement();
-        let endpoint = placement.endpoint().path();
-        let client = daemon.api_client()?;
-        let request = OpenSessionRequest::new(daemon.required_capabilities.clone());
+    async fn open(&self) -> Result<Session> {
         self.check_deadline()?;
-        let response = timeout_at(self.deadline.into(), client.open_session(request))
+        timeout_at(self.deadline.into(), self.client.open_session())
             .await
-            .map_err(|_| self.timeout())?;
-        match response {
-            Ok(session) => {
-                info!(
-                    daemon_action = daemon_action.as_str(),
-                    runtime_endpoint = %endpoint.display(),
-                    session_id = %session.session_id(),
-                    available_capabilities = %session.available_capabilities(),
-                    lease_duration_ms = session.lease().duration().as_millis(),
-                    "Daemon session acquired"
-                );
-                Ok(Session::new(
-                    client.clone(),
-                    session.available_capabilities().clone(),
-                    crate::SessionHandle::daemon(
-                        client,
-                        session.session_id().clone(),
-                        session.lease(),
-                        #[cfg(test)]
-                        daemon.renewal_observer.clone(),
-                    ),
-                ))
-            }
-            Err(error) if session_endpoint_missing(&error) => Err(Error::IncompatibleDaemon {
-                endpoint: endpoint.to_path_buf(),
-                suggestion: daemon_stop_suggestion(placement),
-            }),
-            Err(client::SyndApiError::OpenSession(response)) => match response.code() {
-                OpenSessionErrorCode::MissingCapabilities => {
-                    Err(Error::MissingSessionCapabilities {
-                        endpoint: endpoint.to_path_buf(),
-                        missing_capabilities: response.missing_capabilities().clone(),
-                    })
-                }
-            },
-            Err(error) => Err(error.into()),
-        }
+            .map_err(|_| self.timeout())?
     }
 }
 
-fn session_endpoint_missing(error: &client::SyndApiError) -> bool {
+pub(super) fn session_endpoint_missing(error: &client::SyndApiError) -> bool {
     matches!(
         error,
         client::SyndApiError::HttpStatus {
@@ -269,10 +209,11 @@ fn session_endpoint_missing(error: &client::SyndApiError) -> bool {
     )
 }
 
-fn daemon_stop_suggestion(placement: &PlacementSpec) -> String {
+pub(super) fn daemon_stop_suggestion(instance: &Instance) -> String {
     format!(
-        "run `synd --sqlite-db {} daemon shutdown` and retry",
-        shell_quote(placement.instance().canonical_database_path())
+        "run `synd --sqlite-db {} --runtime-root {} daemon shutdown` and retry",
+        shell_quote(instance.database()),
+        shell_quote(instance.root())
     )
 }
 
@@ -298,13 +239,7 @@ mod tests {
     #[cfg(unix)]
     use std::os::unix::net::UnixListener;
 
-    use crate::{
-        Database,
-        connection::EndpointConnectionStatus,
-        instance::Instance,
-        placement::{PlacementRoot, PlacementSpec},
-        server,
-    };
+    use crate::{Database, Instance, connection::EndpointConnectionStatus, server};
 
     use super::{Acquisition, Client, Error};
 
@@ -312,13 +247,16 @@ mod tests {
         use super::*;
 
         #[test]
-        fn uses_database() {
-            let placement = placement();
-            let expected_db = placement.instance().canonical_database_path().display();
+        fn uses_database_and_runtime_root() {
+            let instance = instance();
+            let expected_db = instance.database().display();
+            let root = instance.root().display();
 
             assert_eq!(
-                super::super::daemon_stop_suggestion(&placement),
-                format!("run `synd --sqlite-db {expected_db} daemon shutdown` and retry")
+                super::super::daemon_stop_suggestion(&instance),
+                format!(
+                    "run `synd --sqlite-db {expected_db} --runtime-root {root} daemon shutdown` and retry"
+                )
             );
         }
     }
@@ -355,8 +293,8 @@ mod tests {
         async fn reports_incompatible() {
             let tmp = tempfile::tempdir().unwrap();
             let client = test_client(tmp.path());
-            let placement = client.placement();
-            let server = spawn_old_daemon(placement.endpoint().path().to_path_buf());
+            let instance = client.instance();
+            let server = spawn_old_daemon(instance.endpoint());
 
             let attempt = client.open_session().await;
             assert!(matches!(attempt, Err(Error::IncompatibleDaemon { .. })));
@@ -374,10 +312,10 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let client = test_client(tmp.path());
             let locked = Acquisition::new(&client).try_lock().unwrap().unwrap();
-            let placement = client.placement();
-            let server = spawn_old_daemon(placement.endpoint().path().to_path_buf());
-            locked.stop().await.unwrap();
-            let stopped = crate::connection::EndpointConnector::new(placement.endpoint())
+            let instance = client.instance();
+            let server = spawn_old_daemon(instance.endpoint());
+            locked.stop(None).await.unwrap();
+            let stopped = crate::connection::EndpointConnector::new(&instance.endpoint())
                 .try_connect()
                 .await;
 
@@ -400,11 +338,13 @@ mod tests {
             .unwrap()
     }
 
-    fn placement() -> PlacementSpec {
+    fn instance() -> Instance {
         let tmp = tempfile::tempdir().unwrap();
-        let instance =
-            Instance::from_database(&Database::sqlite(tmp.path().join("synd.db"))).unwrap();
-        PlacementSpec::from_instance(PlacementRoot::from(tmp.path().join("runtime")), instance)
+        Instance::resolve(
+            &Database::sqlite(tmp.path().join("synd.db")),
+            tmp.path().join("runtime"),
+        )
+        .unwrap()
     }
 
     #[cfg(unix)]

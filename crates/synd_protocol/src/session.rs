@@ -85,6 +85,7 @@ impl OpenSessionResponse {
 #[serde(rename_all = "snake_case")]
 pub enum OpenSessionErrorCode {
     MissingCapabilities,
+    ShuttingDown,
 }
 
 /// Error body returned when the daemon rejects a session open request.
@@ -95,6 +96,13 @@ pub struct OpenSessionErrorResponse {
 }
 
 impl OpenSessionErrorResponse {
+    pub fn shutting_down() -> Self {
+        Self {
+            code: OpenSessionErrorCode::ShuttingDown,
+            missing_capabilities: CapabilitySet::default(),
+        }
+    }
+
     pub fn from_missing_capabilities(missing_capabilities: CapabilitySet) -> Self {
         Self {
             code: OpenSessionErrorCode::MissingCapabilities,
@@ -114,6 +122,7 @@ impl OpenSessionErrorResponse {
 impl fmt::Display for OpenSessionErrorResponse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.code {
+            OpenSessionErrorCode::ShuttingDown => f.write_str("daemon is shutting down"),
             OpenSessionErrorCode::MissingCapabilities => {
                 write!(
                     f,

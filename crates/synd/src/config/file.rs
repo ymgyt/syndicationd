@@ -122,7 +122,7 @@ pub static INIT_CONFIG: &str = r#"
 # timeout = "30s"
 
 [daemon]
-# Runtime artifact root for daemon socket and startup lock
+# Directory for the daemon socket and lock files
 # runtime_root = "path/to/runtime"
 
 # Session lease duration granted by the local daemon

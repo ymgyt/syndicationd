@@ -1,24 +1,23 @@
 #[cfg(unix)]
-use std::{io::ErrorKind, path::Path};
+use std::io::ErrorKind;
+use std::path::Path;
 #[cfg(unix)]
 use tokio::net::UnixStream;
-
-use crate::uds::UdsEndpoint;
 
 /// Transport-level connection check for a daemon endpoint.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct EndpointConnector<'a> {
-    endpoint: &'a UdsEndpoint,
+    endpoint: &'a Path,
 }
 
 impl<'a> EndpointConnector<'a> {
-    pub(crate) fn new(endpoint: &'a UdsEndpoint) -> Self {
+    pub(crate) fn new(endpoint: &'a Path) -> Self {
         Self { endpoint }
     }
 
     #[cfg(unix)]
     pub(crate) async fn try_connect(&self) -> EndpointConnectionStatus {
-        match EndpointPathState::inspect(self.endpoint.path()) {
+        match EndpointPathState::inspect(self.endpoint) {
             EndpointPathState::Missing => return EndpointConnectionStatus::Missing,
             EndpointPathState::Present => {}
             EndpointPathState::Unavailable => {
@@ -26,7 +25,7 @@ impl<'a> EndpointConnector<'a> {
             }
         }
 
-        match UnixStream::connect(self.endpoint.path()).await {
+        match UnixStream::connect(self.endpoint).await {
             Ok(_) => EndpointConnectionStatus::Connected,
             Err(error) => EndpointConnectionStatus::from_io_error(&error),
         }
@@ -85,10 +84,8 @@ mod tests {
     use tokio::net::UnixListener;
 
     use crate::{
-        Database,
+        Database, Instance,
         connection::{EndpointConnectionStatus, EndpointConnector},
-        instance::Instance,
-        uds::UdsEndpoint,
     };
 
     mod missing_path {
@@ -111,10 +108,7 @@ mod tests {
         #[tokio::test]
         async fn reports_missing() {
             let tmp = tempfile::tempdir().unwrap();
-            let db = tmp.path().join("synd.db");
-            let instance = Instance::from_database(&Database::sqlite(db)).unwrap();
-            let endpoint =
-                UdsEndpoint::from_instance_id(&tmp.path().join("runtime"), instance.id());
+            let endpoint = endpoint_at(&tmp.path().join("runtime"));
 
             let status = EndpointConnector::new(&endpoint).try_connect().await;
 
@@ -129,7 +123,7 @@ mod tests {
         async fn reports_connected() {
             let tmp = tempfile::tempdir().unwrap();
             let endpoint = endpoint_at(tmp.path());
-            let _listener = UnixListener::bind(endpoint.path()).unwrap();
+            let _listener = UnixListener::bind(&endpoint).unwrap();
 
             let status = EndpointConnector::new(&endpoint).try_connect().await;
 
@@ -144,7 +138,7 @@ mod tests {
         async fn reports_stale() {
             let tmp = tempfile::tempdir().unwrap();
             let endpoint = endpoint_at(tmp.path());
-            let listener = UnixListener::bind(endpoint.path()).unwrap();
+            let listener = UnixListener::bind(&endpoint).unwrap();
             drop(listener);
 
             let status = EndpointConnector::new(&endpoint).try_connect().await;
@@ -153,10 +147,9 @@ mod tests {
         }
     }
 
-    fn endpoint_at(root: &std::path::Path) -> UdsEndpoint {
-        let db = root.join("synd.db");
-        let instance = Instance::from_database(&Database::sqlite(db)).unwrap();
-
-        UdsEndpoint::from_instance_id(root, instance.id())
+    fn endpoint_at(root: &std::path::Path) -> std::path::PathBuf {
+        Instance::resolve(&Database::sqlite(root.join("synd.db")), root.to_owned())
+            .unwrap()
+            .endpoint()
     }
 }

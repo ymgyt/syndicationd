@@ -4,6 +4,8 @@ use std::{
     time::Duration,
 };
 
+use anyhow::Context as _;
+use daemon::{Database, server};
 use stdx::fs::{FileSystem, fsimpl};
 use thiserror::Error;
 use tracing::debug;
@@ -73,6 +75,23 @@ impl ConfigResolver {
 
     pub fn api_timeout(&self) -> Duration {
         self.api_timeout.resolve()
+    }
+
+    pub(crate) fn daemon_client(&self) -> anyhow::Result<daemon::Client> {
+        let server = server::Config::builder()
+            .database(Database::sqlite(self.sqlite_db()))
+            .runtime_root(self.daemon_runtime_root())
+            .log_file(self.log_file())
+            .lease_duration(self.daemon_session_lease_duration())
+            .idle_shutdown_grace(self.daemon_session_idle_shutdown_grace())
+            .build();
+        daemon::Client::builder()
+            .server(server)
+            .executable(std::env::current_exe()?)
+            .request_timeout(self.api_timeout())
+            .acquire_timeout(self.api_timeout())
+            .build()
+            .context("Failed to resolve daemon instance")
     }
 
     pub fn daemon_runtime_root(&self) -> PathBuf {
@@ -232,8 +251,22 @@ impl ConfigResolverBuilder {
     }
 
     pub fn try_build(self) -> Result<ConfigResolver, ConfigResolverBuildError> {
-        let (mut config_file, config_path) = self.load_config_file()?;
+        let (file, path) = self.load_config_file()?;
+        self.resolve(file, path)
+    }
 
+    /// The parent already resolved the database, runtime directory and session
+    /// settings. A child must not load a second config or validate GitHub credentials.
+    pub fn try_build_for_spawned_daemon(self) -> Result<ConfigResolver, ConfigResolverBuildError> {
+        self.gh_options(GhOptions::default())
+            .resolve(None, config::config_path())
+    }
+
+    fn resolve(
+        self,
+        mut config_file: Option<ConfigFile>,
+        config_path: PathBuf,
+    ) -> Result<ConfigResolver, ConfigResolverBuildError> {
         // construct categories
         let mut categories = Categories::default_toml();
         if let Some(user_defined) = config_file.as_mut().and_then(|c| c.categories.take()) {
