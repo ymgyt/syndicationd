@@ -90,7 +90,7 @@ impl Gql<&Content> {
     }
 }
 
-#[Object(name = "EntryCategory")]
+#[Object(name = "Category")]
 impl Gql<&Category> {
     async fn term(&self) -> &str {
         self.0.term()
