@@ -10,7 +10,8 @@ pub(crate) use crate::timeline::query::TimelineEntryChangeIteratorExt;
 pub use crate::{
     feed::query::{FeedEntries, FeedEntriesCondition, FeedEntriesQuery},
     subscription::query::{
-        SubscriptionCursor, SubscriptionSortKey, Subscriptions, SubscriptionsQuery,
+        SubscriptionCursor, SubscriptionSortKey, Subscriptions, SubscriptionsCondition,
+        SubscriptionsQuery,
     },
     timeline::query::{
         EntryCursor, EntrySortKey, TimelineCursor, TimelineEntries, TimelineEntriesCondition,

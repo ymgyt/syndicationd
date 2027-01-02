@@ -11,7 +11,7 @@ pub use domain::{
     timeline::{Timeline, TimelineAttrs, TimelineFilter, TimelineId, TimelineName},
 };
 pub use page::{Connection, PageInfo, Pagination};
-pub use registry::query::{Sort, SortDirection, SubscriptionSortKey};
+pub use registry::query::{Sort, SortDirection, SubscriptionSortKey, SubscriptionsCondition};
 pub use subscription::{
     ListSubscriptionsInput, ListSubscriptionsOutput, SubscribeInput, SubscribeOutput,
     SubscriptionPayload, UnsubscribeDisposition, UnsubscribeFeedOutput,

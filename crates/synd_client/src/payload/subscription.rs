@@ -7,7 +7,7 @@ use domain::{
         SubscriptionRequestId,
     },
 };
-use registry::query::{Sort, SubscriptionSortKey};
+use registry::query::{Sort, SubscriptionSortKey, SubscriptionsCondition};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::Value;
 use stdx::time::Time;
@@ -17,6 +17,7 @@ use super::{Connection, Pagination};
 /// Page through established subscriptions in the requested order.
 #[derive(Debug, Serialize)]
 pub struct ListSubscriptionsInput {
+    pub condition: Option<SubscriptionsCondition>,
     pub sort: Sort<SubscriptionSortKey>,
     #[serde(flatten)]
     pub pagination: Pagination,

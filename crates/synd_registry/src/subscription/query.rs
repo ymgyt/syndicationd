@@ -1,3 +1,4 @@
+use domain::feed::FeedUrl;
 use domain::subscription::{Subscription, SubscriptionId};
 use serde::{Deserialize, Serialize};
 use stdx::time::Time;
@@ -26,6 +27,13 @@ impl From<&Subscription> for SubscriptionCursor {
             subscription_id: subscription.id,
         }
     }
+}
+
+/// Conditions applied before paginating current subscriptions.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct SubscriptionsCondition {
+    /// Match any supplied URL. None includes all feeds, while an empty list matches none.
+    pub feed_urls: Option<Vec<FeedUrl>>,
 }
 
 /// Query for current subscriptions.
