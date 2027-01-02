@@ -136,10 +136,7 @@ impl FeedDriver {
             RequestKind::ListSubscriptions { generation },
             async move {
                 let request = payload::ListSubscriptionsInput::builder()
-                    .sort(payload::Sort::new(
-                        payload::SubscriptionSortKey::SubscribedAt,
-                        payload::SortDirection::Desc,
-                    ))
+                    .sort(payload::SubscriptionSortKey::SubscribedAt.desc())
                     .pagination(payload::Pagination::new(after, Some(first)))
                     .build();
                 let subscription = api

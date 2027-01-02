@@ -4,13 +4,25 @@ use domain::subscription::{Subscription, SubscriptionId};
 use serde::{Deserialize, Serialize};
 use stdx::time::Time;
 
-use crate::query::Query;
+use crate::query::{Query, Sort, SortDirection};
 
 /// Key for ordering established subscriptions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SubscriptionSortKey {
     SubscribedAt,
+}
+
+impl SubscriptionSortKey {
+    /// Orders subscriptions by this key in ascending order.
+    pub fn asc(self) -> Sort<Self> {
+        Sort::new(self, SortDirection::Asc)
+    }
+
+    /// Orders subscriptions by this key in descending order.
+    pub fn desc(self) -> Sort<Self> {
+        Sort::new(self, SortDirection::Desc)
+    }
 }
 
 /// Position in subscription order, using the subscription ID to break timestamp ties.

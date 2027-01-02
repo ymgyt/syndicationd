@@ -5,8 +5,8 @@ use clap::{Args, Subcommand};
 use client::{
     FeedUrl,
     payload::{
-        ListSubscriptionsInput, Pagination, Sort, SortDirection, SubscribeInput, SubscribeOutcome,
-        SubscriptionSortKey, SubscriptionsCondition,
+        ListSubscriptionsInput, Pagination, SubscribeInput, SubscribeOutcome, SubscriptionSortKey,
+        SubscriptionsCondition,
     },
 };
 use domain::labels::Labels;
@@ -111,11 +111,8 @@ impl UnsubscribeCommand {
                     .feed_urls(vec![url.clone()])
                     .build(),
             )
-            .sort(Sort::new(
-                SubscriptionSortKey::SubscribedAt,
-                SortDirection::Asc,
-            ))
-            .pagination(Pagination::new(None, Some(1)))
+            .sort(SubscriptionSortKey::SubscribedAt.asc())
+            .pagination(Pagination::first(1))
             .build();
         let unsubscribed = FeedRuntime::new(config)?
             .with_session(async |client| -> anyhow::Result<bool> {

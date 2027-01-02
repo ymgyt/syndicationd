@@ -14,6 +14,11 @@ pub struct Pagination {
 }
 
 impl Pagination {
+    /// Requests up to `count` items from the start of the collection.
+    pub fn first(count: i64) -> Self {
+        Self::new(None, Some(count))
+    }
+
     /// Omit the cursor to start at the first page and the size to use the server default.
     pub fn new(after: Option<String>, first: Option<i64>) -> Self {
         Self { after, first }
