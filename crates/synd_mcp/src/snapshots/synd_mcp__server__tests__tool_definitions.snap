@@ -1033,19 +1033,6 @@ expression: "McpServer::tool_router().list_all()"
     required:
       - subscription_id
     type: object
-  outputSchema:
-    $defs:
-      SubscriptionId:
-        description: "Identifies one subscription from establishment until cancellation.\nResubscribing to the same feed creates a new identity."
-        format: uuid
-        type: string
-    $schema: "https://json-schema.org/draft/2020-12/schema"
-    properties:
-      subscription_id:
-        $ref: "#/$defs/SubscriptionId"
-    required:
-      - subscription_id
-    type: object
   annotations:
     destructiveHint: true
     openWorldHint: false

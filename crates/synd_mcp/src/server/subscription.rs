@@ -4,7 +4,7 @@ use client::payload::{
 };
 use rmcp::{Json, handler::server::wrapper::Parameters, tool, tool_router};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::McpServer;
 use crate::error::ToolError;
@@ -53,24 +53,17 @@ impl McpServer {
     async fn unsubscribe(
         &self,
         Parameters(input): Parameters<UnsubscribeInput>,
-    ) -> Result<Json<UnsubscribeOutput>, ToolError> {
+    ) -> Result<(), ToolError> {
         self.session
             .client()
             .await?
             .unsubscribe(input.subscription_id)
             .await?;
-        Ok(Json(UnsubscribeOutput {
-            subscription_id: input.subscription_id,
-        }))
+        Ok(())
     }
 }
 
 #[derive(Deserialize, JsonSchema)]
 struct UnsubscribeInput {
-    subscription_id: SubscriptionId,
-}
-
-#[derive(Serialize, JsonSchema)]
-struct UnsubscribeOutput {
     subscription_id: SubscriptionId,
 }
