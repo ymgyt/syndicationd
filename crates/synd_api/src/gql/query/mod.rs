@@ -84,10 +84,7 @@ impl FeedRegistry {
         let page = loader
             .load_one(SubscriptionsQuery {
                 sort: sort.into(),
-                pagination: Pagination {
-                    after,
-                    first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
-                },
+                pagination: Pagination::new(after, first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST)),
                 condition: condition.map_or_default(Into::into),
             })
             .await?
@@ -107,10 +104,7 @@ impl FeedRegistry {
         let page = loader
             .load_one(TimelinesQuery {
                 sort: sort.into(),
-                pagination: Pagination {
-                    after,
-                    first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
-                },
+                pagination: Pagination::new(after, first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST)),
                 condition: (),
             })
             .await?

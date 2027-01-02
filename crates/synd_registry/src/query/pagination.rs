@@ -3,8 +3,14 @@ use std::num::NonZeroUsize;
 /// Exclusive cursor and maximum number of nodes to return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Pagination<C> {
-    pub after: Option<C>,
-    pub first: NonZeroUsize,
+    pub(crate) after: Option<C>,
+    pub(crate) first: NonZeroUsize,
+}
+
+impl<C> Pagination<C> {
+    pub fn new(after: Option<C>, first: NonZeroUsize) -> Self {
+        Self { after, first }
+    }
 }
 
 /// A page of nodes in cursor order.

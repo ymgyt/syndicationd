@@ -61,7 +61,7 @@ impl FeedApi for FeedClient {
             let mut after = None;
             loop {
                 let page = client
-                    .list_timelines(payload::Pagination { after, first: None })
+                    .list_timelines(payload::Pagination::new(after, None))
                     .await?;
                 timelines.extend(page.nodes);
                 match page.page_info.next_cursor() {

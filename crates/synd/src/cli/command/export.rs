@@ -50,14 +50,11 @@ impl Export {
         let mut after = None;
         loop {
             let request = ListSubscriptionsInput::builder()
-                .sort(Sort {
-                    key: SubscriptionSortKey::SubscribedAt,
-                    direction: SortDirection::Asc,
-                })
-                .pagination(Pagination {
-                    after,
-                    first: Some(50),
-                })
+                .sort(Sort::new(
+                    SubscriptionSortKey::SubscribedAt,
+                    SortDirection::Asc,
+                ))
+                .pagination(Pagination::new(after, Some(50)))
                 .build();
             let page = client.list_subscriptions(request).await?;
             feeds.extend(page.nodes.into_iter().map(ExportedFeed::from));

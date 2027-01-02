@@ -86,10 +86,10 @@ impl Gql<Feed> {
         let page = loader
             .load_one(FeedEntriesQuery {
                 sort: sort.into(),
-                pagination: Pagination {
-                    after: after.as_deref().map(decode_cursor).transpose()?,
-                    first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
-                },
+                pagination: Pagination::new(
+                    after.as_deref().map(decode_cursor).transpose()?,
+                    first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+                ),
                 condition: FeedEntriesCondition {
                     feed_id: self.0.id(),
                 },

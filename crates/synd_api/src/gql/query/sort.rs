@@ -22,10 +22,7 @@ pub(super) struct SubscriptionSortInput {
 
 impl From<SubscriptionSortInput> for Sort<registry::query::SubscriptionSortKey> {
     fn from(input: SubscriptionSortInput) -> Self {
-        Self {
-            key: input.key.into(),
-            direction: input.direction.into(),
-        }
+        Self::new(input.key.into(), input.direction.into())
     }
 }
 
@@ -43,10 +40,7 @@ pub(in crate::gql) struct EntrySortInput {
 
 impl From<EntrySortInput> for Sort<registry::query::EntrySortKey> {
     fn from(input: EntrySortInput) -> Self {
-        Self {
-            key: input.key.into(),
-            direction: input.direction.into(),
-        }
+        Self::new(input.key.into(), input.direction.into())
     }
 }
 
@@ -64,9 +58,6 @@ pub(super) struct TimelineSortInput {
 
 impl From<TimelineSortInput> for Sort<registry::query::TimelineSortKey> {
     fn from(input: TimelineSortInput) -> Self {
-        Self {
-            key: input.key.into(),
-            direction: input.direction.into(),
-        }
+        Self::new(input.key.into(), input.direction.into())
     }
 }

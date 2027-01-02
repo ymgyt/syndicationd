@@ -58,10 +58,10 @@ impl Gql<Timeline> {
     ) -> Result<Connection<OpaqueCursor<EntryCursor>, Gql<Entry>>> {
         let query = TimelineEntriesQuery {
             sort: sort.into(),
-            pagination: Pagination {
-                after: after.as_deref().map(decode_cursor).transpose()?,
-                first: first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
-            },
+            pagination: Pagination::new(
+                after.as_deref().map(decode_cursor).transpose()?,
+                first.unwrap_or(DEFAULT_FIRST).min(MAX_FIRST),
+            ),
             condition: TimelineEntriesCondition {
                 timeline_id: self.0.id(),
                 since: since.map(|time| time.0),

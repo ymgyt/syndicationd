@@ -136,14 +136,11 @@ impl FeedDriver {
             RequestKind::ListSubscriptions { generation },
             async move {
                 let request = payload::ListSubscriptionsInput::builder()
-                    .sort(payload::Sort {
-                        key: payload::SubscriptionSortKey::SubscribedAt,
-                        direction: payload::SortDirection::Desc,
-                    })
-                    .pagination(payload::Pagination {
-                        after,
-                        first: Some(first),
-                    })
+                    .sort(payload::Sort::new(
+                        payload::SubscriptionSortKey::SubscribedAt,
+                        payload::SortDirection::Desc,
+                    ))
+                    .pagination(payload::Pagination::new(after, Some(first)))
                     .build();
                 let subscription = api
                     .list_subscriptions(request)
@@ -211,10 +208,7 @@ impl FeedDriver {
                     );
                     let request = payload::ListTimelineEntriesInput::builder()
                         .timeline_id(timeline_id)
-                        .pagination(payload::Pagination {
-                            after: after.clone(),
-                            first: Some(first),
-                        })
+                        .pagination(payload::Pagination::new(after.clone(), Some(first)))
                         .build();
                     let mut page = api
                         .list_timeline_entries(request)
