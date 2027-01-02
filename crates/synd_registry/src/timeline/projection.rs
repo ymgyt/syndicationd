@@ -4,7 +4,7 @@ use domain::{
     FeedId,
     event::{Subscribed, Unsubscribed},
 };
-use stdx::time::{Clock, SystemClock};
+use stdx::time::Clock;
 use tracing::warn;
 
 use super::{
@@ -75,18 +75,8 @@ impl std::fmt::Debug for TimelineProj {
     }
 }
 
-impl Default for TimelineProj {
-    fn default() -> Self {
-        Self::with_compiler(CelCompiler::default(), Arc::new(SystemClock))
-    }
-}
-
 impl TimelineProj {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub(crate) fn with_compiler(compiler: CelCompiler, clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(clock: Arc<dyn Clock>, compiler: CelCompiler) -> Self {
         Self { clock, compiler }
     }
 

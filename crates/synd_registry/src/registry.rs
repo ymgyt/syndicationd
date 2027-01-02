@@ -164,7 +164,7 @@ impl FeedRegistry {
         )
         .spawn_all(
             event_dispatch.api_events.clone(),
-            TimelineProj::with_compiler(builder.compiler.clone(), Arc::clone(builder.clock())),
+            builder.compiler.clone(),
             builder.resolver.clone(),
         );
         let registry = builder.build();
@@ -333,7 +333,7 @@ impl WorkerSpawnCtx {
     fn spawn_all(
         self,
         api_events: ApiEventPublisher,
-        timelines: TimelineProj,
+        compiler: CelCompiler,
         resolver: FeedResolver,
     ) -> WorkerSet {
         let (dispatch_queue_writer, dispatch_queue_reader) = self.dispatch_queue();
@@ -354,7 +354,7 @@ impl WorkerSpawnCtx {
                 self.config.workers.subscription_projection_poll_interval,
                 SubscriptionProj::new(self.clock.clone(), resolver),
             ),
-            self.spawn_timeline_projection(timelines),
+            self.spawn_timeline_projection(compiler),
             self.spawn_api_event_publisher(api_events),
         ])
     }
@@ -370,10 +370,10 @@ impl WorkerSpawnCtx {
         self.spawn_journal_worker(self.config.workers.feed_projection_poll_interval, projector)
     }
 
-    fn spawn_timeline_projection(&self, timelines: TimelineProj) -> WorkerHandle {
+    fn spawn_timeline_projection(&self, compiler: CelCompiler) -> WorkerHandle {
         self.spawn_journal_worker(
             self.config.workers.timeline_projection_poll_interval,
-            timelines,
+            TimelineProj::new(Arc::clone(&self.clock), compiler),
         )
     }
 
