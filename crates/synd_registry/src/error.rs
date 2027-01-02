@@ -1,5 +1,3 @@
-use std::error::Error as StdError;
-
 use domain::timeline::TimelineName;
 use thiserror::Error;
 
@@ -12,9 +10,9 @@ pub type RegistryDbResult<T> = Result<T, RegistryDbError>;
 #[derive(Debug, Error)]
 pub enum RegistryDbError {
     #[error(transparent)]
-    Retryable(Box<dyn StdError + Send + Sync>),
+    Retryable(Box<dyn std::error::Error + Send + Sync>),
     #[error(transparent)]
-    Permanent(Box<dyn StdError + Send + Sync>),
+    Permanent(Box<dyn std::error::Error + Send + Sync>),
     #[error("registry invariant violated: {0}")]
     Invariant(String),
 }
@@ -22,14 +20,14 @@ pub enum RegistryDbError {
 impl RegistryDbError {
     pub fn retryable<E>(err: E) -> Self
     where
-        E: StdError + Send + Sync + 'static,
+        E: std::error::Error + Send + Sync + 'static,
     {
         Self::Retryable(Box::new(err))
     }
 
     pub fn permanent<E>(err: E) -> Self
     where
-        E: StdError + Send + Sync + 'static,
+        E: std::error::Error + Send + Sync + 'static,
     {
         Self::Permanent(Box::new(err))
     }
