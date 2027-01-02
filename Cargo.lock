@@ -7542,8 +7542,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 [[package]]
 name = "tuiframework"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aebf88514e62c8e58e80ba43c2aaace3213e66de92233babb2732da2ff6ca39c"
+source = "git+https://github.com/ymgyt/tuiframework?branch=main#c44e2bfe98f246606394c497ea8e498454c1bf90"
 dependencies = [
  "bon",
  "crossterm",

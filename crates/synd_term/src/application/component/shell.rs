@@ -4,7 +4,7 @@ use ratatui::{
 };
 use tuiframework::Component;
 
-use super::{Components, RenderContext};
+use super::{RenderContext, Ui};
 use crate::{
     application::effects::Effects,
     command::{Command, ShellCommand},
@@ -38,7 +38,7 @@ impl ShellComponent {
     }
 }
 
-impl Component<Components> for ShellComponent {
+impl Component<Ui> for ShellComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         let Command::Shell(action) = command else {
             return;

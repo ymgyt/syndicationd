@@ -1,4 +1,4 @@
-use super::Components;
+use super::Ui;
 use std::{cell::RefCell, sync::Arc};
 use tuiframework::Component;
 
@@ -63,7 +63,7 @@ impl ReaderComponent {
     }
 }
 
-impl Component<Components> for ReaderComponent {
+impl Component<Ui> for ReaderComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         if let Command::Reader(action) = command {
             self.apply_command(action, effects);

@@ -3,7 +3,7 @@ use std::rc::Rc;
 use client::FeedUrl;
 use tuiframework::Component;
 
-use super::{Components, RenderContext};
+use super::{RenderContext, Ui};
 use crate::{
     application::{
         Direction, RequestError, RequestKind, effects::Effects, request::synd_api_error_message,
@@ -61,7 +61,7 @@ impl Field {
     }
 }
 
-impl Component<Components> for SubscriptionForm {
+impl Component<Ui> for SubscriptionForm {
     fn key_layers(&self) -> &[Layer] {
         match self.state {
             FormState::Submitting(_) => &[],

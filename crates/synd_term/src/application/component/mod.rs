@@ -41,7 +41,7 @@ use shell::ShellComponent;
 use unsubscribe::UnsubscribePopup;
 
 /// Owns the synd components, their shared layout inputs, and domain state.
-pub(crate) struct Components {
+pub(crate) struct Ui {
     categories: Rc<Categories>,
     clock: Arc<dyn Clock>,
     pub(in crate::application) shell: ShellComponent,
@@ -56,7 +56,7 @@ pub(crate) struct Components {
     pub(crate) gh: GhComponent,
 }
 
-impl Components {
+impl Ui {
     pub(super) fn new(
         config: &Config,
         theme: Theme,
@@ -86,7 +86,7 @@ impl Components {
     }
 }
 
-impl tuiframework::Components for Components {
+impl tuiframework::Application for Ui {
     type Id = ComponentId;
     type Layer = Layer;
     type Keymap = Keymap;

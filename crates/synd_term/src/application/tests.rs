@@ -1,4 +1,4 @@
-use super::component::Components;
+use super::component::Ui;
 use crate::{
     application::{Clock, Config},
     config::Categories,
@@ -8,7 +8,7 @@ use client::payload::SubscriptionId;
 use jiff::Timestamp;
 use std::sync::Arc;
 
-type Compositor = tuiframework::testing::TestScreen<Components>;
+type Compositor = tuiframework::testing::TestScreen<Ui>;
 fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
     struct Epoch;
     impl Clock for Epoch {
@@ -16,7 +16,7 @@ fn make(config: Config, theme: Theme, categories: Categories) -> Compositor {
             Timestamp::UNIX_EPOCH
         }
     }
-    let ui = Components::new(&config, theme, categories, Arc::new(Epoch));
+    let ui = Ui::new(&config, theme, categories, Arc::new(Epoch));
     tuiframework::testing::TestScreen::new(ui, super::overlay::layout(), config.keymaps.0)
 }
 
@@ -89,7 +89,10 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
             .is_empty()
     );
     assert!(matches!(
-        compositor.components.entries.complete_timeline_window(true),
+        compositor
+            .application
+            .entries
+            .complete_timeline_window(true),
         Some(Operation::CatchUpTimeline { since: 15, .. })
     ));
     let _ = compositor.apply_event(&Event::Feeds(FeedsEvent::Request {
@@ -101,7 +104,7 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     }));
     assert!(
         compositor
-            .components
+            .application
             .entries
             .complete_timeline_catch_up()
             .is_none()
@@ -123,12 +126,12 @@ fn timeline_notifications_sync_only_the_open_timeline_from_its_applied_position(
     });
     assert!(compositor.apply_event(&ready).operations.is_empty());
     assert!(matches!(
-        compositor.components.entries.complete_timeline_catch_up(),
+        compositor.application.entries.complete_timeline_catch_up(),
         Some(Operation::CatchUpTimeline { since: 16, .. })
     ));
     assert!(
         compositor
-            .components
+            .application
             .entries
             .complete_timeline_catch_up()
             .is_none()
@@ -316,7 +319,7 @@ fn previous_lists_next_page_arriving_after_reload_is_ignored() {
         deliver_page(&mut compositor, append, 3).as_slice(),
         []
     ));
-    let list = &compositor.components.gh.notifications;
+    let list = &compositor.application.gh.notifications;
     assert_eq!(list.notification_ids(), vec![2u64.into()]);
     assert_eq!(list.fetch_next_if_needed().unwrap().page, 2);
 }
@@ -597,7 +600,7 @@ fn reloading_subscriptions_discards_old_pages_and_their_cursors() {
         ));
         let last = "https://example.com/last";
         let _ = deliver_subscription_page(&mut compositor, 4, &next, last, None);
-        let feeds = &compositor.components.feeds;
+        let feeds = &compositor.application.feeds;
         assert!(feeds.is_already_subscribed(&current.parse().unwrap()));
         assert!(feeds.is_already_subscribed(&last.parse().unwrap()));
         assert!(!feeds.is_already_subscribed(&obsolete.parse().unwrap()));
@@ -928,7 +931,7 @@ fn unsubscribe_uses_the_feed_shown_when_confirmation_opened() {
         None,
     );
     let _ = compositor.apply_terminal_event(&key!('d'));
-    let refresh = [compositor.components.feeds.reload_subscription()];
+    let refresh = [compositor.application.feeds.reload_subscription()];
     let (other, _) = deliver_subscription_page(
         &mut compositor,
         2,

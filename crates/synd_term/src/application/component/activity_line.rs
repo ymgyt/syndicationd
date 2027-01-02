@@ -9,7 +9,7 @@ use tuiframework::Component;
 mod in_flight;
 
 use self::in_flight::{InFlightRequests, InFlightStatus, RequestProgress};
-use super::{Components, RenderContext};
+use super::{RenderContext, Ui};
 use crate::{
     application::effects::Effects,
     crossterm::event::Event as TerminalEvent,
@@ -81,7 +81,7 @@ impl ActivityLine {
     }
 }
 
-impl Component<Components> for ActivityLine {
+impl Component<Ui> for ActivityLine {
     fn render(&self, frame: &mut Frame<'_>, cx: &RenderContext<'_>) {
         let area = cx.frame.activity;
         let buf = frame.buffer_mut();

@@ -1,4 +1,4 @@
-use crate::application::{ComponentId, component::Components};
+use crate::application::{ComponentId, component::Ui};
 use domain::legacy::Category;
 use tuiframework::KeyAction;
 
@@ -14,7 +14,7 @@ pub(crate) enum KeymapAction {
     Filter(FilterAction),
 }
 
-impl KeyAction<Components> for KeymapAction {
+impl KeyAction<Ui> for KeymapAction {
     fn command_for(self, owner: ComponentId) -> (ComponentId, Command) {
         let command = Command::from(self);
         (command.target(owner), command)

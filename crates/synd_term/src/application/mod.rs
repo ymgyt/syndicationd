@@ -40,7 +40,7 @@ pub(crate) use overlay::ComponentId;
 mod drivers;
 #[cfg(feature = "integration")]
 mod integration;
-use component::Components;
+use component::Ui;
 use drivers::{DriverParts, Drivers};
 
 #[cfg(feature = "integration")]
@@ -54,7 +54,7 @@ pub enum Populate {
 
 /// Wires the synd components and services into the terminal application.
 pub struct Application {
-    components: Components,
+    ui: Ui,
     keymap: crate::keymap::Keymap,
     drivers: Drivers,
     animation_timer: AnimationTimer,
@@ -88,7 +88,7 @@ impl Application {
             html_converter,
         } = builder;
         let clock: Arc<dyn Clock> = Arc::from(clock.unwrap_or_else(|| Box::new(SystemClock)));
-        let components = Components::new(&config, theme, categories, clock);
+        let ui = Ui::new(&config, theme, categories, clock);
         let drivers = Drivers::new(DriverParts {
             feed_api,
             gh_client,
@@ -98,18 +98,14 @@ impl Application {
         });
 
         Self {
-            components,
+            ui,
             keymap: config.keymaps.0,
             drivers,
             animation_timer: AnimationTimer::new(config.throbber_timer_interval),
         }
     }
 
-    fn event_loop<T, I>(
-        self,
-        terminal: T,
-        input: I,
-    ) -> EventLoop<Ready<'static, Components, Drivers>, T, I>
+    fn event_loop<T, I>(self, terminal: T, input: I) -> EventLoop<Ready<'static, Ui, Drivers>, T, I>
     where
         T: RenderTarget,
         I: Stream<Item = io::Result<CrosstermEvent>> + Unpin,
@@ -118,7 +114,7 @@ impl Application {
             .on_start(Box::new(Self::start))
             .on_exit(Box::new(Self::persist_gh_filter));
         EventLoop::builder()
-            .components(self.components)
+            .application(self.ui)
             .keymap(self.keymap)
             .overlay(overlay::layout())
             .driver(self.drivers)
@@ -139,11 +135,7 @@ impl Application {
         Box::pin(event_loop.run()).await.map_err(io::Error::from)
     }
 
-    fn start(
-        ui: &mut Components,
-        drivers: &mut Drivers,
-        effects: &mut ApplicationEffects<Components>,
-    ) {
+    fn start(ui: &mut Ui, drivers: &mut Drivers, effects: &mut ApplicationEffects<Ui>) {
         if ui.gh.enabled {
             match drivers.cache.load_gh_notification_filter_options() {
                 Ok(options) => ui.gh.restore_filter_options(options),
@@ -153,7 +145,7 @@ impl Application {
         effects.emit(crate::event::Event::ApiAccessReady);
     }
 
-    fn persist_gh_filter(ui: &Components, drivers: &mut Drivers) {
+    fn persist_gh_filter(ui: &Ui, drivers: &mut Drivers) {
         let gh = &ui.gh;
         if gh.enabled {
             let options = gh.notifications.filter_options();

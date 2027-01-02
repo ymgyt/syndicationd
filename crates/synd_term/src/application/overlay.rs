@@ -25,7 +25,7 @@ pub(crate) enum StackId {
     Entries,
 }
 
-pub(super) fn layout() -> tuiframework::Overlay<super::component::Components> {
+pub(super) fn layout() -> tuiframework::Overlay<super::component::Ui> {
     use ComponentId::{ActivityLine, Entries, Feeds, Filter, GhNotifications, Shell, Tabs};
     use tuiframework::Overlay;
     let entries = Overlay::new()
@@ -44,7 +44,7 @@ pub(super) fn layout() -> tuiframework::Overlay<super::component::Components> {
         .component(Shell)
         .component(ActivityLine)
         .switch(
-            |ui: &super::component::Components| ui.tabs.current(),
+            |ui: &super::component::Ui| ui.tabs.current(),
             [
                 (
                     Tab::Entries,

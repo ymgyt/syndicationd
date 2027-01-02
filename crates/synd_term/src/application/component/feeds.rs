@@ -1,7 +1,7 @@
 use client::{FeedUrl, payload};
 use tuiframework::Component;
 
-use super::{Components, RenderContext, parse_website_url};
+use super::{RenderContext, Ui, parse_website_url};
 use crate::{
     application::{
         Generation, Populate, RequestError, RequestKind, effects::Effects,
@@ -96,7 +96,7 @@ impl FeedsComponent {
     }
 }
 
-impl Component<Components> for FeedsComponent {
+impl Component<Ui> for FeedsComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         match command {
             Command::List(action) => self.subscription.apply_list(action),

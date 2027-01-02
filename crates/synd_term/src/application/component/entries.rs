@@ -4,7 +4,7 @@ use tracing::debug;
 use tuiframework::Component;
 use url::Url;
 
-use super::{Components, RenderContext, parse_website_url};
+use super::{RenderContext, Ui, parse_website_url};
 use crate::{
     application::{RequestError, RequestKind, effects::Effects, request::synd_api_error_message},
     command::{Command, EntriesCommand},
@@ -226,7 +226,7 @@ impl EntriesComponent {
     }
 }
 
-impl Component<Components> for EntriesComponent {
+impl Component<Ui> for EntriesComponent {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         match command {
             Command::List(action) => self.list.apply_list(action),

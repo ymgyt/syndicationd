@@ -1,4 +1,4 @@
-use super::{Application, Components, Drivers};
+use super::{Application, Drivers, Ui};
 use crate::integration::{UnboundedSenderWrapper, event_stream};
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer};
 use std::io;
@@ -8,7 +8,7 @@ use tuiframework::crossterm::event::Event as CrosstermEvent;
 use tuiframework::event_loop::Started;
 
 type TestEventLoop = EventLoop<
-    Started<'static, Components, Drivers>,
+    Started<'static, Ui, Drivers>,
     Terminal<TestBackend>,
     UnboundedReceiverStream<io::Result<CrosstermEvent>>,
 >;
@@ -50,7 +50,7 @@ impl TestApplication {
     fn jobs_completed(&self) -> bool {
         !self.events.has_pending_work()
             && !self.events.is_busy()
-            && self.events.components().entries.timeline_is_settled()
+            && self.events.application().entries.timeline_is_settled()
     }
 
     pub async fn run_until(&mut self, shown: impl Fn(&Buffer) -> bool) -> anyhow::Result<()> {
@@ -108,7 +108,7 @@ mod tests {
         let terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
         let mut running = app.event_loop(terminal, stream::empty()).start();
         assert_eq!(
-            running.components().gh.notifications.filter_options(),
+            running.application().gh.notifications.filter_options(),
             &stored
         );
         running.apply_command(

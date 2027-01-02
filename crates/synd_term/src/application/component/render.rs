@@ -1,4 +1,4 @@
-use crate::application::component::Components;
+use crate::application::component::Ui;
 use ratatui::layout::{Constraint, Layout, Rect};
 use tuiframework::{Component, RenderInputs};
 
@@ -81,9 +81,9 @@ pub(crate) struct RenderContext<'a> {
     pub(in crate::application) gh_options: &'a GhNotificationFilterOptions,
 }
 
-impl<'a> From<RenderInputs<'a, Components>> for RenderContext<'a> {
-    fn from(cx: RenderInputs<'a, Components>) -> Self {
-        let ui = cx.components;
+impl<'a> From<RenderInputs<'a, Ui>> for RenderContext<'a> {
+    fn from(cx: RenderInputs<'a, Ui>) -> Self {
+        let ui = cx.application;
         Self {
             ui: Context {
                 theme: &ui.shell.theme,
@@ -110,7 +110,7 @@ impl TabsWidget {
     }
 }
 
-impl Component<Components> for TabsWidget {
+impl Component<Ui> for TabsWidget {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         if let Command::MoveTab(action) = command {
             self.move_tab(action, effects);
@@ -127,7 +127,7 @@ impl Component<Components> for TabsWidget {
     }
 }
 
-impl Component<Components> for FilterPopup {
+impl Component<Ui> for FilterPopup {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         if let Command::GhFilterPopup(action) = command {
             Self::apply_command(action, effects);

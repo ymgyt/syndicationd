@@ -1,5 +1,5 @@
-use super::Components;
 use super::RenderContext;
+use super::Ui;
 use crate::{
     application::{Populate, effects::Effects},
     command::{Command, FilterCommand, FilterTarget},
@@ -74,7 +74,7 @@ impl FilterWidget {
     }
 }
 
-impl Component<Components> for FilterWidget {
+impl Component<Ui> for FilterWidget {
     fn apply_command(&mut self, command: Command, effects: &mut Effects) {
         self.apply_command(command, self.target, effects);
     }
