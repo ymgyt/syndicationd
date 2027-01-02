@@ -35,6 +35,20 @@ impl Transaction<'_> {
             .map(Into::into))
     }
 
+    pub(crate) async fn find_feed_ids(
+        &mut self,
+        urls: &[FeedUrl],
+    ) -> RegistryDbResult<HashSet<feed::FeedId>> {
+        if urls.is_empty() {
+            return Ok(HashSet::new());
+        }
+        let ids = Feed::for_urls(urls)
+            .select(Feed::fields().id())
+            .exec(&mut self.inner)
+            .await?;
+        Ok(ids.into_iter().map(feed::FeedId::from).collect())
+    }
+
     pub(crate) async fn find_feed_by_url(
         &mut self,
         url: &FeedUrl,

@@ -44,7 +44,8 @@ struct FeedRegistry;
 #[derive(InputObject)]
 #[graphql(rename_fields = "snake_case")]
 struct SubscriptionsCondition {
-    /// Match any supplied feed URL. An empty list matches no subscriptions.
+    /// Match any of up to 500 feed URLs. An empty list matches no subscriptions.
+    #[graphql(validator(max_items = 500))]
     feed_urls: Option<Vec<Gql<FeedUrl>>>,
 }
 

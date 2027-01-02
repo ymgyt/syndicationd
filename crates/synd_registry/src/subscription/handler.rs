@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use domain::{
     event::Unsubscribed,
-    subscription::{CrawlPolicy, SubscriptionAttrs},
+    subscription::{CrawlPolicy, Subscription, SubscriptionAttrs},
 };
 use stdx::time::Clock;
 
@@ -11,25 +11,52 @@ use crate::{
     FeedRegistryError,
     command::{SubscribeCommand, SubscribeOutput, UnsubscribeCommand, UnsubscribeOutput},
     db::Db,
+    feed::FeedResolver,
     handler::{CommandHandler, HandledCommand},
     journal::{InternalEvent, RecordedEvents},
+    query::{Connection, SubscriptionsQuery},
 };
 
-/// Handles subscription commands and journals committed changes.
+/// Handles subscription commands and queries, journaling committed changes.
 #[derive(Clone)]
 pub(crate) struct SubscriptionHandler {
     db: Db,
+    resolver: FeedResolver,
     default_crawl_policy: CrawlPolicy,
     clock: Arc<dyn Clock>,
 }
 
 impl SubscriptionHandler {
-    pub(crate) fn new(db: Db, default_crawl_policy: CrawlPolicy, clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(
+        db: Db,
+        resolver: FeedResolver,
+        default_crawl_policy: CrawlPolicy,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         Self {
             db,
+            resolver,
             default_crawl_policy,
             clock,
         }
+    }
+
+    pub(crate) async fn list_subscriptions(
+        &self,
+        query: SubscriptionsQuery,
+    ) -> Result<Connection<Subscription>, FeedRegistryError> {
+        let page = self
+            .db
+            .with_read_tx(async |tx| {
+                let feed_ids = match &query.condition.feed_urls {
+                    Some(urls) => Some(self.resolver.resolve_urls_to_ids(tx, urls).await?),
+                    None => None,
+                };
+                tx.list_subscriptions(query.sort, query.pagination, feed_ids)
+                    .await
+            })
+            .await?;
+        Ok(page)
     }
 }
 

@@ -22,7 +22,7 @@ use super::{AsDb, Feed, FeedId};
 use crate::{
     RegistryDbError,
     db::pagination::page_by,
-    query::{SubscriptionSortKey, SubscriptionsQuery},
+    query::{Pagination, Sort, SubscriptionCursor, SubscriptionSortKey},
 };
 
 /// An established subscription to a registered feed.
@@ -43,14 +43,22 @@ pub(crate) struct Subscription {
 }
 
 impl Subscription {
-    pub(crate) fn page(query: &SubscriptionsQuery) -> Query<List<Self>> {
-        let SubscriptionSortKey::SubscribedAt = query.sort.key;
+    pub(crate) fn page(
+        sort: Sort<SubscriptionSortKey>,
+        pagination: &Pagination<SubscriptionCursor>,
+        feed_ids: Option<Vec<FeedId>>,
+    ) -> Query<List<Self>> {
+        let SubscriptionSortKey::SubscribedAt = sort.key;
         let fields = Self::fields();
+        let mut rows = Query::all();
+        if let Some(ids) = feed_ids {
+            rows = rows.filter(in_list(fields.feed_id(), ids));
+        }
         page_by(
-            Query::all(),
+            rows,
             (fields.subscribed_at(), fields.id()),
-            query.sort.direction,
-            &query.pagination,
+            sort.direction,
+            pagination,
             |cursor| (cursor.subscribed_at, cursor.subscription_id.as_uuid()),
         )
     }

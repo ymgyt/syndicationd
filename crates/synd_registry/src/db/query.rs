@@ -7,16 +7,38 @@ use crate::{
     FeedId, RegistryDbError, RegistryDbResult,
     crawl::state::{CrawlState, LastCrawlResult},
     query::{
-        Connection, ConnectionIteratorExt, FeedEntriesQuery, SubscriptionsQuery,
-        TimelineEntriesQuery, TimelineEntryChange, TimelineEntryChangeIteratorExt,
-        TimelineEntryChangesPage, TimelineEntryChangesQuery, TimelinesQuery,
+        Connection, ConnectionIteratorExt, FeedEntriesQuery, Pagination, Sort, SubscriptionCursor,
+        SubscriptionSortKey, TimelineEntriesQuery, TimelineEntryChange,
+        TimelineEntryChangeIteratorExt, TimelineEntryChangesPage, TimelineEntryChangesQuery,
+        TimelinesQuery,
     },
 };
 
 use super::{
-    CHUNK_SIZE, Db,
+    CHUNK_SIZE, Db, Transaction,
     model::{self, AsDb},
 };
+
+impl Transaction<'_> {
+    /// Restricts the page to matching feeds when IDs are supplied.
+    pub(crate) async fn list_subscriptions(
+        &mut self,
+        sort: Sort<SubscriptionSortKey>,
+        pagination: Pagination<SubscriptionCursor>,
+        feed_ids: Option<impl IntoIterator<Item = FeedId>>,
+    ) -> RegistryDbResult<Connection<Subscription>> {
+        let feed_ids = feed_ids.map(|ids| ids.into_iter().map(|id| id.as_db()).collect::<Vec<_>>());
+        if feed_ids.as_ref().is_some_and(Vec::is_empty) {
+            return Ok(Connection::default());
+        }
+        model::Subscription::page(sort, &pagination, feed_ids)
+            .exec(&mut self.inner)
+            .await?
+            .into_iter()
+            .map(Subscription::try_from)
+            .collect_connection(pagination.first)
+    }
+}
 
 impl Db {
     /// Loads the URL's last crawl, or `None` if it has never been crawled.
@@ -65,21 +87,6 @@ impl Db {
                 }
             }
             Ok(subscriptions)
-        })
-        .await
-    }
-
-    pub(crate) async fn list_subscriptions(
-        &self,
-        query: SubscriptionsQuery,
-    ) -> RegistryDbResult<Connection<Subscription>> {
-        self.with_read_tx(async |tx| {
-            model::Subscription::page(&query)
-                .exec(&mut tx.inner)
-                .await?
-                .into_iter()
-                .map(Subscription::try_from)
-                .collect_connection(query.pagination.first)
         })
         .await
     }

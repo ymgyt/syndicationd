@@ -79,6 +79,7 @@ impl FeedRegistryBuilder {
         let handlers = RegistryHandlers {
             subscriptions: SubscriptionHandler::new(
                 self.db.clone(),
+                self.resolver,
                 self.config.default_crawl_policy,
                 Arc::clone(&self.clock),
             ),
@@ -98,7 +99,7 @@ impl FeedRegistryBuilder {
     }
 }
 
-/// Command handlers owned by the registry facade.
+/// Handlers owned by the registry facade.
 #[derive(Clone)]
 pub(crate) struct RegistryHandlers {
     subscriptions: SubscriptionHandler,
@@ -192,7 +193,7 @@ impl FeedRegistry {
         &self,
         query: SubscriptionsQuery,
     ) -> Result<Connection<Subscription>, FeedRegistryError> {
-        Ok(self.db.list_subscriptions(query).await?)
+        self.handlers.subscriptions.list_subscriptions(query).await
     }
 
     /// Returns the last completed crawl for each requested URL that has a result.
