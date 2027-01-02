@@ -12,7 +12,10 @@ use crate::{
     cel::{CelCompiler, FilterCompileError},
     command::DeleteTimelineCommand,
     handler::{CommandHandler, HandledCommand},
-    journal::{RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent, TimelineUpdatedEvent},
+    journal::{
+        InternalEvent, RecordedEvents, TimelineCreatedEvent, TimelineDeletedEvent,
+        TimelineUpdatedEvent,
+    },
     sqlite::Db,
 };
 
@@ -56,7 +59,9 @@ impl CommandHandler<CreateTimelineCommand> for TimelineHandler {
             .db
             .with_write_tx(async |tx| -> Result<_, FeedRegistryError> {
                 tx.insert_timeline(&timeline).await?;
-                Ok(tx.record_event(event, self.clock.now()).await?)
+                Ok(tx
+                    .record_event(InternalEvent::new(self.clock.now(), event))
+                    .await?)
             })
             .await?;
 
@@ -100,7 +105,9 @@ impl CommandHandler<UpdateTimelineCommand> for TimelineHandler {
                     timeline_id,
                     filter_changed: change.filter_changed,
                 };
-                Ok(tx.record_event(event, self.clock.now()).await?)
+                Ok(tx
+                    .record_event(InternalEvent::new(self.clock.now(), event))
+                    .await?)
             })
             .await?;
 
@@ -126,7 +133,9 @@ impl CommandHandler<DeleteTimelineCommand> for TimelineHandler {
                 let deleted_at = self.clock.now();
                 tx.soft_delete_timeline(timeline_id, deleted_at).await?;
                 let event = TimelineDeletedEvent { timeline_id };
-                Ok(tx.record_event(event, deleted_at).await?)
+                Ok(tx
+                    .record_event(InternalEvent::new(deleted_at, event))
+                    .await?)
             })
             .await?;
 

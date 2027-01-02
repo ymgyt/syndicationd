@@ -1,17 +1,19 @@
+use std::sync::Arc;
+
 use domain::{
     FeedId,
     event::{Subscribed, Unsubscribed},
     feed::FeedUrl,
     subscription::CrawlPolicy,
 };
-use jiff::Timestamp;
+use stdx::time::{Clock, SystemClock};
 use tracing::{debug, info};
 
 use crate::{
     journal::{
         CrawlTargetActivatedEvent, CrawlTargetDeactivatedEvent, CrawlTargetPolicyChangedEvent,
-        EventInput, EventType, InternalEvent, Processor, ProcessorError, ProcessorId,
-        ProcessorResult, Projector, RegistryEvent, SubscriptionChangedEvent,
+        EventInput, EventType, InternalEvent, InternalEventKind, Processor, ProcessorError,
+        ProcessorId, ProcessorResult, Projector, RegistryEvent, SubscriptionChangedEvent,
     },
     sqlite::Transaction,
 };
@@ -47,7 +49,10 @@ impl CrawlTarget {
 
     /// The lifecycle event represented by the transition from `previous` to
     /// this target, if any.
-    pub fn lifecycle_event(&self, previous: Option<&CrawlTargetState>) -> Option<InternalEvent> {
+    pub fn lifecycle_event(
+        &self,
+        previous: Option<&CrawlTargetState>,
+    ) -> Option<InternalEventKind> {
         match (previous, &self.state) {
             (
                 None | Some(CrawlTargetState::Inactive),
@@ -70,23 +75,23 @@ impl CrawlTarget {
         }
     }
 
-    fn log_lifecycle_event(event: &InternalEvent) {
+    fn log_lifecycle_event(event: &InternalEventKind) {
         match event {
-            InternalEvent::CrawlTargetActivated(event) => {
+            InternalEventKind::CrawlTargetActivated(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
                     policy = ?event.policy.polling,
                     "crawl target activated"
                 );
             }
-            InternalEvent::CrawlTargetPolicyChanged(event) => {
+            InternalEventKind::CrawlTargetPolicyChanged(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
                     policy = ?event.policy.polling,
                     "crawl target policy changed"
                 );
             }
-            InternalEvent::CrawlTargetDeactivated(event) => {
+            InternalEventKind::CrawlTargetDeactivated(event) => {
                 info!(
                     feed_url = event.feed_url.as_str(),
                     "crawl target deactivated"
@@ -117,11 +122,11 @@ impl EventInput for CrawlTargetProjInput {
         Unsubscribed::TYPE,
     ];
 
-    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
-        let feed_id = match event {
-            InternalEvent::Subscribed(event) => event.feed_id,
-            InternalEvent::SubscriptionChanged(event) => event.feed_id,
-            InternalEvent::Unsubscribed(event) => event.feed_id,
+    fn from_event(event: InternalEvent) -> ProcessorResult<Self> {
+        let feed_id = match event.kind {
+            InternalEventKind::Subscribed(event) => event.feed_id,
+            InternalEventKind::SubscriptionChanged(event) => event.feed_id,
+            InternalEventKind::Unsubscribed(event) => event.feed_id,
             other => {
                 return Err(ProcessorError::unexpected_input(
                     "crawl target projection event",
@@ -134,12 +139,24 @@ impl EventInput for CrawlTargetProjInput {
 }
 
 /// Projects subscription lifecycle events into the crawl target list.
-#[derive(Debug, Clone)]
-pub struct CrawlTargetProj;
+#[derive(Clone)]
+pub struct CrawlTargetProj {
+    clock: Arc<dyn Clock>,
+}
+
+impl std::fmt::Debug for CrawlTargetProj {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CrawlTargetProj").finish_non_exhaustive()
+    }
+}
 
 impl CrawlTargetProj {
     pub fn new() -> Self {
-        Self
+        Self::with_clock(Arc::new(SystemClock))
+    }
+
+    pub(crate) fn with_clock(clock: Arc<dyn Clock>) -> Self {
+        Self { clock }
     }
 }
 
@@ -177,7 +194,10 @@ impl Projector for CrawlTargetProj {
         if let Some(event) = &event {
             CrawlTarget::log_lifecycle_event(event);
         }
-        Ok(event.into_iter().collect())
+        Ok(event
+            .into_iter()
+            .map(|kind| InternalEvent::new(self.clock.now(), kind))
+            .collect())
     }
 }
 

@@ -1,12 +1,11 @@
 use domain::entity::Update;
 use feed::feed::service::FeedService;
-use jiff::Timestamp;
 
 use crate::{
     journal::{
         EventInput, EventType, FeedChangedEvent, FeedDiscoveredEvent, FeedFetchedEvent,
-        InternalEvent, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
-        RegistryEvent,
+        InternalEvent, InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult,
+        Projector, RegistryEvent,
     },
     sqlite::Transaction,
 };
@@ -20,9 +19,9 @@ use super::{
 impl EventInput for FeedFetchedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
-        match event {
-            InternalEvent::FeedFetched(fetched) => Ok(fetched),
+    fn from_event(event: InternalEvent) -> ProcessorResult<Self> {
+        match event.kind {
+            InternalEventKind::FeedFetched(fetched) => Ok(fetched),
             other => Err(ProcessorError::unexpected_input(
                 "feed fetched event",
                 &other,
@@ -68,13 +67,13 @@ impl Projector for FeedProj {
                 None => {
                     let feed = Feed::new(FeedId::generate(), inner);
                     let event = FeedDiscoveredEvent::from(&feed);
-                    (feed, Some(InternalEvent::from(event)))
+                    (feed, Some(InternalEvent::new(input.fetched_at, event)))
                 }
                 Some(mut feed) => match feed.update(inner) {
                     Update::Unchanged => (feed, None),
                     Update::Changed(()) => {
                         let event = FeedChangedEvent::from(&feed);
-                        (feed, Some(InternalEvent::from(event)))
+                        (feed, Some(InternalEvent::new(input.fetched_at, event)))
                     }
                 },
             };

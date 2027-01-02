@@ -1,7 +1,7 @@
 use crate::{
     feed::FeedUpdate,
     feed::pipeline::{Ctx, Stage},
-    journal::{InternalEvent, ProcessorResult},
+    journal::{InternalEvent, InternalEventKind, ProcessorResult},
 };
 
 pub(in crate::feed::pipeline) struct ApplyFeedUpdate;
@@ -21,7 +21,7 @@ impl Stage for ApplyFeedUpdate {
         if let Some(source) = source {
             let discovered = events
                 .iter()
-                .filter(|event| matches!(event, InternalEvent::EntryDiscovered(_)))
+                .filter(|event| matches!(event.kind, InternalEventKind::EntryDiscovered(_)))
                 .count();
             let changed = events.len() - discovered;
             tracing::debug!(feed_url = %source.feed_url, job_id = %source.crawl_job_id, discovered, changed, "feed state projected");

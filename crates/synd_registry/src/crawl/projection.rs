@@ -1,11 +1,10 @@
-use jiff::Timestamp;
-
 use super::{completion::CrawlCompletion, inflight::InflightCrawls, result::CrawlOutcome};
 use crate::{
     RegistryDbError,
     journal::{
-        ClassifyError, CrawlJobFinishedEvent, EventInput, EventType, InternalEvent, Processor,
-        ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
+        ClassifyError, CrawlJobFinishedEvent, EventInput, EventType, InternalEvent,
+        InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
+        RegistryEvent,
     },
     sqlite::Transaction,
 };
@@ -13,9 +12,9 @@ use crate::{
 impl EventInput for CrawlJobFinishedEvent {
     const INTERESTS: &'static [EventType] = &[Self::TYPE];
 
-    fn from_event(event: InternalEvent, _: Timestamp) -> ProcessorResult<Self> {
-        match event {
-            InternalEvent::CrawlJobFinished(finished) => Ok(finished),
+    fn from_event(event: InternalEvent) -> ProcessorResult<Self> {
+        match event.kind {
+            InternalEventKind::CrawlJobFinished(finished) => Ok(finished),
             other => Err(ProcessorError::unexpected_input(
                 "crawl job finished event",
                 &other,
@@ -54,7 +53,7 @@ impl CrawlCompletionProj {
         Ok(completion
             .fetched
             .into_iter()
-            .map(InternalEvent::FeedFetched)
+            .map(|event| InternalEvent::new(event.fetched_at, event))
             .collect())
     }
 }

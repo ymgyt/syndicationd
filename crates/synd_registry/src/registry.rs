@@ -164,7 +164,7 @@ impl FeedRegistry {
         )
         .spawn_all(
             event_dispatch.api_events.clone(),
-            TimelineProj::with_compiler(builder.compiler.clone()),
+            TimelineProj::with_compiler(builder.compiler.clone(), Arc::clone(builder.clock())),
             builder.resolver.clone(),
         );
         let registry = builder.build();
@@ -362,7 +362,7 @@ impl WorkerSpawnCtx {
     fn spawn_crawl_target_projection(&self) -> WorkerHandle {
         self.spawn_journal_worker(
             self.config.workers.crawl_target_projection_poll_interval,
-            CrawlTargetProj::new(),
+            CrawlTargetProj::with_clock(Arc::clone(&self.clock)),
         )
     }
 

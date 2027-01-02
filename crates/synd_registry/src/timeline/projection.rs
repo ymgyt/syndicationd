@@ -1,10 +1,10 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use domain::{
     FeedId,
     event::{Subscribed, Unsubscribed},
 };
-use jiff::Timestamp;
+use stdx::time::{Clock, SystemClock};
 use tracing::warn;
 
 use super::{
@@ -15,8 +15,8 @@ use crate::{
     cel::CelCompiler,
     journal::{
         EntryChangedEvent, EntryDiscoveredEvent, EventInput, EventType, InputBatch, InternalEvent,
-        Processor, ProcessorError, ProcessorId, ProcessorResult, Projector, RegistryEvent,
-        TimelineCreatedEvent, TimelineDeletedEvent, TimelineEntryChangedEvent,
+        InternalEventKind, Processor, ProcessorError, ProcessorId, ProcessorResult, Projector,
+        RegistryEvent, TimelineCreatedEvent, TimelineDeletedEvent, TimelineEntryChangedEvent,
         TimelineUpdatedEvent,
     },
     sqlite::Transaction,
@@ -45,15 +45,15 @@ impl EventInput for TimelineProjInput {
         EntryChangedEvent::TYPE,
     ];
 
-    fn from_event(event: InternalEvent, _occurred_at: Timestamp) -> ProcessorResult<Self> {
-        match event {
-            InternalEvent::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
-            InternalEvent::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
-            InternalEvent::TimelineDeleted(event) => Ok(Self::TimelineDeleted(event)),
-            InternalEvent::Subscribed(event) => Ok(Self::Subscribed(event)),
-            InternalEvent::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
-            InternalEvent::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
-            InternalEvent::EntryChanged(event) => Ok(Self::EntryChanged(event)),
+    fn from_event(event: InternalEvent) -> ProcessorResult<Self> {
+        match event.kind {
+            InternalEventKind::TimelineCreated(event) => Ok(Self::TimelineCreated(event)),
+            InternalEventKind::TimelineUpdated(event) => Ok(Self::TimelineUpdated(event)),
+            InternalEventKind::TimelineDeleted(event) => Ok(Self::TimelineDeleted(event)),
+            InternalEventKind::Subscribed(event) => Ok(Self::Subscribed(event)),
+            InternalEventKind::Unsubscribed(event) => Ok(Self::Unsubscribed(event)),
+            InternalEventKind::EntryDiscovered(event) => Ok(Self::EntryDiscovered(event)),
+            InternalEventKind::EntryChanged(event) => Ok(Self::EntryChanged(event)),
             event => Err(ProcessorError::unexpected_input(
                 "timeline projection event",
                 &event,
@@ -63,8 +63,9 @@ impl EventInput for TimelineProjInput {
 }
 
 /// Updates timeline membership from timeline, subscription, and entry events.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct TimelineProj {
+    clock: Arc<dyn Clock>,
     compiler: CelCompiler,
 }
 
@@ -74,13 +75,19 @@ impl std::fmt::Debug for TimelineProj {
     }
 }
 
+impl Default for TimelineProj {
+    fn default() -> Self {
+        Self::with_compiler(CelCompiler::default(), Arc::new(SystemClock))
+    }
+}
+
 impl TimelineProj {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub(crate) fn with_compiler(compiler: CelCompiler) -> Self {
-        Self { compiler }
+    pub(crate) fn with_compiler(compiler: CelCompiler, clock: Arc<dyn Clock>) -> Self {
+        Self { clock, compiler }
     }
 
     async fn reevaluate_timeline(
@@ -298,7 +305,11 @@ impl Projector for TimelineProj {
                 error.skip_permanent(self.id(), "membership update")?;
             }
         }
-        Ok(invalidations.into_events())
+        Ok(invalidations
+            .into_event()
+            .into_iter()
+            .map(|event| InternalEvent::new(self.clock.now(), event))
+            .collect())
     }
 }
 
@@ -363,11 +374,11 @@ impl TimelineInvalidations {
         }
     }
 
-    fn into_events(self) -> Vec<InternalEvent> {
+    fn into_event(self) -> Option<TimelineEntryChangedEvent> {
         if self.affected_timeline_ids.is_empty() {
-            return Vec::new();
+            return None;
         }
-        vec![TimelineEntryChangedEvent::new(self.affected_timeline_ids).into()]
+        Some(TimelineEntryChangedEvent::new(self.affected_timeline_ids))
     }
 }
 
@@ -377,7 +388,7 @@ mod tests {
 
     #[test]
     fn no_timeline_entry_changes_emit_no_events() {
-        assert_eq!(TimelineInvalidations::default().into_events(), []);
+        assert!(TimelineInvalidations::default().into_event().is_none());
     }
 
     #[test]
@@ -389,10 +400,9 @@ mod tests {
         invalidations.mark(b);
         invalidations.mark(a);
 
-        let events = invalidations.into_events();
-        let [InternalEvent::TimelineEntryChanged(event)] = events.as_slice() else {
-            panic!("expected one TimelineEntryChanged event");
-        };
+        let event = invalidations
+            .into_event()
+            .expect("expected a timeline change");
         assert_eq!(event.affected_timeline_ids, [a, b]);
     }
 }

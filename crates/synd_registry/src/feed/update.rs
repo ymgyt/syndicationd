@@ -37,8 +37,12 @@ impl FeedUpdate {
                 let url = self.source.feed_url.clone();
                 let id = *change.entry().id();
                 match change {
-                    Change::Discovered(_) => EntryDiscoveredEvent::new(url, id).into(),
-                    Change::Changed(_) => EntryChangedEvent::new(url, id).into(),
+                    Change::Discovered(_) => {
+                        InternalEvent::new(self.source.seen_at, EntryDiscoveredEvent::new(url, id))
+                    }
+                    Change::Changed(_) => {
+                        InternalEvent::new(self.source.seen_at, EntryChangedEvent::new(url, id))
+                    }
                 }
             })
             .collect()
