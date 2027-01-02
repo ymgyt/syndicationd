@@ -1,4 +1,4 @@
-use std::collections::{HashMap, hash_map::Entry as MapEntry};
+use std::collections::{HashMap, hash_map};
 
 use super::IdentifiedEntry;
 use crate::{
@@ -21,14 +21,14 @@ impl Stage for DeduplicateEntries {
         let mut unique = Vec::with_capacity(batch.entries.len());
         for entry in batch.entries {
             match first_index.entry(entry.id) {
-                MapEntry::Vacant(slot) => {
+                hash_map::Entry::Vacant(slot) => {
                     slot.insert(unique.len());
                     unique.push(entry);
                 }
-                MapEntry::Occupied(slot) if unique[*slot.get()].inner != entry.inner => {
+                hash_map::Entry::Occupied(slot) if unique[*slot.get()].inner != entry.inner => {
                     ctx.skip_conflicting_entry(entry.id, &batch.source);
                 }
-                MapEntry::Occupied(_) => {}
+                hash_map::Entry::Occupied(_) => {}
             }
         }
         unique.retain(|entry| !ctx.conflicting_ids.contains(&entry.id));
