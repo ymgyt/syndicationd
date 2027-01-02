@@ -7,12 +7,12 @@ use super::{
     result::{CrawlOutcome, CrawlResponse, CrawlResult},
     state::{CrawlHealth, CrawlHttpErrorKind, CrawlState, CrawlStateError, LastCrawlResult},
 };
-use crate::journal::FeedFetchedEvent;
+use crate::journal::{FeedFetchedEvent, InternalEvent};
 
-/// State and accepted feed body derived from one recorded HTTP result.
+/// Crawl state and optional feed fetch event derived from one recorded HTTP result.
 pub(super) struct CrawlCompletion {
     pub state: CrawlState,
-    pub fetched: Option<FeedFetchedEvent>,
+    pub fetched: Option<InternalEvent>,
 }
 
 impl CrawlCompletion {
@@ -39,12 +39,13 @@ impl CrawlCompletion {
                     Some(bytes) => match FeedService::validate_body(&feed_url, bytes) {
                         Ok(()) => {
                             conditional = response.validators();
-                            fetched = Some(FeedFetchedEvent {
+                            let event = FeedFetchedEvent {
                                 job_id,
                                 feed_url: feed_url.clone(),
                                 fetched_at: finished_at,
                                 body_blob,
-                            });
+                            };
+                            fetched = Some(InternalEvent::new(finished_at, event));
                             None
                         }
                         Err(error) => {

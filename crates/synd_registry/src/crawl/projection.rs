@@ -50,11 +50,7 @@ impl CrawlCompletionProj {
         let completion = CrawlCompletion::classify(result, previous.as_ref(), bytes.as_deref());
         tx.save_crawl_state(completion.state).await?;
         tx.delete_crawl_requests(&event.request_ids).await?;
-        Ok(completion
-            .fetched
-            .into_iter()
-            .map(|event| InternalEvent::new(event.fetched_at, event))
-            .collect())
+        Ok(completion.fetched.into_iter().collect())
     }
 }
 
