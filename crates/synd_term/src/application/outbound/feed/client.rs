@@ -1,4 +1,4 @@
-use client::{Client, EventWatch, FeedUrl, SyndApiError, payload};
+use client::{Client, EventWatch, SyndApiError, payload};
 use domain::event::Event;
 use futures_util::{FutureExt as _, future::BoxFuture};
 
@@ -46,9 +46,12 @@ impl FeedApi for FeedClient {
         async move { client.subscribe(input).await }.boxed()
     }
 
-    fn unsubscribe_feed(&self, url: FeedUrl) -> BoxFuture<'static, Result<(), SyndApiError>> {
+    fn unsubscribe(
+        &self,
+        subscription_id: payload::SubscriptionId,
+    ) -> BoxFuture<'static, Result<(), SyndApiError>> {
         let client = self.client.clone();
-        async move { client.unsubscribe_feed(url).await.map(|_| ()) }.boxed()
+        async move { client.unsubscribe(subscription_id).await }.boxed()
     }
 
     fn list_timelines(&self) -> BoxFuture<'static, Result<Vec<payload::Timeline>, SyndApiError>> {

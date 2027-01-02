@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use client::{FeedUrl, SyndApiError, payload};
+use client::{SyndApiError, payload};
 use domain::event::Event;
 use futures_util::future::BoxFuture;
 
@@ -28,7 +28,10 @@ pub trait FeedApi: Send + Sync + 'static {
         input: payload::SubscribeInput,
     ) -> BoxFuture<'static, Result<payload::SubscribeOutput, SyndApiError>>;
 
-    fn unsubscribe_feed(&self, url: FeedUrl) -> BoxFuture<'static, Result<(), SyndApiError>>;
+    fn unsubscribe(
+        &self,
+        subscription_id: payload::SubscriptionId,
+    ) -> BoxFuture<'static, Result<(), SyndApiError>>;
 
     fn list_timelines(&self) -> BoxFuture<'static, Result<Vec<payload::Timeline>, SyndApiError>>;
 

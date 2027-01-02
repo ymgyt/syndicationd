@@ -89,8 +89,8 @@ impl FeedsComponent {
                     .update_subscription(*populate, subscription.clone());
                 effects.operations(next);
             }
-            FeedRequestEvent::FeedUnsubscribed { url } => {
-                self.subscription.remove_unsubscribed_feed(url);
+            FeedRequestEvent::FeedUnsubscribed { subscription_id } => {
+                self.subscription.remove_subscription(*subscription_id);
             }
             _ => {}
         }

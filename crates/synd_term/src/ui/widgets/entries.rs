@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use client::{
-    Excerpt, FeedUrl,
+    Excerpt,
     payload::{self, EntryPayload},
 };
 use domain::feed::entry::Category;
@@ -84,8 +84,9 @@ impl EntriesWidget {
         self.entries.update_filter(filterer);
     }
 
-    pub(crate) fn remove_unsubscribed_entries(&mut self, url: &FeedUrl) {
-        self.entries.retain(|payload| payload.feed.url() != url);
+    pub(crate) fn remove_unsubscribed_entries(&mut self, id: payload::SubscriptionId) {
+        self.entries
+            .retain(|payload| payload.subscription.as_ref().is_none_or(|sub| sub.id != id));
     }
 
     pub(crate) fn apply_list(&mut self, command: ListCommand) {

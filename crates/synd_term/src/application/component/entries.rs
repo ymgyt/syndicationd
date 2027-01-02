@@ -209,8 +209,8 @@ impl EntriesComponent {
             FeedRequestEvent::TimelineEntryChangesFetched { changes, seq } => {
                 self.apply_timeline_entry_changes(changes.clone(), *seq);
             }
-            FeedRequestEvent::FeedUnsubscribed { url } => {
-                self.list.remove_unsubscribed_entries(url);
+            FeedRequestEvent::FeedUnsubscribed { subscription_id } => {
+                self.list.remove_unsubscribed_entries(*subscription_id);
             }
             _ => return,
         }

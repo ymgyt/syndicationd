@@ -77,13 +77,16 @@ impl FeedDriver {
         (
             RequestKind::UnsubscribeFeed {
                 subscription_id,
-                url: url.clone(),
+                url,
             },
             async move {
-                api.unsubscribe_feed(url.clone())
+                api.unsubscribe(subscription_id)
                     .await
                     .map_err(RequestError::SyndApi)?;
-                emit_feed_event(&context, FeedRequestEvent::FeedUnsubscribed { url });
+                emit_feed_event(
+                    &context,
+                    FeedRequestEvent::FeedUnsubscribed { subscription_id },
+                );
                 Ok(())
             }
             .boxed(),

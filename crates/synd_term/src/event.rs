@@ -35,7 +35,7 @@ pub(crate) enum FeedRequestEvent {
         outcome: payload::SubscribeOutcome,
     },
     FeedUnsubscribed {
-        url: FeedUrl,
+        subscription_id: payload::SubscriptionId,
     },
     SubscriptionFetched {
         request_id: payload::SubscriptionRequestId,

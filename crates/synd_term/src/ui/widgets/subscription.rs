@@ -206,10 +206,6 @@ impl SubscriptionWidget {
         });
     }
 
-    pub(crate) fn remove_unsubscribed_feed(&mut self, url: &FeedUrl) {
-        self.feeds.retain(|feed| feed.url() != url);
-    }
-
     pub(crate) fn apply_list(&mut self, command: ListCommand) {
         self.feeds.apply_list(command);
     }

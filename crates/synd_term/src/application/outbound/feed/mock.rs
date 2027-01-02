@@ -1,6 +1,6 @@
 use std::{collections::VecDeque, future, sync::Mutex};
 
-use client::{FeedUrl, SyndApiError, payload};
+use client::{SyndApiError, payload};
 use domain::event::Event;
 use futures_util::{FutureExt as _, future::BoxFuture};
 
@@ -131,7 +131,10 @@ impl FeedApi for MockFeedApi {
         future::ready(result).boxed()
     }
 
-    fn unsubscribe_feed(&self, _url: FeedUrl) -> BoxFuture<'static, Result<(), SyndApiError>> {
+    fn unsubscribe(
+        &self,
+        _subscription_id: payload::SubscriptionId,
+    ) -> BoxFuture<'static, Result<(), SyndApiError>> {
         let result = match self
             .pop_response(|response| matches!(response, MockFeedApiResponse::UnsubscribeFeed(_)))
         {
